@@ -4,8 +4,8 @@ import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS } from '../../utils/fo
 export function Logo({ light = false }) {
   return (
     <span className="flex items-center gap-2 font-extrabold tracking-tight">
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-700 text-white">
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M2 7h12v9H2zM14 10h4l3 3v3h-7z" /><circle cx="6" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></svg>
+      <span className="grid h-8 w-8 place-items-center rounded-md bg-indigo-700 text-white">
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M2 7h12v9H2zM14 10h4l3 3v3h-7z" /><circle cx="6" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></svg>
       </span>
       <span className={light ? 'text-white' : 'text-slate-900'}>화물잇다</span>
     </span>
@@ -13,7 +13,7 @@ export function Logo({ light = false }) {
 }
 
 export function Card({ className = '', children }) {
-  return <div className={`rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 ${className}`}>{children}</div>
+  return <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>{children}</div>
 }
 
 export function PageTitle({ title, desc, right }) {
@@ -29,15 +29,21 @@ export function PageTitle({ title, desc, right }) {
 }
 
 const BTN = {
-  primary: 'bg-indigo-700 text-white hover:bg-indigo-800 disabled:bg-indigo-300',
+  primary: 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900 disabled:bg-indigo-300',
   outline: 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 disabled:text-slate-300',
   danger: 'bg-white text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 disabled:text-rose-300',
   ghost: 'text-slate-600 hover:bg-slate-100',
 }
-export function Button({ variant = 'primary', className = '', ...props }) {
+// 키보드 포커스 표시 (버튼 · 링크 · 입력 공통)
+export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2'
+const SIZE = {
+  md: 'h-10 px-4 text-sm', // 앱 화면 기본
+  lg: 'h-12 px-5 text-base', // 메인 · 폼 제출
+}
+export function Button({ variant = 'primary', size = 'md', className = '', ...props }) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed ${BTN[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 active:brightness-95 disabled:cursor-not-allowed ${SIZE[size]} ${BTN[variant]} ${className}`}
       {...props}
     />
   )
@@ -50,14 +56,14 @@ export function Field({ label, required, hint, error, children }) {
         {label} {required && <span className="text-rose-500">*</span>}
       </span>
       {children}
-      {error ? <span className="mt-1 block text-xs text-rose-600">{error}</span> : hint && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}
+      {error ? <span className="mt-1 block text-xs text-rose-600">{error}</span> : hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
     </label>
   )
 }
 
-const INPUT = 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50'
+const INPUT = 'w-full h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm outline-none transition-colors motion-reduce:transition-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 disabled:bg-slate-50'
 export const Input = (props) => <input className={INPUT} {...props} />
-export const Textarea = (props) => <textarea className={`${INPUT} min-h-24`} {...props} />
+export const Textarea = (props) => <textarea className={`${INPUT} h-auto min-h-24 py-2.5`} {...props} />
 export const Select = ({ children, ...props }) => <select className={INPUT} {...props}>{children}</select>
 
 export function Badge({ map, value }) {
@@ -71,14 +77,14 @@ export const VehicleBadge = ({ status }) => <Badge map={VEHICLE_STATUS} value={s
 export function Alert({ type = 'error', children }) {
   if (!children) return null
   const cls = type === 'error' ? 'bg-rose-50 text-rose-700 ring-rose-200' : type === 'info' ? 'bg-indigo-50 text-indigo-700 ring-indigo-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-  return <div className={`rounded-xl px-4 py-3 text-sm ring-1 ${cls}`}>{children}</div>
+  return <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls}`}>{children}</div>
 }
 
 export function Empty({ title, desc, action }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white/60 px-6 py-14 text-center">
+    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
       <div className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-400">
-        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 7h13v10H3zM16 10h4l1 3v4h-5" /></svg>
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 7h13v10H3zM16 10h4l1 3v4h-5" /></svg>
       </div>
       <p className="font-semibold text-slate-700">{title}</p>
       {desc && <p className="mt-1 text-sm text-slate-500">{desc}</p>}
@@ -99,7 +105,7 @@ export function Pagination({ page, totalPages, onChange }) {
     <div className="mt-6 flex justify-center gap-1">
       <Button variant="ghost" disabled={page <= 1} onClick={() => onChange(page - 1)}>이전</Button>
       {pages.map((p) => (
-        <button key={p} onClick={() => onChange(p)} className={`h-10 w-10 rounded-xl text-sm font-semibold ${p === page ? 'bg-indigo-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{p}</button>
+        <button key={p} onClick={() => onChange(p)} className={`h-10 w-10 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 ${p === page ? 'bg-indigo-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{p}</button>
       ))}
       <Button variant="ghost" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>다음</Button>
     </div>

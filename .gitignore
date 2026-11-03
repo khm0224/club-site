@@ -22,3 +22,8 @@ out/
 # OS
 .DS_Store
 Thumbs.db!.env.example
+
+# AI 도구 (개인 설정 · 검사 결과물)
+.hallmark/
+.claude/settings.local.json
+.impeccable/config.local.json

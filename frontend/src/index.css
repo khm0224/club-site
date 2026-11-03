@@ -1,11 +1,21 @@
+/* Hallmark · system: design.md (locked, E안) · genre: modern-minimal · posture: restrained · hero: split, message left, fare estimator right · nav: PublicHeader (logo, 로그인, 회원가입) · footer: one plain line · signature: hero fare estimator and the public fee table · built: pages/MainPage.jsx, pages/LoginPage.jsx · v2.0.0 */
+/* critique: 현업 서비스처럼 보이는가 → 그림자 대신 1px 선, 8px 모서리, 실제 요금 공식과 차종 표를 그대로 보여준다 */
 @import "tailwindcss";
 
-/* E안 디자인 토큰 — indigo-700(#4338CA)이 브랜드 색입니다 */
+/* E안 디자인 토큰 — indigo-700(#4338CA)이 브랜드 색입니다. 규칙은 루트 design.md */
 @theme {
   --color-page: #F5F6FA;
-  --font-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-sans: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+
+html,
+body {
+  overflow-x: clip;
 }
 
 body {
   @apply bg-page text-slate-800 antialiased;
+  /* 한글이 단어 중간에서 줄바꿈되지 않게 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }

@@ -5,7 +5,7 @@ export const SHIPMENT_STATUS = {
   ASSIGNED: { label: '배차 완료', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
   IN_TRANSIT: { label: '운송 중', cls: 'bg-sky-50 text-sky-700 ring-sky-200' },
   COMPLETED: { label: '완료', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  CANCELED: { label: '취소', cls: 'bg-slate-100 text-slate-500 ring-slate-200' },
+  CANCELED: { label: '취소', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
 }
 
 export const DISPATCH_STATUS = {
@@ -13,7 +13,7 @@ export const DISPATCH_STATUS = {
   DEPARTED: { label: '출발', cls: 'bg-sky-50 text-sky-700 ring-sky-200' },
   PICKED_UP: { label: '상차 완료', cls: 'bg-violet-50 text-violet-700 ring-violet-200' },
   COMPLETED: { label: '하차 완료', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  CANCELED: { label: '취소', cls: 'bg-slate-100 text-slate-500 ring-slate-200' },
+  CANCELED: { label: '취소', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
 }
 
 export const VEHICLE_TYPES = [
@@ -26,7 +26,7 @@ export const vehicleLabel = (v) => VEHICLE_TYPES.find((t) => t.value === v)?.lab
 export const VEHICLE_STATUS = {
   AVAILABLE: { label: '운행 가능', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
   MAINTENANCE: { label: '정비 중', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
-  RETIRED: { label: '운행 중지', cls: 'bg-slate-100 text-slate-500 ring-slate-200' },
+  RETIRED: { label: '운행 중지', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
 }
 
 export const CARGO_TYPES = ['일반 화물', '팔레트', '박스', '가구 · 가전', '건축 자재', '냉장 식품', '냉동 식품', '파손 주의']
