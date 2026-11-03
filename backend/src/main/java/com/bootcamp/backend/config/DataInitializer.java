@@ -35,8 +35,9 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 로컬 개발용 샘플 데이터.
- * app.seed.enabled=true (환경변수 SEED_ENABLED=true) 이고 users 테이블이 비어 있을 때만 한 번 넣습니다.
- * ⚠️ 팀 공용 DB(Supabase)에서는 켜지 마세요.
+ * 넣는 방법 2가지
+ *  1) 테스트 실행: src/test/.../DummyDataTest 를 JUnit 으로 실행 (추천)
+ *  2) 서버 실행 시: 환경변수 SEED_ENABLED=true 이고 users 테이블이 비어 있을 때 한 번
  *
  * 계정 (비밀번호 모두 test1234!)
  *  - 회사: company1@test.com (다람쥐물류), company2@test.com (도토리상사)
@@ -67,7 +68,20 @@ public class DataInitializer implements CommandLineRunner {
 		if (!enabled || userRepository.count() > 0) {
 			return;
 		}
-		log.info("샘플 데이터를 넣습니다. (app.seed.enabled=true)");
+		insertSampleData();
+	}
+
+	/**
+	 * 샘플 데이터 넣기. 테스트(DummyDataTest)에서도 이 메서드를 직접 호출합니다.
+	 * 이미 company1@test.com 이 있으면 중복이라 건너뜁니다.
+	 */
+	@Transactional
+	public void insertSampleData() {
+		if (userRepository.existsByEmail("company1@test.com")) {
+			log.info("샘플 데이터가 이미 있어서 건너뜁니다.");
+			return;
+		}
+		log.info("샘플 데이터를 넣습니다.");
 
 		// ===== 회사 =====
 		User c1 = user("company1@test.com", "김화주", "010-1111-1111", UserType.COMPANY);

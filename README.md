@@ -24,9 +24,8 @@ pro_01/
 
 ### 0. 필요한 것
 - Java 21, Node 20 이상 (팀 기준 Node 24)
-- DB: **둘 중 하나**
-  - 로컬: Docker Desktop → `docker compose up -d` (db/user/password 모두 `pro01`)
-  - 팀 Supabase: 아래 환경변수로 연결 (값은 팀 채널에서 받기, **깃에 올리지 않기**)
+- DB: **팀 공용 Supabase** (기본값). 주소 · 아이디는 설정에 들어 있고, **비밀번호만 환경변수 `DB_PASSWORD`** 로 넣습니다 (팀 채널에서 받기, 깃에 올리지 않기)
+  - 혼자 테스트용 DB가 필요하면: Docker Desktop → `docker compose up -d` 후 `DB_URL=jdbc:postgresql://localhost:5432/pro01`, `DB_USERNAME=pro01`, `DB_PASSWORD=pro01`
 
 ### 1. 백엔드 (http://localhost:8080)
 ```bash
@@ -37,14 +36,16 @@ cd backend
 
 | 이름 | 기본값 | 설명 |
 |---|---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/pro01` | Supabase 는 pooler 주소 |
-| `DB_USERNAME` / `DB_PASSWORD` | `pro01` / `pro01` | |
+| `DB_URL` | 팀 Supabase pooler 주소 | 로컬 Docker 쓸 때만 변경 |
+| `DB_USERNAME` | 팀 Supabase 아이디 | 로컬 Docker 쓸 때만 변경 |
+| `DB_PASSWORD` | (없음 · **필수**) | 팀 채널에서 받기 |
 | `JWT_SECRET` | 로컬 개발용 키 | 32바이트 이상. 배포 시 반드시 교체 |
 | `CORS_ORIGINS` | `http://localhost:5173` | |
 | `SEED_ENABLED` | `false` | `true` 면 빈 DB에 테스트 데이터 넣음 (**공용 Supabase 에서는 켜지 않기**) |
 
-IntelliJ: Run Configuration → Environment variables 에 `SEED_ENABLED=true` 처럼 입력.
-이클립스: Run Configurations → Environment 탭.
+STS(이클립스): Run Configurations → Spring Boot App → **Environment 탭**에 `DB_PASSWORD` 추가 (윈도우 · 맥 동일).
+IntelliJ: Run Configuration → Environment variables.
+윈도우 터미널에서 실행할 때는 `gradlew.bat bootRun`.
 
 ### 2. 프론트엔드 (http://localhost:5173)
 ```bash
