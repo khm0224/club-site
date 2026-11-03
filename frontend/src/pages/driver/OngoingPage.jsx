@@ -21,7 +21,8 @@ export default function OngoingPage() {
   const load = async () => {
     try {
       const res = await getCurrentAssignments()
-      setList(res.data)
+      // 최근에 수락한 운송이 맨 위로 오게 정렬
+      setList([...res.data].sort((a, b) => b.dispatchId - a.dispatchId))
     } catch (err) {
       setError(errorMessage(err))
     }

@@ -30,12 +30,12 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	long countBySenderUser_UserIdAndStatusAndUpdatedAtGreaterThanEqual(Long userId, ShipmentStatus status,
 			LocalDateTime from);
 
-	/** 이번 달 등록한 요청(취소 제외)의 예상 요금 합계 */
+	/** 이번 달 완료(하차 완료)된 운송의 요금 합계 — 대시보드 "이번 달 운송비 (완료 기준)" */
 	@Query("""
 			select coalesce(sum(s.estimatedFee), 0) from Shipment s
 			where s.senderUser.userId = :userId
-			  and s.status <> com.bootcamp.backend.request.entity.ShipmentStatus.CANCELED
-			  and s.requestedAt >= :from
+			  and s.status = com.bootcamp.backend.request.entity.ShipmentStatus.COMPLETED
+			  and s.updatedAt >= :from
 			""")
 	long sumFeeSince(@Param("userId") Long userId, @Param("from") LocalDateTime from);
 
