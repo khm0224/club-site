@@ -1,0 +1,46 @@
+package com.bootcamp.backend.user.dto;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+
+import com.bootcamp.backend.user.entity.Company;
+import com.bootcamp.backend.user.entity.Driver;
+import com.bootcamp.backend.user.entity.DriverType;
+import com.bootcamp.backend.user.entity.User;
+import com.bootcamp.backend.user.entity.UserType;
+
+/** 내 정보 (GET /api/users/me). 역할에 따라 company 또는 driver 중 하나만 채워집니다. */
+public record UserResponse(
+		Long userId,
+		String email,
+		String name,
+		String phone,
+		UserType userType,
+		LocalDateTime createdAt,
+		CompanyInfo company,
+		DriverInfo driver) {
+
+	public record CompanyInfo(Long companyId, String companyName, String businessNumber,
+			String representativeName, String phone, String address) {
+		static CompanyInfo from(Company c) {
+			return new CompanyInfo(c.getCompanyId(), c.getCompanyName(), c.getBusinessNumber(),
+					c.getRepresentativeName(), c.getPhone(), c.getAddress());
+		}
+	}
+
+	public record DriverInfo(Long driverId, DriverType driverType, String mainLocation, String licenseNumber,
+			LocalDate licenseExpiryDate, boolean drivable, LocalTime preferredStartTime, LocalTime preferredEndTime) {
+		static DriverInfo from(Driver d) {
+			return new DriverInfo(d.getDriverId(), d.getDriverType(), d.getMainLocation(), d.getLicenseNumber(),
+					d.getLicenseExpiryDate(), d.isDrivable(), d.getPreferredStartTime(), d.getPreferredEndTime());
+		}
+	}
+
+	public static UserResponse of(User u, Company company, Driver driver) {
+		return new UserResponse(u.getUserId(), u.getEmail(), u.getName(), u.getPhone(), u.getUserType(),
+				u.getCreatedAt(),
+				company == null ? null : CompanyInfo.from(company),
+				driver == null ? null : DriverInfo.from(driver));
+	}
+}

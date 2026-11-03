@@ -1,0 +1,127 @@
+// 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
+import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS } from '../../utils/format'
+
+export function Logo({ light = false }) {
+  return (
+    <span className="flex items-center gap-2 font-extrabold tracking-tight">
+      <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-700 text-white">
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M2 7h12v9H2zM14 10h4l3 3v3h-7z" /><circle cx="6" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></svg>
+      </span>
+      <span className={light ? 'text-white' : 'text-slate-900'}>화물잇다</span>
+    </span>
+  )
+}
+
+export function Card({ className = '', children }) {
+  return <div className={`rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 ${className}`}>{children}</div>
+}
+
+export function PageTitle({ title, desc, right }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
+        {desc && <p className="mt-1 text-sm text-slate-500">{desc}</p>}
+      </div>
+      {right}
+    </div>
+  )
+}
+
+const BTN = {
+  primary: 'bg-indigo-700 text-white hover:bg-indigo-800 disabled:bg-indigo-300',
+  outline: 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 disabled:text-slate-300',
+  danger: 'bg-white text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 disabled:text-rose-300',
+  ghost: 'text-slate-600 hover:bg-slate-100',
+}
+export function Button({ variant = 'primary', className = '', ...props }) {
+  return (
+    <button
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed ${BTN[variant]} ${className}`}
+      {...props}
+    />
+  )
+}
+
+export function Field({ label, required, hint, error, children }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium text-slate-700">
+        {label} {required && <span className="text-rose-500">*</span>}
+      </span>
+      {children}
+      {error ? <span className="mt-1 block text-xs text-rose-600">{error}</span> : hint && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}
+    </label>
+  )
+}
+
+const INPUT = 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50'
+export const Input = (props) => <input className={INPUT} {...props} />
+export const Textarea = (props) => <textarea className={`${INPUT} min-h-24`} {...props} />
+export const Select = ({ children, ...props }) => <select className={INPUT} {...props}>{children}</select>
+
+export function Badge({ map, value }) {
+  const s = map[value] ?? { label: value, cls: 'bg-slate-100 text-slate-500 ring-slate-200' }
+  return <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${s.cls}`}>{s.label}</span>
+}
+export const ShipmentBadge = ({ status }) => <Badge map={SHIPMENT_STATUS} value={status} />
+export const DispatchBadge = ({ status }) => <Badge map={DISPATCH_STATUS} value={status} />
+export const VehicleBadge = ({ status }) => <Badge map={VEHICLE_STATUS} value={status} />
+
+export function Alert({ type = 'error', children }) {
+  if (!children) return null
+  const cls = type === 'error' ? 'bg-rose-50 text-rose-700 ring-rose-200' : type === 'info' ? 'bg-indigo-50 text-indigo-700 ring-indigo-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+  return <div className={`rounded-xl px-4 py-3 text-sm ring-1 ${cls}`}>{children}</div>
+}
+
+export function Empty({ title, desc, action }) {
+  return (
+    <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white/60 px-6 py-14 text-center">
+      <div className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-400">
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 7h13v10H3zM16 10h4l1 3v4h-5" /></svg>
+      </div>
+      <p className="font-semibold text-slate-700">{title}</p>
+      {desc && <p className="mt-1 text-sm text-slate-500">{desc}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
+}
+
+export function Loading() {
+  return <div className="py-16 text-center text-sm text-slate-400">불러오는 중…</div>
+}
+
+// PageResponse { page(1부터), totalPages, hasNext }
+export function Pagination({ page, totalPages, onChange }) {
+  if (!totalPages || totalPages <= 1) return null
+  const pages = Array.from({ length: totalPages }, (_, i) => i + 1).slice(Math.max(0, page - 3), Math.max(0, page - 3) + 5)
+  return (
+    <div className="mt-6 flex justify-center gap-1">
+      <Button variant="ghost" disabled={page <= 1} onClick={() => onChange(page - 1)}>이전</Button>
+      {pages.map((p) => (
+        <button key={p} onClick={() => onChange(p)} className={`h-10 w-10 rounded-xl text-sm font-semibold ${p === page ? 'bg-indigo-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{p}</button>
+      ))}
+      <Button variant="ghost" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>다음</Button>
+    </div>
+  )
+}
+
+// 상차지 → 하차지 표시
+export function Route({ from, to, compact = false }) {
+  return (
+    <div className={`flex ${compact ? 'items-center gap-2' : 'flex-col gap-2'} min-w-0 text-sm`}>
+      <span className="flex min-w-0 items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full bg-indigo-600" /><span className="truncate">{from}</span></span>
+      {compact && <span className="text-slate-300">→</span>}
+      <span className="flex min-w-0 items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full border-2 border-indigo-600 bg-white" /><span className="truncate">{to}</span></span>
+    </div>
+  )
+}
+
+export function InfoRow({ label, children }) {
+  return (
+    <div className="flex justify-between gap-4 py-2.5 text-sm">
+      <span className="shrink-0 text-slate-500">{label}</span>
+      <span className="text-right font-medium text-slate-800">{children ?? '-'}</span>
+    </div>
+  )
+}

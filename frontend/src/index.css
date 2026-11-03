@@ -1,1 +1,11 @@
 @import "tailwindcss";
+
+/* E안 디자인 토큰 — indigo-700(#4338CA)이 브랜드 색입니다 */
+@theme {
+  --color-page: #F5F6FA;
+  --font-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+
+body {
+  @apply bg-page text-slate-800 antialiased;
+}

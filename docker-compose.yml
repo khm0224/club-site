@@ -1,0 +1,21 @@
+# 로컬 개발용 PostgreSQL (Supabase 대신 내 컴퓨터에서 쓸 때)
+#   켜기:   docker compose up -d
+#   끄기:   docker compose stop
+#   초기화: docker compose down -v   (데이터 전부 삭제)
+services:
+  db:
+    image: postgres:16
+    container_name: pro01-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: pro01
+      POSTGRES_USER: pro01
+      POSTGRES_PASSWORD: pro01
+      TZ: Asia/Seoul
+    volumes:
+      - pro01-data:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+
+volumes:
+  pro01-data:
