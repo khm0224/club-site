@@ -1,16 +1,82 @@
-/* Hallmark · system: design.md (locked, E안) · genre: modern-minimal · posture: restrained · hero: split, message left, fare estimator right · nav: PublicHeader (logo, 로그인, 회원가입) · footer: one plain line · signature: hero fare estimator and the public fee table · built: pages/MainPage.jsx, pages/LoginPage.jsx · v2.0.0 */
-/* critique: 현업 서비스처럼 보이는가 → 그림자 대신 1px 선, 8px 모서리, 실제 요금 공식과 차종 표를 그대로 보여준다 */
 @import "tailwindcss";
 
 /* E안 디자인 토큰 — indigo-700(#4338CA)이 브랜드 색입니다. 규칙은 루트 design.md */
 @theme {
   --color-page: #F5F6FA;
   --font-sans: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+
+  /* 메인 히어로: 떠 있는 카드 (카드마다 속도·기울기 다르게) */
+  --animate-float: float 6s ease-in-out infinite;
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  --animate-float-a: float-a 6.5s ease-in-out infinite;
+  @keyframes float-a {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(-1.5deg); }
+    50% { transform: translate3d(0, -12px, 0) rotate(0.5deg); }
+  }
+  --animate-float-b: float-b 8s ease-in-out infinite;
+  @keyframes float-b {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(1deg); }
+    40% { transform: translate3d(-4px, -10px, 0) rotate(-0.5deg); }
+    70% { transform: translate3d(2px, -4px, 0) rotate(0.5deg); }
+  }
+  --animate-float-c: float-c 5.5s ease-in-out infinite;
+  @keyframes float-c {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50% { transform: translate3d(0, -8px, 0); }
+  }
+  /* float-c 와 같은 박자로 바닥 그림자가 줄었다 늘었다 */
+  --animate-shadow-c: shadow-c 5.5s ease-in-out infinite;
+  @keyframes shadow-c {
+    0%, 100% { transform: scaleX(1); opacity: 1; }
+    50% { transform: scaleX(0.85); opacity: 0.6; }
+  }
+  /* 사진이 아주 천천히 확대·이동 */
+  --animate-kenburns: kenburns 20s ease-in-out infinite alternate;
+  @keyframes kenburns {
+    from { transform: scale(1.03) translate3d(0, 0, 0); }
+    to { transform: scale(1.12) translate3d(-2%, -1.5%, 0); }
+  }
 }
 
 html,
 body {
   overflow-x: clip;
+}
+
+html {
+  /* 헤더(64px)에 가리지 않게 앵커 이동 위치 보정 */
+  scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-float-a,
+  .animate-float-b,
+  .animate-float-c,
+  .animate-shadow-c,
+  .animate-kenburns {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* 숫자 입력칸의 브라우저 기본 위아래 화살표 제거 (모든 화면 공통) */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 body {

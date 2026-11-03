@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
 import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS } from '../../utils/format'
 
@@ -128,6 +129,93 @@ export function InfoRow({ label, children }) {
     <div className="flex justify-between gap-4 py-2.5 text-sm">
       <span className="shrink-0 text-slate-500">{label}</span>
       <span className="text-right font-medium text-slate-800">{children ?? '-'}</span>
+    </div>
+  )
+}
+
+// ===== 드롭다운 (브라우저 기본 select 대신 — 목록 모양까지 디자인 통일) =====
+// options: [{ value, label }]. 키보드: ↑↓ 이동, Enter/Space 선택, Esc 닫기
+export function Dropdown({ id, value, onChange, options, labelledBy, className = '', buttonClassName = '' }) {
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const wrapRef = useRef(null)
+  const btnRef = useRef(null)
+  const selected = options.find((o) => o.value === value) ?? options[0]
+
+  useEffect(() => {
+    if (!open) return
+    const onDoc = (e) => {
+      if (!wrapRef.current?.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [open])
+
+  const openList = () => {
+    setActive(Math.max(0, options.findIndex((o) => o.value === value)))
+    setOpen(true)
+  }
+  const choose = (o) => {
+    onChange(o.value)
+    setOpen(false)
+    btnRef.current?.focus()
+  }
+  const onKeyDown = (e) => {
+    if (!open) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+        e.preventDefault()
+        openList()
+      }
+      return
+    }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(options.length - 1, a + 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)) }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(options[active]) }
+    else if (e.key === 'Escape') { e.preventDefault(); setOpen(false) }
+    else if (e.key === 'Tab') setOpen(false)
+  }
+
+  return (
+    <div ref={wrapRef} className={`relative ${className}`}>
+      <button
+        id={id}
+        ref={btnRef}
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={`${id}-list`}
+        aria-labelledby={labelledBy ? `${labelledBy} ${id}` : undefined}
+        aria-activedescendant={open ? `${id}-opt-${active}` : undefined}
+        onClick={() => (open ? setOpen(false) : openList())}
+        onKeyDown={onKeyDown}
+        className={`flex w-full items-center justify-between gap-2 text-left outline-none ${buttonClassName}`}
+      >
+        <span className="truncate">{selected?.label}</span>
+        <svg viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+      {open && (
+        <ul id={`${id}-list`} role="listbox" className="absolute left-0 top-full z-30 mt-2 min-w-full overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.14)]">
+          {options.map((o, i) => {
+            const isSel = o.value === value
+            return (
+              <li
+                key={o.value}
+                id={`${id}-opt-${i}`}
+                role="option"
+                aria-selected={isSel}
+                onMouseEnter={() => setActive(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(o)}
+                className={`flex cursor-pointer items-center justify-between gap-6 whitespace-nowrap px-4 py-2.5 text-base ${i === active ? 'bg-slate-100' : ''} ${isSel ? 'font-semibold text-indigo-700' : 'text-slate-800'}`}
+              >
+                {o.label}
+                {isSel && <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M4 10.5l4 4 8-9" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </div>
   )
 }
