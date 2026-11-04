@@ -4,7 +4,7 @@ import { useDispatch } from 'react-redux'
 import { login } from '../api/authApi'
 import { errorMessage } from '../api/axios'
 import { loginSuccess } from '../store/userSlice'
-import { homeOf } from '../components/layout/ProtectedRoute'
+import { homeOf } from '../utils/routes'
 import { Alert, Button, Field, Input, FOCUS } from '../components/common/ui'
 import PublicHeader from '../components/layout/PublicHeader'
 

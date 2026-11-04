@@ -29,7 +29,13 @@ export default function OngoingPage() {
       setError(errorMessage(err))
     }
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    let alive = true
+    getCurrentAssignments()
+      .then((res) => alive && setList([...res.data].sort((a, b) => b.dispatchId - a.dispatchId)))
+      .catch((err) => alive && setError(errorMessage(err)))
+    return () => { alive = false }
+  }, [])
 
   const run = async (d, step, confirmMsg) => {
     if (confirmMsg && !window.confirm(confirmMsg)) return

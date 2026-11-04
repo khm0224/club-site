@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { changeVehicleStatus, getMyVehicles, registerVehicle } from '../../api/vehicleApi'
 import { changeDrivable, getMe } from '../../api/userApi'
 import { errorMessage } from '../../api/axios'
@@ -30,9 +30,31 @@ export default function VehiclesPage() {
       setError(errorMessage(err))
     }
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    let alive = true
+    const first = async () => {
+      try {
+        const meRes = await getMe()
+        const vehicleRes = await getMyVehicles()
+        if (!alive) return
+        setMe(meRes.data)
+        setVehicles(vehicleRes.data)
+      } catch (err) {
+        if (alive) setError(errorMessage(err))
+      }
+    }
+    first()
+    return () => { alive = false }
+  }, [])
 
-  const flash = (msg) => { setNotice(msg); setTimeout(() => setNotice(''), 2500) }
+  // 안내 문구 2.5초 뒤 지우기 (연달아 누르면 앞 타이머 취소, 화면을 떠나면 정리)
+  const flashTimer = useRef(0)
+  useEffect(() => () => clearTimeout(flashTimer.current), [])
+  const flash = (msg) => {
+    setNotice(msg)
+    clearTimeout(flashTimer.current)
+    flashTimer.current = setTimeout(() => setNotice(''), 2500)
+  }
 
   const onToggle = async () => {
     const next = !me.driver.drivable

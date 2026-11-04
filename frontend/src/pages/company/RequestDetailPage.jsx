@@ -21,7 +21,14 @@ export default function RequestDetailPage() {
       setError(errorMessage(err))
     }
   }
-  useEffect(() => { load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 처음·주소 바뀔 때 불러오기 (빠르게 다른 요청으로 넘어가면 늦게 온 이전 응답은 버림)
+  useEffect(() => {
+    let alive = true
+    getRequest(id)
+      .then((res) => alive && setData(res.data))
+      .catch((err) => alive && setError(errorMessage(err)))
+    return () => { alive = false }
+  }, [id])
 
   const onCancel = async () => {
     if (!window.confirm('이 요청을 취소할까요? 취소하면 기사 목록에서 사라집니다.')) return

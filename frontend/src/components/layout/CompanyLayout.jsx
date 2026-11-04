@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { logout } from '../../store/userSlice'
-import { FOCUS, Logo } from '../common/ui'
+import { FOCUS, Loading, Logo } from '../common/ui'
 
 /*
  * 화주 화면 틀 (design.md 4.5)
@@ -86,7 +86,10 @@ export default function CompanyLayout() {
       )}
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
-        <div className="mx-auto max-w-6xl"><Outlet /></div>
+        <div className="mx-auto max-w-6xl">
+          {/* 화면을 옮길 때 사이드바는 그대로 두고 본문만 불러오기 표시 */}
+          <Suspense fallback={<Loading />}><Outlet /></Suspense>
+        </div>
       </main>
     </div>
   )

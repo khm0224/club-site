@@ -6,11 +6,6 @@
   --font-sans: "Wanted Sans Variable", "Wanted Sans", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 
   /* 메인 히어로: 떠 있는 카드 (카드마다 속도·기울기 다르게) */
-  --animate-float: float 6s ease-in-out infinite;
-  @keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-10px); }
-  }
   --animate-float-a: float-a 6.5s ease-in-out infinite;
   @keyframes float-a {
     0%, 100% { transform: translate3d(0, 0, 0) rotate(-1.5deg); }
@@ -33,18 +28,6 @@
     from { transform: translateY(70%); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
   }
-  /* float-c 와 같은 박자로 바닥 그림자가 줄었다 늘었다 */
-  --animate-shadow-c: shadow-c 5.5s ease-in-out infinite;
-  @keyframes shadow-c {
-    0%, 100% { transform: scaleX(1); opacity: 1; }
-    50% { transform: scaleX(0.85); opacity: 0.6; }
-  }
-  /* 사진이 아주 천천히 확대·이동 */
-  --animate-kenburns: kenburns 20s ease-in-out infinite alternate;
-  @keyframes kenburns {
-    from { transform: scale(1.03) translate3d(0, 0, 0); }
-    to { transform: scale(1.12) translate3d(-2%, -1.5%, 0); }
-  }
 }
 
 html,
@@ -58,13 +41,10 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-float,
   .animate-float-a,
   .animate-float-b,
   .animate-float-c,
-  .animate-shadow-c,
-  .animate-ticker,
-  .animate-kenburns {
+  .animate-ticker {
     animation: none;
   }
 }

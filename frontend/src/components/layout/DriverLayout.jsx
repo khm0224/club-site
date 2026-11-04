@@ -1,7 +1,8 @@
+import { Suspense } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { logout } from '../../store/userSlice'
-import { Logo, FOCUS } from '../common/ui'
+import { Loading, Logo, FOCUS } from '../common/ui'
 
 /*
  * 기사 화면 틀 (design.md 4.6)
@@ -57,7 +58,10 @@ export default function DriverLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-8 pt-5 sm:px-6 sm:pt-8"><Outlet /></main>
+      <main className="mx-auto max-w-5xl px-4 pb-8 pt-5 sm:px-6 sm:pt-8">
+        {/* 화면을 옮길 때 탭바는 그대로 두고 본문만 불러오기 표시 */}
+        <Suspense fallback={<Loading />}><Outlet /></Suspense>
+      </main>
 
       {/* 휴대폰 아래 탭바: 높이 64px, 글자 12px, 지금 화면은 잉크색 + 위쪽 막대 */}
       <nav aria-label="기사 메뉴" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">

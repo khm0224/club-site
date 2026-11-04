@@ -22,7 +22,14 @@ export default function OpenRequestDetailPage() {
       setError(errorMessage(err))
     }
   }
-  useEffect(() => { load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 처음·주소 바뀔 때 불러오기 (늦게 온 이전 응답은 버림)
+  useEffect(() => {
+    let alive = true
+    getOpenRequest(id)
+      .then((res) => alive && setData(res.data))
+      .catch((err) => alive && setError(errorMessage(err)))
+    return () => { alive = false }
+  }, [id])
 
   const onAccept = async () => {
     if (!window.confirm('이 요청을 수락할까요?')) return
@@ -47,6 +54,7 @@ export default function OpenRequestDetailPage() {
 
   return (
     <div className="pb-28 lg:pb-0">
+      <h1 className="sr-only">요청 상세</h1>
       <Link to="/driver/open" className={`mb-4 inline-flex items-center gap-1 rounded text-[15px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
         요청 찾기
