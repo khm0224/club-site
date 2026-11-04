@@ -55,6 +55,9 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 				// 회원 · 인증 (A)
 				.requestMatchers("/api/auth/**").permitAll()
+				// 회원 인증: 본인인증(/phone/**)은 로그인한 누구나 (anyRequest), 기사 · 회사 인증은 유형별
+				.requestMatchers("/api/verifications/driver").hasRole("DRIVER")
+				.requestMatchers("/api/verifications/company").hasRole("COMPANY")
 				// 요금 미리 계산은 비로그인도 가능 (B)
 				.requestMatchers(HttpMethod.POST, "/api/requests/estimate").permitAll()
 				// 배차 · 기사 (C)

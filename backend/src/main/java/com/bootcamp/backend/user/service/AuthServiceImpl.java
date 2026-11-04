@@ -38,7 +38,10 @@ public class AuthServiceImpl implements AuthService {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
 
-	/** users INSERT(COMPANY) → companies INSERT → company_members INSERT(OWNER) */
+	/**
+	 * users INSERT(COMPANY) → (같은 번호 회사가 없으면) companies INSERT → company_members INSERT(OWNER).
+	 * 인증 전(NOT_APPROVED) 회사 행은 번호를 점유하지 못함: 그 행에 OWNER 소속만 붙이고, 사업자 인증을 통과한 사람이 가져감 (로드맵 6단계).
+	 */
 	@Override
 	public Long signupCompany(CompanySignupRequest req) {
 		checkEmailNotUsed(req.getEmail());
@@ -46,7 +49,10 @@ public class AuthServiceImpl implements AuthService {
 		if (!BusinessNumbers.isValid(businessNumber)) {
 			throw BusinessException.badRequest("사업자등록번호가 올바르지 않습니다. 번호를 다시 확인해 주세요.");
 		}
-		if (companyRepository.existsByBusinessNumber(businessNumber)) {
+
+		// 잠금으로 읽음: 다른 담당자의 회사 인증이 진행 중이면 끝날 때까지 기다렸다가 APPROVED 를 보고 409
+		Company company = companyRepository.findByBusinessNumberForUpdate(businessNumber).orElse(null);
+		if (company != null && company.isApproved()) {
 			throw BusinessException.conflict("이미 등록된 사업자등록번호입니다.");
 		}
 
@@ -58,13 +64,16 @@ public class AuthServiceImpl implements AuthService {
 				.userType(UserType.COMPANY)
 				.build());
 
-		Company company = companyRepository.save(Company.builder()
-				.companyName(req.getCompanyName())
-				.businessNumber(businessNumber)
-				.representativeName(blankToNull(req.getRepresentativeName()))
-				.phone(blankToNull(req.getCompanyPhone()))
-				.address(blankToNull(req.getAddress()))
-				.build());
+		if (company == null) {
+			company = companyRepository.save(Company.builder()
+					.companyName(req.getCompanyName())
+					.businessNumber(businessNumber)
+					.representativeName(blankToNull(req.getRepresentativeName()))
+					.phone(blankToNull(req.getCompanyPhone()))
+					.address(blankToNull(req.getAddress()))
+					.build());
+		}
+		// 이미 있던 인증 전 행이면 아무것도 바꾸지 않고 소속만 추가 (가입 요청의 회사명 · 대표자 · 전화 · 주소는 쓰지 않음)
 
 		companyMemberRepository.save(CompanyMember.owner(user, company));
 		return user.getUserId();
