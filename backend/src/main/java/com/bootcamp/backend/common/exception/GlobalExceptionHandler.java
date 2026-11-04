@@ -8,6 +8,7 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -42,6 +43,14 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	public ResponseEntity<ApiResponse<Void>> handleNotReadable(HttpMessageNotReadableException e) {
 		return ResponseEntity.badRequest().body(ApiResponse.fail("요청 형식이 올바르지 않습니다."));
+	}
+
+	/** GET / POST 를 잘못 고른 경우 (예: 로그인을 GET 으로) */
+	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+	public ResponseEntity<ApiResponse<Void>> handleMethod(HttpRequestMethodNotSupportedException e) {
+		return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+				.body(ApiResponse.fail("요청 방식이 올바르지 않습니다. (" + e.getMethod() + " 는 지원하지 않음, 가능: "
+						+ String.join(", ", e.getSupportedMethods() == null ? new String[0] : e.getSupportedMethods()) + ")"));
 	}
 
 	/** form-data 등 JSON 이 아닌 형식으로 보낸 경우 (Postman Body → raw → JSON) */

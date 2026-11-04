@@ -16,6 +16,8 @@ public record UserResponse(
 		String email,
 		String name,
 		String phone,
+		/** 휴대폰 본인인증 완료 여부 */
+		boolean phoneVerified,
 		UserType userType,
 		LocalDateTime createdAt,
 		CompanyInfo company,
@@ -40,7 +42,8 @@ public record UserResponse(
 	}
 
 	public static UserResponse of(User u, Company company, Driver driver) {
-		return new UserResponse(u.getUserId(), u.getEmail(), u.getName(), u.getPhone(), u.getUserType(),
+		return new UserResponse(u.getUserId(), u.getEmail(), u.getName(), u.getPhone(), u.isPhoneVerified(),
+				u.getUserType(),
 				u.getCreatedAt(),
 				company == null ? null : CompanyInfo.from(company),
 				driver == null ? null : DriverInfo.from(driver));
