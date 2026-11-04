@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getOpenRequests } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Empty, FOCUS, Loading, Pagination } from '../../components/common/ui'
+import { Alert, Empty, FOCUS, Loading, Pagination, Tabs } from '../../components/common/ui'
 import { DriverTitle } from '../../components/layout/DriverLayout'
 import { dateTime, num, vehicleLabel, won } from '../../utils/format'
 
@@ -33,26 +33,7 @@ export default function OpenRequestListPage() {
     <>
       <DriverTitle title="요청 찾기" desc={data ? `배차를 기다리는 요청 ${data.totalElements}건` : '배차를 기다리는 요청'} />
 
-      {/* 정렬: 엄지로 누르기 좋은 칩 (가로로 넘치면 옆으로 밀기) */}
-      <div role="radiogroup" aria-label="정렬" className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        {SORTS.map((s) => {
-          const on = sort === s.value
-          return (
-            <button
-              key={s.value}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              onClick={() => setParams({ sort: s.value })}
-              className={`h-10 shrink-0 rounded-full px-4 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
-                on ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50'
-              }`}
-            >
-              {s.label}
-            </button>
-          )
-        })}
-      </div>
+      <Tabs label="정렬" items={SORTS} value={sort} onChange={(v) => setParams({ sort: v })} />
 
       <Alert>{error}</Alert>
       {!data && !error && <Loading />}
@@ -64,7 +45,7 @@ export default function OpenRequestListPage() {
               <li key={r.shipmentId}>
                 <Link
                   to={`/driver/open/${r.shipmentId}`}
-                  className={`block rounded-2xl bg-white p-5 ring-1 ring-slate-200 transition-shadow hover:ring-slate-400 motion-reduce:transition-none ${FOCUS}`}
+                  className={`block rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-slate-400 motion-reduce:transition-none ${FOCUS}`}
                 >
                   {/* 요금이 제일 먼저, 제일 크게 */}
                   <div className="flex items-start justify-between gap-3">

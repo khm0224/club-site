@@ -64,7 +64,7 @@ export default function VehiclesPage() {
       <div className="mb-4 space-y-2" aria-live="polite"><Alert>{error}</Alert><Alert type="success">{notice}</Alert></div>
 
       {/* 운행 가능: 이 화면에서 가장 자주 쓰는 스위치라 맨 위, 크게 */}
-      <section className={`mb-5 flex items-center justify-between gap-4 rounded-2xl p-5 ring-1 sm:p-6 ${drv.drivable ? 'bg-indigo-700 text-white ring-indigo-700' : 'bg-white text-slate-900 ring-slate-200'}`}>
+      <section className={`mb-5 flex items-center justify-between gap-4 rounded-xl border p-5 sm:p-6 ${drv.drivable ? 'border-indigo-700 bg-indigo-700 text-white' : 'border-slate-200 bg-white text-slate-900'}`}>
         <div>
           <p className={`text-[13px] font-semibold ${drv.drivable ? 'text-indigo-200' : 'text-slate-600'}`}>운행 상태</p>
           <p className="mt-0.5 text-[20px] font-bold">{drv.drivable ? '새 요청을 받고 있어요' : '쉬는 중이에요'}</p>
@@ -87,7 +87,7 @@ export default function VehiclesPage() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5">
           {/* 내 차량 */}
-          <section className="rounded-2xl bg-white ring-1 ring-slate-200">
+          <section className="rounded-xl border border-slate-200 bg-white">
             <h2 className="flex items-baseline gap-2 px-5 pt-5 text-[17px] font-bold text-slate-900 sm:px-6">
               내 차량 <span className="text-[15px] font-semibold text-slate-500">{vehicles?.length ?? 0}대</span>
             </h2>
@@ -110,7 +110,7 @@ export default function VehiclesPage() {
           </section>
 
           {/* 기사 정보 */}
-          <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
+          <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
             <h2 className="text-[17px] font-bold text-slate-900">기사 정보</h2>
             <dl className="mt-3 divide-y divide-slate-100 text-[15px]">
               <Row label="이름">{me.name}</Row>
@@ -125,7 +125,7 @@ export default function VehiclesPage() {
         </div>
 
         {/* 차량 등록 */}
-        <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6 lg:sticky lg:top-24 lg:self-start">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:sticky lg:top-24 lg:self-start">
           <h2 className="text-[17px] font-bold text-slate-900">차량 등록</h2>
           <form onSubmit={onRegister} className="mt-4 space-y-5">
             <Field label="차량 번호" required>

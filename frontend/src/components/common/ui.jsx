@@ -269,3 +269,64 @@ export function PauseToggle({ paused, onToggle, className = '' }) {
     </button>
   )
 }
+
+// ===== 로그인 뒤 화면 공통 (design.md 3.9) =====
+// 탭: 밑줄형. 둥근 알약·테두리 링을 쓰지 않아서 가로 스크롤 영역에서도 잘리지 않는다.
+// items: [{ value, label, count? }]
+export function Tabs({ items, value, onChange, label }) {
+  return (
+    <div className="-mx-4 mb-5 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
+      <div role="tablist" aria-label={label} className="flex gap-6">
+        {items.map((t) => {
+          const on = t.value === value
+          return (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => onChange(t.value)}
+              className={`relative -mb-px shrink-0 whitespace-nowrap border-b-2 py-3 text-[15px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
+                on ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              {t.label}
+              {t.count != null && <span className={`ml-1.5 tabular-nums ${on ? 'text-slate-900' : 'text-slate-500'}`}>{t.count}</span>}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// 흰 판: 12px 모서리 + 1px 괘선 (그림자·링 없음)
+export function Sheet({ as: Tag = 'section', title, right, className = '', bodyClassName = '', children }) {
+  return (
+    <Tag className={`rounded-xl border border-slate-200 bg-white ${className}`}>
+      {(title || right) && (
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          {title && <h2 className="text-[16px] font-bold text-slate-900">{title}</h2>}
+          {right}
+        </div>
+      )}
+      <div className={bodyClassName}>{children}</div>
+    </Tag>
+  )
+}
+
+// 앱 화면 제목 (24px, 설명 한 줄, 오른쪽 버튼)
+export function AppTitle({ title, desc, right, back }) {
+  return (
+    <div className="mb-6">
+      {back}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-bold tracking-[-0.01em] text-slate-900">{title}</h1>
+          {desc && <p className="mt-1 text-[15px] text-slate-600">{desc}</p>}
+        </div>
+        {right}
+      </div>
+    </div>
+  )
+}

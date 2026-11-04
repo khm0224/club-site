@@ -55,7 +55,7 @@ export default function OpenRequestDetailPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
         <div className="space-y-4">
           {/* 요금 + 경로 */}
-          <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
+          <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[14px] text-slate-600">{data.companyName ?? '화주'} 요청</p>
               <ShipmentBadge status={data.status} />
@@ -85,7 +85,7 @@ export default function OpenRequestDetailPage() {
           </section>
 
           {/* 화물 */}
-          <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
+          <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
             <h2 className="text-[17px] font-bold text-slate-900">화물</h2>
             <dl className="mt-3 divide-y divide-slate-100 text-[15px]">
               <Row label="종류">{data.cargoType}</Row>
@@ -98,7 +98,7 @@ export default function OpenRequestDetailPage() {
 
         {/* 수락 판단: 내가 받을 수 있는지 + 버튼 */}
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
+          <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
             <h2 className="text-[17px] font-bold text-slate-900">수락할 수 있는지</h2>
             <ul className="mt-3 space-y-2.5 text-[15px]">
               <Check ok={e.drivable} text={e.drivable ? '운행 가능 상태예요' : '운행 불가 상태예요. 내 정보에서 켜 주세요'} />

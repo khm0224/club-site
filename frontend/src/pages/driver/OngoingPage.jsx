@@ -53,7 +53,7 @@ export default function OngoingPage() {
           const idx = STEPS.findIndex(([s]) => s === d.status)
           const busy = busyId === d.dispatchId
           return (
-            <article key={d.dispatchId} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+            <article key={d.dispatchId} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
               {/* 머리: 상태 + 요금 */}
               <div className="flex items-start justify-between gap-3 px-5 pt-5 sm:px-6">
                 <div>
