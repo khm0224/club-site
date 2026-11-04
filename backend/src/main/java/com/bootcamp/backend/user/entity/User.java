@@ -61,4 +61,10 @@ public class User extends BaseTimeEntity {
 	public boolean isActive() {
 		return status == UserStatus.ACTIVE;
 	}
+
+	/** 내 정보 수정: 이메일(로그인 아이디) · 연락처 */
+	public void changeContact(String email, String phone) {
+		this.email = email;
+		this.phone = phone;
+	}
 }
