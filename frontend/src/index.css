@@ -92,3 +92,13 @@ body {
   word-break: keep-all;
   overflow-wrap: break-word;
 }
+
+/* 메인 기사 앱 데모: 손가락 누름 원, 새로 나타나는 카드 */
+@keyframes demo-tap {
+  from { transform: translate(-50%, -50%) scale(0.4); opacity: 0.9; }
+  to { transform: translate(-50%, -50%) scale(6); opacity: 0; }
+}
+@keyframes demo-in {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
