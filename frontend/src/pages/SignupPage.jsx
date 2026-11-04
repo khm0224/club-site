@@ -30,6 +30,8 @@ const bizFormat = (v) => {
 export default function SignupPage() {
   const [params, setParams] = useSearchParams()
   const role = params.get('role') // COMPANY | DRIVER | null
+  const isShipper = role === 'COMPANY'
+  const isPersonal = isShipper && params.get('type') === 'personal'
   const [form, setForm] = useState(EMPTY)
   const [emailState, setEmailState] = useState(null) // null | 'ok' | 'dup'
   const [error, setError] = useState('')
@@ -59,6 +61,7 @@ export default function SignupPage() {
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    if (isPersonal) return
     setError('')
     if (pwMismatch) return setError('비밀번호가 서로 다릅니다.')
     if (emailState === 'dup') return setError('이미 가입된 이메일입니다.')
@@ -100,7 +103,7 @@ export default function SignupPage() {
             <p className="mt-1 text-sm text-slate-500">어떤 회원으로 가입할지 선택해 주세요.</p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               {[
-                { r: 'COMPANY', t: '화주 · 회사', d: '운송 요청을 등록하고 진행 상황을 확인해요.', icon: 'M4 21V7l8-4 8 4v14M9 21v-6h6v6' },
+                { r: 'COMPANY', t: '화주', d: '운송 요청을 등록하고 진행 상황을 확인해요.', icon: 'M4 21V7l8-4 8 4v14M9 21v-6h6v6' },
                 { r: 'DRIVER', t: '기사', d: '내 차량에 맞는 요청을 수락하고 운송해요.', icon: 'M3 7h13v10H3zM16 10h4l1 3v4h-5' },
               ].map((o) => (
                 <button key={o.r} onClick={() => setParams({ role: o.r })}
@@ -120,7 +123,7 @@ export default function SignupPage() {
           <form onSubmit={onSubmit} className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-semibold text-indigo-700">{role === 'COMPANY' ? '화주 · 회사' : '기사'} 회원가입</p>
+                <p className="text-sm font-semibold text-indigo-700">{isShipper ? '화주' : '기사'} 회원가입</p>
                 <h1 className="mt-1 text-2xl font-bold">정보를 입력해 주세요</h1>
               </div>
               <button type="button" onClick={() => setParams({})} className="text-sm font-semibold text-slate-500 hover:text-slate-800">유형 변경</button>
@@ -128,6 +131,30 @@ export default function SignupPage() {
 
             <div className="mt-6 space-y-6">
               <Alert>{error}</Alert>
+
+              {isShipper && (
+                <fieldset>
+                  <legend className="text-sm font-bold text-slate-900">가입 유형</legend>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    {[['personal', '개인'], ['company', '회사']].map(([type, label]) => (
+                      <label key={type} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 font-semibold has-checked:border-indigo-600 has-checked:bg-indigo-50">
+                        <input
+                          type="radio"
+                          name="signupType"
+                          checked={isPersonal === (type === 'personal')}
+                          disabled={loading}
+                          onChange={() => {
+                            setError('')
+                            setParams({ role, type })
+                          }}
+                          className="accent-indigo-700"
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
 
               <section className="space-y-4">
                 <h2 className="text-sm font-bold text-slate-900">계정 정보</h2>
@@ -146,7 +173,7 @@ export default function SignupPage() {
                   <Field label="비밀번호 확인" required error={pwMismatch && '비밀번호가 서로 다릅니다.'}>
                     <Input name="passwordConfirm" type="password" value={form.passwordConfirm} onChange={onChange} required autoComplete="new-password" />
                   </Field>
-                  <Field label={role === 'COMPANY' ? '담당자 이름' : '이름'} required>
+                  <Field label={isShipper && !isPersonal ? '담당자 이름' : '이름'} required>
                     <Input name="name" value={form.name} onChange={onChange} required />
                   </Field>
                   <Field label="휴대폰 번호">
@@ -155,7 +182,7 @@ export default function SignupPage() {
                 </div>
               </section>
 
-              {role === 'COMPANY' ? (
+              {isShipper && !isPersonal && (
                 <section className="space-y-4 border-t border-slate-100 pt-6">
                   <h2 className="text-sm font-bold text-slate-900">회사 정보</h2>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -166,7 +193,8 @@ export default function SignupPage() {
                   </div>
                   <Field label="회사 주소"><Input name="address" value={form.address} onChange={onChange} /></Field>
                 </section>
-              ) : (
+              )}
+              {role === 'DRIVER' && (
                 <section className="space-y-4 border-t border-slate-100 pt-6">
                   <h2 className="text-sm font-bold text-slate-900">기사 정보</h2>
                   <p className="-mt-2 text-xs text-slate-500">차량은 가입 후 [차량 · 내 정보] 화면에서 등록합니다.</p>
@@ -187,7 +215,8 @@ export default function SignupPage() {
                 </section>
               )}
 
-              <Button type="submit" className="w-full py-3" disabled={loading}>{loading ? '가입 중…' : '회원가입'}</Button>
+              {isPersonal && <p className="text-sm text-slate-600">개인 가입은 준비 중입니다.</p>}
+              <Button type="submit" className="w-full py-3" disabled={loading || isPersonal}>{loading ? '가입 중…' : '회원가입'}</Button>
             </div>
           </form>
         )}
