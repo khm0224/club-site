@@ -55,16 +55,18 @@ public class AcceptServiceImpl implements AcceptService {
 		Driver driver = getDriver(userId);
 		Optional<Vehicle> vehicle = findSuitableVehicle(userId, shipment);
 
-		boolean canAccept = shipment.getStatus() == ShipmentStatus.REQUESTED && driver.isDrivable() && vehicle.isPresent();
-		var eligibility = new OpenShipmentDetail.Eligibility(driver.isDrivable(), vehicle.isPresent(),
-				vehicle.map(Vehicle::getPlateNumber).orElse(null), canAccept);
+		boolean canAccept = shipment.getStatus() == ShipmentStatus.REQUESTED && driver.isApproved()
+				&& driver.isDrivable() && vehicle.isPresent();
+		var eligibility = new OpenShipmentDetail.Eligibility(driver.isApproved(), driver.isDrivable(),
+				vehicle.isPresent(), vehicle.map(Vehicle::getPlateNumber).orElse(null), canAccept);
 		return OpenShipmentDetail.of(shipment, eligibility);
 	}
 
 	/**
 	 * 수락 (DB.md 5장 ④ 검사 순서)
 	 * 1. shipments 행 잠금  2. REQUESTED 인지 (아니면 409)
-	 * 3. 기사 배차 가능 상태인지 (아니면 400)  4. 조건에 맞는 운행 가능 차량이 있는지 (없으면 400)
+	 * 3. 기사 인증 승인인지 (아니면 403) · 배차 가능 상태인지 (아니면 400)
+	 * 4. 조건에 맞는 승인된 운행 가능 차량이 있는지 (없으면 400)
 	 * 5. dispatches INSERT(ASSIGNED) + shipments UPDATE(ASSIGNED)
 	 */
 	@Override
@@ -77,6 +79,9 @@ public class AcceptServiceImpl implements AcceptService {
 		}
 
 		Driver driver = getDriver(userId);
+		if (!driver.isApproved()) {
+			throw BusinessException.forbidden("기사 인증을 완료해야 요청을 수락할 수 있습니다.");
+		}
 		if (!driver.isDrivable()) {
 			throw BusinessException.badRequest("배차 가능 상태를 켜야 수락할 수 있습니다.");
 		}

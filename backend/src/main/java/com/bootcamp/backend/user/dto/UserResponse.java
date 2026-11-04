@@ -9,6 +9,7 @@ import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.entity.UserType;
+import com.bootcamp.backend.verification.dto.MyVerificationResponse.ScreenStatus;
 
 /** 내 정보 (GET /api/users/me). 역할에 따라 company 또는 driver 중 하나만 채워집니다. */
 public record UserResponse(
@@ -18,6 +19,8 @@ public record UserResponse(
 		String phone,
 		/** 휴대폰 본인인증 완료 여부 */
 		boolean phoneVerified,
+		/** 화면용 인증 상태 (GET /api/verifications/me 와 같은 값). APPROVED 가 아니면 인증 안내 배너 */
+		ScreenStatus verificationStatus,
 		UserType userType,
 		LocalDateTime createdAt,
 		CompanyInfo company,
@@ -41,9 +44,9 @@ public record UserResponse(
 		}
 	}
 
-	public static UserResponse of(User u, Company company, Driver driver) {
+	public static UserResponse of(User u, ScreenStatus verificationStatus, Company company, Driver driver) {
 		return new UserResponse(u.getUserId(), u.getEmail(), u.getName(), u.getPhone(), u.isPhoneVerified(),
-				u.getUserType(),
+				verificationStatus, u.getUserType(),
 				u.getCreatedAt(),
 				company == null ? null : CompanyInfo.from(company),
 				driver == null ? null : DriverInfo.from(driver));

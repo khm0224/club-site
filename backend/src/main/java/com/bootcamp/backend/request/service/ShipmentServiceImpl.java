@@ -63,6 +63,12 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.map(m -> m.getCompany())
 				.orElse(null);
 
+		// 인증 잠금 (로드맵 8단계): 회사 화주 = 회사 사업자 인증, 개인 화주(소속 회사 없음) = 본인인증
+		boolean verified = company != null ? company.isApproved() : sender.isPhoneVerified();
+		if (!verified) {
+			throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
+		}
+
 		int fee = FeeCalculator.calculate(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
 				req.getCargoType());
 

@@ -13,6 +13,7 @@ import com.bootcamp.backend.user.entity.UserType;
 import com.bootcamp.backend.user.repository.CompanyMemberRepository;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.user.repository.UserRepository;
+import com.bootcamp.backend.verification.service.MyVerificationService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,6 +25,7 @@ public class UserServiceImpl implements UserService {
 	private final UserRepository userRepository;
 	private final DriverRepository driverRepository;
 	private final CompanyMemberRepository companyMemberRepository;
+	private final MyVerificationService myVerificationService;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -40,7 +42,7 @@ public class UserServiceImpl implements UserService {
 		} else if (user.getUserType() == UserType.DRIVER) {
 			driver = driverRepository.findByUser_UserId(userId).orElse(null);
 		}
-		return UserResponse.of(user, company, driver);
+		return UserResponse.of(user, myVerificationService.getMine(userId).verificationStatus(), company, driver);
 	}
 
 	@Override

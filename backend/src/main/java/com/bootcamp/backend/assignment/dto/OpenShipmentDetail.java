@@ -29,8 +29,12 @@ public record OpenShipmentDetail(
 		ShipmentStatus status,
 		Eligibility eligibility) {
 
-	public record Eligibility(boolean drivable, boolean hasSuitableVehicle, String suitablePlateNumber,
-			boolean canAccept) {
+	/**
+	 * verified = 기사 인증 승인, hasSuitableVehicle = 조건에 맞는 승인된 차 있음.
+	 * canAccept = 공개 상태 + verified + drivable + hasSuitableVehicle (로드맵 8단계)
+	 */
+	public record Eligibility(boolean verified, boolean drivable, boolean hasSuitableVehicle,
+			String suitablePlateNumber, boolean canAccept) {
 	}
 
 	public static OpenShipmentDetail of(Shipment s, Eligibility eligibility) {
