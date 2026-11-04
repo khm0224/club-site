@@ -47,12 +47,12 @@ export default function MyAssignmentsPage() {
           {filter === 'COMPLETED' && <p className="mb-3 text-sm text-slate-500">이 페이지 완료 운송비 합계 <b className="text-indigo-700">{won(total)}</b></p>}
           <Card className="divide-y divide-slate-100 p-0">
             {data.content.map((d) => (
-              <div key={d.dispatchId} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:gap-6">
-                <div className="flex items-center gap-3 sm:w-36"><DispatchBadge status={d.status} /><span className="text-xs text-slate-500">#{d.shipmentId}</span></div>
-                <div className="min-w-0 flex-1"><Route from={d.pickupAddress} to={d.deliveryAddress} compact /></div>
-                <div className="text-sm text-slate-500 sm:w-40">{d.companyName ?? '-'}</div>
-                <div className="text-sm text-slate-500 sm:w-28">{dateTime(d.completedAt ?? d.canceledAt ?? d.acceptedAt)}</div>
-                <div className="font-bold sm:w-28 sm:text-right">{won(d.estimatedFee)}</div>
+              <div key={d.dispatchId} className="flex flex-col gap-2 px-5 py-4 lg:flex-row lg:items-center lg:gap-6">
+                <div className="flex items-center gap-3 lg:w-36"><DispatchBadge status={d.status} /><span className="text-xs text-slate-500">#{d.shipmentId}</span></div>
+                <div className="min-w-0 flex-1 overflow-hidden"><Route from={d.pickupAddress} to={d.deliveryAddress} compact /></div>
+                <div className="text-sm text-slate-500 lg:w-40">{d.companyName ?? '-'}</div>
+                <div className="text-sm text-slate-500 lg:w-28">{dateTime(d.completedAt ?? d.canceledAt ?? d.acceptedAt)}</div>
+                <div className="font-bold lg:w-28 lg:text-right">{won(d.estimatedFee)}</div>
               </div>
             ))}
           </Card>

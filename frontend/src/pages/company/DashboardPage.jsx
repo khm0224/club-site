@@ -71,12 +71,12 @@ export default function DashboardPage() {
       {recent && recent.length > 0 && (
         <Card className="divide-y divide-slate-100 p-0">
           {recent.map((r) => (
-            <Link key={r.shipmentId} to={`/company/requests/${r.shipmentId}`} className="flex flex-col gap-2 px-5 py-4 hover:bg-slate-50 sm:flex-row sm:items-center sm:gap-6">
-              <div className="flex items-center gap-3 sm:w-36"><ShipmentBadge status={r.status} /><span className="text-xs text-slate-500">#{r.shipmentId}</span></div>
-              <div className="min-w-0 flex-1"><Route from={shortAddr(r.pickupAddress)} to={shortAddr(r.deliveryAddress)} compact /></div>
-              <div className="text-sm text-slate-500 sm:w-28">{dateTime(r.pickupAt)} 상차</div>
-              <div className="text-sm text-slate-600 sm:w-24">{r.driverName ?? '기사 대기'}</div>
-              <div className="font-bold sm:w-28 sm:text-right">{won(r.estimatedFee)}</div>
+            <Link key={r.shipmentId} to={`/company/requests/${r.shipmentId}`} className="flex flex-col gap-2 px-5 py-4 hover:bg-slate-50 lg:flex-row lg:items-center lg:gap-6">
+              <div className="flex items-center gap-3 lg:w-36"><ShipmentBadge status={r.status} /><span className="text-xs text-slate-500">#{r.shipmentId}</span></div>
+              <div className="min-w-0 flex-1 overflow-hidden"><Route from={shortAddr(r.pickupAddress)} to={shortAddr(r.deliveryAddress)} compact /></div>
+              <div className="text-sm text-slate-500 lg:w-28">{dateTime(r.pickupAt)} 상차</div>
+              <div className="text-sm text-slate-600 lg:w-24">{r.driverName ?? '기사 대기'}</div>
+              <div className="font-bold lg:w-28 lg:text-right">{won(r.estimatedFee)}</div>
             </Link>
           ))}
         </Card>
