@@ -9,6 +9,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -26,6 +27,7 @@ public class ShipmentCreateRequest {
 
 	private String receiverName;
 
+	@Pattern(regexp = "^$|^01\\d-\\d{4}-\\d{4}$", message = "받는 분 연락처는 010-1234-5678 형식(11자리)으로 입력해 주세요.")
 	private String receiverPhone;
 
 	@NotBlank(message = "화물 종류를 선택해 주세요.")

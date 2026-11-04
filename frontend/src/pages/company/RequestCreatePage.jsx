@@ -12,17 +12,21 @@ const EMPTY = {
   distanceKm: '', pickupAt: '', deliveryDueAt: '', memo: '',
 }
 const orNull = (v) => (v === '' ? null : v)
+// 휴대폰 번호 11자리 (010-0000-0000)
+const PHONE_RE = /^01\d-\d{4}-\d{4}$/
 
 export default function RequestCreatePage() {
   const [form, setForm] = useState(EMPTY)
   const [fee, setFee] = useState(null)
   const [error, setError] = useState('')
+  const [phoneError, setPhoneError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
   const onChange = (e) => {
     const { name, value } = e.target
     // 받는 분 연락처는 010-1111-1111 형식으로 자동 변환
+    if (name === 'receiverPhone') setPhoneError('')
     setForm({ ...form, [name]: name === 'receiverPhone' ? phoneFormat(value) : value })
   }
 
@@ -47,6 +51,11 @@ export default function RequestCreatePage() {
   const onSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    // 연락처는 선택 항목 — 입력했다면 11자리여야 함
+    if (form.receiverPhone && !PHONE_RE.test(form.receiverPhone)) {
+      setPhoneError('연락처 11자리를 모두 입력해 주세요.')
+      return
+    }
     setLoading(true)
     try {
       const body = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, orNull(v)]))
@@ -79,7 +88,7 @@ export default function RequestCreatePage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="거리 (km)" hint="1차는 직접 입력"><Input name="distanceKm" type="number" min="0" step="0.1" value={form.distanceKm} onChange={onChange} placeholder="0" /></Field>
               <Field label="받는 분"><Input name="receiverName" value={form.receiverName} onChange={onChange} /></Field>
-              <Field label="받는 분 연락처"><Input name="receiverPhone" value={form.receiverPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" /></Field>
+              <Field label="받는 분 연락처" error={phoneError}><Input name="receiverPhone" value={form.receiverPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" aria-invalid={!!phoneError} /></Field>
             </div>
           </Card>
 
