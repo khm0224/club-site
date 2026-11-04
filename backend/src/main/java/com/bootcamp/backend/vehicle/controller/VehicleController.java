@@ -1,7 +1,6 @@
 package com.bootcamp.backend.vehicle.controller;
 
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -37,11 +36,19 @@ public class VehicleController {
 		return ApiResponse.ok(vehicleService.getMyVehicles(loginUser.userId()));
 	}
 
+	/** 등록 + 검증 (승인 기사만). 응답의 vehicleId 는 기존과 같음 + 명의 · 승인 상태 */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public ApiResponse<Map<String, Long>> register(@AuthenticationPrincipal LoginUser loginUser,
+	public ApiResponse<VehicleResponse> register(@AuthenticationPrincipal LoginUser loginUser,
 			@Valid @RequestBody VehicleCreateRequest request) {
-		return ApiResponse.ok(Map.of("vehicleId", vehicleService.register(loginUser.userId(), request)), "차량이 등록되었습니다.");
+		return ApiResponse.ok(vehicleService.register(loginUser.userId(), request), "차량이 등록되었습니다.");
+	}
+
+	/** 기존 미승인 차 재검증 */
+	@PostMapping("/{vehicleId}/verify")
+	public ApiResponse<VehicleResponse> verify(@AuthenticationPrincipal LoginUser loginUser,
+			@PathVariable(name = "vehicleId") Long vehicleId) {
+		return ApiResponse.ok(vehicleService.verify(loginUser.userId(), vehicleId), "차량 검증이 완료되었습니다.");
 	}
 
 	@PatchMapping("/{vehicleId}/status")

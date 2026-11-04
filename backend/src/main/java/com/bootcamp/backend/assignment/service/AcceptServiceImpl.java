@@ -82,7 +82,7 @@ public class AcceptServiceImpl implements AcceptService {
 		}
 
 		Vehicle vehicle = findSuitableVehicle(userId, shipment)
-				.orElseThrow(() -> BusinessException.badRequest("요청 조건(차종 · 톤수)에 맞는 운행 가능 차량이 없습니다."));
+				.orElseThrow(() -> BusinessException.badRequest("요청 조건에 맞는 승인된 운행 가능 차량이 없습니다."));
 
 		return dispatchRepository.save(Dispatch.accept(shipment, driver, vehicle)).getDispatchId();
 	}
@@ -92,8 +92,10 @@ public class AcceptServiceImpl implements AcceptService {
 				.orElseThrow(() -> BusinessException.forbidden("기사 회원만 이용할 수 있습니다."));
 	}
 
+	/** 내 명의 차 + 나에게 배정된 회사 차 중 승인된(APPROVED) 차만 (로드맵 3-5 ①) */
 	private Optional<Vehicle> findSuitableVehicle(Long userId, Shipment shipment) {
-		return vehicleRepository.findByOwnerUser_UserIdOrderByVehicleIdDesc(userId).stream()
+		return vehicleRepository.findUsableByUserId(userId).stream()
+				.filter(Vehicle::isApproved)
 				.filter(v -> v.canCarry(shipment.getRequiredVehicleType(), shipment.getRequiredTonnage()))
 				.findFirst();
 	}

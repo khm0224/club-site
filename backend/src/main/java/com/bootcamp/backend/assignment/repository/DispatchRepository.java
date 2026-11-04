@@ -23,6 +23,9 @@ public interface DispatchRepository extends JpaRepository<Dispatch, Long> {
 	@EntityGraph(attributePaths = { "driver", "driver.user" })
 	List<Dispatch> findByShipment_ShipmentIdInAndStatusNot(Collection<Long> shipmentIds, DispatchStatus status);
 
+	/** 이 차로 진행 중인 배차가 있는지 (미승인 차 인수 전 확인, 로드맵 7단계 2번) */
+	boolean existsByVehicle_VehicleIdAndStatusIn(Long vehicleId, Collection<DispatchStatus> statuses);
+
 	// ===== 기사: 내 운송 =====
 	@EntityGraph(attributePaths = { "shipment", "shipment.senderCompany", "vehicle" })
 	Page<Dispatch> findByDriver_DriverId(Long driverId, Pageable pageable);

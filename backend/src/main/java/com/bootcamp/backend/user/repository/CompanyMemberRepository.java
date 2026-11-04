@@ -31,6 +31,10 @@ public interface CompanyMemberRepository extends JpaRepository<CompanyMember, Lo
 	Optional<CompanyMember> findFirstByUser_UserIdAndCompany_CompanyIdOrderByCompanyMemberIdDesc(Long userId,
 			Long companyId);
 
+	/** 내 소속 전부 (이 상태). 차량 명의 판단용 기사 소속 목록 (7단계) */
+	@EntityGraph(attributePaths = "company")
+	List<CompanyMember> findByUser_UserIdAndStatus(Long userId, MemberStatus status);
+
 	/** 이 회사에 나 말고 다른 사람의 소속(이 상태)이 있는지 (기사 본인 사업자 중복 검사, 5단계 5번) */
 	boolean existsByCompany_CompanyIdAndStatusAndUser_UserIdNot(Long companyId, MemberStatus status, Long userId);
 
