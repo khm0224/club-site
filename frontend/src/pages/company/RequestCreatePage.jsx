@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { createRequest, estimateFee } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, Card, Field, Input, PageTitle, Select, Textarea } from '../../components/common/ui'
-import { CARGO_TYPES, VEHICLE_TYPES, won } from '../../utils/format'
+import { CARGO_TYPES, VEHICLE_TYPES, won, phoneFormat } from '../../utils/format'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
 const EMPTY = {
@@ -20,7 +20,11 @@ export default function RequestCreatePage() {
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
-  const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value })
+  const onChange = (e) => {
+    const { name, value } = e.target
+    // 받는 분 연락처는 010-1111-1111 형식으로 자동 변환
+    setForm({ ...form, [name]: name === 'receiverPhone' ? phoneFormat(value) : value })
+  }
 
   // 요금 미리보기 (입력 멈추고 0.4초 뒤 호출)
   useEffect(() => {
@@ -75,7 +79,7 @@ export default function RequestCreatePage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="거리 (km)" hint="1차는 직접 입력"><Input name="distanceKm" type="number" min="0" step="0.1" value={form.distanceKm} onChange={onChange} placeholder="0" /></Field>
               <Field label="받는 분"><Input name="receiverName" value={form.receiverName} onChange={onChange} /></Field>
-              <Field label="받는 분 연락처"><Input name="receiverPhone" value={form.receiverPhone} onChange={onChange} placeholder="010-0000-0000" /></Field>
+              <Field label="받는 분 연락처"><Input name="receiverPhone" value={form.receiverPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" /></Field>
             </div>
           </Card>
 
