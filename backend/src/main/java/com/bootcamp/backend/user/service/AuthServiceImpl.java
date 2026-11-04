@@ -43,6 +43,9 @@ public class AuthServiceImpl implements AuthService {
 	public Long signupCompany(CompanySignupRequest req) {
 		checkEmailNotUsed(req.getEmail());
 		String businessNumber = BusinessNumbers.normalize(req.getBusinessNumber());
+		if (!BusinessNumbers.isValid(businessNumber)) {
+			throw BusinessException.badRequest("사업자등록번호가 올바르지 않습니다. 번호를 다시 확인해 주세요.");
+		}
 		if (companyRepository.existsByBusinessNumber(businessNumber)) {
 			throw BusinessException.conflict("이미 등록된 사업자등록번호입니다.");
 		}

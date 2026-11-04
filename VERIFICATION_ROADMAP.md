@@ -811,10 +811,10 @@ GET /api/vehicles/me                         (내 명의 차 + 나에게 배정�
   "businesses": [
     { "number": "2208162517", "name": "한빛운수",   "owner": "한대표", "type": "CORPORATION",     "openDate": "2010-04-01", "status": "ACTIVE" },
     { "number": "1234567891", "name": "김지입운송", "owner": "김지입", "type": "SOLE_PROPRIETOR", "openDate": "2021-06-01", "status": "ACTIVE" },
-    { "number": "3456789012", "name": "박개인화물", "owner": "박개인", "type": "SOLE_PROPRIETOR", "openDate": "2019-09-01", "status": "ACTIVE" },
-    { "number": "5678901234", "name": "정혼합운송", "owner": "정혼합", "type": "SOLE_PROPRIETOR", "openDate": "2022-02-01", "status": "ACTIVE" },
-    { "number": "1018600000", "name": "폐업상사",   "owner": "폐업자", "type": "SOLE_PROPRIETOR", "openDate": "2015-01-01", "status": "CLOSED" },
-    { "number": "4567890123", "name": "이화주물산", "owner": "이화주", "type": "CORPORATION",     "openDate": "2020-03-15", "status": "ACTIVE" }
+    { "number": "3456789013", "name": "박개인화물", "owner": "박개인", "type": "SOLE_PROPRIETOR", "openDate": "2019-09-01", "status": "ACTIVE" },
+    { "number": "5678901230", "name": "정혼합운송", "owner": "정혼합", "type": "SOLE_PROPRIETOR", "openDate": "2022-02-01", "status": "ACTIVE" },
+    { "number": "1018600006", "name": "폐업상사",   "owner": "폐업자", "type": "SOLE_PROPRIETOR", "openDate": "2015-01-01", "status": "CLOSED" },
+    { "number": "4567890121", "name": "이화주물산", "owner": "이화주", "type": "CORPORATION",     "openDate": "2020-03-15", "status": "ACTIVE" }
   ],
   "carriers": [
     { "businessNumber": "2208162517", "directDrivers": ["최직영", "정혼합"], "consignees": ["김지입"] }
@@ -835,7 +835,8 @@ GET /api/vehicles/me                         (내 명의 차 + 나에게 배정�
   ]
 }
 ```
-- 위 번호는 **구조 예시**입니다. 사업자번호는 2단계에서 체크섬 공식을 통과하는 번호로 다시 만들어 이 표를 갱신합니다.
+- 실제 파일: `backend/src/main/resources/mock/registry.json` (위와 같음 + 개인 화주 시연용 `박화주` 휴대폰). 사업자번호는 모두 **검증번호 공식을 통과하는 번호**이고, 틀린 번호가 들어가면 서버 시작 때 `MockRegistry` 가 실패시킵니다.
+- 회사 화주 가입도 검증번호가 틀린 사업자번호는 400 으로 막습니다 (`AuthServiceImpl.signupCompany`).
 - 화주 회사(이화주물산)와 운송사 · 기사 본인 사업체 번호는 **겹치지 않게** 둡니다 (8장 "회사 가입 충돌").
 - 상태 값: 면허 `VALID / SUSPENDED / REVOKED`, 자격 `VALID / REVOKED`, 사업자 `ACTIVE / SUSPENDED / CLOSED`, 차량 용도 `BUSINESS(노란 번호판) / PRIVATE`.
 - 차종은 A 단계에서는 지금 코드의 `VehicleType` (`CARGO / WING / REFRIGERATED`) 을 씁니다. B 에서 ver08 값으로 바꿀 때 이 파일도 같이 변경.
@@ -872,6 +873,6 @@ GET /api/vehicles/me                         (내 명의 차 + 나에게 배정�
 | 이화주물산 직원(대표자 아님)이 대표자명 "이화주" · 개업일자 `2020-03-15` 로 신청 | APPROVED (신청자 = 대표자일 필요 없음) |
 | 회사 화주가 개업일자를 틀리게 입력 | REJECTED — 사업자: 개업일자가 일치하지 않습니다. |
 | 승인된 회사가 다시 신청 | 409 — 이미 인증이 완료되었습니다. |
-| A 가 이화주물산 번호(`4567890123`)로 회사명 "엉뚱상사" 로 잘못 가입 (인증 실패) → 이화주가 같은 번호로 가입 | 가입 성공 (409 아님) — 기존 행에 이화주 `OWNER` 소속 추가 |
+| A 가 이화주물산 번호(`4567890121`)로 회사명 "엉뚱상사" 로 잘못 가입 (인증 실패) → 이화주가 같은 번호로 가입 | 가입 성공 (409 아님) — 기존 행에 이화주 `OWNER` 소속 추가 |
 | 위에서 이화주가 사업자 인증 | APPROVED — 회사명 "이화주물산" 으로, A 의 소속은 `LEFT`, 회사 전화 · 주소 비움 |
 | 최직영이 인증한 뒤 누가 한빛운수 번호로 회사 화주 가입 | 409 — 이미 등록된 사업자등록번호입니다. (A 의 한계) |

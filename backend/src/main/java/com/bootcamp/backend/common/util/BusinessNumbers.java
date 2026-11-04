@@ -7,11 +7,32 @@ package com.bootcamp.backend.common.util;
  */
 public final class BusinessNumbers {
 
+	/** 국세청 검증번호 가중치 (앞 9자리) */
+	private static final int[] WEIGHTS = { 1, 3, 7, 1, 3, 7, 1, 3, 5 };
+
 	private BusinessNumbers() {
 	}
 
 	/** 숫자만 남김. null 이면 null */
 	public static String normalize(String businessNumber) {
 		return businessNumber == null ? null : businessNumber.replaceAll("[^0-9]", "");
+	}
+
+	/**
+	 * 10자리 + 마지막 자리 검증번호가 맞는지 (하이픈 있어도 됨).
+	 * 앞 9자리 × 가중치 합 + (9번째 자리 × 5 의 십의 자리) → 10 에서 뺀 일의 자리 = 마지막 자리
+	 */
+	public static boolean isValid(String businessNumber) {
+		String n = normalize(businessNumber);
+		if (n == null || n.length() != 10) {
+			return false;
+		}
+		int sum = 0;
+		for (int i = 0; i < 9; i++) {
+			sum += (n.charAt(i) - '0') * WEIGHTS[i];
+		}
+		sum += ((n.charAt(8) - '0') * 5) / 10;
+		int check = (10 - sum % 10) % 10;
+		return check == n.charAt(9) - '0';
 	}
 }

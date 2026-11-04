@@ -1,0 +1,49 @@
+{
+  "people": [
+    { "phone": "010-1111-1111", "name": "최직영" },
+    { "phone": "010-2222-2222", "name": "김지입" },
+    { "phone": "010-3333-3333", "name": "박개인" },
+    { "phone": "010-5555-5555", "name": "정혼합" },
+    { "phone": "010-4444-4444", "name": "이화주" },
+    { "phone": "010-6666-6666", "name": "박화주" }
+  ],
+  "licenses": [
+    { "number": "11-22-222222-02", "name": "최직영", "status": "VALID",     "expiresAt": "2030-03-01" },
+    { "number": "11-24-123456-01", "name": "김지입", "status": "VALID",     "expiresAt": "2029-05-01" },
+    { "number": "11-21-333333-03", "name": "박개인", "status": "VALID",     "expiresAt": "2031-07-01" },
+    { "number": "11-23-555555-06", "name": "정혼합", "status": "VALID",     "expiresAt": "2030-11-01" },
+    { "number": "11-20-000000-04", "name": "정정지", "status": "SUSPENDED", "expiresAt": "2028-01-01" },
+    { "number": "11-15-999999-05", "name": "한만료", "status": "VALID",     "expiresAt": "2025-01-01" }
+  ],
+  "freightCerts": [
+    { "number": "2023-005678", "name": "최직영", "status": "VALID" },
+    { "number": "2024-001234", "name": "김지입", "status": "VALID" },
+    { "number": "2022-009012", "name": "박개인", "status": "VALID" },
+    { "number": "2021-003456", "name": "정혼합", "status": "VALID" }
+  ],
+  "businesses": [
+    { "number": "2208162517", "name": "한빛운수",   "owner": "한대표", "type": "CORPORATION",     "openDate": "2010-04-01", "status": "ACTIVE" },
+    { "number": "1234567891", "name": "김지입운송", "owner": "김지입", "type": "SOLE_PROPRIETOR", "openDate": "2021-06-01", "status": "ACTIVE" },
+    { "number": "3456789013", "name": "박개인화물", "owner": "박개인", "type": "SOLE_PROPRIETOR", "openDate": "2019-09-01", "status": "ACTIVE" },
+    { "number": "5678901230", "name": "정혼합운송", "owner": "정혼합", "type": "SOLE_PROPRIETOR", "openDate": "2022-02-01", "status": "ACTIVE" },
+    { "number": "1018600006", "name": "폐업상사",   "owner": "폐업자", "type": "SOLE_PROPRIETOR", "openDate": "2015-01-01", "status": "CLOSED" },
+    { "number": "4567890121", "name": "이화주물산", "owner": "이화주", "type": "CORPORATION",     "openDate": "2020-03-15", "status": "ACTIVE" }
+  ],
+  "carriers": [
+    { "businessNumber": "2208162517", "directDrivers": ["최직영", "정혼합"], "consignees": ["김지입"] }
+  ],
+  "vehicles": [
+    { "plate": "경기12바3456", "usage": "BUSINESS", "vehicleType": "CARGO", "tonnage": 5.0,
+      "owner": { "type": "COMPANY", "businessNumber": "2208162517" }, "consignee": null },
+    { "plate": "경기56바7890", "usage": "BUSINESS", "vehicleType": "CARGO", "tonnage": 2.5,
+      "owner": { "type": "COMPANY", "businessNumber": "2208162517" }, "consignee": null },
+    { "plate": "경기34사5678", "usage": "BUSINESS", "vehicleType": "WING", "tonnage": 5.0,
+      "owner": { "type": "COMPANY", "businessNumber": "2208162517" }, "consignee": "김지입" },
+    { "plate": "서울56아7890", "usage": "BUSINESS", "vehicleType": "REFRIGERATED", "tonnage": 1.0,
+      "owner": { "type": "PERSON", "name": "박개인" }, "consignee": null },
+    { "plate": "인천78자1234", "usage": "BUSINESS", "vehicleType": "CARGO", "tonnage": 1.0,
+      "owner": { "type": "PERSON", "name": "정혼합" }, "consignee": null },
+    { "plate": "12가3456", "usage": "PRIVATE", "vehicleType": "CARGO", "tonnage": 1.0,
+      "owner": { "type": "PERSON", "name": "박개인" }, "consignee": null }
+  ]
+}
