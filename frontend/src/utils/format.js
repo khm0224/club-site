@@ -34,6 +34,15 @@ export const CARGO_TYPES = ['일반 화물', '팔레트', '박스', '가구 · �
 export const won = (n) => (n == null ? '-' : `${Number(n).toLocaleString('ko-KR')}원`)
 export const num = (n, unit = '') => (n == null || n === '' ? '-' : `${Number(n).toLocaleString('ko-KR')}${unit}`)
 
+// 숫자만 남기고 010-1111-1111 형식으로 바꿔 줌 (입력 중에도 자연스럽게)
+export const phoneFormat = (v) => {
+  const d = v.replace(/\D/g, '').slice(0, 11)
+  if (d.length < 4) return d
+  if (d.length < 7) return `${d.slice(0, 3)}-${d.slice(3)}`
+  if (d.length < 11) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`
+  return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
+}
+
 // 서버 시간 문자열 "2026-11-03T15:45:03.594910" 을 직접 잘라서 씁니다.
 // (new Date() 는 소수점 6자리 초를 브라우저마다 다르게 처리해서 시간이 안 나오는 경우가 있음)
 const parseTime = (s) => {
