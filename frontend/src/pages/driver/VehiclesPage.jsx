@@ -76,7 +76,7 @@ export default function VehiclesPage() {
   }
 
   if (!me) return error ? <Alert>{error}</Alert> : <Loading />
-  const drv = me.driver
+  const drv = me.driver ?? {} // 기사 정보가 비어 와도 화면이 깨지지 않게
   const usable = vehicles?.filter((v) => v.status === 'AVAILABLE').length ?? 0
 
   return (

@@ -19,7 +19,13 @@ const PHONE_RE = /^01\d-\d{4}-\d{4}$/
 const TONNAGES = ['1', '1.4', '2.5', '3.5', '5', '8', '11', '25']
 const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
 
+// 사이드바 "운송 요청하기"를 다시 누르거나 "다시 요청"으로 들어올 때마다 폼을 새로 시작 (이전 입력 · 불러온 값이 남지 않게)
 export default function RequestCreatePage() {
+  const location = useLocation()
+  return <RequestCreateForm key={location.key} />
+}
+
+function RequestCreateForm() {
   const location = useLocation()
   const copied = location.state?.copy ?? null // 요청 상세의 "같은 조건으로 다시 요청"에서 넘어온 값
   const [form, setForm] = useState(() => (copied ? fromCopy(copied) : EMPTY))

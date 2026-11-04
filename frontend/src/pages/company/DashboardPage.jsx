@@ -170,7 +170,7 @@ export default function DashboardPage() {
                     <td className="px-6 py-4 text-[14px] tabular-nums text-slate-400">
                       <Link to={`/company/requests/${r.shipmentId}`} onClick={(e) => e.stopPropagation()} className={`rounded hover:text-slate-900 ${FOCUS}`} aria-label={`${r.shipmentId}번 요청 보기`}>{r.shipmentId}</Link>
                     </td>
-                    <td className="px-4 py-4"><ShipmentBadge status={r.status} />{pickupSoon(r.status, r.pickupAt) && <div className="mt-1.5"><SoonTag /></div>}</td>
+                    <td className="px-4 py-4"><ShipmentBadge status={r.status} />{pickupSoon(r.status, r.pickupAt) && <div className="mt-1.5"><SoonTag at={r.pickupAt} /></div>}</td>
                     <td className="whitespace-nowrap px-4 py-4 tabular-nums"><span className="font-semibold text-slate-900">{dateTime(r.pickupAt).split(' ')[0]}</span><span className="ml-1.5 text-slate-500">{dateTime(r.pickupAt).split(' ')[1]}</span></td>
                     <td className="whitespace-nowrap px-4 py-4"><VehicleTag type={r.requiredVehicleType} label={vehicleLabel(r.requiredVehicleType)} ton={num(r.requiredTonnage, '톤')} /></td>
                     <td className="truncate px-4 py-4 font-semibold text-slate-900">{shortAddr(r.pickupAddress)}</td>

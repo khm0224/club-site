@@ -51,7 +51,7 @@ export default function OpenRequestDetailPage() {
   }
 
   if (!data) return error ? <Alert>{error}</Alert> : <Loading />
-  const e = data.eligibility
+  const e = data.eligibility ?? {} // 응답에 수락 조건이 빠져도 화면이 깨지지 않게
   const open = data.status === 'REQUESTED'
   const label = !open ? '이미 배차된 요청이에요' : busy ? '수락 중…' : '이 요청 수락하기'
   const disabled = !open || !e.canAccept || busy
@@ -71,7 +71,7 @@ export default function OpenRequestDetailPage() {
           <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[14px] text-slate-600">{data.companyName ?? '화주'} · 요청번호 {data.shipmentId}</p>
-              <span className="flex items-center"><ShipmentBadge status={data.status} />{pickupSoon(data.status, data.pickupAt) && <SoonTag />}</span>
+              <span className="flex items-center"><ShipmentBadge status={data.status} />{pickupSoon(data.status, data.pickupAt) && <SoonTag at={data.pickupAt} />}</span>
             </div>
             <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <p className="text-[34px] font-bold leading-none tracking-tight tabular-nums text-slate-900">{won(data.estimatedFee)}</p>

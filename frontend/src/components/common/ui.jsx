@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
-import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS } from '../../utils/format'
+import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS, pickupPassed } from '../../utils/format'
 
 // 로고: 둥근 사각형 안에 화물차를 비워 낸 심볼(화물잇다 트럭 링크) + 글자. 색은 브랜드 잉크(indigo-700)
 export function Logo({ light = false }) {
@@ -21,17 +21,6 @@ export function Card({ className = '', children }) {
   return <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>{children}</div>
 }
 
-export function PageTitle({ title, desc, right }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-        {desc && <p className="mt-1 text-sm text-slate-500">{desc}</p>}
-      </div>
-      {right}
-    </div>
-  )
-}
 
 const BTN = {
   primary: 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900 disabled:bg-indigo-300',
@@ -197,12 +186,16 @@ export function VehicleTag({ type, label, ton, align = false }) {
   )
 }
 
-/** 배차 대기인데 상차가 가까울 때 상태 배지 옆에 붙는 작은 경고 */
-export function SoonTag() {
+/** 배차 대기인데 상차가 가까울 때(또는 이미 지났을 때) 상태 배지 옆에 붙는 작은 경고 */
+export function SoonTag({ at }) {
+  const late = pickupPassed(at)
   return (
-    <span className="ml-1.5 inline-flex items-center gap-1 rounded-md bg-rose-50 px-1.5 py-1 text-[12px] font-semibold leading-none text-rose-700" title="상차 시각이 3시간 안으로 다가왔는데 아직 배차 전이에요">
+    <span
+      className={`ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-semibold leading-none ${late ? 'bg-slate-100 text-slate-600' : 'bg-rose-50 text-rose-700'}`}
+      title={late ? '상차 시각이 지났는데 아직 배차 전이에요' : '상차 시각이 3시간 안으로 다가왔는데 아직 배차 전이에요'}
+    >
       <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01" /></svg>
-      상차 임박
+      {late ? '상차 시각 지남' : '상차 임박'}
     </span>
   )
 }
@@ -368,14 +361,6 @@ export function Route({ from, to, compact = false }) {
   )
 }
 
-export function InfoRow({ label, children }) {
-  return (
-    <div className="flex justify-between gap-4 py-2.5 text-sm">
-      <span className="shrink-0 text-slate-500">{label}</span>
-      <span className="text-right font-medium text-slate-800">{children ?? '-'}</span>
-    </div>
-  )
-}
 
 // ===== 드롭다운 (브라우저 기본 select 대신 — 목록 모양까지 디자인 통일) =====
 // options: [{ value, label }]. 키보드: ↑↓ 이동, Enter/Space 선택, Esc 닫기

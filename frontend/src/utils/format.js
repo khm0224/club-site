@@ -99,3 +99,8 @@ export const dayLabel = (s) => {
   const named = { 0: '오늘', 1: '내일', 2: '모레' }[diff]
   return { text: named ?? `${t.M}.${t.d} (${'일월화수목금토'[day.getDay()]})`, near: diff >= 0 && diff <= 1, today: diff === 0, past: diff < 0 }
 }
+// 상차 시각이 이미 지났는지 (배차 대기로 남은 오래된 요청 표시용)
+export const pickupPassed = (pickupAt) => {
+  const t = toMs(pickupAt)
+  return t != null && t < Date.now()
+}

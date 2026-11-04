@@ -117,7 +117,7 @@ export default function RequestListPage() {
                     <td className="px-6 py-5 text-[15px] tabular-nums text-slate-400">
                       <Link to={`/company/requests/${r.shipmentId}`} onClick={(e) => e.stopPropagation()} className={`rounded hover:text-slate-900 ${FOCUS}`} aria-label={`${r.shipmentId}번 요청 보기`}>{r.shipmentId}</Link>
                     </td>
-                    <td className="px-4 py-5"><ShipmentBadge status={r.status} />{pickupSoon(r.status, r.pickupAt) && <div className="mt-1.5"><SoonTag /></div>}</td>
+                    <td className="px-4 py-5"><ShipmentBadge status={r.status} />{pickupSoon(r.status, r.pickupAt) && <div className="mt-1.5"><SoonTag at={r.pickupAt} /></div>}</td>
                     <td className="px-4 py-5">
                       {/* 경로: 출발(채운 점) → 도착(빈 점), 시·구는 진하게 나머지 주소는 옅게 */}
                       <div className="relative space-y-2.5 pl-5">
@@ -144,7 +144,7 @@ export default function RequestListPage() {
                 <li key={r.shipmentId}>
                   <Link to={`/company/requests/${r.shipmentId}`} className={`block px-4 py-4 ${FOCUS}`}>
                     <div className="flex items-center justify-between gap-3">
-                      <span className="flex items-center"><ShipmentBadge status={r.status} />{pickupSoon(r.status, r.pickupAt) && <SoonTag />}</span>
+                      <span className="flex items-center"><ShipmentBadge status={r.status} />{pickupSoon(r.status, r.pickupAt) && <SoonTag at={r.pickupAt} />}</span>
                       <b className={`text-[16px] tabular-nums ${r.status === 'CANCELED' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFee)}</b>
                     </div>
                     <div className="relative mt-3 space-y-2 pl-5">
