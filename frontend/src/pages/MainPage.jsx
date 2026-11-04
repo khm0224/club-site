@@ -192,11 +192,16 @@ export default function MainPage() {
         </div>
       </section>
 
-      {/* ⑦ 마무리: 운송장 모양 판 (본문 | 절취선 | 떼어 가는 쪽에 버튼) */}
+      {/* ⑦ 마무리: 운송장 모양 판 (본문 | 절취선 | 떼어 가는 쪽에 버튼) — 프린터에서 영수증처럼 뽑혀 나옴 */}
       <section className="bg-white">
         <div className={`${WRAP} py-20 lg:py-28`}>
-          <Reveal className="relative overflow-hidden rounded-3xl bg-indigo-800 text-white lg:grid lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="p-8 sm:p-12 lg:p-14">
+          <ReceiptPrint className="relative overflow-hidden bg-indigo-800 text-white lg:grid lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="p-8 pb-12 sm:p-12 sm:pb-14 lg:p-14 lg:pb-16">
+              {/* 출력 정보 줄 (영수증 머리) */}
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-indigo-400/50 pb-3 font-mono text-[12px] tracking-wide text-indigo-200">
+                <span>NO. HWM-0001 · 견적 예시</span>
+                <span>화물잇다 요금표 기준</span>
+              </div>
               <p className="text-[15px] font-semibold text-indigo-200">화물잇다 운송장 · 견적</p>
               <h2 className="mt-3 text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
                 첫 운송,
@@ -204,18 +209,29 @@ export default function MainPage() {
                 요금부터 확인해 보세요
               </h2>
               <p className="mt-4 max-w-lg text-lg leading-relaxed text-indigo-100">가입은 이메일만 있으면 1분이면 끝나요. 요금을 보고 마음에 들 때 요청하면 돼요.</p>
-              <dl className="mt-10 grid max-w-xl grid-cols-3 border-t border-indigo-500/60 pt-5 text-indigo-100">
+              {/* 요금 줄: 영수증처럼 항목 · 점선 · 금액 */}
+              <dl className="mt-9 max-w-md space-y-2.5 border-t border-dashed border-indigo-400/50 pt-5 text-[16px] text-indigo-100">
                 {[
-                  ['기본', '50,000원'],
-                  ['1km당', '1,500원'],
-                  ['1톤당', '20,000원'],
+                  ['기본 요금', '50,000원'],
+                  ['거리 1km당', '1,500원'],
+                  ['톤수 1톤당', '20,000원'],
                 ].map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="text-[14px]">{k}</dt>
-                    <dd className="mt-1 text-[20px] font-bold tabular-nums text-white">{v}</dd>
+                  <div key={k} className="flex items-baseline gap-3">
+                    <dt className="shrink-0">{k}</dt>
+                    <span className="mb-1 flex-1 border-b-2 border-dotted border-indigo-400/50" aria-hidden="true" />
+                    <dd className="shrink-0 font-bold tabular-nums text-white">{v}</dd>
                   </div>
                 ))}
+                <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-indigo-400/50 pt-3">
+                  <dt className="font-semibold text-white">추가 요금</dt>
+                  <dd className="font-bold text-white">없음</dd>
+                </div>
               </dl>
+              {/* 바코드 */}
+              <div className="mt-8 flex items-end gap-4 text-white/90">
+                <Barcode className="h-10 w-48" />
+                <span className="pb-0.5 font-mono text-[12px] tracking-[0.2em] text-indigo-200">HWM 0001 2026</span>
+              </div>
             </div>
 
             {/* 절취선 + 떼어 가는 쪽 */}
@@ -223,14 +239,13 @@ export default function MainPage() {
               {/* 절취선 양 끝 반원 홈 (섹션 바탕색) */}
               <span className="absolute -left-4 -top-4 h-8 w-8 rounded-full bg-white lg:hidden" aria-hidden="true" />
               <span className="absolute -right-4 -top-4 h-8 w-8 rounded-full bg-white lg:hidden" aria-hidden="true" />
-              <span className="absolute -left-4 -top-4 hidden h-8 w-8 rounded-full bg-white lg:block" aria-hidden="true" />
-              <span className="absolute -bottom-4 -left-4 hidden h-8 w-8 rounded-full bg-white lg:block" aria-hidden="true" />
+
               <p className="text-[14px] font-semibold text-indigo-200">지금 바로</p>
               <Link to="/signup?role=COMPANY" className={`${BTN} h-14 w-full bg-white text-lg text-indigo-800 hover:bg-indigo-50 active:bg-indigo-100 focus-visible:ring-white focus-visible:ring-offset-indigo-800`}>화주로 가입하기</Link>
               <a href="#top-search" className={`${BTN} h-14 w-full border border-indigo-300 text-lg text-white hover:bg-white/10 active:bg-white/20 focus-visible:ring-white focus-visible:ring-offset-indigo-800`}>요금 먼저 확인하기</a>
               <p className="mt-1 text-[13px] text-indigo-200">로그인하지 않아도 요금은 볼 수 있어요.</p>
             </div>
-          </Reveal>
+          </ReceiptPrint>
         </div>
       </section>
 
@@ -250,6 +265,68 @@ function useReducedMotion() {
     },
     () => mqReduce?.matches ?? false,
     () => false,
+  )
+}
+
+/** 운송장 출력: 위에 프린터 투입구, 판이 위에서부터 한 줄씩 끊기듯 인쇄되어 나옴 (인쇄 헤드 빛이 함께 내려감)
+ * 화면에 들어올 때마다 다시 출력. 움직임 줄이기면 처음부터 다 보임. 출력 중엔 프린터 불이 깜빡 */
+function ReceiptPrint({ className = '', children }) {
+  const ref = useRef(null)
+  const reduce = useReducedMotion()
+  const [phase, setPhase] = useState('wait') // 'wait' | 'print' | 'done'
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || reduce) return
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) setPhase((p) => (p === 'wait' ? 'print' : p))
+        else setPhase('wait') // 화면 밖으로 나가면 다시 감아 둠
+      },
+      { rootMargin: '-10% 0px -10% 0px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [reduce])
+
+  const shown = reduce ? 'done' : phase
+  return (
+    <div ref={ref} className="relative">
+      {/* 프린터 본체: 윗면 하이라이트 · 이름표 · 상태등 · 아래 배출구 */}
+      <div className="relative z-20 -mx-2 rounded-2xl bg-gradient-to-b from-slate-700 via-slate-800 to-slate-900 px-5 pb-3 pt-2.5 shadow-[0_10px_24px_-10px_rgba(15,23,42,0.7),inset_0_1px_0_rgba(255,255,255,0.18)] sm:-mx-4 sm:px-7" aria-hidden="true">
+        <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.12em] text-slate-400">
+          <span>HWAMUL·ITDA&nbsp;&nbsp;WAYBILL PRINTER</span>
+          <span className="flex items-center gap-2">
+            <span className={shown === 'print' ? 'text-emerald-300' : 'text-slate-400'}>{shown === 'print' ? 'PRINTING' : shown === 'done' ? 'READY' : 'STANDBY'}</span>
+            <span className={`h-2 w-2 rounded-full ${shown === 'print' ? 'receipt-led bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.7)]' : shown === 'done' ? 'bg-emerald-400' : 'bg-slate-600'}`} />
+          </span>
+        </div>
+        {/* 배출구 */}
+        <div className="mt-2 h-2.5 rounded-full bg-black shadow-[inset_0_2px_3px_rgba(0,0,0,0.9),0_1px_0_rgba(255,255,255,0.08)]" />
+      </div>
+      <div
+        className={`receipt-paper relative -mt-2.5 ${shown === 'print' ? 'receipt-print' : shown === 'wait' ? 'receipt-wait' : ''}`}
+        onAnimationEnd={(e) => e.target === e.currentTarget && setPhase('done')}
+      >
+        <div className={`receipt-edge ${className}`}>{children}</div>
+        {/* 배출구 바로 아래 그늘 (종이가 기기 밑에서 나오는 느낌) */}
+        <span className="pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b from-black/35 to-transparent" aria-hidden="true" />
+        {shown === 'print' && <span className="receipt-head" aria-hidden="true" />}
+      </div>
+    </div>
+  )
+}
+
+/** 바코드 (모양만, 고정 무늬) */
+const BARS = [3, 1, 2, 1, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 1, 1, 3, 2, 1, 1, 2, 3, 1, 1, 2, 1, 3, 1, 2, 1, 1, 2, 3, 1, 1, 2, 1, 3, 1, 1]
+// 막대 시작 위치를 미리 계산 (렌더 중에 값을 바꾸지 않게)
+const BAR_X = BARS.reduce((acc, w, i) => [...acc, i === 0 ? 0 : acc[i - 1] + BARS[i - 1]], [])
+const BAR_W = BARS.reduce((a, w) => a + w, 0)
+function Barcode({ className = '' }) {
+  return (
+    <svg viewBox={`0 0 ${BAR_W} 40`} preserveAspectRatio="none" className={className} fill="currentColor" aria-hidden="true">
+      {BARS.map((w, i) => (i % 2 === 0 ? <rect key={i} x={BAR_X[i]} y="0" width={w} height="40" /> : null))}
+    </svg>
   )
 }
 

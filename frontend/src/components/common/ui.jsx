@@ -207,6 +207,83 @@ export function SoonTag() {
   )
 }
 
+/*
+ * 경로 두 줄: 출발(채운 점) → 도착(빈 점), 시 · 구는 진하게 나머지 주소는 옅게
+ * sub: 각 줄 위에 붙는 작은 글 (예: "상차 11.05 09:00"), action: 각 줄 오른쪽 (예: 길찾기 버튼)
+ */
+export function RouteLines({ from, to, fromSub, toSub, fromAction, toAction, size = 'md' }) {
+  const text = size === 'lg' ? 'text-[17px] leading-6' : 'text-[16px] leading-5'
+  const top = size === 'lg' ? (fromSub ? 'top-[25px]' : 'top-[7px]') : (fromSub ? 'top-[23px]' : 'top-[5px]')
+  return (
+    <ol className="relative space-y-3 pl-5">
+      <span className={`absolute bottom-3 left-[4.5px] w-px bg-slate-300 ${fromSub ? 'top-7' : 'top-3'}`} aria-hidden="true" />
+      {[[from, fromSub, fromAction, '출발', 'bg-indigo-600'], [to, toSub, toAction, '도착', 'border-2 border-indigo-600 bg-white']].map(([addr, sub, action, label, dot]) => {
+        const words = (addr ?? '-').split(' ')
+        return (
+          <li key={label} className="relative flex items-start justify-between gap-3">
+            <span className={`absolute -left-5 z-10 h-2.5 w-2.5 rounded-full ${top} ${dot}`} aria-hidden="true" />
+            <div className="min-w-0">
+              {sub && <p className="mb-0.5 text-[13px] font-semibold text-slate-500">{sub}</p>}
+              <p className={text}>
+                <span className="sr-only">{label} </span>
+                <span className="font-semibold text-slate-900">{words.slice(0, 2).join(' ')}</span>
+                {words.length > 2 && <span className="text-slate-600"> {words.slice(2).join(' ')}</span>}
+              </p>
+            </div>
+            {action}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** 길찾기 (카카오맵 검색으로 열기 — 서버 없이 주소만 넘김) */
+export function MapLink({ addr }) {
+  if (!addr) return null
+  return (
+    <a
+      href={`https://map.kakao.com/link/search/${encodeURIComponent(addr)}`}
+      target="_blank"
+      rel="noreferrer"
+      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}
+      aria-label={`${addr} 길찾기 (카카오맵, 새 창)`}
+    >
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z" /></svg>
+      길찾기
+    </a>
+  )
+}
+
+/** 페이지 머리: 아이콘 타일 + 작은 위치 글 + 제목(건수 알약) + 한 줄 설명 (화주 · 기사 공통) */
+export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title, count, desc, right }) {
+  return (
+    <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl sm:h-14 sm:w-14 ${tile}`} aria-hidden="true">{icon}</span>
+        <div className="min-w-0">
+          {group && <p className="text-[13px] font-semibold text-slate-500">{group}</p>}
+          <h1 className="mt-0.5 flex items-center gap-2.5 text-[23px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[26px]">
+            {title}
+            {count != null && (
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[15px] font-bold tabular-nums text-slate-700 ring-1 ring-slate-200">
+                {count}<span className="sr-only">건</span>
+              </span>
+            )}
+          </h1>
+          {desc && <p className="mt-1 hidden text-[15px] text-slate-600 sm:block">{desc}</p>}
+        </div>
+      </div>
+      {right}
+    </div>
+  )
+}
+
+/** 줄 아이콘 하나 (24px 선 아이콘 path 문자열) */
+export function LineIcon({ d, className = 'h-6 w-6 sm:h-7 sm:w-7' }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+}
+
 export function Badge({ map, value, icon = false }) {
   const s = map[value] ?? { label: value, cls: 'bg-slate-100 text-slate-500 ring-slate-200' }
   return (

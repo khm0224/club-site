@@ -52,8 +52,9 @@ export const phoneFormat = (v) => {
 // 서버 시간 문자열 "2026-11-03T15:45:03.594910" 을 직접 잘라서 씁니다.
 // (new Date() 는 소수점 6자리 초를 브라우저마다 다르게 처리해서 시간이 안 나오는 경우가 있음)
 const parseTime = (s) => {
-  const m = String(s ?? '').match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/)
-  return m ? { y: m[1], M: Number(m[2]), d: m[3], h: m[4], mi: m[5] } : null
+  // 시각이 없는 날짜만 와도("2030-05-31", 면허 만료일 등) 읽을 수 있게 시각은 선택
+  const m = String(s ?? '').match(/(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/)
+  return m ? { y: m[1], M: Number(m[2]), d: m[3], h: m[4] ?? '00', mi: m[5] ?? '00' } : null
 }
 export const dateTime = (s) => {
   const t = parseTime(s)
@@ -85,4 +86,16 @@ export const pickupSoon = (status, pickupAt) => {
   if (status !== 'REQUESTED') return false
   const t = toMs(pickupAt)
   return t != null && t - Date.now() < 3 * 60 * 60 * 1000
+}
+
+// 상차일을 기사가 읽기 쉽게: "오늘" · "내일" · "모레" · 그 밖은 "11.28 (금)"
+export const dayLabel = (s) => {
+  const t = parseTime(s)
+  if (!t) return { text: '-', near: false }
+  const day = new Date(Number(t.y), t.M - 1, Number(t.d))
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const diff = Math.round((day - today) / 86400000)
+  const named = { 0: '오늘', 1: '내일', 2: '모레' }[diff]
+  return { text: named ?? `${t.M}.${t.d} (${'일월화수목금토'[day.getDay()]})`, near: diff >= 0 && diff <= 1, today: diff === 0, past: diff < 0 }
 }

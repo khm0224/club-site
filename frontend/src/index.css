@@ -166,3 +166,50 @@ body {
   .step-flow { animation: none; background-position: 50% 0; }
   .step-dots::after { animation: none; content: '…'; }
 }
+
+/* 메인 마무리 운송장: 프린터에서 끊기듯 출력 (MainPage ReceiptPrint) */
+.receipt-wait { clip-path: inset(0 0 100% 0); }
+.receipt-print { animation: receipt-feed 2.1s linear both; }
+@keyframes receipt-feed {
+  0% { clip-path: inset(0 0 100% 0); transform: translateY(-18px); }
+  12% { clip-path: inset(0 0 86% 0); transform: translateY(-15px); }
+  18% { clip-path: inset(0 0 86% 0); transform: translateY(-15px); }
+  34% { clip-path: inset(0 0 64% 0); transform: translateY(-11px); }
+  40% { clip-path: inset(0 0 64% 0); transform: translateY(-11px); }
+  58% { clip-path: inset(0 0 38% 0); transform: translateY(-7px); }
+  64% { clip-path: inset(0 0 38% 0); transform: translateY(-7px); }
+  84% { clip-path: inset(0 0 8% 0); transform: translateY(-3px); }
+  92% { clip-path: inset(0 0 0 0); transform: translateY(3px); }
+  100% { clip-path: inset(0 0 0 0); transform: translateY(0); }
+}
+/* 인쇄 헤드: 출력되는 끝선을 따라 내려가는 빛 */
+.receipt-head {
+  position: absolute; left: 0; right: 0; height: 3px; margin-top: -3px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.9) 20%, rgba(165,180,252,1) 50%, rgba(255,255,255,0.9) 80%, transparent);
+  box-shadow: 0 0 14px 3px rgba(165,180,252,0.65);
+  animation: receipt-head 2.1s linear both;
+}
+@keyframes receipt-head {
+  0% { top: 0; opacity: 1; }
+  12%, 18% { top: 14%; }
+  34%, 40% { top: 36%; }
+  58%, 64% { top: 62%; }
+  84% { top: 92%; opacity: 1; }
+  92%, 100% { top: 100%; opacity: 0; }
+}
+.receipt-led { animation: receipt-led 0.35s steps(2) infinite; }
+@keyframes receipt-led { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) {
+  .receipt-wait { clip-path: none; }
+  .receipt-print, .receipt-head, .receipt-led { animation: none; }
+}
+
+/* 영수증 종이: 아래 가장자리 톱니(뜯은 자국) + 그림자 */
+.receipt-paper { filter: drop-shadow(0 14px 18px rgba(30, 27, 75, 0.28)); }
+.receipt-edge {
+  --z: 9px;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--z)) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--z)) var(--z) repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--z)) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--z)) var(--z) repeat-x;
+}
