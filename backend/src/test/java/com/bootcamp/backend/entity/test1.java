@@ -12,7 +12,7 @@ public class test1 {
     private JdbcTemplate jdbcTemplate;
 
     // Supabase의 더미 테이블(dummy_test) 삭제 - 데이터와 테이블 모두 제거됨
-    @Test
+    //@Test
     void dropDummyTable() {
         jdbcTemplate.execute("DROP TABLE IF EXISTS dummy_test");
         System.out.println("dummy_test 테이블 삭제 완료");
