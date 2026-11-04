@@ -1,5 +1,7 @@
 package com.bootcamp.backend.user.entity;
 
+import java.time.LocalDateTime;
+
 import com.bootcamp.backend.common.entity.BaseTimeEntity;
 
 import jakarta.persistence.Column;
@@ -48,6 +50,9 @@ public class User extends BaseTimeEntity {
 	@Column(nullable = false, length = 20)
 	private UserStatus status;
 
+	/** 휴대폰 본인인증 완료 시각. null = 미인증 */
+	private LocalDateTime phoneVerifiedAt;
+
 	@Builder
 	private User(String email, String passwordHash, String name, String phone, UserType userType) {
 		this.email = email;
@@ -60,5 +65,15 @@ public class User extends BaseTimeEntity {
 
 	public boolean isActive() {
 		return status == UserStatus.ACTIVE;
+	}
+
+	/** 본인인증 성공: 인증한 번호로 phone 을 바꾸고 시각 기록 */
+	public void verifyPhone(String phone) {
+		this.phone = phone;
+		this.phoneVerifiedAt = LocalDateTime.now();
+	}
+
+	public boolean isPhoneVerified() {
+		return phoneVerifiedAt != null;
 	}
 }

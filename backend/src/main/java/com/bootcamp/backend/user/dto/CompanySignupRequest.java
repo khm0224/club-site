@@ -32,7 +32,8 @@ public class CompanySignupRequest {
 	private String companyName;
 
 	@NotBlank(message = "사업자등록번호를 입력해 주세요.")
-	@Pattern(regexp = "^\\d{3}-\\d{2}-\\d{5}$", message = "사업자등록번호는 000-00-00000 형식으로 입력해 주세요.")
+	/** 하이픈 있어도 · 없어도 됨. 저장은 숫자 10자리 (BusinessNumbers.normalize) */
+	@Pattern(regexp = "^(\\d{3}-\\d{2}-\\d{5}|\\d{10})$", message = "사업자등록번호는 000-00-00000 형식으로 입력해 주세요.")
 	private String businessNumber;
 
 	private String representativeName;

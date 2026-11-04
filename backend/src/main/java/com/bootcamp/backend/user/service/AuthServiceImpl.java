@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.security.JwtProvider;
+import com.bootcamp.backend.common.util.BusinessNumbers;
 import com.bootcamp.backend.user.dto.CompanySignupRequest;
 import com.bootcamp.backend.user.dto.DriverSignupRequest;
 import com.bootcamp.backend.user.dto.LoginRequest;
@@ -14,7 +15,6 @@ import com.bootcamp.backend.user.dto.PersonalSignupRequest;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.CompanyMember;
 import com.bootcamp.backend.user.entity.Driver;
-import com.bootcamp.backend.user.entity.DriverType;
 import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.entity.UserType;
 import com.bootcamp.backend.user.repository.CompanyMemberRepository;
@@ -42,7 +42,8 @@ public class AuthServiceImpl implements AuthService {
 	@Override
 	public Long signupCompany(CompanySignupRequest req) {
 		checkEmailNotUsed(req.getEmail());
-		if (companyRepository.existsByBusinessNumber(req.getBusinessNumber())) {
+		String businessNumber = BusinessNumbers.normalize(req.getBusinessNumber());
+		if (companyRepository.existsByBusinessNumber(businessNumber)) {
 			throw BusinessException.conflict("이미 등록된 사업자등록번호입니다.");
 		}
 
@@ -56,7 +57,7 @@ public class AuthServiceImpl implements AuthService {
 
 		Company company = companyRepository.save(Company.builder()
 				.companyName(req.getCompanyName())
-				.businessNumber(req.getBusinessNumber())
+				.businessNumber(businessNumber)
 				.representativeName(blankToNull(req.getRepresentativeName()))
 				.phone(blankToNull(req.getCompanyPhone()))
 				.address(blankToNull(req.getAddress()))
@@ -95,7 +96,6 @@ public class AuthServiceImpl implements AuthService {
 
 		driverRepository.save(Driver.builder()
 				.user(user)
-				.driverType(req.getDriverType() == null ? DriverType.DIRECT : req.getDriverType())
 				.mainLocation(blankToNull(req.getMainLocation()))
 				.licenseNumber(req.getLicenseNumber())
 				.licenseExpiryDate(req.getLicenseExpiryDate())

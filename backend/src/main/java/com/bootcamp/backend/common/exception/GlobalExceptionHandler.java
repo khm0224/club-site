@@ -1,10 +1,13 @@
 package com.bootcamp.backend.common.exception;
 
+import java.sql.SQLException;
 import java.util.NoSuchElementException;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -41,6 +44,13 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.badRequest().body(ApiResponse.fail("요청 형식이 올바르지 않습니다."));
 	}
 
+	/** form-data 등 JSON 이 아닌 형식으로 보낸 경우 (Postman Body → raw → JSON) */
+	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+	public ResponseEntity<ApiResponse<Void>> handleMediaType(HttpMediaTypeNotSupportedException e) {
+		return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+				.body(ApiResponse.fail("JSON 형식(Content-Type: application/json)으로 보내 주세요."));
+	}
+
 	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
 	public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
 		return ResponseEntity.badRequest().body(ApiResponse.fail("'" + e.getName() + "' 값이 올바르지 않습니다."));
@@ -64,6 +74,27 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(PessimisticLockingFailureException.class)
 	public ResponseEntity<ApiResponse<Void>> handleLock(PessimisticLockingFailureException e) {
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.fail("다른 기사가 처리 중입니다. 잠시 후 다시 시도해 주세요."));
+	}
+
+	/** UNIQUE 위반(23505)만 "동시 처리" 409. CHECK · NOT NULL · 외래키 위반은 코드 버그라 500 + 로그 */
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException e) {
+		if (isUniqueViolation(e)) {
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+					.body(ApiResponse.fail("동시에 같은 처리가 진행되었습니다. 잠시 후 다시 시도해 주세요."));
+		}
+		log.error("DB 제약 위반", e);
+		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ApiResponse.fail("서버 오류가 발생했습니다."));
+	}
+
+	/** 예외 원인을 따라가며 PostgreSQL UNIQUE 위반(SQLState 23505)인지 확인 */
+	private static boolean isUniqueViolation(Throwable e) {
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			if (t instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@ExceptionHandler(Exception.class)

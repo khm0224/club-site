@@ -4,9 +4,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
+import com.bootcamp.backend.common.entity.VerificationStatus;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.Driver;
-import com.bootcamp.backend.user.entity.DriverType;
 import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.entity.UserType;
 
@@ -29,11 +29,13 @@ public record UserResponse(
 		}
 	}
 
-	public record DriverInfo(Long driverId, DriverType driverType, String mainLocation, String licenseNumber,
-			LocalDate licenseExpiryDate, boolean drivable, LocalTime preferredStartTime, LocalTime preferredEndTime) {
+	public record DriverInfo(Long driverId, VerificationStatus verificationStatus, String mainLocation,
+			String licenseNumber, LocalDate licenseExpiryDate, boolean drivable, LocalTime preferredStartTime,
+			LocalTime preferredEndTime) {
 		static DriverInfo from(Driver d) {
-			return new DriverInfo(d.getDriverId(), d.getDriverType(), d.getMainLocation(), d.getLicenseNumber(),
-					d.getLicenseExpiryDate(), d.isDrivable(), d.getPreferredStartTime(), d.getPreferredEndTime());
+			return new DriverInfo(d.getDriverId(), d.getVerificationStatus(), d.getMainLocation(),
+					d.getLicenseNumber(), d.getLicenseExpiryDate(), d.isDrivable(), d.getPreferredStartTime(),
+					d.getPreferredEndTime());
 		}
 	}
 
