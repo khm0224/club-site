@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { checkEmail, signupCompany, signupDriver } from '../api/authApi'
+import { checkEmail, signupCompany, signupDriver, signupPersonal } from '../api/authApi'
 import { errorMessage } from '../api/axios'
 import { Alert, Button, Field, Input, Logo, Select } from '../components/common/ui'
 
@@ -61,7 +61,6 @@ export default function SignupPage() {
 
   const onSubmit = async (e) => {
     e.preventDefault()
-    if (isPersonal) return
     setError('')
     if (pwMismatch) return setError('비밀번호가 서로 다릅니다.')
     if (emailState === 'dup') return setError('이미 가입된 이메일입니다.')
@@ -69,7 +68,9 @@ export default function SignupPage() {
     const common = { email: form.email.trim(), password: form.password, name: form.name, phone: form.phone }
     const orNull = (v) => (v === '' ? null : v)
     try {
-      if (role === 'COMPANY') {
+      if (isPersonal) {
+        await signupPersonal(common)
+      } else if (isShipper) {
         await signupCompany({
           ...common,
           companyName: form.companyName, businessNumber: form.businessNumber,
@@ -215,8 +216,7 @@ export default function SignupPage() {
                 </section>
               )}
 
-              {isPersonal && <p className="text-sm text-slate-600">개인 가입은 준비 중입니다.</p>}
-              <Button type="submit" className="w-full py-3" disabled={loading || isPersonal}>{loading ? '가입 중…' : '회원가입'}</Button>
+              <Button type="submit" className="w-full py-3" disabled={loading}>{loading ? '가입 중…' : '회원가입'}</Button>
             </div>
           </form>
         )}

@@ -16,6 +16,7 @@ import com.bootcamp.backend.user.dto.CompanySignupRequest;
 import com.bootcamp.backend.user.dto.DriverSignupRequest;
 import com.bootcamp.backend.user.dto.LoginRequest;
 import com.bootcamp.backend.user.dto.LoginResponse;
+import com.bootcamp.backend.user.dto.PersonalSignupRequest;
 import com.bootcamp.backend.user.service.AuthService;
 
 import jakarta.validation.Valid;
@@ -33,6 +34,12 @@ public class AuthController {
 	@ResponseStatus(HttpStatus.CREATED)
 	public ApiResponse<Map<String, Long>> signupCompany(@Valid @RequestBody CompanySignupRequest request) {
 		return ApiResponse.ok(Map.of("userId", authService.signupCompany(request)), "회원가입이 완료되었습니다.");
+	}
+
+	@PostMapping("/signup/personal")
+	@ResponseStatus(HttpStatus.CREATED)
+	public ApiResponse<Map<String, Long>> signupPersonal(@Valid @RequestBody PersonalSignupRequest request) {
+		return ApiResponse.ok(Map.of("userId", authService.signupPersonal(request)), "회원가입이 완료되었습니다.");
 	}
 
 	@PostMapping("/signup/driver")
