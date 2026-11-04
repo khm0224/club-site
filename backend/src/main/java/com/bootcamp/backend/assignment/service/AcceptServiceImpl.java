@@ -43,7 +43,7 @@ public class AcceptServiceImpl implements AcceptService {
 			default -> Sort.by("shipmentId").descending();
 		};
 		var result = shipmentRepository.findByStatus(ShipmentStatus.REQUESTED,
-				PageRequest.of(Math.max(page, 1) - 1, size, order));
+				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
 		return PageResponse.of(result, s -> ShipmentListItem.of(s, null));
 	}
 
