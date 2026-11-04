@@ -36,7 +36,8 @@ public class AssignmentServiceImpl implements AssignmentService {
 	@Transactional(readOnly = true)
 	public PageResponse<DispatchResponse> getMyDispatches(Long userId, String filter, int page, int size) {
 		Long driverId = getDriver(userId).getDriverId();
-		Pageable pageable = PageRequest.of(Math.max(page, 1) - 1, size, Sort.by("dispatchId").descending());
+		Pageable pageable = PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50),
+				Sort.by("dispatchId").descending());
 
 		var result = switch (filter == null ? "ALL" : filter.toUpperCase()) {
 			case "ACTIVE" -> dispatchRepository.findByDriver_DriverIdAndStatusIn(driverId, ACTIVE, pageable);

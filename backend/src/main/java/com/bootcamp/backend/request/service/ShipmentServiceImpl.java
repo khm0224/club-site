@@ -89,7 +89,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 	@Override
 	@Transactional(readOnly = true)
 	public PageResponse<ShipmentListItem> getMyList(Long userId, ShipmentStatus status, int page, int size) {
-		Pageable pageable = PageRequest.of(Math.max(page, 1) - 1, size, Sort.by("shipmentId").descending());
+		Pageable pageable = PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50),
+				Sort.by("shipmentId").descending());
 		Page<Shipment> result = (status == null)
 				? shipmentRepository.findBySenderUser_UserId(userId, pageable)
 				: shipmentRepository.findBySenderUser_UserIdAndStatus(userId, status, pageable);

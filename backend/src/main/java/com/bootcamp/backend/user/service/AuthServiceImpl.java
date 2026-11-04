@@ -10,6 +10,7 @@ import com.bootcamp.backend.user.dto.CompanySignupRequest;
 import com.bootcamp.backend.user.dto.DriverSignupRequest;
 import com.bootcamp.backend.user.dto.LoginRequest;
 import com.bootcamp.backend.user.dto.LoginResponse;
+import com.bootcamp.backend.user.dto.PersonalSignupRequest;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.CompanyMember;
 import com.bootcamp.backend.user.entity.Driver;
@@ -62,6 +63,20 @@ public class AuthServiceImpl implements AuthService {
 				.build());
 
 		companyMemberRepository.save(CompanyMember.owner(user, company));
+		return user.getUserId();
+	}
+
+	/** 개인 화주는 기존 화주 권한을 사용하며 회사 소속 없이 가입한다. */
+	@Override
+	public Long signupPersonal(PersonalSignupRequest req) {
+		checkEmailNotUsed(req.email());
+		User user = userRepository.save(User.builder()
+				.email(req.email())
+				.passwordHash(passwordEncoder.encode(req.password()))
+				.name(req.name())
+				.phone(blankToNull(req.phone()))
+				.userType(UserType.COMPANY)
+				.build());
 		return user.getUserId();
 	}
 
