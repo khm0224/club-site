@@ -61,7 +61,7 @@ export default function MyAssignmentsPage() {
                     <span className="mx-1.5 text-slate-500" aria-label="에서">→</span>
                     {d.deliveryAddress}
                   </p>
-                  <p className="mt-0.5 text-[13px] text-slate-600">{d.companyName ?? '화주'} · 운송 #{d.shipmentId}</p>
+                  <p className="mt-0.5 text-[13px] text-slate-600">{d.companyName ?? '화주'} · 운송번호 {d.shipmentId}</p>
                 </div>
                 <p className={`mt-2 text-right text-[18px] font-bold tabular-nums sm:mt-0 ${d.status === 'CANCELED' ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(d.estimatedFee)}</p>
               </li>

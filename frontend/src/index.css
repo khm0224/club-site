@@ -82,3 +82,87 @@ body {
   from { transform: translateY(12px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+
+/* ── 상태 아이콘 작은 움직임 (ui.jsx StatusIcon animate) ── */
+.si-a { transform-box: fill-box; transform-origin: center; }
+.si-spin { transform-box: view-box; transform-origin: 12px 12px; animation: si-spin 6s linear infinite; }
+.si-draw { stroke-dasharray: 10; animation: si-draw 3.2s ease-out infinite; }
+.si-twinkle { animation: si-twinkle 3.2s ease-in-out infinite; }
+.si-bob { animation: si-bob 0.5s ease-in-out infinite alternate; }
+.si-road { animation: si-road 0.7s linear infinite; }
+.si-hop { animation: si-hop 2.4s ease-in-out infinite; }
+.si-d2 { animation-delay: 0.12s; }
+.si-d3 { animation-delay: 0.24s; }
+@keyframes si-spin { to { transform: rotate(360deg); } }
+@keyframes si-draw { 0% { stroke-dashoffset: 10; } 25%, 100% { stroke-dashoffset: 0; } }
+@keyframes si-twinkle { 0%, 20%, 50%, 100% { opacity: 0; transform: scale(0.4); } 32% { opacity: 1; transform: scale(1.15); } }
+@keyframes si-bob { from { transform: translateY(0); } to { transform: translateY(-0.8px); } }
+@keyframes si-road { to { stroke-dashoffset: 6; } } /* 점선이 오른쪽→왼쪽으로 흘러 트럭이 앞으로 가는 느낌 */
+@keyframes si-hop {
+  0%, 45%, 100% { transform: translateY(0) rotate(0); }
+  8% { transform: translateY(-2px) rotate(-6deg); }
+  16% { transform: translateY(0) rotate(0); }
+  24% { transform: translateY(-1.2px) rotate(5deg); }
+  32% { transform: translateY(0) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .si-a { animation: none !important; }
+}
+
+/* 사이드바: 평소엔 가만히, 마우스를 올리거나(키보드 포커스) 하면 배지보다 조금 더 크게 움직임 */
+.si-hover .si-a { animation: none; }
+.si-hover .si-twinkle, .si-hover .si-road { opacity: 0; }
+.si-hover:hover .si-twinkle, .si-hover:focus-visible .si-twinkle { opacity: 1; }
+.si-hover:hover .si-road, .si-hover:focus-visible .si-road { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .si-hover:is(:hover, :focus-visible) .si-spin { animation: si-spin 1.4s linear infinite; }
+  .si-hover:is(:hover, :focus-visible) .si-draw { animation: si-draw 1.4s ease-out infinite; }
+  .si-hover:is(:hover, :focus-visible) .si-twinkle { animation: si-twinkle 1.4s ease-in-out infinite; }
+  .si-hover:is(:hover, :focus-visible) .si-bob { animation: si-bob-big 0.28s ease-in-out infinite alternate; }
+  .si-hover:is(:hover, :focus-visible) .si-road { animation: si-road 0.35s linear infinite; }
+  .si-hover:is(:hover, :focus-visible) .si-hop { animation: si-hop-big 0.9s ease-in-out infinite; }
+  .si-hover:is(:hover, :focus-visible) .si-d2 { animation-delay: 0.1s; }
+  .si-hover:is(:hover, :focus-visible) .si-d3 { animation-delay: 0.2s; }
+}
+@keyframes si-bob-big { from { transform: translateY(0.4px); } to { transform: translateY(-1.4px); } }
+@keyframes si-hop-big {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  15% { transform: translateY(-3.2px) rotate(-10deg); }
+  30% { transform: translateY(0) rotate(0); }
+  45% { transform: translateY(-2px) rotate(8deg); }
+  60% { transform: translateY(0) rotate(0); }
+}
+
+/* 취소: 가끔 고개를 저음 (호버 땐 더 세게) */
+.si-shake { animation: si-shake 3s ease-in-out infinite; }
+@keyframes si-shake {
+  0%, 70%, 100% { transform: rotate(0); }
+  76% { transform: rotate(-14deg); }
+  82% { transform: rotate(12deg); }
+  88% { transform: rotate(-7deg); }
+  94% { transform: rotate(3deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .si-hover:is(:hover, :focus-visible) .si-shake { animation: si-shake-big 0.9s ease-in-out infinite; }
+}
+@keyframes si-shake-big {
+  0%, 100% { transform: rotate(0) scale(1); }
+  15% { transform: rotate(-20deg) scale(1.05); }
+  35% { transform: rotate(18deg) scale(1.05); }
+  55% { transform: rotate(-10deg); }
+  75% { transform: rotate(5deg); }
+}
+
+/* 요청 상세 진행 단계: 진행 중인 구간의 선 위로 빛이 왼→오로 흐름 + 다음 단계 글자 뒤 점 세 개 */
+.step-flow {
+  background: linear-gradient(90deg, transparent 0%, #6366f1 50%, transparent 100%) no-repeat;
+  background-size: 40% 100%;
+  animation: step-flow 1.8s ease-in-out infinite;
+}
+@keyframes step-flow { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.step-dots::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: step-dots 1.4s steps(4) infinite; }
+@keyframes step-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75%, 100% { content: '...'; } }
+@media (prefers-reduced-motion: reduce) {
+  .step-flow { animation: none; background-position: 50% 0; }
+  .step-dots::after { animation: none; content: '…'; }
+}

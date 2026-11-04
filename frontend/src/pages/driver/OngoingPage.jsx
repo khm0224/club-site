@@ -64,7 +64,7 @@ export default function OngoingPage() {
               <div className="flex items-start justify-between gap-3 px-5 pt-5 sm:px-6">
                 <div>
                   <DispatchBadge status={d.status} />
-                  <p className="mt-2 text-[13px] text-slate-600">{d.companyName ?? '화주'} · 운송 #{d.shipmentId} · {d.plateNumber}</p>
+                  <p className="mt-2 text-[13px] text-slate-600">{d.companyName ?? '화주'} · 운송번호 {d.shipmentId} · {d.plateNumber}</p>
                 </div>
                 <p className="text-[24px] font-bold leading-none tabular-nums tracking-tight text-slate-900">{won(d.estimatedFee)}</p>
               </div>

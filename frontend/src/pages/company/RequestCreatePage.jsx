@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { createRequest, estimateFee } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Dropdown, Field, FOCUS, Input, Segment, Sheet, Textarea } from '../../components/common/ui'
 import { CARGO_TYPES, VEHICLE_TYPES, won, phoneFormat } from '../../utils/format'
+import { loadRecentAddresses, saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
 // 화면: 질문형 3단계(어디서 어디로 / 무엇을 어떤 차로 / 언제) + 오른쪽 고정 예상 운송비 (design.md 4.4)
@@ -19,7 +20,10 @@ const TONNAGES = ['1', '1.4', '2.5', '3.5', '5', '8', '11', '25']
 const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
 
 export default function RequestCreatePage() {
-  const [form, setForm] = useState(EMPTY)
+  const location = useLocation()
+  const copied = location.state?.copy ?? null // 요청 상세의 "같은 조건으로 다시 요청"에서 넘어온 값
+  const [form, setForm] = useState(() => (copied ? fromCopy(copied) : EMPTY))
+  const [recent] = useState(loadRecentAddresses)
   const [fee, setFee] = useState(null)
   const [error, setError] = useState('')
   const [phoneError, setPhoneError] = useState('')
@@ -65,6 +69,7 @@ export default function RequestCreatePage() {
     try {
       const body = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, orNull(v)]))
       const res = await createRequest(body)
+      saveRecentAddresses(form.pickupAddress, form.deliveryAddress)
       navigate(`/company/requests/${res.data.shipmentId}`, { replace: true })
     } catch (err) {
       setError(errorMessage(err))
@@ -85,10 +90,17 @@ export default function RequestCreatePage() {
       <form onSubmit={onSubmit} className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:pb-0">
         <div className="space-y-4">
           <Alert>{error}</Alert>
+          {copied && (
+            <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
+              요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">상차 희망 시각만 새로 정해 주세요.</b>
+            </p>
+          )}
 
           <Step n="1" title="어디서 어디로 보내나요?">
             <Field label="상차지 주소" required><Input name="pickupAddress" value={form.pickupAddress} onChange={onChange} placeholder="예) 서울 성동구 성수이로 88" required /></Field>
+            <RecentChips list={recent} current={form.pickupAddress} onPick={pick('pickupAddress')} label="상차지" />
             <Field label="하차지 주소" required><Input name="deliveryAddress" value={form.deliveryAddress} onChange={onChange} placeholder="예) 경기 평택시 포승읍 평택항로 25" required /></Field>
+            <RecentChips list={recent} current={form.deliveryAddress} onPick={pick('deliveryAddress')} label="하차지" />
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="거리 (km)" hint="지도 연동 전이라 직접 입력"><Input name="distanceKm" type="number" min="0" step="0.1" value={form.distanceKm} onChange={onChange} placeholder="예) 35" /></Field>
               <Field label="받는 분"><Input name="receiverName" value={form.receiverName} onChange={onChange} placeholder="이름" /></Field>
@@ -182,5 +194,40 @@ function Step({ n, title, children }) {
       </h2>
       <div className="mt-5 space-y-4">{children}</div>
     </section>
+  )
+}
+
+/** 복사해 온 요청 → 폼 값 (날짜는 지났을 테니 비움, 화물 종류는 띄어쓰기가 달라도 목록 값으로 맞춤) */
+function fromCopy(c) {
+  const str = (v) => (v == null ? '' : String(v))
+  const cargo = CARGO_TYPES.find((t) => t.replace(/\s/g, '') === String(c.cargoType ?? '').replace(/\s/g, '')) ?? CARGO_TYPES[0]
+  const ton = c.requiredTonnage == null ? '1' : String(Number(c.requiredTonnage))
+  return {
+    ...EMPTY,
+    pickupAddress: str(c.pickupAddress), deliveryAddress: str(c.deliveryAddress),
+    receiverName: str(c.receiverName), receiverPhone: str(c.receiverPhone),
+    cargoType: cargo, cargoWeight: str(c.cargoWeight), requiredVehicleType: str(c.requiredVehicleType),
+    requiredTonnage: ton, distanceKm: str(c.distanceKm), memo: str(c.memo).slice(0, 500),
+  }
+}
+
+/** 최근 쓴 주소 칩 (이 브라우저에 저장된 것, 지금 칸에 있는 값은 빼고 최대 4개) */
+function RecentChips({ list, current, onPick, label }) {
+  const items = list.filter((a) => a !== current).slice(0, 4)
+  if (items.length === 0) return null
+  return (
+    <div className="-mt-2 flex flex-wrap items-center gap-1.5" aria-label={`최근 쓴 ${label} 주소`}>
+      <span className="mr-1 text-[13px] font-semibold text-slate-500">최근</span>
+      {items.map((a) => (
+        <button
+          key={a}
+          type="button"
+          onClick={() => onPick(a)}
+          className={`max-w-full truncate rounded-full border border-slate-200 bg-white px-3 py-1 text-[13px] text-slate-700 hover:border-slate-400 hover:text-slate-900 ${FOCUS}`}
+        >
+          {a}
+        </button>
+      ))}
+    </div>
   )
 }

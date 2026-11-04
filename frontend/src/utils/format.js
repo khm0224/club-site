@@ -1,18 +1,24 @@
 // 화면 표시용 라벨 · 포맷 함수 모음 (백엔드 enum 과 이름을 맞춥니다)
 
 export const SHIPMENT_STATUS = {
-  REQUESTED: { label: '배차 대기', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
-  ASSIGNED: { label: '배차 완료', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
-  IN_TRANSIT: { label: '운송 중', cls: 'bg-sky-50 text-sky-700 ring-sky-200' },
-  COMPLETED: { label: '완료', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  REQUESTED: { label: '배차 대기', cls: 'bg-amber-100 text-amber-800 ring-amber-200' },
+  ASSIGNED: { label: '배차 완료', cls: 'bg-indigo-100 text-indigo-800 ring-indigo-200' },
+  IN_TRANSIT: { label: '운송 중', cls: 'bg-sky-100 text-sky-800 ring-sky-200' },
+  COMPLETED: { label: '완료', cls: 'bg-emerald-100 text-emerald-800 ring-emerald-200' },
   CANCELED: { label: '취소', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
 }
 
+// 상태별 아이콘 색 (사이드바 · 숫자 판 · 탭에서 씀, 배지는 글자색을 따라감)
+export const STATUS_COLOR = {
+  REQUESTED: 'text-amber-600', ASSIGNED: 'text-indigo-600', DEPARTED: 'text-sky-600', PICKED_UP: 'text-violet-600',
+  IN_TRANSIT: 'text-sky-600', COMPLETED: 'text-emerald-600', CANCELED: 'text-slate-500',
+}
+
 export const DISPATCH_STATUS = {
-  ASSIGNED: { label: '배차 완료', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
-  DEPARTED: { label: '출발', cls: 'bg-sky-50 text-sky-700 ring-sky-200' },
-  PICKED_UP: { label: '상차 완료', cls: 'bg-violet-50 text-violet-700 ring-violet-200' },
-  COMPLETED: { label: '하차 완료', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  ASSIGNED: { label: '배차 완료', cls: 'bg-indigo-100 text-indigo-800 ring-indigo-200' },
+  DEPARTED: { label: '출발', cls: 'bg-sky-100 text-sky-800 ring-sky-200' },
+  PICKED_UP: { label: '상차 완료', cls: 'bg-violet-100 text-violet-800 ring-violet-200' },
+  COMPLETED: { label: '하차 완료', cls: 'bg-emerald-100 text-emerald-800 ring-emerald-200' },
   CANCELED: { label: '취소', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
 }
 
@@ -24,8 +30,8 @@ export const VEHICLE_TYPES = [
 export const vehicleLabel = (v) => VEHICLE_TYPES.find((t) => t.value === v)?.label ?? '무관'
 
 export const VEHICLE_STATUS = {
-  AVAILABLE: { label: '운행 가능', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  MAINTENANCE: { label: '정비 중', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
+  AVAILABLE: { label: '운행 가능', cls: 'bg-emerald-100 text-emerald-800 ring-emerald-200' },
+  MAINTENANCE: { label: '정비 중', cls: 'bg-amber-100 text-amber-800 ring-amber-200' },
   RETIRED: { label: '운행 중지', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
 }
 
@@ -60,3 +66,23 @@ export const fullDate = (s) => {
 
 // "서울 강남구 테헤란로 1" → "서울 강남구" (카드에 짧게 보여줄 때)
 export const shortAddr = (a) => (a ? a.split(' ').slice(0, 2).join(' ') : '-')
+
+// "2026-11-04T15:43:00" → 밀리초 (서버 시각은 한국 시간 기준 문자열)
+export const toMs = (s) => {
+  const t = parseTime(s)
+  return t ? new Date(Number(t.y), t.M - 1, Number(t.d), Number(t.h), Number(t.mi)).getTime() : null
+}
+// 경과 시간 → "2시간 10분", "45분", "방금"
+export const elapsedText = (ms) => {
+  const m = Math.floor(ms / 60000)
+  if (m < 1) return '방금'
+  if (m < 60) return `${m}분`
+  const h = Math.floor(m / 60)
+  return m % 60 ? `${h}시간 ${m % 60}분` : `${h}시간`
+}
+// 배차 대기인데 상차가 3시간 안으로 다가왔는지 (이미 지났어도 true)
+export const pickupSoon = (status, pickupAt) => {
+  if (status !== 'REQUESTED') return false
+  const t = toMs(pickupAt)
+  return t != null && t - Date.now() < 3 * 60 * 60 * 1000
+}

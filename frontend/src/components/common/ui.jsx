@@ -71,12 +71,153 @@ export const Input = (props) => <input className={INPUT} {...props} />
 export const Textarea = (props) => <textarea className={`${INPUT} h-auto min-h-24 py-2.5`} {...props} />
 export const Select = ({ children, ...props }) => <select className={INPUT} {...props}>{children}</select>
 
-export function Badge({ map, value }) {
-  const s = map[value] ?? { label: value, cls: 'bg-slate-100 text-slate-500 ring-slate-200' }
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${s.cls}`}>{s.label}</span>
+/*
+ * 상태 아이콘 (직접 그린 24px 선 아이콘) — 글자만으로는 비슷해 보이는 상태를 모양으로도 구분
+ * 배차 대기 = 시계, 배차 완료 = 사람+체크, 출발 = 화살표, 상차 완료 = 상자, 운송 중 = 트럭, 완료 = 체크, 취소 = X
+ */
+const STATUS_PATH = {
+  REQUESTED: 'M12 7v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+  ASSIGNED: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M15.5 11.5l2 2 4.5-4.5',
+  DEPARTED: 'M4 12h14M13 6l6 6-6 6',
+  PICKED_UP: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
+  IN_TRANSIT: 'M2 5h12v11H2zM14 9h4l3 4v3h-7M7 19.5a2 2 0 100-4 2 2 0 000 4zM17 19.5a2 2 0 100-4 2 2 0 000 4z',
+  COMPLETED: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM8 12.5l2.8 2.8L16 9.5',
+  CANCELED: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9 9l6 6M15 9l-6 6',
 }
-export const ShipmentBadge = ({ status }) => <Badge map={SHIPMENT_STATUS} value={status} />
-export const DispatchBadge = ({ status }) => <Badge map={DISPATCH_STATUS} value={status} />
+/*
+ * animate: 상태 배지 · 홈 숫자 판에서만 아주 작게 움직임 (사이드바 · 탭은 가만히)
+ * 배차 대기 = 시곗바늘이 천천히 돎 / 배차 완료 = 체크가 그려지고 반짝 / 운송 중 = 트럭이 덜컹 + 길이 흐름
+ * 완료 = 상자 3개가 번갈아 들썩 / 취소 = X가 고개를 저음. 움직임 줄이기 설정이면 전부 멈춤(index.css .si-a)
+ */
+export function StatusIcon({ status, className = 'h-4 w-4', animate = false }) {
+  const d = STATUS_PATH[status]
+  if (!d) return null
+  const a = (cls) => (animate ? `si-a ${cls}` : undefined)
+  let body = <path d={d} />
+  if (status === 'REQUESTED') {
+    body = (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 12l3.2 2" />
+        <path d="M12 12V6.5" className={a('si-spin')} />
+      </>
+    )
+  } else if (status === 'ASSIGNED') {
+    body = (
+      <>
+        <path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0" />
+        <path d="M15.5 11.5l2 2 4.5-4.5" pathLength="10" className={a('si-draw')} />
+        {animate && <path d="M20 2.5v2.4M18.8 3.7h2.4" strokeWidth="1.6" className="si-a si-twinkle" />}
+      </>
+    )
+  } else if (status === 'IN_TRANSIT') {
+    body = (
+      <>
+        <g className={a('si-bob')}>
+          <path d="M2 4.5h12v10.5H2zM14 8h4l3 4v3h-7" />
+          <circle cx="6.5" cy="17.5" r="1.8" />
+          <circle cx="17" cy="17.5" r="1.8" />
+        </g>
+        {animate && <path d="M1 22h22" strokeWidth="1.6" strokeDasharray="2.5 3.5" className="si-a si-road" />}
+      </>
+    )
+  } else if (status === 'CANCELED') {
+    // X가 "아니요" 하듯 좌우로 고개를 저음
+    body = (
+      <g className={a('si-shake')}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9 9l6 6M15 9l-6 6" />
+      </g>
+    )
+  } else if (status === 'COMPLETED') {
+    // 상자 3개 (아래 둘 + 위 하나)
+    body = (
+      <>
+        <rect x="2.5" y="12.5" width="8.5" height="8.5" rx="1" className={a('si-hop')} />
+        <rect x="13" y="12.5" width="8.5" height="8.5" rx="1" className={a('si-hop si-d2')} />
+        <rect x="7.75" y="3" width="8.5" height="8.5" rx="1" className={a('si-hop si-d3')} />
+      </>
+    )
+  }
+  return (
+    <svg viewBox="0 0 24 24" className={`shrink-0 overflow-visible ${className}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>
+  )
+}
+
+/*
+ * 화물 · 차량 표시 (직접 그린 아이콘)
+ * 화물: 종류마다 아이콘. 색은 조심할 짐(냉동 · 냉장 · 파손)에만 → 표를 훑을 때 그것만 눈에 띄게
+ * 차량: 회색 아이콘 + 차종, 톤수는 진하게
+ * 서버 값의 띄어쓰기가 달라도("파손주의" / "파손 주의") 낱말로 찾음
+ */
+const CARGO_KIND = [
+  { key: '냉동', tile: 'bg-blue-100 text-blue-700', d: 'M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9 4l3 2.2L15 4M9 20l3-2.2 3 2.2' },
+  { key: '냉장', tile: 'bg-sky-100 text-sky-700', d: 'M10 13.5V5a2 2 0 114 0v8.5a4 4 0 11-4 0zM12 10v6' },
+  { key: '파손', tile: 'bg-rose-100 text-rose-700', d: 'M7.5 3h9l-.6 5.2a3.9 3.9 0 01-7.8 0zM12 12v8M8.5 20.5h7M11 6.5l1.5 1.5-1 1' },
+  { key: '가구', tile: 'bg-slate-100 text-slate-600', d: 'M4.5 11V8a2 2 0 012-2h11a2 2 0 012 2v3M2.5 13a2 2 0 014 0v1h11v-1a2 2 0 014 0v5h-19zM5 18v2.5M19 18v2.5' },
+  { key: '가전', tile: 'bg-slate-100 text-slate-600', d: 'M4.5 11V8a2 2 0 012-2h11a2 2 0 012 2v3M2.5 13a2 2 0 014 0v1h11v-1a2 2 0 014 0v5h-19zM5 18v2.5M19 18v2.5' },
+  { key: '건축', tile: 'bg-slate-100 text-slate-600', d: 'M3 6h18v12H3zM3 12h18M9 6v6M15 12v6' },
+  { key: '팔레트', tile: 'bg-slate-100 text-slate-600', d: 'M6 4.5h12v9H6zM3 15h18M3 19.5h18M5 15v4.5M12 15v4.5M19 15v4.5' },
+  { key: '박스', tile: 'bg-slate-100 text-slate-600', d: 'M4 8h16v11H4zM4 8l2-3.5h12L20 8M10 8v4h4V8' },
+]
+const CARGO_DEFAULT = { tile: 'bg-slate-100 text-slate-600', d: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8' }
+const cargoKind = (t = '') => CARGO_KIND.find((k) => t.replace(/\s/g, '').includes(k.key)) ?? CARGO_DEFAULT
+
+export function CargoTag({ type, size = 'md' }) {
+  const k = cargoKind(type)
+  const box = size === 'sm' ? 'h-6 w-6 rounded-md' : 'h-7 w-7 rounded-lg'
+  return (
+    <span className="inline-flex min-w-0 items-center gap-2">
+      <span className={`grid shrink-0 place-items-center ${box} ${k.tile}`} aria-hidden="true">
+        <svg viewBox="0 0 24 24" className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={k.d} /></svg>
+      </span>
+      <span className="truncate font-semibold text-slate-900">{type ?? '-'}</span>
+    </span>
+  )
+}
+
+// 차종 아이콘: 카고 = 열린 짐칸, 윙바디 = 날개 열린 상자, 냉동탑차 = 상자 + 눈꽃, 무관 = 트럭 윤곽
+const VEHICLE_ICON = {
+  CARGO: 'M2 13h12V9H2zM14 9h4l3 3.5V16h-7M14 16H2v-3M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
+  WING: 'M2 7h12v9H2zM2 7l4-3.5M14 7l-4-3.5M14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
+  REFRIGERATED: 'M2 6h12v10H2zM8 8.5v5M5.8 9.8l4.4 2.4M10.2 9.8l-4.4 2.4M14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
+}
+const VEHICLE_ANY = 'M2 6h12v10H2zM14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z'
+
+export function VehicleTag({ type, label, ton, align = false }) {
+  return (
+    <span className={`inline-flex items-center text-[14px] text-slate-600 ${align ? 'gap-2' : 'gap-1.5'}`}>
+      {/* align: 위 CargoTag 타일(28px)과 같은 칸에 아이콘을 세워 위아래 줄을 맞춤 */}
+      <span className={align ? 'grid w-7 shrink-0 place-items-center' : 'shrink-0'} aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={VEHICLE_ICON[type] ?? VEHICLE_ANY} /></svg>
+      </span>
+      <span>{label}</span>
+      {ton && <b className="font-semibold text-slate-900">{ton}</b>}
+    </span>
+  )
+}
+
+/** 배차 대기인데 상차가 가까울 때 상태 배지 옆에 붙는 작은 경고 */
+export function SoonTag() {
+  return (
+    <span className="ml-1.5 inline-flex items-center gap-1 rounded-md bg-rose-50 px-1.5 py-1 text-[12px] font-semibold leading-none text-rose-700" title="상차 시각이 3시간 안으로 다가왔는데 아직 배차 전이에요">
+      <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01" /></svg>
+      상차 임박
+    </span>
+  )
+}
+
+export function Badge({ map, value, icon = false }) {
+  const s = map[value] ?? { label: value, cls: 'bg-slate-100 text-slate-500 ring-slate-200' }
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold leading-none ${s.cls}`}>
+      {icon && <StatusIcon status={value} className="h-3.5 w-3.5" animate />}
+      {s.label}
+    </span>
+  )
+}
+export const ShipmentBadge = ({ status }) => <Badge map={SHIPMENT_STATUS} value={status} icon />
+export const DispatchBadge = ({ status }) => <Badge map={DISPATCH_STATUS} value={status} icon />
 export const VehicleBadge = ({ status }) => <Badge map={VEHICLE_STATUS} value={status} />
 
 export function Alert({ type = 'error', children }) {
@@ -85,16 +226,38 @@ export function Alert({ type = 'error', children }) {
   return <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls}`}>{children}</div>
 }
 
-export function Empty({ title, desc, action }) {
+export function Empty({ title, desc, action, bare = false }) {
+  // bare: 이미 흰 판 안에 들어갈 때 (테두리 없이)
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-      <div className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-400">
-        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 7h13v10H3zM16 10h4l1 3v4h-5" /></svg>
-      </div>
-      <p className="font-semibold text-slate-700">{title}</p>
-      {desc && <p className="mt-1 text-sm text-slate-500">{desc}</p>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className={`flex flex-col items-center px-6 py-14 text-center ${bare ? '' : 'rounded-lg border border-slate-200 bg-white'}`}>
+      <EmptyTruck />
+      <p className="mt-5 text-[16px] font-semibold text-slate-700">{title}</p>
+      {desc && <p className="mt-1 text-[14px] text-slate-500">{desc}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
+  )
+}
+
+/** 빈 화면 그림: 정면에서 본 회색 화물차 */
+function EmptyTruck() {
+  return (
+    <svg viewBox="0 0 160 112" width="160" height="112" aria-hidden="true">
+      <ellipse cx="80" cy="104" rx="64" ry="5" fill="#e2e8f0" />
+      {/* 짐칸 */}
+      <rect x="40" y="6" width="80" height="34" rx="4" fill="#e2e8f0" />
+      <path d="M58 12v22M73 12v22M87 12v22M102 12v22" stroke="#cbd5e1" strokeWidth="5" strokeLinecap="round" />
+      {/* 운전석 */}
+      <path d="M26 46q0-6 6-6h96q6 0 6 6v42H26z" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="2" />
+      <path d="M36 48h88l6 14H30z" fill="#e2e8f0" />
+      <text x="80" y="77" textAnchor="middle" fontSize="9" fontWeight="700" fill="#94a3b8" fontFamily="inherit">화물잇다</text>
+      {/* 라이트 · 범퍼 */}
+      <rect x="32" y="82" width="22" height="7" rx="3.5" fill="#94a3b8" />
+      <rect x="106" y="82" width="22" height="7" rx="3.5" fill="#94a3b8" />
+      <rect x="64" y="83" width="32" height="5" rx="2" fill="#cbd5e1" />
+      {/* 바퀴 */}
+      <rect x="34" y="90" width="16" height="10" rx="2" fill="#94a3b8" />
+      <rect x="110" y="90" width="16" height="10" rx="2" fill="#94a3b8" />
+    </svg>
   )
 }
 
@@ -277,10 +440,11 @@ export function PauseToggle({ paused, onToggle, className = '' }) {
 // ===== 로그인 뒤 화면 공통 (design.md 3.9) =====
 // 탭: 밑줄형. 둥근 알약·테두리 링을 쓰지 않아서 가로 스크롤 영역에서도 잘리지 않는다.
 // items: [{ value, label, count? }]
-export function Tabs({ items, value, onChange, label }) {
+// inCard: 흰 판 머리로 들어갈 때 (밑줄을 판 끝까지)
+export function Tabs({ items, value, onChange, label, inCard = false }) {
   return (
-    <div className="-mx-4 mb-5 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
-      <div role="tablist" aria-label={label} className="flex gap-6">
+    <div className={`overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${inCard ? '' : '-mx-4 mb-5 px-4 sm:mx-0 sm:px-0'}`}>
+      <div role="tablist" aria-label={label} className={`flex w-max min-w-full gap-6 shadow-[inset_0_-1px_0_#e2e8f0] ${inCard ? 'px-4 sm:px-6' : ''}`}>
         {items.map((t) => {
           const on = t.value === value
           return (
@@ -290,10 +454,11 @@ export function Tabs({ items, value, onChange, label }) {
               role="tab"
               aria-selected={on}
               onClick={() => onChange(t.value)}
-              className={`relative -mb-px shrink-0 whitespace-nowrap border-b-2 py-3 text-[15px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
+              className={`relative shrink-0 whitespace-nowrap border-b-2 py-3 text-[15px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
                 on ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
+              {t.icon && <span className="mr-1.5 inline-flex align-[-2px]">{typeof t.icon === 'function' ? t.icon(on) : t.icon}</span>}
               {t.label}
               {t.count != null && <span className={`ml-1.5 tabular-nums ${on ? 'text-slate-900' : 'text-slate-500'}`}>{t.count}</span>}
             </button>

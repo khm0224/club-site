@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getOpenRequests } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Empty, FOCUS, Loading, Pagination, Tabs } from '../../components/common/ui'
+import { Alert, CargoTag, Empty, FOCUS, Loading, Pagination, Tabs, VehicleTag } from '../../components/common/ui'
 import { DriverTitle } from '../../components/layout/DriverLayout'
 import { dateTime, num, vehicleLabel, won } from '../../utils/format'
 
@@ -72,14 +72,11 @@ export default function OpenRequestListPage() {
 
                   {/* 조건 한 줄 + 화주 */}
                   <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-[14px]">
-                    <p className="min-w-0 truncate font-semibold text-slate-700">
-                      {vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}
-                      <span className="font-normal text-slate-600">
-                        {', '}
-                        {r.cargoType}
-                        {r.cargoWeight ? `, ${num(r.cargoWeight, 'kg')}` : ''}
-                      </span>
-                    </p>
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                      <CargoTag type={r.cargoType} size="sm" />
+                      <VehicleTag type={r.requiredVehicleType} label={vehicleLabel(r.requiredVehicleType)} ton={num(r.requiredTonnage, '톤')} />
+                      {r.cargoWeight ? <span className="text-slate-600">{num(r.cargoWeight, 'kg')}</span> : null}
+                    </div>
                     <p className="shrink-0 text-slate-500">{r.companyName ?? '화주'}</p>
                   </div>
                 </Link>
