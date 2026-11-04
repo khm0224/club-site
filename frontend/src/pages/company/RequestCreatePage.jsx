@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createRequest, estimateFee } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Card, Field, Input, PageTitle, Select, Textarea } from '../../components/common/ui'
+import { Alert, Button, Card, Field, Input, Loading, PageTitle, Select, Textarea } from '../../components/common/ui'
+import { VerifyRequired } from '../../components/verification/VerifyParts'
+import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { CARGO_TYPES, VEHICLE_TYPES, won, phoneFormat } from '../../utils/format'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
@@ -22,6 +24,7 @@ export default function RequestCreatePage() {
   const [phoneError, setPhoneError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const { me } = useLayoutMe()
 
   const onChange = (e) => {
     const { name, value } = e.target
@@ -67,6 +70,21 @@ export default function RequestCreatePage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  // 미인증이면 폼 대신 안내 (서버도 403). me 를 못 불러왔으면(null) 폼을 보여주고 서버 응답에 맡김
+  if (me === undefined) return <Loading />
+  if (me && me.verificationStatus !== 'APPROVED') {
+    return (
+      <>
+        <PageTitle title="운송 요청" />
+        <VerifyRequired
+          title="인증을 완료해야 운송 요청을 등록할 수 있어요"
+          desc={me.company ? '본인인증과 사업자 인증을 마쳐 주세요.' : '본인인증만 마치면 바로 등록할 수 있어요.'}
+          to="/company/verify"
+        />
+      </>
+    )
   }
 
   const feeRows = fee && [

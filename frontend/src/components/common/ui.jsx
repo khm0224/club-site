@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
-import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS } from '../../utils/format'
+import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS, VERIFY_STATUS } from '../../utils/format'
 
 export function Logo({ light = false }) {
   return (
@@ -74,6 +74,7 @@ export function Badge({ map, value }) {
 export const ShipmentBadge = ({ status }) => <Badge map={SHIPMENT_STATUS} value={status} />
 export const DispatchBadge = ({ status }) => <Badge map={DISPATCH_STATUS} value={status} />
 export const VehicleBadge = ({ status }) => <Badge map={VEHICLE_STATUS} value={status} />
+export const VerifyBadge = ({ status }) => <Badge map={VERIFY_STATUS} value={status} />
 
 export function Alert({ type = 'error', children }) {
   if (!children) return null

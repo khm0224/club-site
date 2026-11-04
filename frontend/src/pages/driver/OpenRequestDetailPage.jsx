@@ -101,10 +101,13 @@ export default function OpenRequestDetailPage() {
           <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
             <h2 className="text-[17px] font-bold text-slate-900">수락할 수 있는지</h2>
             <ul className="mt-3 space-y-2.5 text-[15px]">
+              <Check ok={e.verified} text={e.verified ? '기사 인증을 마쳤어요' : '기사 인증이 필요해요'} />
               <Check ok={e.drivable} text={e.drivable ? '운행 가능 상태예요' : '운행 불가 상태예요. 내 정보에서 켜 주세요'} />
-              <Check ok={e.hasSuitableVehicle} text={e.hasSuitableVehicle ? `조건에 맞는 차량 ${e.suitablePlateNumber}` : '조건에 맞는 운행 가능 차량이 없어요'} />
+              <Check ok={e.hasSuitableVehicle} text={e.hasSuitableVehicle ? `조건에 맞는 차량 ${e.suitablePlateNumber}` : '조건에 맞는 승인된 운행 가능 차량이 없어요'} />
             </ul>
-            {!e.hasSuitableVehicle && (
+            {!e.verified ? (
+              <Link to="/driver/verify" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>기사 인증하러 가기</Link>
+            ) : !e.hasSuitableVehicle && (
               <Link to="/driver/vehicles" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>차량 등록하러 가기</Link>
             )}
             <div className="mt-4"><Alert>{error}</Alert></div>

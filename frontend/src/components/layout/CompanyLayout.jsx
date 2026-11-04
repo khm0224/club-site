@@ -1,8 +1,10 @@
-import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { logout } from '../../store/userSlice'
+import { getMe } from '../../api/userApi'
 import { Logo } from '../common/ui'
+import { VerifyBanner } from '../verification/VerifyParts'
 
 // 회사(화주) 화면: 왼쪽 사이드바 + 본문. 모바일에서는 위쪽 메뉴 버튼으로 엽니다.
 const MENU = [
@@ -17,6 +19,14 @@ export default function CompanyLayout() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+
+  // 인증 상태는 쿠키가 아니라 매번 서버에서 (인증 직후 바로 바뀌어야 함). 페이지는 useLayoutMe() 로 받음
+  const [me, setMe] = useState(undefined)
+  const reloadMe = () => getMe().then((res) => setMe(res.data)).catch(() => setMe(null))
+  useEffect(() => {
+    getMe().then((res) => setMe(res.data)).catch(() => setMe(null))
+  }, [])
 
   const onLogout = () => { dispatch(logout()); navigate('/') }
 
@@ -61,7 +71,12 @@ export default function CompanyLayout() {
       )}
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
-        <div className="mx-auto max-w-6xl"><Outlet /></div>
+        <div className="mx-auto max-w-6xl">
+          {me && me.verificationStatus !== 'APPROVED' && pathname !== '/company/verify' && (
+            <VerifyBanner status={me.verificationStatus} to="/company/verify" what="운송 요청을 등록" />
+          )}
+          <Outlet context={{ me, reloadMe }} />
+        </div>
       </main>
     </div>
   )

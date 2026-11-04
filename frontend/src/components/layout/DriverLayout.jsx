@@ -1,7 +1,10 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { logout } from '../../store/userSlice'
+import { getMe } from '../../api/userApi'
 import { Logo, FOCUS } from '../common/ui'
+import { VerifyBanner } from '../verification/VerifyParts'
 
 /*
  * 기사 화면 틀 (design.md 4.6)
@@ -21,6 +24,14 @@ export default function DriverLayout() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const onLogout = () => { dispatch(logout()); navigate('/') }
+  const { pathname } = useLocation()
+
+  // 인증 상태는 쿠키가 아니라 매번 서버에서 (인증 직후 바로 바뀌어야 함). 페이지는 useLayoutMe() 로 받음
+  const [me, setMe] = useState(undefined)
+  const reloadMe = () => getMe().then((res) => setMe(res.data)).catch(() => setMe(null))
+  useEffect(() => {
+    getMe().then((res) => setMe(res.data)).catch(() => setMe(null))
+  }, [])
 
   return (
     <div className="min-h-screen bg-page pb-24 md:pb-0">
@@ -57,7 +68,12 @@ export default function DriverLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-8 pt-5 sm:px-6 sm:pt-8"><Outlet /></main>
+      <main className="mx-auto max-w-5xl px-4 pb-8 pt-5 sm:px-6 sm:pt-8">
+        {me && me.verificationStatus !== 'APPROVED' && pathname !== '/driver/verify' && (
+          <VerifyBanner status={me.verificationStatus} to="/driver/verify" what="차량을 등록하고 요청을 수락" />
+        )}
+        <Outlet context={{ me, reloadMe }} />
+      </main>
 
       {/* 휴대폰 아래 탭바: 높이 64px, 글자 12px, 지금 화면은 잉크색 + 위쪽 막대 */}
       <nav aria-label="기사 메뉴" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">

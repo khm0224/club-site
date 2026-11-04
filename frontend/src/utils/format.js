@@ -29,7 +29,27 @@ export const VEHICLE_STATUS = {
   RETIRED: { label: '운행 중지', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
 }
 
-export const CARGO_TYPES = ['일반 화물', '팔레트', '박스', '가구 · 가전', '건축 자재', '냉장 식품', '냉동 식품', '파손 주의']
+// 인증 상태 — 화면용(GET /api/verifications/me, /api/users/me): NOT_SUBMITTED · REJECTED · APPROVED · SUSPENDED
+//            차량(vehicles.verificationStatus): NOT_APPROVED · APPROVED · SUSPENDED
+export const VERIFY_STATUS = {
+  NOT_SUBMITTED: { label: '인증 전', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
+  NOT_APPROVED: { label: '미승인', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
+  REJECTED: { label: '인증 거절', cls: 'bg-rose-50 text-rose-700 ring-rose-200' },
+  APPROVED: { label: '인증 완료', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  SUSPENDED: { label: '정지', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+}
+
+// 인증 항목 이름 (백엔드 CheckItem 과 같음)
+export const CHECK_ITEM_LABEL = {
+  IDENTITY: '본인인증',
+  LICENSE: '운전면허',
+  FREIGHT_CERT: '화물운송 자격',
+  BUSINESS: '본인 사업자',
+  CARRIER: '소속 운송사',
+  VEHICLE: '차량',
+}
+
+export const CARGO_TYPES =['일반 화물', '팔레트', '박스', '가구 · 가전', '건축 자재', '냉장 식품', '냉동 식품', '파손 주의']
 
 export const won = (n) => (n == null ? '-' : `${Number(n).toLocaleString('ko-KR')}원`)
 export const num = (n, unit = '') => (n == null || n === '' ? '-' : `${Number(n).toLocaleString('ko-KR')}${unit}`)
@@ -41,6 +61,14 @@ export const phoneFormat = (v) => {
   if (d.length < 7) return `${d.slice(0, 3)}-${d.slice(3)}`
   if (d.length < 11) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`
   return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
+}
+
+// 사업자등록번호 000-00-00000 (서버는 하이픈을 지우고 숫자 10자리로 비교)
+export const bizFormat = (v) => {
+  const d = String(v ?? '').replace(/\D/g, '').slice(0, 10)
+  if (d.length < 4) return d
+  if (d.length < 6) return `${d.slice(0, 3)}-${d.slice(3)}`
+  return `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}`
 }
 
 // 서버 시간 문자열 "2026-11-03T15:45:03.594910" 을 직접 잘라서 씁니다.

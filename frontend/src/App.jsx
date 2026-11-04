@@ -13,12 +13,14 @@ import RequestCreatePage from './pages/company/RequestCreatePage'
 import RequestListPage from './pages/company/RequestListPage'
 import RequestDetailPage from './pages/company/RequestDetailPage'
 import CompanyMyInfoPage from './pages/company/MyInfoPage'
+import CompanyVerifyPage from './pages/company/VerifyPage'
 
 import OpenRequestListPage from './pages/driver/OpenRequestListPage'
 import OpenRequestDetailPage from './pages/driver/OpenRequestDetailPage'
 import OngoingPage from './pages/driver/OngoingPage'
 import MyAssignmentsPage from './pages/driver/MyAssignmentsPage'
 import VehiclesPage from './pages/driver/VehiclesPage'
+import DriverVerifyPage from './pages/driver/VerifyPage'
 
 export default function App() {
   return (
@@ -36,6 +38,7 @@ export default function App() {
           <Route path="requests" element={<RequestListPage />} />
           <Route path="requests/:id" element={<RequestDetailPage />} />
           <Route path="me" element={<CompanyMyInfoPage />} />
+          <Route path="verify" element={<CompanyVerifyPage />} />
         </Route>
       </Route>
 
@@ -48,6 +51,7 @@ export default function App() {
           <Route path="ongoing" element={<OngoingPage />} />
           <Route path="history" element={<MyAssignmentsPage />} />
           <Route path="vehicles" element={<VehiclesPage />} />
+          <Route path="verify" element={<DriverVerifyPage />} />
         </Route>
       </Route>
 

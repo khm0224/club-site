@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { checkEmail, signupCompany, signupDriver, signupPersonal } from '../api/authApi'
 import { errorMessage } from '../api/axios'
-import { Alert, Button, Field, Input, Logo, Select } from '../components/common/ui'
+import { Alert, Button, Field, Input, Logo } from '../components/common/ui'
+import { bizFormat } from '../utils/format'
 
 // 회원가입: 1) 유형 선택(회사/기사) → 2) 정보 입력
 // 메인에서 /signup?role=COMPANY 또는 ?role=DRIVER 로 오면 유형이 미리 선택됩니다.
@@ -11,7 +12,7 @@ const EMPTY = {
   // 회사
   companyName: '', businessNumber: '', representativeName: '', companyPhone: '', address: '',
   // 기사
-  driverType: 'DIRECT', mainLocation: '', licenseNumber: '', licenseExpiryDate: '', preferredStartTime: '', preferredEndTime: '',
+  mainLocation: '', licenseNumber: '', licenseExpiryDate: '', preferredStartTime: '', preferredEndTime: '',
 }
 
 const phoneFormat = (v) => {
@@ -19,12 +20,6 @@ const phoneFormat = (v) => {
   if (d.length < 4) return d
   if (d.length < 8) return `${d.slice(0, 3)}-${d.slice(3)}`
   return `${d.slice(0, 3)}-${d.slice(3, d.length - 4)}-${d.slice(-4)}`
-}
-const bizFormat = (v) => {
-  const d = v.replace(/\D/g, '').slice(0, 10)
-  if (d.length < 4) return d
-  if (d.length < 6) return `${d.slice(0, 3)}-${d.slice(3)}`
-  return `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}`
 }
 
 export default function SignupPage() {
@@ -79,7 +74,7 @@ export default function SignupPage() {
       } else {
         await signupDriver({
           ...common,
-          driverType: form.driverType, mainLocation: orNull(form.mainLocation), licenseNumber: form.licenseNumber,
+          mainLocation: orNull(form.mainLocation), licenseNumber: form.licenseNumber,
           licenseExpiryDate: orNull(form.licenseExpiryDate),
           preferredStartTime: orNull(form.preferredStartTime), preferredEndTime: orNull(form.preferredEndTime),
         })
@@ -198,17 +193,10 @@ export default function SignupPage() {
               {role === 'DRIVER' && (
                 <section className="space-y-4 border-t border-slate-100 pt-6">
                   <h2 className="text-sm font-bold text-slate-900">기사 정보</h2>
-                  <p className="-mt-2 text-xs text-slate-500">차량은 가입 후 [차량 · 내 정보] 화면에서 등록합니다.</p>
+                  <p className="-mt-2 text-xs text-slate-500">일하는 방식(직영 · 지입 · 개인 · 혼합)은 가입 후 인증할 때 선택해요. 차량은 인증 후 [차량 · 내 정보] 화면에서 등록합니다.</p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="운전면허 번호" required><Input name="licenseNumber" value={form.licenseNumber} onChange={onChange} placeholder="11-23-456789-01" required /></Field>
                     <Field label="면허 만료일"><Input name="licenseExpiryDate" type="date" value={form.licenseExpiryDate} onChange={onChange} /></Field>
-                    <Field label="소속 형태">
-                      <Select name="driverType" value={form.driverType} onChange={onChange}>
-                        <option value="DIRECT">직영</option>
-                        <option value="JIIP">지입</option>
-                        <option value="HYBRID">혼합</option>
-                      </Select>
-                    </Field>
                     <Field label="주 활동 지역"><Input name="mainLocation" value={form.mainLocation} onChange={onChange} placeholder="예) 경기 남부" /></Field>
                     <Field label="선호 시작 시간"><Input name="preferredStartTime" type="time" value={form.preferredStartTime} onChange={onChange} /></Field>
                     <Field label="선호 종료 시간"><Input name="preferredEndTime" type="time" value={form.preferredEndTime} onChange={onChange} /></Field>
