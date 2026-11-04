@@ -48,7 +48,7 @@ export default function MyAssignmentsPage() {
           <Card className="divide-y divide-slate-100 p-0">
             {data.content.map((d) => (
               <div key={d.dispatchId} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:gap-6">
-                <div className="flex items-center gap-3 sm:w-36"><DispatchBadge status={d.status} /><span className="text-xs text-slate-400">#{d.shipmentId}</span></div>
+                <div className="flex items-center gap-3 sm:w-36"><DispatchBadge status={d.status} /><span className="text-xs text-slate-500">#{d.shipmentId}</span></div>
                 <div className="min-w-0 flex-1"><Route from={d.pickupAddress} to={d.deliveryAddress} compact /></div>
                 <div className="text-sm text-slate-500 sm:w-40">{d.companyName ?? '-'}</div>
                 <div className="text-sm text-slate-500 sm:w-28">{dateTime(d.completedAt ?? d.canceledAt ?? d.acceptedAt)}</div>

@@ -122,7 +122,7 @@ export default function RequestCreatePage() {
                 ))}
               </div>
             )}
-            <p className="mt-4 text-xs leading-relaxed text-slate-400">최종 요금은 등록 시 서버에서 다시 계산됩니다. 100원 단위 올림.</p>
+            <p className="mt-4 text-xs leading-relaxed text-slate-500">최종 요금은 등록 시 서버에서 다시 계산됩니다. 100원 단위 올림.</p>
             <Button type="submit" className="mt-5 w-full py-3" disabled={loading}>{loading ? '등록 중…' : '요청 등록'}</Button>
           </Card>
         </div>

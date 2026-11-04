@@ -59,10 +59,10 @@ export default function RequestListPage() {
               <tbody className="divide-y divide-slate-100">
                 {data.content.map((r) => (
                   <tr key={r.shipmentId} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/company/requests/${r.shipmentId}`)}>
-                    <td className="px-5 py-4 text-slate-400"><Link to={`/company/requests/${r.shipmentId}`}>#{r.shipmentId}</Link></td>
+                    <td className="px-5 py-4 text-slate-500"><Link to={`/company/requests/${r.shipmentId}`}>#{r.shipmentId}</Link></td>
                     <td className="px-3 py-4"><ShipmentBadge status={r.status} /></td>
                     <td className="max-w-72 px-3 py-4"><Route from={r.pickupAddress} to={r.deliveryAddress} /></td>
-                    <td className="px-3 py-4 text-slate-600">{r.cargoType}<br /><span className="text-xs text-slate-400">{vehicleLabel(r.requiredVehicleType)} · {num(r.requiredTonnage, 't')}</span></td>
+                    <td className="px-3 py-4 text-slate-600">{r.cargoType}<br /><span className="text-xs text-slate-500">{vehicleLabel(r.requiredVehicleType)} · {num(r.requiredTonnage, 't')}</span></td>
                     <td className="px-3 py-4 text-slate-600">{dateTime(r.pickupAt)}</td>
                     <td className="px-3 py-4 text-slate-600">{r.driverName ?? '-'}</td>
                     <td className="px-5 py-4 text-right font-bold">{won(r.estimatedFee)}</td>
@@ -74,8 +74,8 @@ export default function RequestListPage() {
           {/* 모바일 카드 */}
           <div className="space-y-3 md:hidden">
             {data.content.map((r) => (
-              <Link key={r.shipmentId} to={`/company/requests/${r.shipmentId}`} className="block rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-                <div className="mb-3 flex items-center justify-between"><ShipmentBadge status={r.status} /><span className="text-xs text-slate-400">#{r.shipmentId} · {dateTime(r.pickupAt)}</span></div>
+              <Link key={r.shipmentId} to={`/company/requests/${r.shipmentId}`} className="block rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+                <div className="mb-3 flex items-center justify-between"><ShipmentBadge status={r.status} /><span className="text-xs text-slate-500">#{r.shipmentId} · {dateTime(r.pickupAt)}</span></div>
                 <Route from={r.pickupAddress} to={r.deliveryAddress} />
                 <div className="mt-3 flex justify-between border-t border-slate-100 pt-3 text-sm"><span className="text-slate-500">{r.driverName ?? '기사 대기'}</span><b>{won(r.estimatedFee)}</b></div>
               </Link>

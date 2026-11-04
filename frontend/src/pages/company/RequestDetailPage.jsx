@@ -66,8 +66,8 @@ export default function RequestDetailPage() {
                     <li key={s.label} className="flex items-center gap-3 sm:flex-col sm:items-start sm:gap-2">
                       <div className={`h-2 w-2 shrink-0 rounded-full sm:h-1.5 sm:w-full ${done ? 'bg-indigo-600' : 'bg-slate-200'}`} />
                       <div>
-                        <p className={`text-sm font-semibold ${current ? 'text-indigo-700' : done ? 'text-slate-800' : 'text-slate-400'}`}>{s.label}</p>
-                        <p className="text-xs text-slate-400">{s.at ? dateTime(s.at) : '대기'}</p>
+                        <p className={`text-sm font-semibold ${current ? 'text-indigo-700' : done ? 'text-slate-800' : 'text-slate-500'}`}>{s.label}</p>
+                        <p className="text-xs text-slate-500">{s.at ? dateTime(s.at) : '대기'}</p>
                       </div>
                     </li>
                   )

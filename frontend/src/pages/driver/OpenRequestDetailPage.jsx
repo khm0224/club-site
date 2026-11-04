@@ -68,7 +68,7 @@ export default function OpenRequestDetailPage() {
               <InfoRow label="필요 톤수">{num(data.requiredTonnage, 't 이상')}</InfoRow>
               <InfoRow label="요청 사항">{data.memo}</InfoRow>
             </div>
-            <p className="mt-3 text-xs text-slate-400">받는 분 연락처는 수락 후에 보입니다.</p>
+            <p className="mt-3 text-xs text-slate-500">받는 분 연락처는 수락 후에 보입니다.</p>
           </Card>
         </div>
 

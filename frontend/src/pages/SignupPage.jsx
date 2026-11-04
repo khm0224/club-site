@@ -104,7 +104,7 @@ export default function SignupPage() {
                 { r: 'DRIVER', t: '기사', d: '내 차량에 맞는 요청을 수락하고 운송해요.', icon: 'M3 7h13v10H3zM16 10h4l1 3v4h-5' },
               ].map((o) => (
                 <button key={o.r} onClick={() => setParams({ role: o.r })}
-                  className="group rounded-2xl p-6 text-left ring-1 ring-slate-200 transition hover:bg-indigo-50/50 hover:ring-2 hover:ring-indigo-600">
+                  className="group rounded-2xl p-6 text-left ring-1 ring-slate-200 transition-[background-color,box-shadow] motion-reduce:transition-none hover:bg-indigo-50/50 hover:ring-2 hover:ring-indigo-600">
                   <span className="grid h-12 w-12 place-items-center rounded-xl bg-indigo-50 text-indigo-700 group-hover:bg-indigo-700 group-hover:text-white">
                     <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d={o.icon} /></svg>
                   </span>
@@ -169,7 +169,7 @@ export default function SignupPage() {
               ) : (
                 <section className="space-y-4 border-t border-slate-100 pt-6">
                   <h2 className="text-sm font-bold text-slate-900">기사 정보</h2>
-                  <p className="-mt-2 text-xs text-slate-400">차량은 가입 후 [차량 · 내 정보] 화면에서 등록합니다.</p>
+                  <p className="-mt-2 text-xs text-slate-500">차량은 가입 후 [차량 · 내 정보] 화면에서 등록합니다.</p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="운전면허 번호" required><Input name="licenseNumber" value={form.licenseNumber} onChange={onChange} placeholder="11-23-456789-01" required /></Field>
                     <Field label="면허 만료일"><Input name="licenseExpiryDate" type="date" value={form.licenseExpiryDate} onChange={onChange} /></Field>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
 import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS } from '../../utils/format'
 
@@ -95,7 +95,7 @@ export function Empty({ title, desc, action }) {
 }
 
 export function Loading() {
-  return <div className="py-16 text-center text-sm text-slate-400">불러오는 중…</div>
+  return <div className="py-16 text-center text-sm text-slate-500">불러오는 중…</div>
 }
 
 // PageResponse { page(1부터), totalPages, hasNext }
@@ -217,5 +217,55 @@ export function Dropdown({ id, value, onChange, options, labelledBy, className =
         </ul>
       )}
     </div>
+  )
+}
+
+// ===== 선택 버튼 묶음 (라디오) — 차종·톤수·화물처럼 2~4개 중 하나 (design.md 3.3) =====
+// options: [{ value, label }]. label을 주면 위에 보이는 이름, 아니면 labelledBy로 바깥 이름과 연결
+export function Segment({ label, labelledBy, value, onChange, options, className = '' }) {
+  const id = useId()
+  return (
+    <div className={className}>
+      {label && <p id={id} className="text-[15px] font-semibold text-slate-700">{label}</p>}
+      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-300`}>
+        {options.map((o) => {
+          const on = o.value === value
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(o.value)}
+              className={`h-10 whitespace-nowrap rounded-lg px-1 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
+                on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// ===== 계속 움직이는 연출의 일시정지 버튼 (design.md 2.6: 5초 넘게 스스로 움직이면 멈출 수 있어야 함) =====
+export function PauseToggle({ paused, onToggle, className = '' }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={paused}
+      aria-label={paused ? '움직임 다시 재생' : '움직임 멈추기'}
+      title={paused ? '움직임 다시 재생' : '움직임 멈추기'}
+      className={`grid h-9 w-9 place-items-center rounded-full bg-white/95 text-slate-700 ring-1 ring-slate-300 transition-colors hover:bg-white hover:text-slate-900 motion-reduce:transition-none ${FOCUS} ${className}`}
+    >
+      {paused ? (
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1" /><rect x="14" y="4.5" width="4" height="15" rx="1" /></svg>
+      )}
+    </button>
   )
 }

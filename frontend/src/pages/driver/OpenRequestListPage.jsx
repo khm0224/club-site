@@ -47,10 +47,10 @@ export default function OpenRequestListPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {data.content.map((r) => (
               <Link key={r.shipmentId} to={`/driver/open/${r.shipmentId}`}
-                className="flex flex-col rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-indigo-300">
+                className="flex flex-col rounded-2xl bg-white p-5 ring-1 ring-slate-200 transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-md hover:ring-indigo-300 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-semibold text-slate-400">{r.companyName ?? '화주'} · #{r.shipmentId}</p>
-                  <p className="text-xs text-slate-400">{num(r.distanceKm, 'km')}</p>
+                  <p className="text-xs font-semibold text-slate-500">{r.companyName ?? '화주'} · #{r.shipmentId}</p>
+                  <p className="text-xs text-slate-500">{num(r.distanceKm, 'km')}</p>
                 </div>
                 <div className="mt-3"><Route from={r.pickupAddress} to={r.deliveryAddress} /></div>
                 <div className="mt-4 flex flex-wrap gap-1.5 text-xs">

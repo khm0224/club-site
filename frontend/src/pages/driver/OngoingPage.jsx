@@ -63,8 +63,8 @@ export default function OngoingPage() {
                     {STEPS.map(([s, label, key], i) => (
                       <li key={s}>
                         <div className={`mb-1.5 h-2 rounded-full ${i <= idx ? 'bg-indigo-600' : 'bg-slate-200'}`} />
-                        <span className={i <= idx ? 'text-indigo-700' : 'text-slate-400'}>{label}</span>
-                        <p className="font-normal text-slate-400">{d[key] ? dateTime(d[key]) : ''}</p>
+                        <span className={i <= idx ? 'text-indigo-700' : 'text-slate-500'}>{label}</span>
+                        <p className="font-normal text-slate-500">{d[key] ? dateTime(d[key]) : ''}</p>
                       </li>
                     ))}
                   </ol>
@@ -91,7 +91,7 @@ export default function OngoingPage() {
                     <Button variant="danger" className="mt-2 w-full" disabled={busyId === d.dispatchId}
                       onClick={() => run(d, 'cancel', '배차를 취소할까요? 요청은 다시 다른 기사님께 공개됩니다.')}>배차 취소</Button>
                   )}
-                  {d.status !== 'ASSIGNED' && <p className="mt-3 text-xs text-slate-400">출발 후에는 배차를 취소할 수 없습니다.</p>}
+                  {d.status !== 'ASSIGNED' && <p className="mt-3 text-xs text-slate-500">출발 후에는 배차를 취소할 수 없습니다.</p>}
                 </div>
               </div>
             </Card>

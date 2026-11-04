@@ -67,7 +67,7 @@ export default function VehiclesPage() {
           <p className="text-sm text-slate-500">끄면 새 요청을 수락할 수 없어요. 쉬는 날엔 꺼 두세요.</p>
         </div>
         <button onClick={onToggle} role="switch" aria-checked={drv.drivable}
-          className={`relative h-8 w-14 rounded-full transition ${drv.drivable ? 'bg-indigo-600' : 'bg-slate-300'}`}>
+          className={`relative h-8 w-14 rounded-full transition-colors motion-reduce:transition-none ${drv.drivable ? 'bg-indigo-600' : 'bg-slate-300'}`}>
           <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${drv.drivable ? 'left-7' : 'left-1'}`} />
         </button>
       </Card>
@@ -75,7 +75,7 @@ export default function VehiclesPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <Card className="p-0">
-            <h2 className="border-b border-slate-100 px-5 py-4 font-bold">내 차량 {vehicles && <span className="text-slate-400">{vehicles.length}</span>}</h2>
+            <h2 className="border-b border-slate-100 px-5 py-4 font-bold">내 차량 {vehicles && <span className="text-slate-500">{vehicles.length}</span>}</h2>
             {vehicles?.length === 0 && <p className="px-5 py-10 text-center text-sm text-slate-500">등록된 차량이 없어요. 오른쪽에서 등록해 주세요.</p>}
             <div className="divide-y divide-slate-100">
               {vehicles?.map((v) => (
