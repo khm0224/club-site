@@ -41,44 +41,40 @@ export default function MainPage() {
       <div id="top" className="flex min-h-[calc(100svh-4rem)] flex-col">
       {/* ① 히어로 + 요금 검색 */}
       <section className="flex flex-1 items-center bg-gradient-to-b from-indigo-50 via-white to-white">
-        <div className={`${WRAP} w-full py-12 sm:py-14`}>
-          <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
-            <Reveal>
-              <p className="text-lg font-semibold text-indigo-700">화주와 화물차 기사님을 바로 잇는 운송 서비스</p>
-              <h1 className="mt-3 text-[40px] font-bold leading-[1.2] tracking-[-0.02em] sm:text-[52px] xl:text-[60px]">
-                화물 요금,
-                <br />
-                전화 말고 바로 확인하세요
-              </h1>
-              <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600 sm:text-xl">
-                출발지와 도착지, 차종만 넣으면 요금이 바로 나와요. 요청하면 조건이 맞는 기사님이 직접 수락합니다.
-              </p>
-            </Reveal>
-            <Reveal delay={120}>
-              <HeroArt />
-            </Reveal>
-          </div>
-          <Reveal delay={200}>
+        <div className={`${WRAP} grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
+          {/* 휴대폰: 문구 → 요금 검색 → 그림 / PC: 문구 | 그림, 아래 요금 검색 */}
+          <Reveal className="order-1">
+            <p className="text-lg font-semibold text-indigo-700">화주와 화물차 기사님을 바로 잇는 운송 서비스</p>
+            <h1 className="mt-3 text-[40px] font-bold leading-[1.2] tracking-[-0.02em] sm:text-[52px] xl:text-[60px]">
+              화물 요금,
+              <br />
+              전화 말고 바로 확인하세요
+            </h1>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600 sm:text-xl">
+              출발지와 도착지, 차종만 넣으면 요금이 바로 나와요. 요청하면 조건이 맞는 기사님이 직접 수락합니다.
+            </p>
+          </Reveal>
+          <Reveal delay={120} className="order-3 lg:order-2">
+            <HeroArt />
+          </Reveal>
+          <Reveal delay={200} className="order-2 lg:order-3 lg:col-span-2">
             <FareSearch />
           </Reveal>
         </div>
       </section>
 
-      {/* ② 신뢰 포인트 */}
-      <section className="border-y border-slate-200 bg-page">
-        <ul className={`${WRAP} grid gap-x-8 gap-y-6 py-10 sm:grid-cols-2 lg:grid-cols-4`}>
+      {/* ② 신뢰 포인트: 아이콘 상자 없이 운송장 칸처럼 위 굵은 선 + 글 */}
+      <section className="bg-page">
+        <ul className={`${WRAP} grid gap-x-10 gap-y-7 py-10 sm:grid-cols-2 lg:grid-cols-4`}>
           {[
-            { icon: <IconCalc />, t: '요금 공식 공개', d: '거리, 톤수, 차종으로만 계산해요' },
-            { icon: <IconShield />, t: '추가 요금 없음', d: '요청할 때 본 금액 그대로예요' },
-            { icon: <IconCheck />, t: '기사 직접 수락', d: '차종과 톤수가 맞는 기사님만 수락해요' },
-            { icon: <IconPin />, t: '진행 상황 실시간', d: '출발, 상차, 하차가 바로 보여요' },
+            { t: '요금 공식 공개', d: '거리, 톤수, 차종으로만 계산해요' },
+            { t: '추가 요금 없음', d: '요청할 때 본 금액 그대로예요' },
+            { t: '기사 직접 수락', d: '차종과 톤수가 맞는 기사님만 수락해요' },
+            { t: '진행 상황 실시간', d: '출발, 상차, 하차와 위치가 바로 보여요' },
           ].map((p, i) => (
-            <Reveal as="li" key={p.t} delay={i * 80} className="flex items-start gap-4">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white text-indigo-700 ring-1 ring-slate-200">{p.icon}</span>
-              <span>
-                <span className="block text-lg font-bold">{p.t}</span>
-                <span className="mt-0.5 block text-[15px] text-slate-600">{p.d}</span>
-              </span>
+            <Reveal as="li" key={p.t} delay={i * 80} className="border-t-2 border-slate-900 pt-4">
+              <span className="block text-lg font-bold">{p.t}</span>
+              <span className="mt-1 block text-[15px] text-slate-600">{p.d}</span>
             </Reveal>
           ))}
         </ul>
@@ -96,25 +92,40 @@ export default function MainPage() {
       <section id="fee" className="bg-white">
         <div className={`${WRAP} grid gap-14 py-20 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-20 lg:py-28`}>
           <Reveal>
-            <p className="text-lg font-semibold text-indigo-700">요금 안내</p>
-            <h2 className="mt-3 text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
+            <h2 className="text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
               요금은
               <br />
               공식 하나로 정해져요
             </h2>
             <p className="mt-4 text-lg leading-relaxed text-slate-600">협의나 흥정 없이, 같은 조건이면 누가 요청해도 같은 금액이에요.</p>
 
-            <dl className="mt-10 border-t border-slate-900">
+            {/* 운송장 요금표: 기본 공식 3줄 + 해당될 때만 더하는 4줄. 단위는 흐리게, 금액은 굵게 오른쪽 정렬 */}
+            <dl className="mt-10 border-t-2 border-slate-900">
               {[
-                ['기본 요금', '50,000원'],
-                ['거리', '1km당 1,500원'],
-                ['필요 톤수', '1톤당 20,000원'],
-                ['윙바디 / 냉동탑차', '+10,000원 / +30,000원'],
-                ['냉장·냉동 / 파손 주의 화물', '+20,000원 / +15,000원'],
+                ['기본 요금', '', '50,000원'],
+                ['거리', '1km당', '1,500원'],
+                ['톤수', '1톤당', '20,000원'],
+              ].map(([k, unit, v]) => (
+                <div key={k} className="flex items-baseline justify-between gap-6 border-b border-slate-200 py-4">
+                  <dt className="text-[17px] font-medium text-slate-800">{k}</dt>
+                  <dd className="tabular-nums">
+                    {unit && <span className="mr-2 text-[15px] text-slate-500">{unit}</span>}
+                    <span className="text-[18px] font-bold text-slate-900">{v}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-7 text-[15px] font-semibold text-slate-700">해당될 때만 더해요</p>
+            <dl className="mt-2 border-t border-slate-300">
+              {[
+                ['윙바디 차량', '+10,000원'],
+                ['냉동탑차 차량', '+30,000원'],
+                ['냉장·냉동 화물', '+20,000원'],
+                ['파손 주의 화물', '+15,000원'],
               ].map(([k, v]) => (
-                <div key={k} className="flex items-baseline justify-between gap-6 border-b border-slate-200 py-4 text-[17px]">
-                  <dt className="text-slate-600">{k}</dt>
-                  <dd className="font-semibold tabular-nums text-slate-900">{v}</dd>
+                <div key={k} className="flex items-baseline justify-between gap-6 border-b border-slate-200 py-3">
+                  <dt className="text-[16px] text-slate-700">{k}</dt>
+                  <dd className="text-[17px] font-semibold tabular-nums text-slate-900">{v}</dd>
                 </div>
               ))}
             </dl>
@@ -130,8 +141,9 @@ export default function MainPage() {
       {/* ⑤ 차량 안내 */}
       <section id="vehicle" className="bg-page">
         <div className={`${WRAP} py-20 lg:py-28`}>
-          <Reveal>
-            <SectionHead kicker="차량 안내" title="화물에 맞는 차를 고르세요" desc="요청할 때 차종을 고르면, 그 차를 가진 기사님에게만 보여요." />
+          <Reveal className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-20">
+            <h2 className="text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">화물에 맞는 차를 고르세요</h2>
+            <p className="max-w-md text-lg leading-relaxed text-slate-600 lg:text-right">요청할 때 차종을 고르면, 그 차를 가진 기사님에게만 보여요. 카드에 마우스를 올려 보세요.</p>
           </Reveal>
           <ul className="mt-12 grid gap-5 md:grid-cols-3">
             {[
@@ -148,8 +160,8 @@ export default function MainPage() {
       </section>
 
       {/* ⑥ 기사님 */}
-      <section id="driver" className="bg-slate-900 text-white">
-        <div className={`${WRAP} grid gap-14 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20 lg:py-28`}>
+      <section id="driver" className="overflow-hidden bg-slate-900 text-white">
+        <div className={`${WRAP} grid gap-14 pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20 lg:pt-24`}>
           <Reveal>
             <p className="text-lg font-semibold text-indigo-300">기사님이신가요?</p>
             <h2 className="mt-3 text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
@@ -173,6 +185,7 @@ export default function MainPage() {
             <Link to="/signup?role=DRIVER" className={`${BTN} mt-10 h-14 bg-white px-7 text-lg text-slate-900 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-offset-slate-900`}>
               기사로 가입하기
             </Link>
+            <p className="mt-4 pb-4 text-[15px] text-slate-400 lg:pb-24">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에도 버튼 하나로 처리해요.</p>
           </Reveal>
           <Reveal delay={150}>
             <DriverPreview />
@@ -180,26 +193,49 @@ export default function MainPage() {
         </div>
       </section>
 
-      {/* ⑦ 마무리 */}
+      {/* ⑦ 마무리: 운송장 모양 판 (본문 | 절취선 | 떼어 가는 쪽에 버튼) */}
       <section className="bg-white">
-        <Reveal className={`${WRAP} flex flex-col items-start justify-between gap-8 py-16 lg:flex-row lg:items-center lg:py-20`}>
-          <div>
-            <h2 className="text-[28px] font-bold tracking-[-0.02em] sm:text-4xl">첫 운송, 요금부터 확인해 보세요</h2>
-            <p className="mt-3 text-lg text-slate-600">가입은 이메일만 있으면 1분이면 끝나요.</p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <a href="#top-search" className={`${BTN} h-14 border border-slate-300 px-7 text-lg text-slate-800 hover:bg-slate-50 active:bg-slate-100`}>요금 확인하기</a>
-            <Link to="/signup?role=COMPANY" className={`${BTN} h-14 bg-indigo-700 px-7 text-lg text-white hover:bg-indigo-800 active:bg-indigo-900`}>화주로 가입하기</Link>
-          </div>
-        </Reveal>
+        <div className={`${WRAP} py-20 lg:py-28`}>
+          <Reveal className="relative overflow-hidden rounded-3xl bg-indigo-800 text-white lg:grid lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="p-8 sm:p-12 lg:p-14">
+              <p className="text-[15px] font-semibold text-indigo-200">화물잇다 운송장 · 견적</p>
+              <h2 className="mt-3 text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
+                첫 운송,
+                <br />
+                요금부터 확인해 보세요
+              </h2>
+              <p className="mt-4 max-w-lg text-lg leading-relaxed text-indigo-100">가입은 이메일만 있으면 1분이면 끝나요. 요금을 보고 마음에 들 때 요청하면 돼요.</p>
+              <dl className="mt-10 grid max-w-xl grid-cols-3 border-t border-indigo-500/60 pt-5 text-indigo-100">
+                {[
+                  ['기본', '50,000원'],
+                  ['1km당', '1,500원'],
+                  ['1톤당', '20,000원'],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-[14px]">{k}</dt>
+                    <dd className="mt-1 text-[20px] font-bold tabular-nums text-white">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            {/* 절취선 + 떼어 가는 쪽 */}
+            <div className="relative flex flex-col justify-center gap-3 border-t-2 border-dashed border-indigo-400/50 bg-indigo-900/40 p-8 sm:p-12 lg:border-l-2 lg:border-t-0 lg:p-10">
+              {/* 절취선 양 끝 반원 홈 (섹션 바탕색) */}
+              <span className="absolute -left-4 -top-4 h-8 w-8 rounded-full bg-white lg:hidden" aria-hidden="true" />
+              <span className="absolute -right-4 -top-4 h-8 w-8 rounded-full bg-white lg:hidden" aria-hidden="true" />
+              <span className="absolute -left-4 -top-4 hidden h-8 w-8 rounded-full bg-white lg:block" aria-hidden="true" />
+              <span className="absolute -bottom-4 -left-4 hidden h-8 w-8 rounded-full bg-white lg:block" aria-hidden="true" />
+              <p className="text-[14px] font-semibold text-indigo-200">지금 바로</p>
+              <Link to="/signup?role=COMPANY" className={`${BTN} h-14 w-full bg-white text-lg text-indigo-800 hover:bg-indigo-50 active:bg-indigo-100 focus-visible:ring-white focus-visible:ring-offset-indigo-800`}>화주로 가입하기</Link>
+              <a href="#top-search" className={`${BTN} h-14 w-full border border-indigo-300 text-lg text-white hover:bg-white/10 active:bg-white/20 focus-visible:ring-white focus-visible:ring-offset-indigo-800`}>요금 먼저 확인하기</a>
+              <p className="mt-1 text-[13px] text-indigo-200">로그인하지 않아도 요금은 볼 수 있어요.</p>
+            </div>
+          </Reveal>
+        </div>
       </section>
 
-      <footer className="border-t border-slate-200 bg-page">
-        <div className={`${WRAP} flex flex-col items-start justify-between gap-3 py-10 text-[15px] text-slate-600 sm:flex-row sm:items-center`}>
-          <Logo />
-          <p>화물잇다는 한림대 부트캠프 팀 프로젝트입니다. (2026)</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }
@@ -218,34 +254,35 @@ function useReducedMotion() {
   )
 }
 
-/** 화면에 들어오면 아래에서 살짝 올라오며 나타남 (한 번만) */
+/** 화면에 들어올 때마다 나타남 (토스식).
+ * 아래로 스크롤해 들어오면 아래에서 올라오고, 위로 스크롤해 다시 들어오면 위에서 내려온다.
+ * 화면 밖으로 완전히 나가면 다시 숨겨 두었다가 다음에 들어올 때 또 재생. 움직임 줄이기면 항상 보임 */
 function Reveal({ as: Tag = 'div', delay = 0, className = '', children }) {
   const ref = useRef(null)
   const reduce = useReducedMotion()
-  const [shown, setShown] = useState(false)
+  const [state, setState] = useState('below') // 'in' | 'below' | 'above'
 
   useEffect(() => {
     const el = ref.current
     if (!el || reduce) return
     const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setShown(true)
-          io.disconnect()
-        }
+      ([e]) => {
+        if (e.isIntersecting) setState('in')
+        else setState(e.boundingClientRect.top < 0 ? 'above' : 'below')
       },
-      { rootMargin: '0px' },
+      { rootMargin: '-6% 0px -6% 0px' },
     )
     io.observe(el)
     return () => io.disconnect()
   }, [reduce])
 
-  const visible = reduce || shown
+  const visible = reduce || state === 'in'
+  const off = state === 'above' ? '-translate-y-6 opacity-0' : 'translate-y-6 opacity-0'
   return (
     <Tag
       ref={ref}
       style={{ transitionDelay: visible && !reduce ? `${delay}ms` : undefined }}
-      className={`transition-[opacity,translate] duration-700 ease-out motion-reduce:transition-none ${visible ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'} ${className}`}
+      className={`transition-[opacity,translate] duration-700 ease-out motion-reduce:transition-none ${visible ? 'translate-y-0 opacity-100' : off} ${className}`}
     >
       {children}
     </Tag>
@@ -582,7 +619,7 @@ function ScrollFilm() {
   }
 
   return (
-    <section id="how" ref={sectionRef} className="relative h-[1100vh] bg-slate-950 text-white">
+    <section id="how" ref={sectionRef} className="relative h-[600vh] bg-slate-950 text-white">
       <div className="sticky top-0 h-svh overflow-hidden">
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
 
@@ -753,28 +790,68 @@ function Scene({ p }) {
 
 /* ───────────── 기사 화면 예시 ───────────── */
 
+/** 기사 화면 예시: 휴대폰 틀 안에 실제 기사 앱(공개 요청) 모양. 아래쪽은 섹션 끝에서 잘려 보이게 */
 function DriverPreview() {
   const jobs = [
     // 공식: 50,000 + 35km×1,500 + 1톤×20,000 = 122,500 / 50,000 + 50km×1,500 + 2.5톤×20,000 + 윙바디 10,000 = 185,000
     { fee: 122500, from: '서울 송파구', to: '경기 성남시', v: '카고 1톤, 35km', when: '내일 09:00' },
     { fee: 185000, from: '인천 중구', to: '서울 강서구', v: '윙바디 2.5톤, 50km', when: '모레 14:00' },
   ]
+  const tabs = [
+    ['요청 찾기', 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3'],
+    ['진행 중', 'M3 7h13v10H3zM16 10h4l1 3v4h-5'],
+    ['운송 내역', 'M4 6h16M4 12h16M4 18h10'],
+    ['내 정보', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0'],
+  ]
   return (
-    <figure className="mx-auto w-full max-w-sm">
-      <div className="space-y-3">
-        {jobs.map((j) => (
-          <div key={j.from} className="rounded-2xl bg-white p-5 text-slate-900">
-            <p className="text-[28px] font-bold leading-none tabular-nums tracking-tight">{won(j.fee)}</p>
-            <div className="mt-4 space-y-1.5 text-[15px]">
-              <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-indigo-600" aria-hidden="true" />{j.from}</p>
-              <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full border-2 border-indigo-600" aria-hidden="true" />{j.to}</p>
+    <figure className="relative mx-auto w-[320px] sm:w-[340px]" aria-label="기사 화면 예시">
+      {/* 휴대폰 틀 */}
+      <div className="rounded-t-[48px] bg-slate-950 p-3 pb-0 shadow-[0_-10px_60px_rgba(99,102,241,0.18)] ring-1 ring-white/10">
+        <div className="relative h-[640px] overflow-hidden rounded-t-[38px] bg-page text-slate-900" aria-hidden="true">
+          {/* 앱 머리 */}
+          <div className="bg-white px-5 pb-4 pt-7">
+            <div className="flex items-center justify-between">
+              <p className="text-[20px] font-bold">공개 요청</p>
+              <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">
+                운행 가능
+                <span className="relative h-6 w-11 rounded-full bg-indigo-600">
+                  <span className="absolute right-0.5 top-0.5 h-5 w-5 rounded-full bg-white" />
+                </span>
+              </span>
             </div>
-            <p className="mt-4 text-[15px] text-slate-600">{j.v}, {j.when}</p>
-            <span className="mt-4 flex h-12 items-center justify-center rounded-xl bg-indigo-700 text-[17px] font-semibold text-white">수락하기</span>
+            <p className="mt-1 text-[13px] text-slate-600">내 차(카고 1톤 · 윙바디 2.5톤)로 할 수 있는 요청만 보여요</p>
           </div>
-        ))}
+
+          {/* 요청 카드 */}
+          <div className="space-y-3 p-4">
+            {jobs.map((j) => (
+              <div key={j.from} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+                <div className="flex items-baseline justify-between">
+                  <p className="text-[24px] font-bold leading-none tabular-nums tracking-tight">{won(j.fee)}</p>
+                  <span className="text-[12px] text-slate-500">{j.when}</span>
+                </div>
+                <div className="mt-3 space-y-1 text-[14px]">
+                  <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-indigo-600" />{j.from}</p>
+                  <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full border-2 border-indigo-600" />{j.to}</p>
+                </div>
+                <p className="mt-2 text-[13px] text-slate-600">{j.v}</p>
+                <span className="mt-3 flex h-11 items-center justify-center rounded-xl bg-indigo-700 text-[15px] font-semibold text-white">수락하기</span>
+              </div>
+            ))}
+          </div>
+
+          {/* 아래 탭바 */}
+          <div className="absolute inset-x-0 bottom-0 grid grid-cols-4 border-t border-slate-200 bg-white pb-3 pt-2">
+            {tabs.map(([t, d], i) => (
+              <span key={t} className={`flex flex-col items-center gap-0.5 text-[11px] font-semibold ${i === 0 ? 'text-indigo-700' : 'text-slate-500'}`}>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+                {t}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
-      <figcaption className="mt-3 text-[15px] text-slate-300">기사 화면 예시. 금액은 요금 공식으로 계산한 값이에요.</figcaption>
+      <figcaption className="sr-only">기사 앱 공개 요청 화면 예시. 금액은 요금 공식으로 계산한 값입니다.</figcaption>
     </figure>
   )
 }
@@ -815,7 +892,10 @@ function FeePlayground() {
 
   return (
     <div className="rounded-3xl bg-page p-6 sm:p-10">
-      <p className="text-lg font-bold">직접 계산해 보기</p>
+      <p className="text-lg font-bold">공식으로 계산해 보기</p>
+      <p className="mt-1 text-[15px] text-slate-600">
+        주소 없이 조건만 바꿔 보며 요금이 어떻게 정해지는지 보는 계산기예요. 실제 견적은 <a href="#top-search" className={`rounded font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>맨 위 요금 검색</a>에서 받아요.
+      </p>
 
       <div className="mt-8">
         <div className="flex items-baseline justify-between">
@@ -843,25 +923,19 @@ function FeePlayground() {
       </div>
 
       <div className="mt-10 border-t border-slate-300 pt-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[15px] font-semibold text-slate-600">예상 요금</p>
-            <p className="mt-1 text-[44px] font-bold leading-none tracking-tight tabular-nums">{won(total)}</p>
-          </div>
-          <Link to="/company/requests/new" className={`${BTN} h-12 bg-indigo-700 px-6 text-white hover:bg-indigo-800 active:bg-indigo-900`}>
+        {/* 왼쪽: 예상 요금 + 원형 차트 / 오른쪽: 요청 버튼 + 그 폭 안의 항목별 금액 */}
+        <FeeDonut parts={parts} sum={sum} total={total}>
+          <Link to="/company/requests/new" className={`${BTN} h-12 w-full bg-indigo-700 px-6 text-white hover:bg-indigo-800 active:bg-indigo-900`}>
             이 조건으로 요청하기
           </Link>
-        </div>
-
-        {/* 요금 구성 도넛 */}
-        <FeeDonut parts={parts} sum={sum} />
+        </FeeDonut>
       </div>
     </div>
   )
 }
 
 /** 요금 구성 원형 차트: 항목에 마우스를 올리면 비율 표시 */
-function FeeDonut({ parts, sum }) {
+function FeeDonut({ parts, sum, total, children }) {
   const [hot, setHot] = useState(null)
   const R = 54
   const C = 2 * Math.PI * R
@@ -873,62 +947,140 @@ function FeeDonut({ parts, sum }) {
     off: parts.slice(0, i).reduce((a, y) => a + (y.v / sum) * C, 0),
   }))
   return (
-    <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row sm:gap-10">
-      <div className="relative h-40 w-40 shrink-0">
-        <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90" aria-hidden="true">
-          <circle cx="70" cy="70" r={R} fill="none" strokeWidth="18" className="stroke-slate-200" />
-          {segs.map(({ len, off, ...x }) => {
-            const dim = hot && hot !== x.k
-            return (
-              <circle
-                key={x.k}
-                cx="70"
-                cy="70"
-                r={R}
-                fill="none"
-                strokeWidth={hot === x.k ? 22 : 18}
-                className={`${x.c} transition-[stroke-dasharray,stroke-dashoffset,stroke-width,opacity] duration-500 ease-out motion-reduce:transition-none`}
-                style={{ strokeDasharray: `${Math.max(len - GAP, 0.01)} ${C}`, strokeDashoffset: -off, opacity: dim ? 0.35 : 1 }}
-                onMouseEnter={() => setHot(x.k)}
-                onMouseLeave={() => setHot(null)}
-              />
-            )
-          })}
-        </svg>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[14px] font-semibold text-slate-600">{active.k}</span>
-          <span className="text-2xl font-bold tabular-nums">{Math.round((active.v / sum) * 100)}%</span>
+    <div className="grid gap-x-10 gap-y-6 sm:grid-cols-[minmax(0,1fr)_200px]">
+      <div>
+        <p className="text-[15px] font-semibold text-slate-600">예상 요금</p>
+        <p className="mt-1 text-[44px] font-bold leading-none tracking-tight tabular-nums">{won(total)}</p>
+        <div className="mt-6 flex justify-center sm:justify-start">
+          <div className="relative h-40 w-40 shrink-0">
+            <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90" aria-hidden="true">
+              <circle cx="70" cy="70" r={R} fill="none" strokeWidth="18" className="stroke-slate-200" />
+              {segs.map(({ len, off, ...x }) => {
+                const dim = hot && hot !== x.k
+                return (
+                  <circle
+                    key={x.k}
+                    cx="70"
+                    cy="70"
+                    r={R}
+                    fill="none"
+                    strokeWidth={hot === x.k ? 22 : 18}
+                    className={`${x.c} transition-[stroke-dasharray,stroke-dashoffset,stroke-width,opacity] duration-500 ease-out motion-reduce:transition-none`}
+                    style={{ strokeDasharray: `${Math.max(len - GAP, 0.01)} ${C}`, strokeDashoffset: -off, opacity: dim ? 0.35 : 1 }}
+                    onMouseEnter={() => setHot(x.k)}
+                    onMouseLeave={() => setHot(null)}
+                  />
+                )
+              })}
+            </svg>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-[14px] font-semibold text-slate-600">{active.k}</span>
+              <span className="text-2xl font-bold tabular-nums">{Math.round((active.v / sum) * 100)}%</span>
+            </div>
+          </div>
         </div>
       </div>
-      <dl className="grid w-full max-w-[240px] gap-y-0.5 text-[15px]">
-        {parts.map((x) => (
-          <div
-            key={x.k}
-            onMouseEnter={() => setHot(x.k)}
-            onMouseLeave={() => setHot(null)}
-            className={`flex items-center gap-2 rounded-lg px-2 py-1 transition-colors motion-reduce:transition-none ${hot === x.k ? 'bg-white' : ''}`}
-          >
-            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${x.d}`} aria-hidden="true" />
-            <dt className="text-slate-600">{x.k}</dt>
-            <dd className="ml-auto font-semibold tabular-nums">{won(x.v)}</dd>
-          </div>
-        ))}
-      </dl>
+
+      <div>
+        {children}
+        {/* 범례: 버튼 폭 안에서 이름과 금액이 가까이 붙게 한 줄씩 */}
+        <dl className="mt-5 space-y-1">
+          {parts.map((x) => (
+            <div
+              key={x.k}
+              onMouseEnter={() => setHot(x.k)}
+              onMouseLeave={() => setHot(null)}
+              className={`flex items-baseline gap-2 rounded-lg px-2 py-1.5 transition-colors motion-reduce:transition-none ${hot === x.k ? 'bg-white ring-1 ring-slate-200' : ''}`}
+            >
+              <span className={`h-2.5 w-2.5 shrink-0 self-center rounded-full ${x.d}`} aria-hidden="true" />
+              <dt className="text-[14px] text-slate-600">
+                {x.k} <span className="tabular-nums text-[12px] text-slate-500">{Math.round((x.v / sum) * 100)}%</span>
+              </dt>
+              <dd className="ml-auto text-[16px] font-bold tabular-nums text-slate-900">{won(x.v)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </div>
+  )
+}
+
+/* ───────────── 푸터 ─────────────
+ * 실제 서비스 푸터 구성(로고·소개 / 메뉴 열 / 아래 줄 저작권·고지)을 따르되,
+ * 없는 회사 정보(대표, 사업자번호, 주소, 고객센터 번호)와 없는 페이지(약관 등)는 만들지 않는다. */
+const FOOTER_COLS = [
+  { t: '서비스', links: [['이용 방법', '#how'], ['실시간 위치', '#track'], ['요금 안내', '#fee'], ['차량 안내', '#vehicle']] },
+  { t: '화주', links: [['화주로 가입하기', '/signup?role=COMPANY'], ['운송 요청하기', '/company/requests/new'], ['로그인', '/login']] },
+  { t: '기사님', links: [['기사로 가입하기', '/signup?role=DRIVER'], ['공개 요청 보기', '/driver/open'], ['로그인', '/login']] },
+]
+
+function SiteFooter() {
+  const linkCls = `rounded text-[15px] text-slate-600 transition-colors hover:text-slate-900 motion-reduce:transition-none ${FOCUS}`
+  return (
+    <footer className="border-t border-slate-200 bg-page">
+      <div className={`${WRAP} grid gap-12 py-14 lg:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,0.6fr))_minmax(0,1fr)] lg:gap-10 lg:py-16`}>
+        <div>
+          <Logo />
+          <p className="mt-4 max-w-xs text-[15px] leading-relaxed text-slate-600">
+            화주와 화물차 기사님을 바로 잇는 운송 서비스. 요금은 공식대로, 진행 상황과 위치는 화면에서 바로.
+          </p>
+        </div>
+
+        {FOOTER_COLS.map((c) => (
+          <nav key={c.t} aria-label={`푸터 ${c.t} 메뉴`}>
+            <p className="text-[14px] font-semibold text-slate-900">{c.t}</p>
+            <ul className="mt-4 space-y-3">
+              {c.links.map(([label, to]) => (
+                <li key={label}>
+                  {to.startsWith('#') ? (
+                    <a href={to} className={linkCls}>{label}</a>
+                  ) : (
+                    <Link to={to} className={linkCls}>{label}</Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+
+        {/* 요금 기준 요약: 운송장 칸처럼 */}
+        <div>
+          <p className="text-[14px] font-semibold text-slate-900">요금 기준</p>
+          <dl className="mt-4 border-t border-slate-300 text-[14px]">
+            {[
+              ['기본', '50,000원'],
+              ['거리 1km당', '1,500원'],
+              ['톤수 1톤당', '20,000원'],
+              ['차종·화물 추가', '+10,000원부터'],
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 border-b border-slate-200 py-2">
+                <dt className="text-slate-600">{k}</dt>
+                <dd className="font-semibold tabular-nums text-slate-900">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2 text-[13px] text-slate-600">100원 단위 올림, 그 외 추가 요금 없음</p>
+        </div>
+      </div>
+
+      <div className="border-t border-slate-200">
+        <div className={`${WRAP} flex flex-col gap-3 py-6 text-[13px] leading-relaxed text-slate-600 lg:flex-row lg:items-start lg:justify-between lg:gap-10`}>
+          <div>
+            <p className="font-semibold text-slate-700">© 2026 화물잇다</p>
+            <p className="mt-1">한림대학교 KDT Java 풀스택 부트캠프 팀 프로젝트. 실제 운송 서비스를 제공하지 않는 포트폴리오용 사이트예요.</p>
+          </div>
+          <div className="lg:text-right">
+            <p>화면 속 금액은 요금 공식으로 계산한 예시이고, 운송장 번호·기사 이름은 예시예요.</p>
+            <p className="mt-1">영상: Pexels 무료 라이선스 · 일부 그림: Microsoft Fluent Emoji (MIT)</p>
+          </div>
+        </div>
+      </div>
+    </footer>
   )
 }
 
 /* ───────────── 작은 조각 ───────────── */
 
-function SectionHead({ kicker, title, desc }) {
-  return (
-    <div className="max-w-3xl">
-      <p className="text-lg font-semibold text-indigo-700">{kicker}</p>
-      <h2 className="mt-3 text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">{title}</h2>
-      {desc && <p className="mt-4 text-lg leading-relaxed text-slate-600 sm:text-xl">{desc}</p>}
-    </div>
-  )
-}
 
 function Row({ label, value }) {
   return (
@@ -942,10 +1094,6 @@ function Row({ label, value }) {
 /* ───────────── 아이콘 · 일러스트 (직접 그린 SVG) ───────────── */
 
 const ico = { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
-const IconCalc = () => <svg {...ico}><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" /></svg>
-const IconShield = () => <svg {...ico}><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></svg>
-const IconCheck = () => <svg {...ico}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.5-6 8-6M15 19l2 2 4-4" /></svg>
-const IconPin = () => <svg {...ico}><path d="M12 21s-6-5.3-6-11a6 6 0 1112 0c0 5.7-6 11-6 11z" /><circle cx="12" cy="10" r="2" /></svg>
 const IconCheckTiny = () => <svg {...ico} width={13} height={13} strokeWidth={3}><path d="M5 12l4 4 10-10" /></svg>
 const IconCheckSmall = () => <svg {...ico} width={20} height={20}><path d="M5 12l4 4 10-10" /></svg>
 const IconAlert = () => <svg {...ico} width={18} height={18}><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></svg>
@@ -1025,6 +1173,37 @@ function useCountTo(value, ms = 650) {
 }
 
 /** 히어로 오른쪽: 3D 트럭 + 택배 상자(Fluent Emoji) + 떠 있는 카드들. 요금 예시와 진행 상태가 계속 바뀜 */
+/** 팔레트 위에 쌓인 상자 (TruckArt와 같은 평면 그림체) */
+function PalletBoxes() {
+  const box = (x, y, w, h, k) => (
+    <g key={k}>
+      <rect x={x} y={y} width={w} height={h} rx="2" fill="url(#pb-box)" stroke="#B4834E" strokeWidth="1" />
+      <rect x={x + w / 2 - 4} y={y} width="8" height={h} fill="#E9D3B0" opacity="0.9" />
+      <rect x={x + 5} y={y + h - 11} width="12" height="6" rx="1" fill="#fff" opacity="0.85" />
+    </g>
+  )
+  return (
+    <svg viewBox="0 0 120 120" className="h-auto w-full" aria-hidden="true">
+      <defs>
+        <linearGradient id="pb-box" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#E2B47C" />
+          <stop offset="1" stopColor="#C89358" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="60" cy="116" rx="54" ry="4" fill="#0F172A" opacity="0.12" />
+      {box(14, 62, 46, 38, 'a')}
+      {box(60, 62, 46, 38, 'b')}
+      {box(30, 26, 46, 36, 'c')}
+      {/* 팔레트 */}
+      <rect x="8" y="100" width="104" height="5" rx="1" fill="#94A3B8" />
+      <rect x="12" y="105" width="10" height="8" fill="#64748B" />
+      <rect x="55" y="105" width="10" height="8" fill="#64748B" />
+      <rect x="98" y="105" width="10" height="8" fill="#64748B" />
+      <rect x="8" y="111" width="104" height="3" rx="1" fill="#94A3B8" />
+    </svg>
+  )
+}
+
 function HeroArt() {
   const [paused, setPaused] = useState(false)
   const reduce = useReducedMotion()
@@ -1045,17 +1224,19 @@ function HeroArt() {
 
 function HeroArtScene({ q, qi, st, si, fee, paused }) {
   return (
-    <div aria-hidden="true" className={`relative h-[320px] w-full sm:h-[420px] ${paused ? '[&_*]:[animation-play-state:paused]' : ''}`}>
-      {/* 배경 패널 */}
-      <div className="absolute inset-x-4 bottom-6 top-10 rounded-[40px] bg-gradient-to-br from-indigo-100 via-sky-100 to-white ring-1 ring-white" />
+    <div aria-hidden="true" className={`relative h-[320px] w-full sm:h-[400px] ${paused ? '[&_*]:[animation-play-state:paused]' : ''}`}>
+      {/* 배경 판 + 바닥선 */}
+      <div className="absolute inset-x-0 bottom-6 top-8 overflow-hidden rounded-[32px] bg-gradient-to-b from-indigo-50 to-white ring-1 ring-slate-200/70">
+        <span className="absolute inset-x-0 bottom-[calc(4.5rem-1.5rem)] h-px bg-slate-300 sm:bottom-[calc(5.5rem-1.5rem)]" />
+      </div>
 
-      {/* 트럭 + 바닥 그림자 (트럭이 뜨면 그림자가 옅어짐) */}
-      <span className="animate-shadow-c absolute bottom-10 right-14 h-5 w-[220px] rounded-full bg-slate-900/20 blur-md sm:w-[280px]" />
-      <img src={IMG('truck')} alt="" className="animate-float-c absolute bottom-12 right-8 w-[240px] drop-shadow-[0_18px_22px_rgba(15,23,42,0.18)] will-change-transform sm:w-[330px]" />
-
-      {/* 택배 상자 두 개 */}
-      <img src={IMG('package')} alt="" className="animate-float-b absolute bottom-12 left-6 w-24 drop-shadow-xl [animation-delay:-2s] will-change-transform sm:left-10 sm:w-28" />
-      <img src={IMG('package')} alt="" className="animate-float-a absolute bottom-[8.5rem] left-14 w-16 drop-shadow-xl [animation-delay:-4s] will-change-transform sm:bottom-[10rem] sm:left-20 sm:w-20" />
+      {/* 화물차(차량 안내와 같은 직접 그린 그림)가 땅에 서 있고, 뒤쪽에 상차를 기다리는 팔레트 화물. 정보 카드만 떠 있다 */}
+      <div className="absolute bottom-[65px] left-1 w-[290px] sm:bottom-[78px] sm:left-2 sm:w-[380px]">
+        <WingTruck t={0} />
+      </div>
+      <div className="absolute bottom-[68px] right-4 w-[72px] sm:bottom-[83px] sm:right-5 sm:w-[96px]">
+        <PalletBoxes />
+      </div>
 
       {/* 예상 요금: 금액은 숫자가 굴러가듯, 조건 줄은 아래에서 올라오며 바뀜 */}
       <div className="animate-float-a absolute right-0 top-0 w-[184px] rounded-2xl bg-white px-5 py-4 shadow-[0_18px_40px_rgba(15,23,42,0.16)] ring-1 ring-slate-200 [animation-delay:-1s] will-change-transform">
@@ -1075,7 +1256,7 @@ function HeroArtScene({ q, qi, st, si, fee, paused }) {
       </div>
 
       {/* 진행 상태: 배차 대기 → 배차 완료 → 상차 완료 → 운송 중 → 하차 완료 */}
-      <div className="animate-float-b absolute bottom-0 left-4 flex w-[290px] items-center gap-3 rounded-2xl bg-white py-3 pl-3 pr-4 shadow-[0_14px_32px_rgba(15,23,42,0.14)] ring-1 ring-slate-200 [animation-delay:-5s] will-change-transform">
+      <div className="animate-float-b absolute bottom-0 left-4 flex w-[250px] items-center sm:w-[280px] gap-3 rounded-2xl bg-white py-3 pl-3 pr-4 shadow-[0_14px_32px_rgba(15,23,42,0.14)] ring-1 ring-slate-200 [animation-delay:-5s] will-change-transform">
         <span className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors duration-300 ${st.ring}`}>
           {st.done ? (
             <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-600 text-white"><IconCheckTiny /></span>

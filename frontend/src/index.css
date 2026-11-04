@@ -3,7 +3,7 @@
 /* E안 디자인 토큰 — indigo-700(#4338CA)이 브랜드 색입니다. 규칙은 루트 design.md */
 @theme {
   --color-page: #F5F6FA;
-  --font-sans: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-sans: "Wanted Sans Variable", "Wanted Sans", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 
   /* 메인 히어로: 떠 있는 카드 (카드마다 속도·기울기 다르게) */
   --animate-float: float 6s ease-in-out infinite;

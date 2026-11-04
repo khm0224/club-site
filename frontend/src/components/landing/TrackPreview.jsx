@@ -180,8 +180,7 @@ export default function TrackPreview() {
       <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end lg:gap-20">
           <div>
-            <p className="text-lg font-semibold text-indigo-700">실시간 위치</p>
-            <h2 className="mt-3 text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
+            <h2 className="text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
               짐을 맡긴 뒤에도
               <br />
               차가 어디쯤인지 보여요
@@ -189,7 +188,7 @@ export default function TrackPreview() {
           </div>
           <p className="text-lg leading-relaxed text-slate-600 sm:text-xl">
             기사님 위치가 <strong className="font-semibold text-slate-900">5~10분마다</strong> 지도에 갱신돼요.
-            “지금 어디쯤이세요?” 전화 없이 대시보드에서 바로 확인하세요.
+            맡긴 운송이 여러 건이어도 한 화면에서 같이 보여서, “지금 어디쯤이세요?” 전화가 필요 없어요.
           </p>
         </div>
 
@@ -226,8 +225,8 @@ export default function TrackPreview() {
               <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
                 {/* 운송 목록 */}
                 <div>
-                  <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_3.5rem_4.75rem] gap-2 border-b border-slate-200 px-3 pb-2 text-[13px] text-slate-600">
-                    <span>운송장</span>
+                  <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_4.75rem] gap-2 border-b sm:grid-cols-[4.5rem_minmax(0,1fr)_3.5rem_4.75rem] border-slate-200 px-3 pb-2 text-[13px] text-slate-600">
+                    <span className="hidden sm:block">운송장</span>
                     <span>구간</span>
                     <span>기사</span>
                     <span>상태</span>
@@ -239,7 +238,7 @@ export default function TrackPreview() {
                       const on = r.id === sel
                       const inner = (
                         <>
-                          <span className="text-slate-600 tabular-nums">{r.no.slice(3)}</span>
+                          <span className="hidden text-slate-600 tabular-nums sm:block">{r.no.slice(3)}</span>
                           <span className="truncate font-semibold text-slate-900">
                             {r.from} → {r.to}
                           </span>
@@ -249,7 +248,7 @@ export default function TrackPreview() {
                           </span>
                         </>
                       )
-                      const cls = 'grid w-full grid-cols-[4.5rem_minmax(0,1fr)_3.5rem_4.75rem] items-center gap-2 border-b border-slate-100 px-3 py-3.5 text-left text-[14px]'
+                      const cls = 'grid w-full grid-cols-[minmax(0,1fr)_3.5rem_4.75rem] sm:grid-cols-[4.5rem_minmax(0,1fr)_3.5rem_4.75rem] items-center gap-2 border-b border-slate-100 px-3 py-3.5 text-left text-[14px]'
                       return (
                         <li key={r.id}>
                           {can ? (
