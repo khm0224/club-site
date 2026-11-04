@@ -63,6 +63,13 @@ export const phoneFormat = (v) => {
   return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
 }
 
+// 영업용(노란 번호판)인지: 번호판 가운데 한글이 바 · 사 · 아 · 자 (운수사업) 또는 배 (택배)
+// "경기12바3456" · "12바3456" · "123바4567" 모두 가능. 판단은 모양용이고, 실제 영업용 여부는 서버가 기관 데이터로 확인
+export const isCommercialPlate = (plate) => {
+  const m = String(plate ?? '').replace(/\s/g, '').match(/^(?:[가-힣]{2})?\d{2,3}([가-힣])\d{4}$/)
+  return !!m && '바사아자배'.includes(m[1])
+}
+
 // 사업자등록번호 000-00-00000 (서버는 하이픈을 지우고 숫자 10자리로 비교)
 export const bizFormat = (v) => {
   const d = String(v ?? '').replace(/\D/g, '').slice(0, 10)

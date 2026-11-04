@@ -4,7 +4,7 @@ import { changeVehicleStatus, getMyVehicles, registerVehicle, verifyVehicle } fr
 import { changeDrivable, getMe } from '../../api/userApi'
 import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, FOCUS, Field, Input, Loading, Segment, VehicleBadge, VerifyBadge } from '../../components/common/ui'
+import { Alert, Button, FOCUS, Field, Input, Loading, Plate, Segment, VehicleBadge, VerifyBadge } from '../../components/common/ui'
 import { DriverTitle } from '../../components/layout/DriverLayout'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num } from '../../utils/format'
@@ -25,6 +25,9 @@ export default function VehiclesPage() {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [verifyingId, setVerifyingId] = useState(null)
+  // 차량 등록 결과는 등록 폼 안(버튼 바로 위)에 표시: { ok, plate, message }
+  const [registerResult, setRegisterResult] = useState(null)
+  const editForm = (patch) => { setForm((f) => ({ ...f, ...patch })); setRegisterResult(null) }
 
   // 내 정보 + 내 차량 불러오기
   const load = async () => {
@@ -48,14 +51,18 @@ export default function VehiclesPage() {
 
   const onRegister = async (e) => {
     e.preventDefault()
-    setError('')
+    setRegisterResult(null)
     setBusy(true)
+    const plate = form.plateNumber.trim()
     try {
-      await registerVehicle({ ...form, plateNumber: form.plateNumber.trim() })
+      const res = await registerVehicle({ ...form, plateNumber: plate })
+      const v = res.data
       setForm(EMPTY)
       await load()
-      flash('차량을 등록했어요.')
-    } catch (err) { setError(errorMessage(err)) } finally { setBusy(false) }
+      setRegisterResult({ ok: true, plate, message: v?.ownerType === 'COMPANY' ? `${v.ownerCompanyName ?? '운송사'} 명의로 등록되고 나에게 배정됐어요.` : '내 명의 차량으로 등록됐어요.' })
+    } catch (err) {
+      setRegisterResult({ ok: false, plate, message: errorMessage(err) })
+    } finally { setBusy(false) }
   }
 
   // 인증 기능 전에 등록한 미승인 차량 재검증 (실패 사유는 서버 문구 그대로)
@@ -118,7 +125,7 @@ export default function VehiclesPage() {
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       {/* 번호판 모양 */}
-                      <span className="rounded-md border-2 border-slate-800 bg-white px-2.5 py-1 text-[17px] font-bold tracking-wide text-slate-900">{v.plateNumber}</span>
+                      <Plate number={v.plateNumber} />
                       <span className="text-[15px] text-slate-600">{v.vehicleTypeLabel} {num(v.tonnage, '톤')}</span>
                     </div>
                     <VehicleBadge status={v.status} />
@@ -179,9 +186,9 @@ export default function VehiclesPage() {
           <p className="mt-1 text-[13px] text-slate-600">영업용(노란 번호판)만 등록할 수 있어요. 차종 · 톤수가 등록 정보와 같아야 해요.</p>
           <form onSubmit={onRegister} className="mt-4 space-y-5">
             <Field label="차량 번호" required>
-              <Input value={form.plateNumber} onChange={(e) => setForm({ ...form, plateNumber: e.target.value })} placeholder="경기12바3456" required />
+              <Input value={form.plateNumber} onChange={(e) => editForm({ plateNumber: e.target.value })} placeholder="경기12바3456" required />
             </Field>
-            <Segment label="차종" value={form.vehicleType} onChange={(t) => setForm({ ...form, vehicleType: t })} options={VEHICLE_TYPES} className="[&>p]:text-sm [&>p]:font-medium" />
+            <Segment label="차종" value={form.vehicleType} onChange={(t) => editForm({ vehicleType: t })} options={VEHICLE_TYPES} className="[&>p]:text-sm [&>p]:font-medium" />
             <div>
               <p id="tonnage-label" className="text-sm font-medium text-slate-700">적재 톤수</p>
               <div role="radiogroup" aria-labelledby="tonnage-label" className="mt-2 grid grid-cols-4 gap-2">
@@ -193,7 +200,7 @@ export default function VehiclesPage() {
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      onClick={() => setForm({ ...form, tonnage: t })}
+                      onClick={() => editForm({ tonnage: t })}
                       className={`h-11 rounded-lg text-[15px] font-semibold tabular-nums transition-colors motion-reduce:transition-none ${FOCUS} ${
                         on ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50'
                       }`}
@@ -203,6 +210,14 @@ export default function VehiclesPage() {
                   )
                 })}
               </div>
+            </div>
+            <div aria-live="polite">
+              {registerResult && (
+                <div className={`rounded-xl px-4 py-3 text-[14px] ring-1 ${registerResult.ok ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-rose-50 text-rose-800 ring-rose-200'}`}>
+                  <p className="font-bold">{registerResult.ok ? '✅ 차량 등록 완료' : '❌ 차량 등록 실패'} · {registerResult.plate}</p>
+                  <p className="mt-0.5">{registerResult.message}</p>
+                </div>
+              )}
             </div>
             <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? '등록 중…' : '차량 등록하기'}</Button>
           </form>

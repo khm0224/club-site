@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
-import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS, VERIFY_STATUS } from '../../utils/format'
+import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS, VERIFY_STATUS, isCommercialPlate } from '../../utils/format'
 
 export function Logo({ light = false }) {
   return (
@@ -75,6 +75,19 @@ export const ShipmentBadge = ({ status }) => <Badge map={SHIPMENT_STATUS} value=
 export const DispatchBadge = ({ status }) => <Badge map={DISPATCH_STATUS} value={status} />
 export const VehicleBadge = ({ status }) => <Badge map={VEHICLE_STATUS} value={status} />
 export const VerifyBadge = ({ status }) => <Badge map={VERIFY_STATUS} value={status} />
+
+// 번호판 모양. 영업용(바·사·아·자·배)은 노란 바탕, 그 외는 흰 바탕
+export function Plate({ number }) {
+  const commercial = isCommercialPlate(number)
+  return (
+    <span
+      title={commercial ? '영업용 (노란 번호판)' : undefined}
+      className={`rounded-md border-2 border-slate-800 px-2.5 py-1 text-[17px] font-bold tracking-wide text-slate-900 ${commercial ? 'bg-yellow-300' : 'bg-white'}`}
+    >
+      {number}
+    </span>
+  )
+}
 
 export function Alert({ type = 'error', children }) {
   if (!children) return null
