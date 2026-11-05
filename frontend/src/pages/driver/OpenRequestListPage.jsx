@@ -4,29 +4,30 @@ import { acceptRequest, getOpenRequests } from '../../api/assignmentApi'
 import { getMyVehicles } from '../../api/vehicleApi'
 import { changeDrivable } from '../../api/userApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Dropdown, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, VehicleIcon } from '../../components/common/ui'
+import { Alert, CargoTag, Dropdown, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, VehicleIcon } from '../../components/common/ui'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { asPage, dateTime, dayLabel, driveTime, elapsedText, num, perKm, toMs, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 
 // perkm(km당 높은 순)은 서버 정렬이 없어서 최신순으로 받은 이 페이지 안에서만 다시 정렬
+const PAGE_SIZE = 5 // 한 쪽에 5건 (스크롤 없이 한눈에)
 const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fee', label: '요금 높은 순' }, { value: 'pickup', label: '상차 빠른 순' }, { value: 'perkm', label: 'km당 높은 순' }]
 
 /*
  * 기사: 배차 대기(REQUESTED) 요청 목록 — 팀원 "운송 공고" 시안 양식 그대로 (아이콘은 우리 것)
  * 위: 공고 종류 칩(전체 · 차량 지참 · 회사 차량 제공) + 검색(제목 · 업체명) / 건수 + 정렬
- * 한 줄 = 출발 → 도착 | 공고 제목 · 업체 · 무게·거리·등록 | 차량 + 운송 조건 칩 | 운송비(차량 1대 기준) | 상차 일시 | 모집 현황 | [지원하기] [상세]
+ * 한 줄 = 출발 → 도착(+거리 · 운행) | 공고 제목 · 단건 · 등록 · 업체 | 화물 + 차량 · 무게 | 운송비(+km당) | 상차 일시 | 모집 현황 | [지원][상세] + 내 차 판단
  * 서버에 아직 없는 값은 지금 데이터로 채움:
  *   공고 제목 = "화물 종류 + 운송 기사 모집", 운송 조건 = 전부 차량 지참, 모집 현황 = 공고 1건당 1대 (복수 차량은 B단계)
  * 지원하기 = 기존 바로 수락 API (확인창에서 바로 배차된다고 알려 줌)
- * 칩 · 검색은 지금 받은 쪽 안에서만 거름. km당 높은 순도 받은 12건 안에서 정렬
+ * 칩 · 검색은 지금 받은 쪽 안에서만 거름. km당 높은 순도 받은 5건 안에서 정렬
  * 기사 인증 전이면 [인증 후 지원] 링크 (서버도 403으로 막음)
  * 맨 위 운행 상태 스위치 (차량 · 내 정보에서 옮겨 옴). 꺼져 있어도 목록은 보임 → [운행 켜고 지원] 한 번에
  * 줄마다 "내 차로 가능한지" 미리 표시: 서버 canCarry 와 같은 규칙
  *   (승인 APPROVED + 운행 가능 AVAILABLE + 차종 같음 + 톤수 이상, 차 목록 = GET /api/vehicles/me 와 같은 쿼리)
  *   맞는 차가 없으면 [지원 불가]. 최종 판단은 수락 API 가 함
- * 데이터: getOpenRequests({ sort, page, size: 12 }) / acceptRequest(id) 그대로
+ * 데이터: getOpenRequests({ sort, page, size: 5 }) / acceptRequest(id) 그대로
  */
 export default function OpenRequestListPage() {
   const [params, setParams] = useSearchParams()
@@ -90,7 +91,7 @@ export default function OpenRequestListPage() {
     const fetchList = async () => {
       setData(null)
       try {
-        const res = await getOpenRequests({ sort: apiSort, page, size: 12 })
+        const res = await getOpenRequests({ sort: apiSort, page, size: PAGE_SIZE })
         if (alive) setData(asPage(res.data))
       } catch (err) {
         if (alive) setError(errorMessage(err))
@@ -191,8 +192,8 @@ export default function OpenRequestListPage() {
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         {/* PC 머리줄 */}
         {shown.length > 0 && (
-          <div className={`hidden ${COLS} border-b border-slate-200 bg-slate-50 px-6 py-3.5 text-[15px] font-semibold text-slate-700 xl:grid`}>
-            <span>출발 → 도착</span><span>공고 제목 / 업체명</span><span>차량 · 운송 조건</span><span>운송비</span><span>상차 일시</span><span>모집 현황</span><span />
+          <div className={`hidden ${COLS} border-b border-slate-200 bg-slate-50 px-6 py-3 text-[14px] font-semibold text-slate-600 xl:grid`}>
+            <span>출발 → 도착</span><span>공고 제목 / 업체명</span><span>화물 · 차량</span><span className="text-center">운송비</span><span className="text-center">상차 일시</span><span>모집 현황</span><span />
           </div>
         )}
 
@@ -203,7 +204,7 @@ export default function OpenRequestListPage() {
             action={<button type="button" onClick={() => { setKind(''); setQ(''); setOnlyMine(false) }} className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>전체 보기</button>} />
         )}
         {shown.length > 0 && (
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-slate-100">
             {shown.map((r) => {
               const unit = perKm(r.estimatedFee, r.distanceKm)
               const busy = busyId === r.shipmentId
@@ -212,78 +213,67 @@ export default function OpenRequestListPage() {
               const ago = posted ? elapsedText(Math.max(0, now - posted)) : null
               const fit = fitOf(r)
               return (
-                <li key={r.shipmentId} className={`px-5 py-6 transition-colors hover:bg-slate-50/60 motion-reduce:transition-none xl:px-6 ${COLS} xl:items-start`}>
-                  {/* 출발 → 도착 (시 · 구) */}
-                  <Places from={r.pickupAddress} to={r.deliveryAddress} />
+                <li key={r.shipmentId} className={`px-5 py-4 transition-colors hover:bg-slate-50/70 motion-reduce:transition-none xl:px-6 ${COLS} xl:items-center`}>
+                  {/* 출발 → 도착 (시 · 구) + 거리 · 운행 시간 */}
+                  <div className="min-w-0">
+                    <Places from={r.pickupAddress} to={r.deliveryAddress} />
+                    {r.distanceKm != null && <p className="mt-1.5 pl-6 text-[13px] tabular-nums text-slate-500">{num(r.distanceKm, 'km')}{drive ? ` · ${drive}` : ''}</p>}
+                  </div>
 
-                  {/* 공고 제목 / 업체명 / 조건 한 줄 */}
-                  <div className="mt-4 min-w-0 xl:mt-0">
-                    <div className={L1}><Link to={`/driver/open/${r.shipmentId}`} className={`truncate rounded text-[20px] font-bold tracking-[-0.01em] text-slate-900 hover:text-indigo-700 ${FOCUS}`}>{titleOf(r)}</Link></div>
-                    <p className={`${L2} text-[16px] font-semibold text-slate-700`}><span className="truncate">{r.companyName ?? '화주'}</span></p>
-                    <p className={`${L3} text-[15px] text-slate-600`}><span className="truncate">
-                      {[r.cargoWeight ? num(r.cargoWeight, 'kg') : null, r.distanceKm != null ? `${num(r.distanceKm, 'km')}${drive ? ` (${drive})` : ''}` : null, unit ? `km당 ${num(unit)}원` : null].filter(Boolean).join(' · ')}</span>
+                  {/* 공고 제목 / 단건 · 등록 / 업체명 */}
+                  <div className="mt-3 min-w-0 xl:mt-0">
+                    <Link to={`/driver/open/${r.shipmentId}`} className={`block truncate rounded text-[18px] font-bold tracking-[-0.01em] text-slate-900 hover:text-indigo-700 ${FOCUS}`}>{titleOf(r)}</Link>
+                    <p className="mt-1 flex items-center gap-2">
+                      <span className="inline-flex h-6 items-center rounded-md bg-slate-100 px-2 text-[13px] font-semibold text-slate-600">단건</span>
+                      {ago && <span className="text-[13px] text-slate-500">{ago}{ago === '방금' ? '' : ' 전'} 등록</span>}
+                    </p>
+                    <p className="mt-1 truncate text-[15px] font-semibold text-indigo-700">{r.companyName ?? '화주'}</p>
+                  </div>
+
+                  {/* 화물 · 차량 */}
+                  <div className="mt-3 min-w-0 space-y-1.5 text-[15px] xl:mt-0">
+                    <p className="flex min-w-0 items-center"><CargoTag type={r.cargoType} size="sm" /></p>
+                    <p className="flex min-w-0 items-center gap-2 text-slate-700">
+                      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${r.requiredVehicleType === 'REFRIGERATED' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700'}`} aria-hidden="true">
+                        <VehicleIcon type={r.requiredVehicleType} className="h-4 w-4" />
+                      </span>
+                      <span className="truncate"><b className="font-semibold text-slate-900">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</b>{r.cargoWeight ? ` · ${num(r.cargoWeight, 'kg')}` : ''}</span>
                     </p>
                   </div>
 
-                  {/* 차량 · 운송 조건 */}
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 xl:mt-0 xl:block">
-                    <span className={`${L1} gap-2.5`}>
-                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${r.requiredVehicleType === 'REFRIGERATED' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700'}`} aria-hidden="true">
-                        <VehicleIcon type={r.requiredVehicleType} className="h-5 w-5" />
-                      </span>
-                      <span className="text-[17px] font-bold text-slate-900">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</span>
-                    </span>
-                    <span className={L2}><span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-indigo-50 px-2.5 text-[14px] font-bold text-indigo-800 ring-1 ring-inset ring-indigo-200"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V7l8-4z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>차량 지참</span></span>
-                    <FitLine fit={fit} />
-                  </div>
-
-                  {/* 운송비 */}
-                  <div className="mt-4 xl:mt-0">
-                    <p className={`${L1} text-[23px] font-extrabold tracking-tight tabular-nums text-slate-900`}>{won(r.estimatedFee)}</p>
-                    <p className={`${L2} text-[15px] font-medium text-slate-600`}>차량 1대 기준</p>
-                    {ago && <p className={`${L3} text-[14px] text-slate-500`}>{ago}{ago === '방금' ? '' : ' 전'} 등록</p>}
+                  {/* 운송비 + km당 */}
+                  <div className="mt-3 xl:mt-0 xl:text-center">
+                    <p className="text-[20px] font-extrabold leading-tight tracking-tight tabular-nums text-slate-900">{won(r.estimatedFee)}</p>
+                    <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{unit ? <>km당 <b className="font-semibold text-slate-700">{num(unit)}원</b></> : '1대 · 편도'}</p>
                   </div>
 
                   {/* 상차 일시 */}
-                  <When at={r.pickupAt} className="mt-4 xl:mt-0" />
+                  <When at={r.pickupAt} className="mt-3 xl:mt-0" />
 
                   {/* 모집 현황 (지금은 공고 1건 = 차량 1대) */}
-                  <Recruit need={1} filled={0} className="mt-4 xl:mt-0" />
+                  <Recruit need={1} filled={0} className="mt-3 xl:mt-0" />
 
-                  {/* 지원하기 + 상세 */}
-                  <div className="mt-4 grid grid-cols-[1fr_auto] gap-2 xl:-mt-1 xl:flex xl:flex-col xl:gap-0">
-                    {locked ? (
-                      <Link
-                        to="/driver/verify"
-                        title="기사 인증하러 가기"
-                        className={`inline-flex h-12 items-center justify-center rounded-lg bg-slate-100 text-[15px] font-bold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-200 xl:h-10 ${FOCUS}`}
-                      >
-                        인증 후 지원
-                      </Link>
-                    ) : fit?.state === 'vehicle' ? (
-                      <Link
-                        to="/driver/vehicles/new"
-                        title="이 공고에 맞는 차량 등록하기"
-                        className={`inline-flex h-12 items-center justify-center rounded-lg bg-slate-100 text-[15px] font-bold text-slate-500 ring-1 ring-inset ring-slate-200 hover:bg-slate-200 xl:h-10 ${FOCUS}`}
-                      >
-                        지원 불가
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onAccept(r, fit)}
-                        disabled={busy || busyId != null || toggling}
-                        className={`h-12 rounded-lg text-[16px] font-bold transition-colors disabled:opacity-60 motion-reduce:transition-none xl:h-10 ${FOCUS} ${fit?.state === 'off' ? 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600 hover:bg-indigo-50' : 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900'}`}
-                      >
-                        {busy ? '지원 중…' : fit?.state === 'off' ? '운행 켜고 지원' : '지원하기'}
-                      </button>
-                    )}
-                    <Link
-                      to={`/driver/open/${r.shipmentId}`}
-                      className={`inline-flex h-12 items-center justify-center rounded-lg px-4 text-[15px] font-semibold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50 xl:h-7 xl:ring-0 xl:underline xl:underline-offset-4 xl:hover:bg-transparent ${FOCUS}`}
-                    >
-                      상세 보기
-                    </Link>
+                  {/* 지원 + 상세, 밑에 내 차 판단 */}
+                  <div className="mt-4 xl:mt-0">
+                    <div className="grid grid-cols-2 gap-2">
+                      {locked ? (
+                        <Link to="/driver/verify" title="기사 인증하러 가기" className={`${BTN} bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-200 ${FOCUS}`}>인증 후 지원</Link>
+                      ) : fit?.state === 'vehicle' ? (
+                        <span aria-disabled="true" className={`${BTN} cursor-not-allowed bg-slate-100 text-slate-400 ring-1 ring-inset ring-slate-200`}>지원 불가</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onAccept(r, fit)}
+                          disabled={busy || busyId != null || toggling}
+                          title={fit?.state === 'off' ? '운행을 켜고 바로 지원해요' : undefined}
+                          className={`${BTN} transition-colors disabled:opacity-60 motion-reduce:transition-none ${FOCUS} ${fit?.state === 'off' ? 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600 hover:bg-indigo-50' : 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900'}`}
+                        >
+                          {busy ? '지원 중…' : fit?.state === 'off' ? '켜고 지원' : '지원하기'}
+                        </button>
+                      )}
+                      <Link to={`/driver/open/${r.shipmentId}`} className={`${BTN} bg-white text-indigo-700 ring-1 ring-inset ring-indigo-300 hover:bg-indigo-50 ${FOCUS}`}>상세 보기</Link>
+                    </div>
+                    <FitLine fit={fit} />
                   </div>
                 </li>
               )
@@ -301,37 +291,33 @@ const KINDS = [{ value: '', label: '전체' }, { value: 'own', label: '차량 �
 /** 공고 제목: 서버에 제목 칸이 없어서 화물 종류로 만듦 (예: "냉장 식품 운송 기사 모집") */
 const titleOf = (r) => `${r.cargoType ?? '화물'} 운송 기사 모집`
 
-// 줄 높이 맞춤: 칸마다 1줄(32px) · 2줄(28px) · 3줄(28px)을 같은 높이로 써서 가로로 줄이 딱 맞게
-const L1 = 'flex h-8 items-center'
-const L2 = 'mt-1 flex h-7 items-center'
-const L3 = 'mt-1 flex h-7 items-center'
+const BTN = 'inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-2 text-[14px] font-bold'
 
 // PC(1280px 이상) 칸 나누기 — 머리줄과 행이 같은 값을 씀
-const COLS = 'xl:grid xl:grid-cols-[150px_minmax(0,1.5fr)_minmax(0,1fr)_170px_100px_160px_130px] xl:gap-6'
+const COLS = 'xl:grid xl:grid-cols-[150px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_150px_196px] xl:gap-5'
 
 /** 출발 → 도착: "경기 이천" 처럼 시 · 구만 두 줄 (전체 주소는 마우스를 올리면). 점 = 출발(채움) · 도착(빈 원) */
 const shortPlace = (a) => (a ?? '-').split(' ').slice(0, 2).map((w, i) => (i === 1 && w.length > 2 ? w.replace(/[시구군]$/, '') : w)).join(' ')
 
 function PlaceRow({ full, label, hollow = false }) {
   return (
-    <li className={`${hollow ? L2 : L1} min-w-0 gap-3`} title={full}>
+    <li className="flex min-w-0 items-center gap-3" title={full}>
       <span className={`h-3 w-3 shrink-0 rounded-full ${hollow ? 'border-[2.5px] border-indigo-600 bg-white' : 'bg-indigo-600'}`} aria-hidden="true" />
-      <span className="truncate text-[18px] font-bold text-slate-900"><span className="sr-only">{label} </span>{shortPlace(full)}</span>
+      <span className="truncate text-[17px] font-bold text-slate-900"><span className="sr-only">{label} </span>{shortPlace(full)}</span>
     </li>
   )
 }
 
 function Places({ from, to }) {
   return (
-    <ol aria-label="출발 → 도착">
+    <ol className="space-y-1.5" aria-label="출발 → 도착">
       <PlaceRow full={from} label="출발" />
       <PlaceRow full={to} label="도착" hollow />
     </ol>
   )
 }
 
-
-/** 상차 일시: 오늘(빨강) · 내일(남색)은 칩 + 시각, 그 밖은 날짜(MM.DD) + 시각 둘 다 크게 */
+/** 상차 일시: 오늘(빨강) · 내일(남색)은 칩 + 시각, 그 밖은 날짜(MM.DD) + 시각 */
 function When({ at, className = '' }) {
   const day = dayLabel(at)
   const t = toMs(at)
@@ -340,11 +326,11 @@ function When({ at, className = '' }) {
   const time = d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '-'
   const chip = day.today || day.near
   return (
-    <div className={className}>
+    <div className={`flex flex-col xl:items-center ${className}`}>
       {chip
-        ? <span className={L1}><span className={`inline-flex h-7 w-fit items-center rounded-md px-2.5 text-[15px] font-bold ${day.today ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-800'}`}>{day.text}</span></span>
-        : <p className={`${L1} text-[22px] font-bold tabular-nums text-slate-900`}>{md}</p>}
-      <p className={`${L2} text-[23px] font-extrabold tabular-nums text-slate-900`}>{time}</p>
+        ? <span className={`inline-flex h-6 w-fit items-center rounded-md px-2 text-[13px] font-bold ${day.today ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-800'}`}>{day.text}</span>
+        : <span className="text-[14px] font-semibold leading-6 tabular-nums text-slate-600">{md}</span>}
+      <p className="mt-0.5 text-[19px] font-bold tabular-nums text-slate-900">{time}</p>
     </div>
   )
 }
@@ -354,33 +340,33 @@ function Recruit({ need, filled, className = '' }) {
   const pct = need ? Math.round((filled / need) * 100) : 0
   return (
     <div className={className}>
-      <p className={`${L1} text-[17px] font-bold tabular-nums text-slate-900`}>{filled} / {need}대 확정</p>
-      <span className={L2} aria-hidden="true">
-        <span className="block h-2 w-full max-w-[150px] overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} /></span>
+      <p className="text-[15px] font-bold tabular-nums text-slate-900">{filled} / {need}대 확정</p>
+      <span className="mt-1.5 block h-2 w-full max-w-[140px] overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+        <span className="block h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} />
       </span>
-      <p className={`${L3} text-[15px] font-medium tabular-nums text-slate-600`}>{need - filled}대 남음</p>
+      <p className="mt-1 text-[13px] tabular-nums text-slate-500">{need - filled}대 남음</p>
     </div>
   )
 }
 
-/** 줄마다 내 차로 가능한지: ✓ 내 차 번호 / ! 맞는 차량 없음 (필요 조건 함께) */
+/** 버튼 밑 한 줄: ✓ 내 차 번호 / ! 맞는 차량 없음(차량 등록 링크) / 운행 꺼짐 안내 */
 function FitLine({ fit }) {
   if (!fit || fit.state === 'verify') return null
+  const line = 'mt-1.5 flex items-center justify-center gap-1 text-[13px]'
   if (fit.state === 'vehicle') {
     return (
-      <span className={`${L3} gap-1.5 text-[14px] font-bold text-rose-700`}>
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
-        맞는 차량 없음
-        <Link to="/driver/vehicles/new" className={`ml-1 rounded font-semibold text-slate-600 underline underline-offset-4 hover:text-slate-900 ${FOCUS}`}>차량 등록</Link>
-      </span>
+      <Link to="/driver/vehicles/new" title="이 공고에 맞는 차량 등록하러 가기" className={`${line} rounded font-bold text-rose-700 hover:text-rose-800 ${FOCUS}`}>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
+        <span className="underline decoration-rose-300 underline-offset-4">맞는 차량 없음</span>
+      </Link>
     )
   }
   if (!fit.car) return null
   return (
-    <span className={`${L3} gap-1.5 text-[14px] font-semibold text-emerald-700`} title={`${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`}>
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10" /></svg>
+    <p className={`${line} font-semibold text-emerald-700`} title={`${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`}>
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10" /></svg>
       내 차 <b className="font-semibold tabular-nums">{fit.car.plateNumber}</b>
-    </span>
+    </p>
   )
 }
 
