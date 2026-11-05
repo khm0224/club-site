@@ -17,6 +17,24 @@ export function Logo({ light = false }) {
   )
 }
 
+/*
+ * 정보 한 줄: 라벨 고정 폭 + 값 왼쪽 정렬 (<dl> 안에서). 값이 비면 "-"
+ * w: 88 = 휴대폰에서도 한 줄(운행 중 화면) / 140 · 180 = 휴대폰은 위아래, PC는 한 줄
+ */
+const ROW_COLS = {
+  88: 'grid-cols-[88px_minmax(0,1fr)] items-center gap-3',
+  140: 'gap-1 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center sm:gap-4',
+  180: 'gap-1 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-4',
+}
+export function InfoRow({ label, children, w = 140 }) {
+  return (
+    <div className={`grid ${ROW_COLS[w] ?? ROW_COLS[140]} border-b border-slate-100 px-5 py-3.5 last:border-b-0 sm:px-6`}>
+      <dt className="text-[15px] text-slate-500">{label}</dt>
+      <dd className="break-words text-[16px] font-medium text-slate-900">{children || '-'}</dd>
+    </div>
+  )
+}
+
 export function Card({ className = '', children }) {
   return <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>{children}</div>
 }
@@ -531,10 +549,20 @@ export function PauseToggle({ paused, onToggle, className = '' }) {
 // 탭: 밑줄형. 둥근 알약·테두리 링을 쓰지 않아서 가로 스크롤 영역에서도 잘리지 않는다.
 // items: [{ value, label, count? }]
 // inCard: 흰 판 머리로 들어갈 때 (밑줄을 판 끝까지)
+// 키보드: ← → 로 옆 탭, Home · End 로 처음 · 끝 탭 (고르면 바로 바뀜). Tab 키는 고른 탭 하나에만 멈춤
 export function Tabs({ items, value, onChange, label, inCard = false }) {
+  const onKey = (e) => {
+    const i = items.findIndex((t) => t.value === value)
+    const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: items.length - 1 }[e.key]
+    if (n === undefined) return
+    e.preventDefault()
+    const next = items[(n + items.length) % items.length]
+    onChange(next.value)
+    e.currentTarget.querySelector(`[data-tab="${next.value}"]`)?.focus()
+  }
   return (
     <div className={`overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${inCard ? '' : '-mx-4 mb-5 px-4 sm:mx-0 sm:px-0'}`}>
-      <div role="tablist" aria-label={label} className={`flex w-max min-w-full gap-6 shadow-[inset_0_-1px_0_#e2e8f0] ${inCard ? 'px-4 sm:px-6' : ''}`}>
+      <div role="tablist" aria-label={label} onKeyDown={onKey} className={`flex w-max min-w-full gap-6 shadow-[inset_0_-1px_0_#e2e8f0] ${inCard ? 'px-4 sm:px-6' : ''}`}>
         {items.map((t) => {
           const on = t.value === value
           return (
@@ -542,7 +570,9 @@ export function Tabs({ items, value, onChange, label, inCard = false }) {
               key={t.value}
               type="button"
               role="tab"
+              data-tab={t.value}
               aria-selected={on}
+              tabIndex={on ? 0 : -1}
               onClick={() => onChange(t.value)}
               className={`relative shrink-0 whitespace-nowrap border-b-2 py-3 text-[15px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
                 on ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900'

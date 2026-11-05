@@ -8,6 +8,7 @@ import { STATUS_COLOR } from '../../utils/format'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { VerifyBanner } from '../verification/VerifyParts'
 import AccountCard from './AccountCard'
+import ErrorBoundary from '../common/ErrorBoundary'
 
 /*
  * 기사 화면 틀 (design.md 4.6)
@@ -114,7 +115,8 @@ export default function DriverLayout() {
             <VerifyBanner status={me.verificationStatus} to="/driver/verify" what="차량을 등록하고 요청을 수락" />
           )}
           {/* 화면을 옮길 때 메뉴는 그대로 두고 본문만 불러오기 표시 */}
-          <Suspense fallback={<Loading />}><Outlet context={{ me, reloadMe }} /></Suspense>
+          {/* 본문에서 에러가 나도 메뉴는 그대로, 본문만 휴게소 안내 (화면을 옮기면 다시 그림) */}
+          <ErrorBoundary key={pathname} home="/driver/open"><Suspense fallback={<Loading />}><Outlet context={{ me, reloadMe }} /></Suspense></ErrorBoundary>
         </div>
       </main>
 

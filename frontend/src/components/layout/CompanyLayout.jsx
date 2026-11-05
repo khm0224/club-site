@@ -7,6 +7,7 @@ import { FOCUS, Loading, Logo, StatusIcon } from '../common/ui'
 import { STATUS_COLOR } from '../../utils/format'
 import { VerifyBanner } from '../verification/VerifyParts'
 import AccountCard from './AccountCard'
+import ErrorBoundary from '../common/ErrorBoundary'
 
 /*
  * 화주 화면 틀 (design.md 4.5)
@@ -171,7 +172,8 @@ export default function CompanyLayout() {
             <VerifyBanner status={me.verificationStatus} to="/company/verify" what="운송 요청을 등록" />
           )}
           {/* 화면을 옮길 때 사이드바는 그대로 두고 본문만 불러오기 표시 */}
-          <Suspense fallback={<Loading />}><Outlet context={{ me, reloadMe }} /></Suspense>
+          {/* 본문에서 에러가 나도 메뉴는 그대로, 본문만 휴게소 안내 (화면을 옮기면 다시 그림) */}
+          <ErrorBoundary key={pathname} home="/company"><Suspense fallback={<Loading />}><Outlet context={{ me, reloadMe }} /></Suspense></ErrorBoundary>
         </div>
       </main>
     </div>

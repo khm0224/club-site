@@ -4,6 +4,7 @@ import { cancelRequest, estimateFee, getRequest } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, CargoTag, FOCUS, Loading, Sheet, ShipmentBadge, VehicleTag } from '../../components/common/ui'
 import { dateTime, elapsedText, num, shortAddr, toMs, vehicleLabel, won } from '../../utils/format'
+import { useConfirm } from '../../components/common/useConfirm'
 
 const ACTIVE = ['REQUESTED', 'ASSIGNED', 'IN_TRANSIT']
 // 다음 단계 아래에 쓰는 지금 하는 일 (단계 순서: 요청 등록 → 기사 수락 → 출발 → 상차 → 하차 완료)
@@ -12,6 +13,7 @@ const NEXT_WORD = ['', '기사님 찾는 중', '출발 준비 중', '상차지�
 // 요청 상세 — 진행 타임라인(요청 → 수락 → 출발 → 상차 → 하차)과 배차 기사 정보
 // 화주가 이 화면에서 제일 궁금한 것: "지금 어디까지 왔지?", "누가 오지? 연락처는?" → 둘을 맨 위에.
 export default function RequestDetailPage() {
+  const [confirm, confirmDialog] = useConfirm()
   const { id } = useParams()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -73,7 +75,8 @@ export default function RequestDetailPage() {
   const onCopy = () => navigate('/company/requests/new', { state: { copy: data } })
 
   const onCancel = async () => {
-    if (!window.confirm('이 요청을 취소할까요? 취소하면 기사 목록에서 사라집니다.')) return
+    const ok = await confirm({ title: '이 요청을 취소할까요?', desc: '취소하면 기사님 목록에서 바로 사라지고, 되돌릴 수 없어요.', okLabel: '요청 취소', cancelLabel: '돌아가기', danger: true })
+    if (!ok) return
     setBusy(true)
     try { await cancelRequest(id); await load() } catch (err) { setError(errorMessage(err)) } finally { setBusy(false) }
   }
@@ -100,6 +103,7 @@ export default function RequestDetailPage() {
 
   return (
     <>
+      {confirmDialog}
       <AppTitle
         back={
           <Link to="/company/requests" className={`mb-3 inline-flex items-center gap-1 rounded text-[14px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>

@@ -4,7 +4,7 @@ import { changeVehicleStatus, getMyVehicles, verifyVehicle } from '../../api/veh
 import { changeDrivable, getMe } from '../../api/userApi'
 import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, FOCUS, LineIcon, Loading, PageHead, Plate, Segment, Tabs, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
+import { Alert, Button, FOCUS, InfoRow, LineIcon, Loading, PageHead, Plate, Segment, Tabs, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num } from '../../utils/format'
 
@@ -37,7 +37,7 @@ export default function VehiclesPage() {
     try {
       const [meRes, vehicleRes, verifyRes] = await Promise.all([getMe(), getMyVehicles(), getMyVerification()])
       setMe(meRes.data)
-      setVehicles(vehicleRes.data)
+      setVehicles(Array.isArray(vehicleRes.data) ? vehicleRes.data : [])
       setVerification(verifyRes.data)
     } catch (err) {
       setError(errorMessage(err))
@@ -50,7 +50,7 @@ export default function VehiclesPage() {
         const [meRes, vehicleRes, verifyRes] = await Promise.all([getMe(), getMyVehicles(), getMyVerification()])
         if (!alive) return
         setMe(meRes.data)
-        setVehicles(vehicleRes.data)
+        setVehicles(Array.isArray(vehicleRes.data) ? vehicleRes.data : [])
         setVerification(verifyRes.data)
       } catch (err) {
         if (alive) setError(errorMessage(err))
@@ -193,22 +193,22 @@ export default function VehiclesPage() {
               </Link>
             </div>
             <dl>
-              <Row label="인증 상태"><VerifyBadge status={me.verificationStatus} /></Row>
+              <InfoRow label="인증 상태"><VerifyBadge status={me.verificationStatus} /></InfoRow>
               {approved && (
                 <>
-                  <Row label="일하는 방식">{WORK_TYPE_LABEL[ap?.workType]}</Row>
-                  <Row label="소속 운송사">{ap?.carrierName}</Row>
-                  <Row label="본인 사업체">{ap?.businessName}</Row>
-                  <Row label="인증 시각"><span className="tabular-nums">{dateTime(verification?.verifiedAt)}</span></Row>
+                  <InfoRow label="일하는 방식">{WORK_TYPE_LABEL[ap?.workType]}</InfoRow>
+                  <InfoRow label="소속 운송사">{ap?.carrierName}</InfoRow>
+                  <InfoRow label="본인 사업체">{ap?.businessName}</InfoRow>
+                  <InfoRow label="인증 시각"><span className="tabular-nums">{dateTime(verification?.verifiedAt)}</span></InfoRow>
                 </>
               )}
-              <Row label="이름">{me.name}</Row>
-              <Row label="이메일">{me.email}</Row>
-              <Row label="연락처"><span className="tabular-nums">{me.phone}</span></Row>
-              <Row label="면허 번호"><span className="tabular-nums">{drv.licenseNumber}</span></Row>
-              <Row label="면허 만료일"><span className="tabular-nums">{fullDate(drv.licenseExpiryDate)}</span></Row>
-              <Row label="주 활동 지역">{drv.mainLocation}</Row>
-              <Row label="선호 시간"><span className="tabular-nums">{drv.preferredStartTime ? `${drv.preferredStartTime.slice(0, 5)} ~ ${drv.preferredEndTime?.slice(0, 5) ?? ''}` : '-'}</span></Row>
+              <InfoRow label="이름">{me.name}</InfoRow>
+              <InfoRow label="이메일">{me.email}</InfoRow>
+              <InfoRow label="연락처"><span className="tabular-nums">{me.phone}</span></InfoRow>
+              <InfoRow label="면허 번호"><span className="tabular-nums">{drv.licenseNumber}</span></InfoRow>
+              <InfoRow label="면허 만료일"><span className="tabular-nums">{fullDate(drv.licenseExpiryDate)}</span></InfoRow>
+              <InfoRow label="주 활동 지역">{drv.mainLocation}</InfoRow>
+              <InfoRow label="선호 시간"><span className="tabular-nums">{drv.preferredStartTime ? `${drv.preferredStartTime.slice(0, 5)} ~ ${drv.preferredEndTime?.slice(0, 5) ?? ''}` : '-'}</span></InfoRow>
             </dl>
           </div>
         )}
@@ -216,14 +216,3 @@ export default function VehiclesPage() {
     </>
   )
 }
-
-/** 항목 한 줄: 라벨 고정 폭 + 값 왼쪽 정렬 */
-function Row({ label, children }) {
-  return (
-    <div className="grid gap-1 border-b border-slate-100 px-5 py-3.5 last:border-b-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center sm:gap-4 sm:px-6">
-      <dt className="text-[15px] text-slate-500">{label}</dt>
-      <dd className="break-words text-[16px] font-medium text-slate-900">{children ?? '-'}</dd>
-    </div>
-  )
-}
-

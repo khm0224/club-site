@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { acceptRequest, getOpenRequest } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, CargoTag, FOCUS, Loading, MapLink, RouteLines, ShipmentBadge, SoonTag, VehicleTag } from '../../components/common/ui'
+import { Alert, Button, CargoTag, FOCUS, InfoRow, Loading, MapLink, RouteLines, ShipmentBadge, SoonTag, VehicleTag } from '../../components/common/ui'
 import { dateTime, driveTime, num, perKm, pickupSoon, vehicleLabel, won } from '../../utils/format'
+import { useConfirm } from '../../components/common/useConfirm'
 
 /*
  * 기사: 요청 상세 + 수락. eligibility 로 수락 가능 여부를 미리 보여줍니다.
@@ -14,6 +15,7 @@ import { dateTime, driveTime, num, perKm, pickupSoon, vehicleLabel, won } from '
 export default function OpenRequestDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const [confirm, confirmDialog] = useConfirm()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -36,7 +38,13 @@ export default function OpenRequestDetailPage() {
   }, [id])
 
   const onAccept = async () => {
-    if (!window.confirm('이 요청을 수락할까요?')) return
+    const ok = await confirm({
+      title: '이 요청을 수락할까요?',
+      desc: '수락하면 바로 진행 중으로 넘어가요.',
+      rows: [['운송비', won(data.estimatedFee)], ['출발', data.pickupAddress], ['도착', data.deliveryAddress], ['상차', dateTime(data.pickupAt)]],
+      okLabel: '수락하기',
+    })
+    if (!ok) return
     setBusy(true)
     setError('')
     try {
@@ -59,6 +67,7 @@ export default function OpenRequestDetailPage() {
 
   return (
     <div className="pb-28 lg:pb-0">
+      {confirmDialog}
       <h1 className="sr-only">요청 상세</h1>
       <Link to="/driver/open" className={`mb-4 inline-flex items-center gap-1 rounded text-[15px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
@@ -102,9 +111,9 @@ export default function OpenRequestDetailPage() {
           <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
             <h2 className="border-b border-slate-100 px-5 py-4 text-[17px] font-bold text-slate-900 sm:px-6">화물</h2>
             <dl>
-              <Row label="종류"><CargoTag type={data.cargoType} size="sm" /></Row>
-              <Row label="필요 차량"><VehicleTag type={data.requiredVehicleType} label={vehicleLabel(data.requiredVehicleType)} ton={num(data.requiredTonnage, '톤 이상')} /></Row>
-              <Row label="요청 사항">{data.memo}</Row>
+              <InfoRow w={88} label="종류"><CargoTag type={data.cargoType} size="sm" /></InfoRow>
+              <InfoRow w={88} label="필요 차량"><VehicleTag type={data.requiredVehicleType} label={vehicleLabel(data.requiredVehicleType)} ton={num(data.requiredTonnage, '톤 이상')} /></InfoRow>
+              <InfoRow w={88} label="요청 사항">{data.memo}</InfoRow>
             </dl>
             <p className="border-t border-slate-100 px-5 py-3 text-[13px] text-slate-500 sm:px-6">받는 분 연락처는 수락한 뒤에 보여요.</p>
           </section>
@@ -156,16 +165,6 @@ function Fact({ label, value, sub }) {
         {value}
         {sub && <span className="mt-0.5 block text-[12px] font-medium text-slate-500">{sub} 운행</span>}
       </dd>
-    </div>
-  )
-}
-
-/** 항목 한 줄: 라벨 고정 폭 + 값 왼쪽 정렬 */
-function Row({ label, children }) {
-  return (
-    <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 py-3.5 last:border-b-0 sm:px-6">
-      <dt className="text-[15px] text-slate-500">{label}</dt>
-      <dd className="break-words text-[16px] font-medium text-slate-900">{children ?? '-'}</dd>
     </div>
   )
 }

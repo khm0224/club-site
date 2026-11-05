@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import ProtectedRoute from './components/layout/ProtectedRoute'
 import { Loading } from './components/common/ui'
+import ErrorBoundary from './components/common/ErrorBoundary'
 
 // 첫 화면(메인)은 바로 불러오고, 나머지 화면은 들어갈 때 따로 받는다 (첫 로딩 용량 줄이기).
 // 주소(Route path)와 화면 연결은 그대로.
@@ -29,6 +30,8 @@ const DriverVerifyPage = lazy(() => import('./pages/driver/VerifyPage'))
 
 export default function App() {
   return (
+    // 메인 · 로그인 · 가입 화면용 바깥 안전망 (화주 · 기사 화면은 레이아웃 안에서 본문만 따로 감쌈)
+    <ErrorBoundary>
     <Suspense fallback={<Loading />}>
     <Routes>
       {/* ===== 공통 (회원 담당) ===== */}
@@ -65,5 +68,6 @@ export default function App() {
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
     </Suspense>
+    </ErrorBoundary>
   )
 }

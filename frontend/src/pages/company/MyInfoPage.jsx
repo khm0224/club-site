@@ -5,7 +5,7 @@ import { getMe, updateMe } from '../../api/userApi'
 import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
 import { updateUser } from '../../store/userSlice'
-import { Alert, Button, FOCUS, Field, Input, LineIcon, Loading, PageHead, Tabs, VerifyBadge } from '../../components/common/ui'
+import { Alert, Button, Field, FOCUS, InfoRow, Input, LineIcon, Loading, PageHead, Tabs, VerifyBadge } from '../../components/common/ui'
 import { bizFormat, dateTime, fullDate, phoneFormat } from '../../utils/format'
 
 // 고객센터 번호 (실제 번호가 정해지면 여기만 바꾸면 됩니다)
@@ -133,9 +133,9 @@ export default function MyInfoPage() {
               </form>
             ) : (
               <dl>
-                <Row label="이름">{me.name}</Row>
-                <Row label="이메일">{me.email}</Row>
-                <Row label="연락처"><Num>{me.phone}</Num></Row>
+                <InfoRow w={180} label="이름">{me.name}</InfoRow>
+                <InfoRow w={180} label="이메일">{me.email}</InfoRow>
+                <InfoRow w={180} label="연락처"><Num>{me.phone}</Num></InfoRow>
               </dl>
             )}
           </div>
@@ -145,11 +145,11 @@ export default function MyInfoPage() {
           <div role="tabpanel" aria-label="회사 정보">
             <PanelHead desc="사업자 정보는 고객센터를 통해서만 바꿀 수 있어요." action={lock} />
             <dl>
-              <Row label="회사명">{c.companyName}</Row>
-              <Row label="사업자등록번호"><Num>{bizFormat(c.businessNumber)}</Num></Row>
-              <Row label="대표자">{c.representativeName}</Row>
-              <Row label="전화번호"><Num>{c.phone}</Num></Row>
-              <Row label="주소">{c.address}</Row>
+              <InfoRow w={180} label="회사명">{c.companyName}</InfoRow>
+              <InfoRow w={180} label="사업자등록번호"><Num>{bizFormat(c.businessNumber)}</Num></InfoRow>
+              <InfoRow w={180} label="대표자">{c.representativeName}</InfoRow>
+              <InfoRow w={180} label="전화번호"><Num>{c.phone}</Num></InfoRow>
+              <InfoRow w={180} label="주소">{c.address}</InfoRow>
             </dl>
             <p className="flex flex-wrap items-center gap-x-2 border-t border-slate-100 px-6 py-4 text-[14px] text-slate-500">
               회사 정보를 바꿔야 하면 고객센터로 연락해 주세요.
@@ -169,11 +169,11 @@ export default function MyInfoPage() {
               }
             />
             <dl>
-              <Row label="상태"><VerifyBadge status={me.verificationStatus} /></Row>
-              <Row label="본인인증">{me.phoneVerified ? '완료' : '미완료'}</Row>
-              {c && <Row label="사업자 인증">{approved ? '완료' : '미완료'}</Row>}
-              {approved && <Row label="인증 시각"><Num>{dateTime(verification?.verifiedAt)}</Num></Row>}
-              {verification?.verificationStatus === 'REJECTED' && <Row label="거절 사유">{verification.rejectionReason}</Row>}
+              <InfoRow w={180} label="상태"><VerifyBadge status={me.verificationStatus} /></InfoRow>
+              <InfoRow w={180} label="본인인증">{me.phoneVerified ? '완료' : '미완료'}</InfoRow>
+              {c && <InfoRow w={180} label="사업자 인증">{approved ? '완료' : '미완료'}</InfoRow>}
+              {approved && <InfoRow w={180} label="인증 시각"><Num>{dateTime(verification?.verifiedAt)}</Num></InfoRow>}
+              {verification?.verificationStatus === 'REJECTED' && <InfoRow w={180} label="거절 사유">{verification.rejectionReason}</InfoRow>}
             </dl>
           </div>
         )}
@@ -201,14 +201,4 @@ function PanelHead({ desc, action }) {
 /** 숫자 값 (비어 있으면 "-") */
 function Num({ children }) {
   return <span className="tabular-nums">{children || '-'}</span>
-}
-
-/** 항목 한 줄: 라벨 고정 폭 + 값 (둘 다 왼쪽 정렬이라 눈이 멀리 안 감) */
-function Row({ label, children }) {
-  return (
-    <div className="grid gap-1 border-b border-slate-100 px-6 py-4 last:border-b-0 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-4">
-      <dt className="text-[15px] text-slate-500">{label}</dt>
-      <dd className="break-words text-[16px] font-medium text-slate-900">{children || '-'}</dd>
-    </div>
-  )
 }

@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { changeAssignment, getCurrentAssignments } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, CargoTag, DispatchBadge, Empty, FOCUS, LineIcon, Loading, MapLink, PageHead, RouteLines } from '../../components/common/ui'
+import { Alert, CargoTag, DispatchBadge, Empty, FOCUS, InfoRow, LineIcon, Loading, MapLink, PageHead, RouteLines } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
-import { dateTime, driveTime, elapsedText, num, won } from '../../utils/format'
+import { dateTime, dayLabel, driveTime, elapsedText, num, toMs, won } from '../../utils/format'
+import { useConfirm } from '../../components/common/useConfirm'
 
 /*
  * 기사: 진행 중인 운송. 버튼 하나로 다음 단계(출발 → 상차 → 하차)로 넘깁니다.
  * 운행 중에 보는 화면이라 "지금 할 일" 판을 단계 바로 아래, 크게 둔다.
  * 지금 가야 할 곳(상차 전이면 상차지, 상차 뒤면 하차지)에 길찾기 버튼.
  * 30초마다 조용히 다시 불러옴(화주 취소 등 반영). 탭이 안 보이거나 버튼 처리 중이면 쉼, 화면에 돌아오면 바로 한 번
+ * 맨 위 "오늘 할 일" 요약 띠: 진행 중 건수 · 오늘 상차 · 다음 일정 · 운송비 합계 (받아 온 목록으로 계산, 추가 호출 없음)
  * 넓은 PC에선 카드 안을 두 칸으로 (왼쪽 할 일 / 오른쪽 경로 · 정보)
  * 데이터: getCurrentAssignments() / changeAssignment(id, step) 그대로
  */
@@ -25,7 +27,7 @@ const NEXT_WORD = ['', '출발 준비 중', '상차지로 가는 중', '하차�
 // 최근에 수락한 운송이 맨 위 (빈 응답이어도 깨지지 않게)
 // 받은 시각 (렌더 밖에서만 부름)
 const stamp = () => Date.now()
-const newestFirst = (arr) => [...(arr ?? [])].sort((a, b) => b.dispatchId - a.dispatchId)
+const newestFirst = (arr) => [...(Array.isArray(arr) ? arr : [])].sort((a, b) => b.dispatchId - a.dispatchId)
 
 export default function OngoingPage() {
   const [list, setList] = useState(null)
@@ -33,6 +35,7 @@ export default function OngoingPage() {
   const [busyId, setBusyId] = useState(null)
   const [updatedAt, setUpdatedAt] = useState(null)
   const [now, setNow] = useState(() => Date.now())
+  const [confirm, confirmDialog] = useConfirm()
   const busyRef = useRef(null) // 자동 새로고침이 버튼 처리 중간에 끼어들지 않게
 
   const load = async () => {
@@ -77,8 +80,9 @@ export default function OngoingPage() {
     }
   }, [])
 
-  const run = async (d, step, confirmMsg) => {
-    if (confirmMsg && !window.confirm(confirmMsg)) return
+  // ask: 확인 판 내용 (없으면 바로 실행)
+  const run = async (d, step, ask) => {
+    if (ask && !(await confirm(ask))) return
     setBusyId(d.dispatchId)
     busyRef.current = d.dispatchId
     setError('')
@@ -87,6 +91,7 @@ export default function OngoingPage() {
 
   return (
     <>
+      {confirmDialog}
       <PageHead
         icon={<LineIcon d={DRIVER_ICON.ongoing} />}
         tile="bg-sky-100 text-sky-700"
@@ -106,6 +111,7 @@ export default function OngoingPage() {
           <button type="button" onClick={load} disabled={busyId != null} className={`rounded font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900 disabled:opacity-60 ${FOCUS}`}>새로고침</button>
         </p>
       )}
+      {list && list.length > 0 && <TodaySummary list={list} />}
       {!list && !error && <Loading />}
       {list && list.length === 0 && (
         <Empty title="진행 중인 운송이 없어요" desc="요청 찾기에서 수락할 요청을 골라 보세요."
@@ -172,14 +178,14 @@ export default function OngoingPage() {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => run(d, next.step, next.step === 'complete' ? '하차 완료 처리할까요? 완료 후에는 되돌릴 수 없습니다.' : null)}
+                    onClick={() => run(d, next.step, next.step === 'complete' ? { title: '하차 완료 처리할까요?', desc: '짐을 다 내렸는지 확인해 주세요. 완료하면 되돌릴 수 없어요.', rows: [['하차지', d.deliveryAddress], ['받는 분', d.receiverName ?? '-']], okLabel: '하차 완료' } : null)}
                     className="mt-3 flex h-14 w-full items-center justify-center rounded-lg bg-white text-[18px] font-bold text-indigo-800 transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-700 disabled:opacity-60 motion-reduce:transition-none"
                   >
                     {busy ? '처리 중…' : next.label}
                   </button>
                   {d.status === 'ASSIGNED' && (
                     <button type="button" className={`mt-3 w-full rounded text-[14px] font-semibold text-indigo-100 underline underline-offset-4 hover:text-white disabled:opacity-60 ${FOCUS}`} disabled={busy}
-                      onClick={() => run(d, 'cancel', '배차를 취소할까요? 요청은 다시 다른 기사님께 공개됩니다.')}>배차 취소</button>
+                      onClick={() => run(d, 'cancel', { title: '배차를 취소할까요?', desc: '이 요청은 다시 다른 기사님께 공개돼요.', okLabel: '배차 취소', cancelLabel: '돌아가기', danger: true })}>배차 취소</button>
                   )}
                   {d.status !== 'ASSIGNED' && <p className="mt-2 text-center text-[13px] text-indigo-200">출발 후에는 배차를 취소할 수 없어요.</p>}
                 </div>
@@ -202,7 +208,7 @@ export default function OngoingPage() {
 
               {/* 받는 분 + 화물 */}
               <dl className="mt-5 border-t border-slate-100 xl:border-b-0">
-                <Row label="받는 분">
+                <InfoRow w={88} label="받는 분">
                   <span className="flex flex-wrap items-center gap-3">
                     {d.receiverName ?? '-'}
                     {d.receiverPhone && (
@@ -212,15 +218,15 @@ export default function OngoingPage() {
                       </a>
                     )}
                   </span>
-                </Row>
-                <Row label="운행 거리">
+                </InfoRow>
+                <InfoRow w={88} label="운행 거리">
                   <span className="tabular-nums">
                     {num(d.distanceKm, 'km')}
                     {driveTime(d.distanceKm) && <span className="ml-2 text-[15px] font-normal text-slate-500">상차지 → 하차지 {driveTime(d.distanceKm)}</span>}
                   </span>
-                </Row>
-                <Row label="화물"><span className="flex flex-wrap items-center gap-3"><CargoTag type={d.cargoType} size="sm" /><span className="text-slate-600">{num(d.cargoWeight, 'kg')}</span></span></Row>
-                <Row label="요청 사항">{d.memo ?? '-'}</Row>
+                </InfoRow>
+                <InfoRow w={88} label="화물"><span className="flex flex-wrap items-center gap-3"><CargoTag type={d.cargoType} size="sm" /><span className="text-slate-600">{num(d.cargoWeight, 'kg')}</span></span></InfoRow>
+                <InfoRow w={88} label="요청 사항">{d.memo ?? '-'}</InfoRow>
               </dl>
               </div>
               </div>
@@ -232,12 +238,34 @@ export default function OngoingPage() {
   )
 }
 
-/** 항목 한 줄: 라벨 고정 폭 + 값 왼쪽 정렬 */
-function Row({ label, children }) {
+/**
+ * 오늘 할 일 요약 띠 — 지금 들고 있는 일감만으로 계산
+ * 다음 일정: 상차 전이면 상차 시각, 상차 뒤면 도착 기한 중 가장 이른 것
+ * 운송비 합계는 화주가 낸 운송비 기준 (기사 지급액과 다를 수 있어 "운송비"로 표시)
+ */
+function TodaySummary({ list }) {
+  const beforePickup = (d) => d.status === 'ASSIGNED' || d.status === 'DEPARTED'
+  const todayPickups = list.filter((d) => beforePickup(d) && dayLabel(d.pickupAt).today).length
+  const nexts = list
+    .map((d) => ({ d, at: beforePickup(d) ? d.pickupAt : d.deliveryDueAt, kind: beforePickup(d) ? '상차' : '도착 기한' }))
+    .filter((x) => toMs(x.at) != null)
+    .sort((a, b) => toMs(a.at) - toMs(b.at))
+  const next = nexts[0]
+  const total = list.reduce((sum, d) => sum + (d.estimatedFee ?? 0), 0)
+  const cells = [
+    ['진행 중', `${list.length}건`],
+    ['오늘 상차', `${todayPickups}건`],
+    ['다음 일정', next ? `${dayLabel(next.at).text} ${dateTime(next.at).split(' ')[1] ?? ''} ${next.kind}` : '-'],
+    ['운송비 합계', won(total)],
+  ]
   return (
-    <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 py-3.5 last:border-b-0 sm:px-6">
-      <dt className="text-[15px] text-slate-500">{label}</dt>
-      <dd className="break-words text-[16px] font-medium text-slate-900">{children}</dd>
-    </div>
+    <section aria-label="오늘 할 일 요약" className="mb-5 grid grid-cols-2 overflow-hidden rounded-lg border border-slate-200 bg-white lg:grid-cols-4">
+      {cells.map(([k, v], i) => (
+        <div key={k} className={`px-5 py-4 ${i % 2 ? 'border-l border-slate-100' : ''} ${i >= 2 ? 'border-t border-slate-100 lg:border-t-0' : ''} ${i === 2 ? 'lg:border-l' : ''}`}>
+          <p className="text-[13px] font-medium text-slate-500">{k}</p>
+          <p className={`mt-1 truncate font-bold tabular-nums text-slate-900 ${i === 2 ? 'text-[16px] sm:text-[17px]' : 'text-[20px]'}`}>{v}</p>
+        </div>
+      ))}
+    </section>
   )
 }

@@ -6,6 +6,7 @@ import { Alert, CargoTag, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination,
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { asPage, dateTime, dayLabel, driveTime, num, perKm, vehicleLabel, won } from '../../utils/format'
+import { useConfirm } from '../../components/common/useConfirm'
 
 // perkm(km당 높은 순)은 서버 정렬이 없어서 최신순으로 받은 이 페이지 안에서만 다시 정렬
 const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fee', label: '요금 높은 순' }, { value: 'pickup', label: '상차 빠른 순' }, { value: 'perkm', label: 'km당 높은 순' }]
@@ -27,6 +28,7 @@ export default function OpenRequestListPage() {
   const [busyId, setBusyId] = useState(null)
   const [reload, setReload] = useState(0)
   const navigate = useNavigate()
+  const [confirm, confirmDialog] = useConfirm()
   const apiSort = sort === 'perkm' ? 'latest' : sort
   // me: undefined = 불러오는 중, null = 실패 → 둘 다 잠그지 않고 서버 응답에 맡김
   const { me } = useLayoutMe()
@@ -49,8 +51,13 @@ export default function OpenRequestListPage() {
 
   // 목록에서 바로 수락: 핵심 내용을 한 번 더 보여 주고 확인
   const onAccept = async (r) => {
-    const msg = `${won(r.estimatedFee)} · ${num(r.distanceKm, 'km')}\n${r.pickupAddress} → ${r.deliveryAddress}\n상차 ${dateTime(r.pickupAt)}\n\n이 요청을 수락할까요?`
-    if (!window.confirm(msg)) return
+    const ok = await confirm({
+      title: '이 요청을 수락할까요?',
+      desc: '수락하면 바로 진행 중으로 넘어가요.',
+      rows: [['운송비', won(r.estimatedFee)], ['거리', num(r.distanceKm, 'km')], ['출발', r.pickupAddress], ['도착', r.deliveryAddress], ['상차', dateTime(r.pickupAt)]],
+      okLabel: '수락하기',
+    })
+    if (!ok) return
     setBusyId(r.shipmentId)
     setError('')
     try {
@@ -72,6 +79,7 @@ export default function OpenRequestListPage() {
 
   return (
     <>
+      {confirmDialog}
       <PageHead
         icon={<LineIcon d={DRIVER_ICON.open} />}
         group="일감"

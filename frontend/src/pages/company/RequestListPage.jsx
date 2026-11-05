@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { getMyRequests } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, CargoTag, Empty, FOCUS, Loading, Pagination, ShipmentBadge, SoonTag, StatusIcon, Tabs, VehicleTag } from '../../components/common/ui'
-import { STATUS_COLOR, asPage, dateTime, num, pickupSoon, vehicleLabel, won } from '../../utils/format'
+import { STATUS_COLOR, asPage, dateTime, num, pickupSoon, toMs, vehicleLabel, won } from '../../utils/format'
 
 // 사이드바 운송 관리 메뉴에서 들어올 때 제목
 const STATUS_TITLE = { REQUESTED: '배차 대기', ASSIGNED: '배차 완료', IN_TRANSIT: '운송 중', COMPLETED: '완료 내역', CANCELED: '취소 내역' }
@@ -32,8 +32,25 @@ const TABS = [
  * - 제목 옆에 건수 하나만 (같은 말을 두 줄로 쓰지 않음)
  * - 탭 + 표를 흰 판 하나에 묶음: 탭은 그 판의 머리 (떠 있는 탭 줄 없음)
  * - PC 표는 칸 폭을 비율로 나눠 넓은 화면에서도 경로 칸만 휑하지 않게
+ * - 검색(주소 · 요청번호 · 기사 이름) · 상차 기간(오늘 · 이번 주 · 이번 달)은 지금 보이는 쪽 안에서만 거름
+ *   (서버 검색이 생기기 전까지. 몇 건 중 몇 건인지 같이 보여 줌)
  * 데이터: getMyRequests({ status, page, size: 10 }) 그대로
  */
+const PERIODS = [{ value: '', label: '전체 기간' }, { value: 'today', label: '오늘' }, { value: 'week', label: '이번 주' }, { value: 'month', label: '이번 달' }]
+
+/** 상차 기간 [시작, 끝) — 이번 주는 월요일부터 */
+function periodRange(p) {
+  const now = new Date()
+  const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (p === 'today') return [d0.getTime(), d0.getTime() + 86400000]
+  if (p === 'week') {
+    const mon = new Date(d0)
+    mon.setDate(d0.getDate() - ((d0.getDay() + 6) % 7))
+    return [mon.getTime(), mon.getTime() + 7 * 86400000]
+  }
+  if (p === 'month') return [new Date(now.getFullYear(), now.getMonth(), 1).getTime(), new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime()]
+  return null
+}
 export default function RequestListPage() {
   const [params, setParams] = useSearchParams()
   const status = params.get('status') ?? ''
@@ -41,6 +58,8 @@ export default function RequestListPage() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const [q, setQ] = useState('')
+  const [period, setPeriod] = useState('')
 
   useEffect(() => {
     let alive = true // 탭 · 쪽을 빨리 바꾸면 늦게 온 이전 응답은 버림
@@ -57,6 +76,21 @@ export default function RequestListPage() {
     fetchList()
     return () => { alive = false }
   }, [status, page])
+
+  // 지금 쪽 안에서 검색 · 기간 거르기
+  const words = q.trim().toLowerCase()
+  const range = periodRange(period)
+  const all = data?.content ?? []
+  const rows = all.filter((r) => {
+    if (words && ![r.shipmentId, r.pickupAddress, r.deliveryAddress, r.driverName].join(' ').toLowerCase().includes(words)) return false
+    if (range) {
+      const t = toMs(r.pickupAt)
+      if (t == null || t < range[0] || t >= range[1]) return false
+    }
+    return true
+  })
+  const filtering = !!words || !!period
+  const clearFilter = () => { setQ(''); setPeriod('') }
 
   const go = (next) => setParams(Object.fromEntries(Object.entries({ status, page, ...next }).filter(([, v]) => v !== '' && v !== 1)))
 
@@ -93,9 +127,45 @@ export default function RequestListPage() {
         {/* 판 머리: 상태 탭 */}
         <Tabs label="상태" items={TABS} value={status} onChange={(v) => go({ status: v, page: 1 })} inCard />
 
+        {/* 검색 · 상차 기간 */}
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-3 sm:px-6">
+          <label className="relative min-w-[220px] flex-1 sm:max-w-[360px]">
+            <span className="sr-only">요청 검색</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true"><path d="M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3" /></svg>
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="주소 · 요청번호 · 기사 이름"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-[14px] outline-none placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600"
+            />
+          </label>
+          <div role="radiogroup" aria-label="상차 기간" className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+            {PERIODS.map((o) => {
+              const on = o.value === period
+              return (
+                <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => setPeriod(o.value)}
+                  className={`h-8 rounded-md px-3 text-[13px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>
+                  {o.label}
+                </button>
+              )
+            })}
+          </div>
+          {filtering && data && (
+            <p className="text-[13px] text-slate-500">
+              이 쪽 <b className="font-semibold tabular-nums text-slate-800">{all.length}</b>건 중 <b className="font-semibold tabular-nums text-slate-800">{rows.length}</b>건
+              <button type="button" onClick={clearFilter} className={`ml-2 rounded font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950 ${FOCUS}`}>지우기</button>
+            </p>
+          )}
+        </div>
+
         {!data && !error && <Loading />}
-        {data && data.content.length === 0 && <Empty bare title="해당하는 요청이 없어요" />}
-        {data && data.content.length > 0 && (
+        {data && all.length === 0 && <Empty bare title="해당하는 요청이 없어요" />}
+        {data && all.length > 0 && rows.length === 0 && (
+          <Empty bare title="조건에 맞는 요청이 없어요" desc="검색어나 기간을 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요."
+            action={<button type="button" onClick={clearFilter} className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>검색 조건 지우기</button>} />
+        )}
+        {data && rows.length > 0 && (
           <>
             {/* PC 표 */}
             <table className="hidden w-full table-fixed text-[16px] md:table">
@@ -115,7 +185,7 @@ export default function RequestListPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.content.map((r) => (
+                {rows.map((r) => (
                   <tr key={r.shipmentId} className="cursor-pointer align-middle transition-colors hover:bg-slate-50 motion-reduce:transition-none" onClick={() => navigate(`/company/requests/${r.shipmentId}`)}>
                     <td className="px-6 py-5 text-[15px] tabular-nums text-slate-400">
                       <Link to={`/company/requests/${r.shipmentId}`} onClick={(e) => e.stopPropagation()} className={`rounded hover:text-slate-900 ${FOCUS}`} aria-label={`${r.shipmentId}번 요청 보기`}>{r.shipmentId}</Link>
@@ -143,7 +213,7 @@ export default function RequestListPage() {
 
             {/* 휴대폰 목록 */}
             <ul className="divide-y divide-slate-100 md:hidden">
-              {data.content.map((r) => (
+              {rows.map((r) => (
                 <li key={r.shipmentId}>
                   <Link to={`/company/requests/${r.shipmentId}`} className={`block px-4 py-4 ${FOCUS}`}>
                     <div className="flex items-center justify-between gap-3">

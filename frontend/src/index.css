@@ -234,3 +234,25 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .garage-drive-in, .garage-spin, .garage-light { animation: none; }
 }
+
+/* 사이드바 계정 메뉴: 버튼 아래로 붙은 판이 위에서부터 부드럽게 펼쳐짐 */
+.account-drop { transform-origin: top; animation: account-drop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes account-drop {
+  from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(-4px); }
+  to { opacity: 1; clip-path: inset(0 0 -24px 0); transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .account-drop { animation: none; } }
+
+/* 오류 안내(휴게소) 커피 김: 천천히 올라가며 사라짐 */
+.rest-steam { animation: rest-steam 2.4s ease-in-out infinite; }
+@keyframes rest-steam { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .rest-steam { animation: none; } }
+
+/* 확인 판: 휴대폰은 아래에서 올라오고, PC는 살짝 커지며 나타남 */
+.confirm-in { animation: confirm-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.confirm-in::backdrop { animation: confirm-fade 0.2s ease-out; }
+@keyframes confirm-up { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@keyframes confirm-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 40rem) { .confirm-in { animation-name: confirm-pop; } }
+@keyframes confirm-pop { from { transform: scale(0.97); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .confirm-in, .confirm-in::backdrop { animation: none; } }
