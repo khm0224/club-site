@@ -12,7 +12,7 @@ import { dayLabel, driveMinutes, driveTime, elapsedText, num, toMs, vehicleLabel
  */
 const STEPS = ['요청', '배차', '운송', '완료']
 const STEP_OF = { REQUESTED: 0, ASSIGNED: 1, IN_TRANSIT: 2, COMPLETED: 3 }
-const COLS = 'lg:grid lg:grid-cols-[96px_minmax(0,1.25fr)_minmax(0,1fr)_150px_140px_120px_150px] lg:items-center lg:gap-5'
+const COLS = 'lg:grid lg:grid-cols-[96px_minmax(0,1.25fr)_minmax(0,1fr)_150px_140px_120px_160px] lg:items-center lg:gap-5'
 
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 const whenText = (ms) => {
@@ -98,7 +98,8 @@ function Driver({ r, now }) {
 function Actions({ r, onCopy, onCancel, busy, wide = false }) {
   const btn = `inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold ${FOCUS}`
   return (
-    <div className={`flex gap-2 ${wide ? 'w-full [&>*]:flex-1' : ''}`} onClick={(e) => e.stopPropagation()}>
+    // 두 칸 폭 고정 (줄마다 [상세] 위치가 같게, 오른쪽 칸은 취소 · 다시 요청 중 긴 쪽 폭)
+    <div className={`grid gap-2 ${wide ? 'w-full grid-cols-2' : 'grid-cols-[64px_88px]'}`} onClick={(e) => e.stopPropagation()}>
       <Link to={`/company/requests/${r.shipmentId}`} className={`${btn} bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50`}>상세</Link>
       {r.status === 'REQUESTED' ? (
         <button type="button" disabled={busy} onClick={() => onCancel?.(r)} className={`${btn} bg-white text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50 disabled:opacity-60`}>{busy ? '취소 중…' : '취소'}</button>
@@ -150,7 +151,7 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
               <div className="mt-3 min-w-0 space-y-1.5 text-[15px] lg:mt-0">
                 <p className="flex min-w-0 items-center gap-2"><CargoTag type={r.cargoType} size="sm" />{r.cargoWeight ? <span className="shrink-0 text-[13px] text-slate-500">{num(r.cargoWeight, 'kg')}</span> : null}</p>
                 <p className="flex min-w-0 items-center gap-2 text-slate-700">
-                  <VehicleIcon type={r.requiredVehicleType} className={`h-[18px] w-[18px] shrink-0 ${r.requiredVehicleType === 'REFRIGERATED' ? 'text-sky-600' : 'text-slate-500'}`} />
+                  <VehicleTile type={r.requiredVehicleType} />
                   <span className="truncate">{vehicleLabel(r.requiredVehicleType)} <b className="font-semibold text-slate-900">{num(r.requiredTonnage, '톤')}</b></span>
                 </p>
               </div>
@@ -202,7 +203,7 @@ export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
         <Cell label="상차" value={whenText(toMs(r.pickupAt))} />
         <Cell label="도착 예상" value={off ? '-' : arr ? `약 ${hhmm(new Date(arr))}` : '-'} />
         <Cell label="거리" value={r.distanceKm != null ? <>{num(r.distanceKm, 'km')}{driveTime(r.distanceKm) && <span className="ml-1 text-[13px] font-medium text-slate-500">{driveTime(r.distanceKm).replace('약 ', '')}</span>}</> : '-'} />
-        <Cell label="차량" value={<span className="inline-flex min-w-0 items-center gap-1.5"><VehicleIcon type={r.requiredVehicleType} className={`h-[18px] w-[18px] shrink-0 ${r.requiredVehicleType === 'REFRIGERATED' ? 'text-sky-600' : 'text-slate-500'}`} /><span className="truncate">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</span></span>} />
+        <Cell label="차량" value={<span className="inline-flex min-w-0 items-center gap-2"><VehicleTile type={r.requiredVehicleType} /><span className="truncate">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</span></span>} />
         <Cell label="화물" value={<span className="text-[15px]"><CargoTag type={r.cargoType} size="sm" /></span>} />
         <Cell label="기사" value={<Driver r={r} now={now} />} />
       </dl>
@@ -222,4 +223,13 @@ function Cell({ label, value }) {
 
 function Warn() {
   return <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className="shrink-0"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
+}
+
+/** 차종 아이콘을 화물 아이콘(CargoTag sm)과 같은 24px 칸에 → 화물 · 차량 두 줄 글자 시작이 맞음 */
+function VehicleTile({ type }) {
+  return (
+    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${type === 'REFRIGERATED' ? 'bg-sky-50 text-sky-600' : 'bg-slate-100 text-slate-600'}`} aria-hidden="true">
+      <VehicleIcon type={type} className="h-4 w-4" />
+    </span>
+  )
 }
