@@ -193,12 +193,17 @@ const VEHICLE_ICON = {
 }
 const VEHICLE_ANY = 'M2 6h12v10H2zM14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z'
 
+/** 차종 아이콘만 (차종 칩 등). 색은 className(text-*)으로 */
+export function VehicleIcon({ type, className = 'h-4 w-4' }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={VEHICLE_ICON[type] ?? VEHICLE_ANY} /></svg>
+}
+
 export function VehicleTag({ type, label, ton, align = false }) {
   return (
     <span className={`inline-flex items-center text-[14px] text-slate-600 ${align ? 'gap-2' : 'gap-1.5'}`}>
       {/* align: 위 CargoTag 타일(28px)과 같은 칸에 아이콘을 세워 위아래 줄을 맞춤 */}
       <span className={align ? 'grid w-7 shrink-0 place-items-center' : 'shrink-0'} aria-hidden="true">
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={VEHICLE_ICON[type] ?? VEHICLE_ANY} /></svg>
+        <VehicleIcon type={type} />
       </span>
       <span>{label}</span>
       {ton && <b className="font-semibold text-slate-900">{ton}</b>}
