@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { getMyAssignments } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, DispatchBadge, Empty, LineIcon, Loading, PageHead, Pagination, RouteLines, StatusIcon, Tabs } from '../../components/common/ui'
+import { Alert, CargoTag, DispatchBadge, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, RouteLines, StatusIcon, Tabs } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
-import { STATUS_COLOR, dateTime, num, toMs, won } from '../../utils/format'
+import { STATUS_COLOR, dateTime, driveTime, num, toMs, won } from '../../utils/format'
 
 // 탭 아이콘: 진행 중 = 트럭, 완료 = 상자, 취소 = X (색은 고른 탭에만)
 const FILTERS = [
@@ -20,6 +20,7 @@ const TITLE = { ALL: '전체 내역', ACTIVE: '진행 중 내역', COMPLETED: '�
 /*
  * 기사: 내 운송 내역
  * 한 줄 = 날짜 · 상태 / 경로(시 · 구 진하게) / 화주 · 번호 / 금액
+ * 줄을 누르면 그 자리에서 펼쳐 상세(진행 기록 · 받는 분 · 화물 · 차량 · 요청 사항)를 보여 줌 — 목록 응답에 다 있어서 추가 호출 없음
  * 완료 탭에서는 이번 달(하차 완료 시각 기준) 합계를 위에 크게 + 이 페이지 합계
  * 데이터: getMyAssignments({ filter, page, size: 10 }) 그대로
  *   이번 달 합계도 같은 API(filter=COMPLETED, size=10)를 1쪽부터 넘기며 셈. 최신순이라 지난달 이전 것만 나오면 멈춤, 최대 10쪽
@@ -31,6 +32,7 @@ export default function MyAssignmentsPage() {
   const page = Number(params.get('page') ?? 1)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const [openId, setOpenId] = useState(null) // 펼친 줄
 
   useEffect(() => {
     const fetchList = async () => {
@@ -117,8 +119,19 @@ export default function MyAssignmentsPage() {
           <ul className="divide-y divide-slate-100">
             {data.content.map((d) => {
               const [day, time] = dateTime(d.completedAt ?? d.canceledAt ?? d.acceptedAt).split(' ')
+              const opened = openId === d.dispatchId
+              const toggle = () => setOpenId(opened ? null : d.dispatchId)
               return (
-                <li key={d.dispatchId} className="px-5 py-4 sm:grid sm:grid-cols-[110px_120px_minmax(0,1fr)_140px] sm:items-center sm:gap-5 sm:px-6">
+                <li key={d.dispatchId}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={opened}
+                  aria-controls={`dispatch-${d.dispatchId}`}
+                  onClick={toggle}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } }}
+                  className={`cursor-pointer px-5 py-4 transition-colors hover:bg-slate-50 motion-reduce:transition-none sm:grid sm:grid-cols-[110px_120px_minmax(0,1fr)_140px_20px] sm:items-center sm:gap-5 sm:px-6 ${opened ? 'bg-slate-50' : ''} ${FOCUS}`}
+                >
                   {/* 날짜 */}
                   <p className="hidden tabular-nums sm:block">
                     <span className="font-semibold text-slate-900">{day}</span>
@@ -134,6 +147,9 @@ export default function MyAssignmentsPage() {
                     <p className="mt-2 pl-5 text-[13px] text-slate-500">{d.companyName ?? '화주'} · 운송번호 {d.shipmentId}</p>
                   </div>
                   <p className={`mt-2 text-right text-[18px] font-bold tabular-nums sm:mt-0 ${d.status === 'CANCELED' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(d.estimatedFee)}</p>
+                  <svg viewBox="0 0 24 24" className={`hidden h-5 w-5 text-slate-400 transition-transform motion-reduce:transition-none sm:block ${opened ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </div>
+                {opened && <Detail d={d} />}
                 </li>
               )
             })}
@@ -142,5 +158,49 @@ export default function MyAssignmentsPage() {
       </section>
       {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={(p) => setParams({ filter, page: p })} />}
     </>
+  )
+}
+
+// 진행 기록: 있는 단계만 시각과 함께
+const LOG = [['acceptedAt', '수락'], ['departedAt', '출발'], ['pickedUpAt', '상차'], ['completedAt', '하차'], ['canceledAt', '취소']]
+
+/** 펼친 상세 — 목록 응답(DispatchResponse)에 들어 있는 값만 씀 */
+function Detail({ d }) {
+  const active = !['COMPLETED', 'CANCELED'].includes(d.status)
+  const time = driveTime(d.distanceKm)
+  return (
+    <div id={`dispatch-${d.dispatchId}`} className="border-t border-slate-100 bg-slate-50 px-5 pb-5 pt-4 sm:px-6 sm:pl-[256px]">
+      <ol className="flex flex-wrap gap-x-6 gap-y-2" aria-label="진행 기록">
+        {LOG.filter(([k]) => d[k]).map(([k, label]) => (
+          <li key={k} className="text-[14px]">
+            <span className={`font-semibold ${k === 'canceledAt' ? 'text-rose-700' : 'text-slate-900'}`}>{label}</span>
+            <span className="ml-1.5 tabular-nums text-slate-500">{dateTime(d[k])}</span>
+          </li>
+        ))}
+      </ol>
+      <dl className="mt-4 grid gap-x-8 gap-y-2.5 text-[15px] sm:grid-cols-2 xl:grid-cols-3">
+        <Item label="상차 예정">{dateTime(d.pickupAt)}</Item>
+        <Item label="도착 기한">{dateTime(d.deliveryDueAt)}</Item>
+        <Item label="거리">{num(d.distanceKm, 'km')}{time && <span className="ml-1.5 text-slate-500">· {time}</span>}</Item>
+        <Item label="화물"><span className="inline-flex flex-wrap items-center gap-2"><CargoTag type={d.cargoType} size="sm" /><span className="text-slate-600">{num(d.cargoWeight, 'kg')}</span></span></Item>
+        <Item label="내 차량">{d.plateNumber ?? '-'}</Item>
+        <Item label="받는 분">{d.receiverName ?? '-'}{d.receiverPhone && <span className="ml-1.5 tabular-nums text-slate-500">{d.receiverPhone}</span>}</Item>
+        <div className="sm:col-span-2 xl:col-span-3"><Item label="요청 사항">{d.memo || '-'}</Item></div>
+      </dl>
+      {active && (
+        <Link to="/driver/ongoing" className={`mt-4 inline-flex h-10 items-center rounded-lg bg-indigo-700 px-4 text-[14px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
+          진행 중 화면에서 처리하기
+        </Link>
+      )}
+    </div>
+  )
+}
+
+function Item({ label, children }) {
+  return (
+    <div className="grid grid-cols-[76px_minmax(0,1fr)] items-baseline gap-3">
+      <dt className="text-slate-500">{label}</dt>
+      <dd className="break-words font-medium text-slate-900">{children}</dd>
+    </div>
   )
 }
