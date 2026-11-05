@@ -20,6 +20,7 @@ public class MyInfoUpdateRequest {
 	@Size(max = 255, message = "이메일은 255자 이하로 입력해 주세요.")
 	private String email;
 
-	@Pattern(regexp = "^$|^01\\d-\\d{3,4}-\\d{4}$", message = "연락처는 010-1234-5678 형식으로 입력해 주세요.")
+	@NotBlank(message = "연락처를 입력해 주세요.")
+	@Pattern(regexp = "^01\\d-\\d{3,4}-\\d{4}$", message = "연락처는 010-1234-5678 형식으로 입력해 주세요.")
 	private String phone;
 }
