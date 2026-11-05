@@ -192,7 +192,7 @@ export default function OpenRequestListPage() {
         {/* PC 머리줄 */}
         {shown.length > 0 && (
           <div className={`hidden ${COLS} border-b border-slate-200 bg-slate-50 px-6 py-3.5 text-[15px] font-semibold text-slate-700 xl:grid`}>
-            <span>출발 → 도착</span><span>공고 제목 / 업체명</span><span>차량 · 운송 조건</span><span>운송비</span><span className="text-center">상차 일시</span><span>모집 현황</span><span />
+            <span>출발 → 도착</span><span>공고 제목 / 업체명</span><span>차량 · 운송 조건</span><span>운송비</span><span>상차 일시</span><span>모집 현황</span><span />
           </div>
         )}
 
@@ -212,36 +212,36 @@ export default function OpenRequestListPage() {
               const ago = posted ? elapsedText(Math.max(0, now - posted)) : null
               const fit = fitOf(r)
               return (
-                <li key={r.shipmentId} className={`px-5 py-6 transition-colors hover:bg-slate-50/60 motion-reduce:transition-none xl:px-6 ${COLS} xl:items-center`}>
+                <li key={r.shipmentId} className={`px-5 py-6 transition-colors hover:bg-slate-50/60 motion-reduce:transition-none xl:px-6 ${COLS} xl:items-start`}>
                   {/* 출발 → 도착 (시 · 구) */}
                   <Places from={r.pickupAddress} to={r.deliveryAddress} />
 
                   {/* 공고 제목 / 업체명 / 조건 한 줄 */}
                   <div className="mt-4 min-w-0 xl:mt-0">
-                    <Link to={`/driver/open/${r.shipmentId}`} className={`block truncate rounded text-[20px] font-bold leading-snug tracking-[-0.01em] text-slate-900 hover:text-indigo-700 ${FOCUS}`}>{titleOf(r)}</Link>
-                    <p className="mt-1 truncate text-[16px] font-semibold text-slate-700">{r.companyName ?? '화주'}</p>
-                    <p className="mt-1 truncate text-[15px] text-slate-600">
-                      {[r.cargoWeight ? num(r.cargoWeight, 'kg') : null, r.distanceKm != null ? `${num(r.distanceKm, 'km')}${drive ? ` (${drive})` : ''}` : null, unit ? `km당 ${num(unit)}원` : null].filter(Boolean).join(' · ')}
+                    <div className={L1}><Link to={`/driver/open/${r.shipmentId}`} className={`truncate rounded text-[20px] font-bold tracking-[-0.01em] text-slate-900 hover:text-indigo-700 ${FOCUS}`}>{titleOf(r)}</Link></div>
+                    <p className={`${L2} text-[16px] font-semibold text-slate-700`}><span className="truncate">{r.companyName ?? '화주'}</span></p>
+                    <p className={`${L3} text-[15px] text-slate-600`}><span className="truncate">
+                      {[r.cargoWeight ? num(r.cargoWeight, 'kg') : null, r.distanceKm != null ? `${num(r.distanceKm, 'km')}${drive ? ` (${drive})` : ''}` : null, unit ? `km당 ${num(unit)}원` : null].filter(Boolean).join(' · ')}</span>
                     </p>
                   </div>
 
                   {/* 차량 · 운송 조건 */}
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 xl:mt-0 xl:flex-col xl:items-start">
-                    <span className="inline-flex items-center gap-2.5">
-                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${r.requiredVehicleType === 'REFRIGERATED' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700'}`} aria-hidden="true">
-                        <VehicleIcon type={r.requiredVehicleType} className="h-6 w-6" />
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 xl:mt-0 xl:block">
+                    <span className={`${L1} gap-2.5`}>
+                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${r.requiredVehicleType === 'REFRIGERATED' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700'}`} aria-hidden="true">
+                        <VehicleIcon type={r.requiredVehicleType} className="h-5 w-5" />
                       </span>
                       <span className="text-[17px] font-bold text-slate-900">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</span>
                     </span>
-                    <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-indigo-50 px-2.5 text-[14px] font-bold text-indigo-800 ring-1 ring-inset ring-indigo-200"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V7l8-4z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>차량 지참</span>
+                    <span className={L2}><span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-indigo-50 px-2.5 text-[14px] font-bold text-indigo-800 ring-1 ring-inset ring-indigo-200"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V7l8-4z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>차량 지참</span></span>
                     <FitLine fit={fit} />
                   </div>
 
                   {/* 운송비 */}
                   <div className="mt-4 xl:mt-0">
-                    <p className="text-[23px] font-extrabold leading-none tracking-tight tabular-nums text-slate-900">{won(r.estimatedFee)}</p>
-                    <p className="mt-2 text-[15px] font-medium text-slate-600">차량 1대 기준</p>
-                    {ago && <p className="mt-0.5 text-[14px] text-slate-500">{ago}{ago === '방금' ? '' : ' 전'} 등록</p>}
+                    <p className={`${L1} text-[23px] font-extrabold tracking-tight tabular-nums text-slate-900`}>{won(r.estimatedFee)}</p>
+                    <p className={`${L2} text-[15px] font-medium text-slate-600`}>차량 1대 기준</p>
+                    {ago && <p className={`${L3} text-[14px] text-slate-500`}>{ago}{ago === '방금' ? '' : ' 전'} 등록</p>}
                   </div>
 
                   {/* 상차 일시 */}
@@ -251,37 +251,36 @@ export default function OpenRequestListPage() {
                   <Recruit need={1} filled={0} className="mt-4 xl:mt-0" />
 
                   {/* 지원하기 + 상세 */}
-                  <div className="mt-4 grid grid-cols-[1fr_auto] gap-2 xl:mt-0 xl:grid-cols-1 xl:justify-items-stretch">
+                  <div className="mt-4 grid grid-cols-[1fr_auto] gap-2 xl:-mt-1 xl:flex xl:flex-col xl:gap-0">
                     {locked ? (
                       <Link
                         to="/driver/verify"
-                        className={`inline-flex h-12 flex-col items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 xl:h-11 ${FOCUS}`}
+                        title="기사 인증하러 가기"
+                        className={`inline-flex h-12 items-center justify-center rounded-lg bg-slate-100 text-[15px] font-bold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-200 xl:h-10 ${FOCUS}`}
                       >
-                        <span className="text-[15px] font-bold">인증 후 지원</span>
-                        <span className="text-[13px] font-medium text-slate-600">기사 인증하러 가기</span>
+                        인증 후 지원
                       </Link>
                     ) : fit?.state === 'vehicle' ? (
                       <Link
                         to="/driver/vehicles/new"
                         title="이 공고에 맞는 차량 등록하기"
-                        className={`inline-flex h-14 flex-col items-center justify-center rounded-lg bg-slate-100 ring-1 ring-inset ring-slate-200 hover:bg-slate-200 xl:h-12 ${FOCUS}`}
+                        className={`inline-flex h-12 items-center justify-center rounded-lg bg-slate-100 text-[15px] font-bold text-slate-500 ring-1 ring-inset ring-slate-200 hover:bg-slate-200 xl:h-10 ${FOCUS}`}
                       >
-                        <span className="text-[15px] font-bold text-slate-700">지원 불가</span>
-                        <span className="text-[13px] font-medium text-slate-600">맞는 차량 등록하기</span>
+                        지원 불가
                       </Link>
                     ) : (
                       <button
                         type="button"
                         onClick={() => onAccept(r, fit)}
                         disabled={busy || busyId != null || toggling}
-                        className={`h-12 rounded-lg text-[16px] font-bold transition-colors disabled:opacity-60 motion-reduce:transition-none xl:h-11 ${FOCUS} ${fit?.state === 'off' ? 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600 hover:bg-indigo-50' : 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900'}`}
+                        className={`h-12 rounded-lg text-[16px] font-bold transition-colors disabled:opacity-60 motion-reduce:transition-none xl:h-10 ${FOCUS} ${fit?.state === 'off' ? 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600 hover:bg-indigo-50' : 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900'}`}
                       >
                         {busy ? '지원 중…' : fit?.state === 'off' ? '운행 켜고 지원' : '지원하기'}
                       </button>
                     )}
                     <Link
                       to={`/driver/open/${r.shipmentId}`}
-                      className={`inline-flex h-12 items-center justify-center rounded-lg px-4 text-[15px] font-semibold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50 xl:h-8 xl:ring-0 xl:underline xl:underline-offset-4 xl:hover:bg-transparent ${FOCUS}`}
+                      className={`inline-flex h-12 items-center justify-center rounded-lg px-4 text-[15px] font-semibold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50 xl:h-7 xl:ring-0 xl:underline xl:underline-offset-4 xl:hover:bg-transparent ${FOCUS}`}
                     >
                       상세 보기
                     </Link>
@@ -302,6 +301,11 @@ const KINDS = [{ value: '', label: '전체' }, { value: 'own', label: '차량 �
 /** 공고 제목: 서버에 제목 칸이 없어서 화물 종류로 만듦 (예: "냉장 식품 운송 기사 모집") */
 const titleOf = (r) => `${r.cargoType ?? '화물'} 운송 기사 모집`
 
+// 줄 높이 맞춤: 칸마다 1줄(32px) · 2줄(28px) · 3줄(28px)을 같은 높이로 써서 가로로 줄이 딱 맞게
+const L1 = 'flex h-8 items-center'
+const L2 = 'mt-1 flex h-7 items-center'
+const L3 = 'mt-1 flex h-7 items-center'
+
 // PC(1280px 이상) 칸 나누기 — 머리줄과 행이 같은 값을 씀
 const COLS = 'xl:grid xl:grid-cols-[150px_minmax(0,1.5fr)_minmax(0,1fr)_170px_100px_160px_130px] xl:gap-6'
 
@@ -310,7 +314,7 @@ const shortPlace = (a) => (a ?? '-').split(' ').slice(0, 2).map((w, i) => (i ===
 
 function PlaceRow({ full, label, hollow = false }) {
   return (
-    <li className="flex min-w-0 items-center gap-3" title={full}>
+    <li className={`${hollow ? L2 : L1} min-w-0 gap-3`} title={full}>
       <span className={`h-3 w-3 shrink-0 rounded-full ${hollow ? 'border-[2.5px] border-indigo-600 bg-white' : 'bg-indigo-600'}`} aria-hidden="true" />
       <span className="truncate text-[18px] font-bold text-slate-900"><span className="sr-only">{label} </span>{shortPlace(full)}</span>
     </li>
@@ -319,7 +323,7 @@ function PlaceRow({ full, label, hollow = false }) {
 
 function Places({ from, to }) {
   return (
-    <ol className="space-y-2.5" aria-label="출발 → 도착">
+    <ol aria-label="출발 → 도착">
       <PlaceRow full={from} label="출발" />
       <PlaceRow full={to} label="도착" hollow />
     </ol>
@@ -336,11 +340,11 @@ function When({ at, className = '' }) {
   const time = d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '-'
   const chip = day.today || day.near
   return (
-    <div className={`flex flex-col xl:items-center ${className}`}>
+    <div className={className}>
       {chip
-        ? <span className={`inline-flex h-7 w-fit items-center rounded-md px-2.5 text-[15px] font-bold ${day.today ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-800'}`}>{day.text}</span>
-        : <span className="text-[22px] font-bold leading-7 tabular-nums text-slate-900">{md}</span>}
-      <p className="mt-1.5 text-[23px] font-extrabold leading-none tabular-nums text-slate-900">{time}</p>
+        ? <span className={L1}><span className={`inline-flex h-7 w-fit items-center rounded-md px-2.5 text-[15px] font-bold ${day.today ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-800'}`}>{day.text}</span></span>
+        : <p className={`${L1} text-[22px] font-bold tabular-nums text-slate-900`}>{md}</p>}
+      <p className={`${L2} text-[23px] font-extrabold tabular-nums text-slate-900`}>{time}</p>
     </div>
   )
 }
@@ -350,11 +354,11 @@ function Recruit({ need, filled, className = '' }) {
   const pct = need ? Math.round((filled / need) * 100) : 0
   return (
     <div className={className}>
-      <p className="text-[17px] font-bold tabular-nums text-slate-900">{filled} / {need}대 확정</p>
-      <span className="mt-2 block h-2 w-full max-w-[150px] overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
-        <span className="block h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} />
+      <p className={`${L1} text-[17px] font-bold tabular-nums text-slate-900`}>{filled} / {need}대 확정</p>
+      <span className={L2} aria-hidden="true">
+        <span className="block h-2 w-full max-w-[150px] overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} /></span>
       </span>
-      <p className="mt-1.5 text-[15px] font-medium tabular-nums text-slate-600">{need - filled}대 남음</p>
+      <p className={`${L3} text-[15px] font-medium tabular-nums text-slate-600`}>{need - filled}대 남음</p>
     </div>
   )
 }
@@ -364,15 +368,16 @@ function FitLine({ fit }) {
   if (!fit || fit.state === 'verify') return null
   if (fit.state === 'vehicle') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[14px] font-bold text-rose-700">
+      <span className={`${L3} gap-1.5 text-[14px] font-bold text-rose-700`}>
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
         맞는 차량 없음
+        <Link to="/driver/vehicles/new" className={`ml-1 rounded font-semibold text-slate-600 underline underline-offset-4 hover:text-slate-900 ${FOCUS}`}>차량 등록</Link>
       </span>
     )
   }
   if (!fit.car) return null
   return (
-    <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-emerald-700" title={`${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`}>
+    <span className={`${L3} gap-1.5 text-[14px] font-semibold text-emerald-700`} title={`${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`}>
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10" /></svg>
       내 차 <b className="font-semibold tabular-nums">{fit.car.plateNumber}</b>
     </span>
