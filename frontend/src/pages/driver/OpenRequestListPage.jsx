@@ -172,7 +172,7 @@ export default function OpenRequestListPage() {
 
       {/* 건수 · 정렬 */}
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="text-[16px] font-semibold text-slate-800">
+        <p className="text-[17px] font-bold text-slate-800">
           전체 <b className="tabular-nums text-indigo-700">{data ? num(data.totalElements) : '-'}건</b>
           {filtering && data && <span className="ml-2 text-[13px] font-medium text-slate-500">이 쪽 {rows.length}건 중 {shown.length}건</span>}
         </p>
@@ -181,7 +181,7 @@ export default function OpenRequestListPage() {
         <Dropdown id="open-sort" labelledBy="open-sort-label" value={sort} onChange={(v) => { setError(''); setParams({ sort: v }) }} options={SORTS} buttonClassName="h-9 border-0 bg-transparent px-1 text-[16px] font-semibold shadow-none" />
         {sort === 'perkm' && rows.length > 0 && <span className="text-[13px] text-slate-500">지금 쪽 안에서 정렬 · 5km 미만은 맨 뒤</span>}
         {vehicles && !locked && (
-          <label className="ml-auto inline-flex cursor-pointer select-none items-center gap-2 text-[15px] font-medium text-slate-700">
+          <label className="ml-auto inline-flex cursor-pointer select-none items-center gap-2 text-[15px] font-semibold text-slate-800">
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-[18px] w-[18px] rounded border-slate-300 accent-indigo-700" />
             내 차로 지원 가능한 것만
           </label>
@@ -191,7 +191,7 @@ export default function OpenRequestListPage() {
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         {/* PC 머리줄 */}
         {shown.length > 0 && (
-          <div className={`hidden ${COLS} border-b border-slate-200 bg-slate-50 px-6 py-3.5 text-[14px] font-medium text-slate-600 xl:grid`}>
+          <div className={`hidden ${COLS} border-b border-slate-200 bg-slate-50 px-6 py-3.5 text-[15px] font-semibold text-slate-700 xl:grid`}>
             <span>출발 → 도착</span><span>공고 제목 / 업체명</span><span>차량 · 운송 조건</span><span>운송비</span><span className="text-center">상차 일시</span><span>모집 현황</span><span />
           </div>
         )}
@@ -212,15 +212,15 @@ export default function OpenRequestListPage() {
               const ago = posted ? elapsedText(Math.max(0, now - posted)) : null
               const fit = fitOf(r)
               return (
-                <li key={r.shipmentId} className={`px-5 py-5 transition-colors hover:bg-slate-50/60 motion-reduce:transition-none xl:px-6 ${COLS} xl:items-center`}>
+                <li key={r.shipmentId} className={`px-5 py-6 transition-colors hover:bg-slate-50/60 motion-reduce:transition-none xl:px-6 ${COLS} xl:items-center`}>
                   {/* 출발 → 도착 (시 · 구) */}
                   <Places from={r.pickupAddress} to={r.deliveryAddress} />
 
                   {/* 공고 제목 / 업체명 / 조건 한 줄 */}
                   <div className="mt-4 min-w-0 xl:mt-0">
-                    <Link to={`/driver/open/${r.shipmentId}`} className={`block truncate rounded text-[19px] font-bold leading-snug text-slate-900 hover:text-indigo-700 ${FOCUS}`}>{titleOf(r)}</Link>
-                    <p className="mt-1 truncate text-[15px] text-slate-600">{r.companyName ?? '화주'}</p>
-                    <p className="mt-0.5 truncate text-[14px] text-slate-500">
+                    <Link to={`/driver/open/${r.shipmentId}`} className={`block truncate rounded text-[20px] font-bold leading-snug tracking-[-0.01em] text-slate-900 hover:text-indigo-700 ${FOCUS}`}>{titleOf(r)}</Link>
+                    <p className="mt-1 truncate text-[16px] font-semibold text-slate-700">{r.companyName ?? '화주'}</p>
+                    <p className="mt-1 truncate text-[15px] text-slate-600">
                       {[r.cargoWeight ? num(r.cargoWeight, 'kg') : null, r.distanceKm != null ? `${num(r.distanceKm, 'km')}${drive ? ` (${drive})` : ''}` : null, unit ? `km당 ${num(unit)}원` : null].filter(Boolean).join(' · ')}
                     </p>
                   </div>
@@ -228,20 +228,20 @@ export default function OpenRequestListPage() {
                   {/* 차량 · 운송 조건 */}
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 xl:mt-0 xl:flex-col xl:items-start">
                     <span className="inline-flex items-center gap-2.5">
-                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${r.requiredVehicleType === 'REFRIGERATED' ? 'bg-sky-50 text-sky-600' : 'bg-slate-100 text-slate-600'}`} aria-hidden="true">
-                        <VehicleIcon type={r.requiredVehicleType} className="h-[18px] w-[18px]" />
+                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${r.requiredVehicleType === 'REFRIGERATED' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700'}`} aria-hidden="true">
+                        <VehicleIcon type={r.requiredVehicleType} className="h-6 w-6" />
                       </span>
-                      <span className="text-[16px] font-semibold text-slate-900">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</span>
+                      <span className="text-[17px] font-bold text-slate-900">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</span>
                     </span>
-                    <span className="inline-flex h-7 items-center rounded-full border border-indigo-600 px-3 text-[13px] font-semibold text-indigo-700">차량 지참</span>
+                    <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-indigo-50 px-2.5 text-[14px] font-bold text-indigo-800 ring-1 ring-inset ring-indigo-200"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V7l8-4z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>차량 지참</span>
                     <FitLine fit={fit} />
                   </div>
 
                   {/* 운송비 */}
                   <div className="mt-4 xl:mt-0">
-                    <p className="text-[21px] font-bold leading-none tracking-tight tabular-nums text-slate-900">{won(r.estimatedFee)}</p>
-                    <p className="mt-2 text-[14px] text-slate-500">차량 1대 기준</p>
-                    {ago && <p className="mt-0.5 text-[13px] text-slate-400">{ago}{ago === '방금' ? '' : ' 전'} 등록</p>}
+                    <p className="text-[23px] font-extrabold leading-none tracking-tight tabular-nums text-slate-900">{won(r.estimatedFee)}</p>
+                    <p className="mt-2 text-[15px] font-medium text-slate-600">차량 1대 기준</p>
+                    {ago && <p className="mt-0.5 text-[14px] text-slate-500">{ago}{ago === '방금' ? '' : ' 전'} 등록</p>}
                   </div>
 
                   {/* 상차 일시 */}
@@ -258,16 +258,16 @@ export default function OpenRequestListPage() {
                         className={`inline-flex h-12 flex-col items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 xl:h-11 ${FOCUS}`}
                       >
                         <span className="text-[15px] font-bold">인증 후 지원</span>
-                        <span className="text-[12px] text-slate-500">기사 인증하러 가기</span>
+                        <span className="text-[13px] font-medium text-slate-600">기사 인증하러 가기</span>
                       </Link>
                     ) : fit?.state === 'vehicle' ? (
                       <Link
                         to="/driver/vehicles/new"
                         title="이 공고에 맞는 차량 등록하기"
-                        className={`inline-flex h-12 flex-col items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 xl:h-11 ${FOCUS}`}
+                        className={`inline-flex h-14 flex-col items-center justify-center rounded-lg bg-slate-100 ring-1 ring-inset ring-slate-200 hover:bg-slate-200 xl:h-12 ${FOCUS}`}
                       >
-                        <span className="text-[15px] font-bold">지원 불가</span>
-                        <span className="text-[12px]">맞는 차량 등록하기</span>
+                        <span className="text-[15px] font-bold text-slate-700">지원 불가</span>
+                        <span className="text-[13px] font-medium text-slate-600">맞는 차량 등록하기</span>
                       </Link>
                     ) : (
                       <button
@@ -312,7 +312,7 @@ function PlaceRow({ full, label, hollow = false }) {
   return (
     <li className="flex min-w-0 items-center gap-3" title={full}>
       <span className={`h-3 w-3 shrink-0 rounded-full ${hollow ? 'border-[2.5px] border-indigo-600 bg-white' : 'bg-indigo-600'}`} aria-hidden="true" />
-      <span className="truncate text-[17px] font-bold text-slate-900"><span className="sr-only">{label} </span>{shortPlace(full)}</span>
+      <span className="truncate text-[18px] font-bold text-slate-900"><span className="sr-only">{label} </span>{shortPlace(full)}</span>
     </li>
   )
 }
@@ -338,9 +338,9 @@ function When({ at, className = '' }) {
   return (
     <div className={`flex flex-col xl:items-center ${className}`}>
       {chip
-        ? <span className={`inline-flex h-7 w-fit items-center rounded-md px-2.5 text-[14px] font-bold ${day.today ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-700'}`}>{day.text}</span>
-        : <span className="text-[21px] font-bold leading-7 tabular-nums text-slate-900">{md}</span>}
-      <p className="mt-1 text-[21px] font-bold leading-none tabular-nums text-slate-900">{time}</p>
+        ? <span className={`inline-flex h-7 w-fit items-center rounded-md px-2.5 text-[15px] font-bold ${day.today ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-800'}`}>{day.text}</span>
+        : <span className="text-[22px] font-bold leading-7 tabular-nums text-slate-900">{md}</span>}
+      <p className="mt-1.5 text-[23px] font-extrabold leading-none tabular-nums text-slate-900">{time}</p>
     </div>
   )
 }
@@ -350,11 +350,11 @@ function Recruit({ need, filled, className = '' }) {
   const pct = need ? Math.round((filled / need) * 100) : 0
   return (
     <div className={className}>
-      <p className="text-[16px] font-bold tabular-nums text-slate-900">{filled} / {need}대 확정</p>
-      <span className="mt-2 block h-1.5 w-full max-w-[150px] overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+      <p className="text-[17px] font-bold tabular-nums text-slate-900">{filled} / {need}대 확정</p>
+      <span className="mt-2 block h-2 w-full max-w-[150px] overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
         <span className="block h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} />
       </span>
-      <p className="mt-1.5 text-[14px] tabular-nums text-slate-500">{need - filled}대 남음</p>
+      <p className="mt-1.5 text-[15px] font-medium tabular-nums text-slate-600">{need - filled}대 남음</p>
     </div>
   )
 }
@@ -364,16 +364,16 @@ function FitLine({ fit }) {
   if (!fit || fit.state === 'verify') return null
   if (fit.state === 'vehicle') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-rose-600">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
+      <span className="inline-flex items-center gap-1.5 text-[14px] font-bold text-rose-700">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
         맞는 차량 없음
       </span>
     )
   }
   if (!fit.car) return null
   return (
-    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-emerald-700" title={`${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`}>
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10" /></svg>
+    <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-emerald-700" title={`${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`}>
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10" /></svg>
       내 차 <b className="font-semibold tabular-nums">{fit.car.plateNumber}</b>
     </span>
   )
@@ -392,11 +392,11 @@ function DriveBar({ on, busy, cars, fit, total, onToggle }) {
           <LineIcon d={DRIVER_ICON.ongoing} className="relative h-[22px] w-[22px]" />
         </span>
         <div className="min-w-0">
-          <p className="text-[17px] font-bold">
-            <span className={`mr-2 text-[13px] font-semibold ${on ? 'text-indigo-200' : 'text-slate-500'}`}>운행 상태</span>
+          <p className="text-[18px] font-bold">
+            <span className={`mr-2 text-[14px] font-semibold ${on ? 'text-indigo-200' : 'text-slate-500'}`}>운행 상태</span>
             {on ? '새 요청을 받고 있어요' : '쉬는 중이에요'}
           </p>
-          <p className={`mt-0.5 truncate text-[14px] ${on ? 'text-indigo-100' : 'text-slate-600'}`}>{sub}</p>
+          <p className={`mt-0.5 truncate text-[15px] ${on ? 'text-indigo-100' : 'text-slate-600'}`}>{sub}</p>
         </div>
       </div>
       <button

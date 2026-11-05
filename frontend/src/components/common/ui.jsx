@@ -284,7 +284,7 @@ export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title,
           <h1 className="mt-0.5 flex items-center gap-2.5 text-[23px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[26px]">
             {title}
             {count != null && (
-              <span className="rounded-full bg-white px-2.5 py-0.5 text-[15px] font-bold tabular-nums text-slate-700 ring-1 ring-slate-200">
+              <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-white px-2 text-[15px] font-bold leading-none tabular-nums text-slate-700 ring-1 ring-slate-200">
                 {count}<span className="sr-only">건</span>
               </span>
             )}
@@ -310,13 +310,13 @@ const LIVE = new Set(['IN_TRANSIT', 'DEPARTED'])
 function Badge({ map, value, icon = false }) {
   const s = map[value] ?? { label: value, dot: 'bg-slate-400' }
   return (
-    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[12.5px] font-semibold leading-none text-slate-700 shadow-[0_1px_0_rgba(15,23,42,0.03)]">
+    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 text-[13.5px] font-semibold leading-none text-slate-800 shadow-[0_1px_0_rgba(15,23,42,0.03)]">
       {icon ? (
-        <StatusIcon status={value} className={`h-3.5 w-3.5 ${STATUS_COLOR[value] ?? 'text-slate-400'}`} animate />
+        <StatusIcon status={value} className={`h-4 w-4 ${STATUS_COLOR[value] ?? 'text-slate-400'}`} animate />
       ) : (
-        <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+        <span className="relative flex h-2 w-2" aria-hidden="true">
           {LIVE.has(value) && <span className={`absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:hidden ${s.dot}`} />}
-          <span className={`relative h-1.5 w-1.5 rounded-full ${s.dot}`} />
+          <span className={`relative h-2 w-2 rounded-full ${s.dot}`} />
         </span>
       )}
       {s.label}
@@ -352,8 +352,8 @@ export function Empty({ title, desc, action, bare = false }) {
   return (
     <div className={`flex flex-col items-center px-6 py-14 text-center ${bare ? '' : 'rounded-lg border border-slate-200 bg-white'}`}>
       <EmptyTruck />
-      <p className="mt-5 text-[16px] font-semibold text-slate-700">{title}</p>
-      {desc && <p className="mt-1 text-[14px] text-slate-500">{desc}</p>}
+      <p className="mt-5 text-[17px] font-bold text-slate-800">{title}</p>
+      {desc && <p className="mt-1.5 text-[15px] text-slate-600">{desc}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   )

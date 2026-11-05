@@ -16,6 +16,11 @@ const FILTERS = [
 
 // 사이드바 기록 메뉴와 같은 이름
 const TITLE = { ALL: '전체 내역', ACTIVE: '진행 중 내역', COMPLETED: '완료 내역', CANCELED: '취소 내역' }
+// 머리 타일 아이콘도 사이드바 메뉴와 같게 (전체 = 목록, 나머지 = 상태 아이콘)
+const HEAD_STATUS = { ACTIVE: 'IN_TRANSIT', COMPLETED: 'COMPLETED', CANCELED: 'CANCELED' }
+// 타일 색도 사이드바 상태색과 같게 (진행 중 = 하늘, 완료 = 초록, 취소 = 회색 / 전체 = 기본 검정)
+const HEAD_TILE = { ACTIVE: 'bg-sky-100 text-sky-700', COMPLETED: 'bg-emerald-100 text-emerald-700', CANCELED: 'bg-slate-200 text-slate-600' }
+const DESC = { ALL: '지금까지 맡은 운송이에요. 줄을 누르면 자세히 보여요.', ACTIVE: '수락하고 아직 하차 전인 운송이에요.', COMPLETED: '하차까지 끝낸 운송이에요.', CANCELED: '취소된 운송이에요.' }
 
 /*
  * 기사: 내 운송 내역
@@ -87,11 +92,12 @@ export default function MyAssignmentsPage() {
   return (
     <>
       <PageHead
-        icon={<LineIcon d={DRIVER_ICON.history} />}
+        tile={HEAD_TILE[filter]}
+        icon={HEAD_STATUS[filter] ? <StatusIcon status={HEAD_STATUS[filter]} className="h-6 w-6 sm:h-7 sm:w-7" /> : <LineIcon d={DRIVER_ICON.history} />}
         group="기록"
         title={TITLE[filter] ?? '전체 내역'}
         count={data ? num(data.totalElements) : null}
-        desc={filter === 'COMPLETED' ? '하차까지 끝낸 운송이에요. 위에 이번 달 운송비 합계가 나와요.' : '지금까지 맡은 운송이에요.'}
+        desc={`${DESC[filter] ?? DESC.ALL}${filter === 'COMPLETED' && data?.content.length ? ' 이번 달 운송비 합계는 바로 아래에 있어요.' : ''}`}
       />
 
       {filter === 'COMPLETED' && data && data.content.length > 0 && (
