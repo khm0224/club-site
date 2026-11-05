@@ -154,8 +154,8 @@ export default function VehiclesPage() {
                     <VehicleScene status={v.status} type={v.vehicleType ?? TYPE_BY_LABEL[v.vehicleTypeLabel]} approved={v.verificationStatus === 'APPROVED'} />
                   </div>
                   <span className="hidden items-center justify-end gap-2 self-start md:flex">
+                    {/* 상태 배지는 가운데 그림 설명과 겹쳐서 PC에서는 뺌 (휴대폰은 위 줄에 그대로) */}
                     {added?.plate === v.plateNumber && <span className="inline-flex h-6 items-center rounded-md bg-slate-900 px-2 text-[12.5px] font-semibold leading-none text-white">방금 등록</span>}
-                    <VehicleBadge status={v.status} />
                   </span>
                   </div>
                   {v.verificationStatus !== 'APPROVED' && <p className="mt-1 text-[13px] text-slate-600">승인 전 차량으로는 요청을 수락할 수 없어요.</p>}
