@@ -123,7 +123,7 @@ export default function MyAssignmentsPage() {
         <div className="lg:hidden"><Tabs label="상태" items={FILTERS} value={filter} onChange={(v) => setParams({ filter: v })} inCard /></div>
         <Alert>{error}</Alert>
         {!data && !error && <Loading />}
-        {data && data.content.length === 0 && <Empty bare title="내역이 없어요" />}
+        {data && data.content.length === 0 && <Empty bare art={filter} title={EMPTY_TEXT[filter]?.[0] ?? '내역이 없어요'} desc={EMPTY_TEXT[filter]?.[1]} />}
         {data && data.content.length > 0 && (
           <ul className="divide-y divide-slate-100">
             {data.content.map((d) => {
@@ -212,4 +212,11 @@ function Item({ label, children }) {
       <dd className="break-words font-medium text-slate-900">{children}</dd>
     </div>
   )
+}
+
+// 필터마다 빈 화면 문구 (그림은 Empty art={filter})
+const EMPTY_TEXT = {
+  ACTIVE: ['진행 중인 운송이 없어요', '요청 찾기에서 맞는 공고에 지원해 보세요.'],
+  COMPLETED: ['아직 완료한 운송이 없어요', '하차까지 끝낸 운송이 여기에 모여요.'],
+  CANCELED: ['취소된 운송이 없어요', '취소한 배차가 생기면 여기에 남아요.'],
 }

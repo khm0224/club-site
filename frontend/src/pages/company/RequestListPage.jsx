@@ -160,7 +160,7 @@ export default function RequestListPage() {
         </div>
 
         {!data && !error && <Loading />}
-        {data && all.length === 0 && <Empty bare title="해당하는 요청이 없어요" />}
+        {data && all.length === 0 && <Empty bare art={status} title={EMPTY_TEXT[status]?.[0] ?? '해당하는 요청이 없어요'} desc={EMPTY_TEXT[status]?.[1]} />}
         {data && all.length > 0 && rows.length === 0 && (
           <Empty bare title="조건에 맞는 요청이 없어요" desc="검색어나 기간을 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요."
             action={<button type="button" onClick={clearFilter} className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>검색 조건 지우기</button>} />
@@ -267,4 +267,13 @@ function When({ at }) {
       {t && <span className="ml-1.5 text-slate-500">{t}</span>}
     </>
   )
+}
+
+// 상태 탭마다 빈 화면 문구 (그림은 Empty art={status})
+const EMPTY_TEXT = {
+  REQUESTED: ['배차를 기다리는 요청이 없어요', '새로 요청하면 여기서 기사님을 기다려요.'],
+  ASSIGNED: ['배차 완료된 요청이 없어요', '기사님이 수락하면 여기로 와요.'],
+  IN_TRANSIT: ['지금 운송 중인 화물이 없어요', '상차가 끝나면 여기서 위치를 볼 수 있어요.'],
+  COMPLETED: ['아직 완료된 운송이 없어요', '하차까지 끝난 운송이 여기에 모여요.'],
+  CANCELED: ['취소된 요청이 없어요', '취소한 요청이 생기면 여기에 남아요.'],
 }

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
+import EmptyArt from './EmptyArt'
 import { SHIPMENT_STATUS, DISPATCH_STATUS, STATUS_COLOR, VEHICLE_STATUS, VERIFY_STATUS, isCommercialPlate, pickupPassed } from '../../utils/format'
 
 // 로고: 둥근 사각형 안에 화물차를 비워 낸 심볼(화물잇다 트럭 링크) + 글자. 색은 브랜드 잉크(indigo-700)
@@ -347,11 +348,11 @@ export function Alert({ type = 'error', children }) {
   return <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls}`}>{children}</div>
 }
 
-export function Empty({ title, desc, action, bare = false }) {
-  // bare: 이미 흰 판 안에 들어갈 때 (테두리 없이)
+export function Empty({ title, desc, action, bare = false, art }) {
+  // bare: 이미 흰 판 안에 들어갈 때 (테두리 없이) · art: 상태 코드(REQUESTED · IN_TRANSIT · COMPLETED …)면 그 상태 그림
   return (
     <div className={`flex flex-col items-center px-6 py-14 text-center ${bare ? '' : 'rounded-lg border border-slate-200 bg-white'}`}>
-      <EmptyTruck />
+      <EmptyArt kind={art} fallback={<EmptyTruck />} />
       <p className="mt-5 text-[17px] font-bold text-slate-800">{title}</p>
       {desc && <p className="mt-1.5 text-[15px] text-slate-600">{desc}</p>}
       {action && <div className="mt-5">{action}</div>}

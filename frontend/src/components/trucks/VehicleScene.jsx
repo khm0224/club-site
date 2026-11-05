@@ -4,7 +4,7 @@ import TruckPhoto from './TruckPhoto'
 /*
  * 차량 상태 그림 (내 차량 목록 가운데) — 컨셉 보드 화물차 사진 + 상태마다 짧은 연출
  *   AVAILABLE  : 시동 걸린 채 대기 — 차체 미세 떨림 · 뒤쪽 배기 연기
- *   MAINTENANCE: 앞쪽이 살짝 들린 차 + 잭 · 렌치 · 경광등
+ *   MAINTENANCE: 정비소 2주식 리프트 — 기둥 두 개 사이에서 차가 천천히 올라갔다 내려옴 · 기둥 위 경광등
  *   RETIRED    : 흑백으로 주차, 라바콘 — 움직임 없음
  *   승인 전 차량: 흐리게 + 점선 테두리 — 움직임 없음
  * 아래 한 줄 설명은 상태색 점 + 굵은 글씨로 강조 (그림과 같은 가운데 축)
@@ -34,7 +34,7 @@ export default function VehicleScene({ status, type, approved = true, className 
   const txt = TEXT[mode]
   const photo = {
     idle: 'vs-idle',
-    fix: '[transform:translateY(-5%)_rotate(-2deg)] origin-bottom-right',
+    fix: '',
     off: 'grayscale opacity-60',
     pending: 'grayscale opacity-35',
   }[mode]
@@ -45,7 +45,20 @@ export default function VehicleScene({ status, type, approved = true, className 
       <div className={`flex h-[92px] w-[240px] items-end justify-center ${mode === 'pending' ? 'rounded-lg border-2 border-dashed border-slate-300' : ''}`} aria-hidden="true">
         {/* 연출 위치는 사진 기준 (사진 폭에 맞춘 상자 안) */}
         <div className="relative h-[86px] w-fit">
-          <TruckPhoto type={type} className="h-full" imgClassName={`!h-full !w-auto ${photo}`} shadow={mode !== 'pending'} />
+          {mode === 'fix' ? (
+            <>
+              {/* 바닥 그림자는 바닥에 그대로, 차 + 리프트 팔만 올라감 */}
+              <span className="absolute inset-x-[8%] bottom-[1%] h-[9%] rounded-[50%] bg-slate-900/20 blur-[6px]" />
+              <div className="vs-lift relative h-full">
+                <TruckPhoto type={type} className="h-full" imgClassName="!h-full !w-auto" shadow={false} />
+                {/* 리프트 팔: 차 밑을 받치는 회색 막대 (앞 · 뒤) */}
+                <span className="absolute bottom-[10%] -left-[7%] h-[4%] w-[30%] rounded-sm bg-gradient-to-b from-slate-400 to-slate-600" />
+                <span className="absolute bottom-[10%] -right-[7%] h-[4%] w-[30%] rounded-sm bg-gradient-to-b from-slate-400 to-slate-600" />
+              </div>
+            </>
+          ) : (
+            <TruckPhoto type={type} className="h-full" imgClassName={`!h-full !w-auto ${photo}`} shadow={mode !== 'pending'} />
+          )}
 
           {mode === 'idle' && (
             <span className="absolute bottom-[16%] right-[2%] h-3 w-3">
@@ -57,9 +70,14 @@ export default function VehicleScene({ status, type, approved = true, className 
 
           {mode === 'fix' && (
             <>
-              <svg viewBox="0 0 24 14" className="absolute bottom-[2%] left-[22%] w-[11%]"><rect x="1" y="9" width="22" height="5" rx="1.5" fill="#F59E0B" /><path d="M5 9l7-8 7 8" fill="none" stroke="#B45309" strokeWidth="2.4" strokeLinejoin="round" /></svg>
-              <svg viewBox="0 0 30 30" className="vs-wrench absolute bottom-[6%] -left-[6%] w-[13%]" style={{ transformOrigin: '80% 80%' }}><path d="M24 24L9 9" stroke="#475569" strokeWidth="4" strokeLinecap="round" /><circle cx="7" cy="7" r="5" fill="none" stroke="#475569" strokeWidth="3" /></svg>
-              <span className="vs-blink absolute left-[30%] top-[2%] h-2.5 w-5 rounded-sm bg-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.8)]" />
+              {/* 2주식 리프트 기둥 (앞 · 뒤) + 바닥 판 + 기둥 위 경광등 */}
+              {['-left-[11%]', '-right-[11%]'].map((pos) => (
+                <span key={pos} className={`absolute bottom-0 ${pos} flex h-[118%] w-[7%] flex-col items-center`}>
+                  <span className="vs-blink h-[7%] w-[70%] rounded-sm bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.8)]" />
+                  <span className="mt-[2px] w-full flex-1 rounded-t-sm bg-[linear-gradient(90deg,#1E40AF,#3B82F6_45%,#1D4ED8)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.25)]" />
+                  <span className="h-[6%] w-[180%] rounded-sm bg-[repeating-linear-gradient(135deg,#F59E0B_0_4px,#1F2937_4px_8px)]" />
+                </span>
+              ))}
             </>
           )}
 
