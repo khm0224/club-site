@@ -47,7 +47,6 @@ export default function PublicHeader({ links = [] }) {
             <Link to={homeOf(user.userType)} className={`inline-flex h-9 items-center rounded-lg bg-slate-900 px-4 text-[14px] text-white transition-colors hover:bg-slate-700 motion-reduce:transition-none ${FOCUS}`}>내 화면으로</Link>
           ) : (
             <>
-              <Link to="/signup?role=DRIVER" className={`hidden rounded py-2 text-slate-500 transition-colors hover:text-slate-900 motion-reduce:transition-none lg:inline ${FOCUS}`}>기사님 가입</Link>
               <Link to="/login" className={`rounded px-2 py-2 text-slate-700 transition-colors hover:text-slate-900 motion-reduce:transition-none sm:px-0 ${FOCUS}`}>로그인</Link>
               <Link to="/signup" className={`inline-flex h-9 items-center rounded-lg bg-slate-900 px-4 text-[14px] text-white transition-colors hover:bg-slate-700 motion-reduce:transition-none ${FOCUS}`}>시작하기</Link>
             </>
