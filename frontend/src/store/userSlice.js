@@ -17,6 +17,12 @@ const userSlice = createSlice({
       cookies.set('user', user, COOKIE_OPT)
       return user
     },
+    // 내 정보 수정 후 이름 등 화면 표시 정보 갱신
+    updateUser: (state, action) => {
+      const user = { ...state, ...action.payload }
+      cookies.set('user', user, COOKIE_OPT)
+      return user
+    },
     logout: () => {
       cookies.remove('accessToken', { path: '/' })
       cookies.remove('user', { path: '/' })
@@ -25,5 +31,5 @@ const userSlice = createSlice({
   },
 })
 
-export const { loginSuccess, logout } = userSlice.actions
+export const { loginSuccess, updateUser, logout } = userSlice.actions
 export default userSlice.reducer

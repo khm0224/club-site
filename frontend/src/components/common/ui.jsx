@@ -1,13 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
-import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS, VERIFY_STATUS, isCommercialPlate } from '../../utils/format'
+import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS, VERIFY_STATUS, isCommercialPlate, pickupPassed } from '../../utils/format'
 
+// 로고: 둥근 사각형 안에 화물차를 비워 낸 심볼(화물잇다 트럭 링크) + 글자. 색은 브랜드 잉크(indigo-700)
 export function Logo({ light = false }) {
   return (
     <span className="flex items-center gap-2 font-extrabold tracking-tight">
-      <span className="grid h-8 w-8 place-items-center rounded-md bg-indigo-700 text-white">
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M2 7h12v9H2zM14 10h4l3 3v3h-7z" /><circle cx="6" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></svg>
-      </span>
+      <svg viewBox="0 0 1024 1019.827" className={`h-8 w-8 shrink-0 ${light ? 'text-white' : 'text-indigo-700'}`} fill="currentColor" fillRule="evenodd" aria-hidden="true">
+        <path d="M 864.853 0 L 159.147 0 C 71.253 0 0 71.253 0 159.147 L 0 860.68 C 0 948.575 71.253 1019.827 159.147 1019.827 L 864.853 1019.827 C 952.747 1019.827 1024 948.575 1024 860.68 L 1024 159.147 C 1024 71.253 952.747 0 864.853 0 Z M 120.578 638.933 L 120.578 234.287 L 596.398 234.287 L 596.398 546.343 C 573.404 571.873 560.009 604.608 558.511 638.933 L 467.115 638.933 C 463.642 559.8 398.476 497.431 319.267 497.431 C 240.057 497.431 174.891 559.8 171.418 638.933 L 120.578 638.933 Z M 615.584 234.287 L 615.584 528.506 C 659.292 494.56 718.287 487.837 768.512 511.079 C 818.737 534.321 851.797 583.644 854.21 638.933 L 901.041 638.933 L 901.041 411.717 L 774.16 284.836 L 638.738 284.836 L 638.738 234.287 L 615.584 234.287 Z M 835.092 645.386 C 835.092 574.289 777.457 516.654 706.36 516.654 C 635.264 516.654 577.629 574.289 577.629 645.386 C 577.629 716.482 635.264 774.117 706.36 774.117 C 777.457 774.117 835.092 716.482 835.092 645.386 Z M 319.267 516.69 C 390.363 516.69 447.998 574.325 447.998 645.422 C 447.998 716.518 390.363 774.153 319.267 774.153 C 248.17 774.153 190.535 716.518 190.535 645.422 C 190.535 574.325 248.17 516.69 319.267 516.69 Z" />
+        <path d="M 862.196 431.606 L 755.516 324.926 L 662.902 324.926 L 662.902 431.606 L 862.196 431.606 Z" />
+        <path d="M 362.418 645.422 C 362.418 630.005 354.194 615.759 340.843 608.051 C 327.491 600.342 311.042 600.342 297.691 608.051 C 284.339 615.759 276.115 630.005 276.115 645.422 C 276.115 660.838 284.339 675.084 297.691 682.793 C 311.042 690.501 327.491 690.501 340.843 682.793 C 354.194 675.084 362.418 660.838 362.418 645.422 Z" />
+        <path d="M 727.936 608.015 C 741.287 615.724 749.512 629.969 749.512 645.386 C 749.512 660.802 741.287 675.048 727.936 682.756 C 714.585 690.464 698.136 690.464 684.785 682.756 C 671.434 675.048 663.209 660.802 663.209 645.386 C 663.209 629.969 671.434 615.724 684.785 608.015 C 698.136 600.307 714.585 600.307 727.936 608.015 Z" />
+      </svg>
       <span className={light ? 'text-white' : 'text-slate-900'}>화물잇다</span>
     </span>
   )
@@ -17,17 +21,6 @@ export function Card({ className = '', children }) {
   return <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>{children}</div>
 }
 
-export function PageTitle({ title, desc, right }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-        {desc && <p className="mt-1 text-sm text-slate-500">{desc}</p>}
-      </div>
-      {right}
-    </div>
-  )
-}
 
 const BTN = {
   primary: 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900 disabled:bg-indigo-300',
@@ -67,12 +60,234 @@ export const Input = (props) => <input className={INPUT} {...props} />
 export const Textarea = (props) => <textarea className={`${INPUT} h-auto min-h-24 py-2.5`} {...props} />
 export const Select = ({ children, ...props }) => <select className={INPUT} {...props}>{children}</select>
 
-export function Badge({ map, value }) {
-  const s = map[value] ?? { label: value, cls: 'bg-slate-100 text-slate-500 ring-slate-200' }
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${s.cls}`}>{s.label}</span>
+/*
+ * 상태 아이콘 (직접 그린 24px 선 아이콘) — 글자만으로는 비슷해 보이는 상태를 모양으로도 구분
+ * 배차 대기 = 시계, 배차 완료 = 사람+체크, 출발 = 화살표, 상차 완료 = 상자, 운송 중 = 트럭, 완료 = 체크, 취소 = X
+ */
+const STATUS_PATH = {
+  REQUESTED: 'M12 7v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+  ASSIGNED: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M15.5 11.5l2 2 4.5-4.5',
+  DEPARTED: 'M4 12h14M13 6l6 6-6 6',
+  PICKED_UP: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
+  IN_TRANSIT: 'M2 5h12v11H2zM14 9h4l3 4v3h-7M7 19.5a2 2 0 100-4 2 2 0 000 4zM17 19.5a2 2 0 100-4 2 2 0 000 4z',
+  COMPLETED: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM8 12.5l2.8 2.8L16 9.5',
+  CANCELED: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9 9l6 6M15 9l-6 6',
 }
-export const ShipmentBadge = ({ status }) => <Badge map={SHIPMENT_STATUS} value={status} />
-export const DispatchBadge = ({ status }) => <Badge map={DISPATCH_STATUS} value={status} />
+/*
+ * animate: 상태 배지 · 홈 숫자 판에서만 아주 작게 움직임 (사이드바 · 탭은 가만히)
+ * 배차 대기 = 시곗바늘이 천천히 돎 / 배차 완료 = 체크가 그려지고 반짝 / 운송 중 = 트럭이 덜컹 + 길이 흐름
+ * 완료 = 상자 3개가 번갈아 들썩 / 취소 = X가 고개를 저음. 움직임 줄이기 설정이면 전부 멈춤(index.css .si-a)
+ */
+export function StatusIcon({ status, className = 'h-4 w-4', animate = false }) {
+  const d = STATUS_PATH[status]
+  if (!d) return null
+  const a = (cls) => (animate ? `si-a ${cls}` : undefined)
+  let body = <path d={d} />
+  if (status === 'REQUESTED') {
+    body = (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 12l3.2 2" />
+        <path d="M12 12V6.5" className={a('si-spin')} />
+      </>
+    )
+  } else if (status === 'ASSIGNED') {
+    body = (
+      <>
+        <path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0" />
+        <path d="M15.5 11.5l2 2 4.5-4.5" pathLength="10" className={a('si-draw')} />
+        {animate && <path d="M20 2.5v2.4M18.8 3.7h2.4" strokeWidth="1.6" className="si-a si-twinkle" />}
+      </>
+    )
+  } else if (status === 'IN_TRANSIT') {
+    body = (
+      <>
+        <g className={a('si-bob')}>
+          <path d="M2 4.5h12v10.5H2zM14 8h4l3 4v3h-7" />
+          <circle cx="6.5" cy="17.5" r="1.8" />
+          <circle cx="17" cy="17.5" r="1.8" />
+        </g>
+        {animate && <path d="M1 22h22" strokeWidth="1.6" strokeDasharray="2.5 3.5" className="si-a si-road" />}
+      </>
+    )
+  } else if (status === 'CANCELED') {
+    // X가 "아니요" 하듯 좌우로 고개를 저음
+    body = (
+      <g className={a('si-shake')}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9 9l6 6M15 9l-6 6" />
+      </g>
+    )
+  } else if (status === 'COMPLETED') {
+    // 상자 3개 (아래 둘 + 위 하나)
+    body = (
+      <>
+        <rect x="2.5" y="12.5" width="8.5" height="8.5" rx="1" className={a('si-hop')} />
+        <rect x="13" y="12.5" width="8.5" height="8.5" rx="1" className={a('si-hop si-d2')} />
+        <rect x="7.75" y="3" width="8.5" height="8.5" rx="1" className={a('si-hop si-d3')} />
+      </>
+    )
+  }
+  return (
+    <svg viewBox="0 0 24 24" className={`shrink-0 overflow-visible ${className}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>
+  )
+}
+
+/*
+ * 화물 · 차량 표시 (직접 그린 아이콘)
+ * 화물: 종류마다 아이콘. 색은 조심할 짐(냉동 · 냉장 · 파손)에만 → 표를 훑을 때 그것만 눈에 띄게
+ * 차량: 회색 아이콘 + 차종, 톤수는 진하게
+ * 서버 값의 띄어쓰기가 달라도("파손주의" / "파손 주의") 낱말로 찾음
+ */
+const CARGO_KIND = [
+  { key: '냉동', tile: 'bg-blue-100 text-blue-700', d: 'M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9 4l3 2.2L15 4M9 20l3-2.2 3 2.2' },
+  { key: '냉장', tile: 'bg-sky-100 text-sky-700', d: 'M10 13.5V5a2 2 0 114 0v8.5a4 4 0 11-4 0zM12 10v6' },
+  { key: '파손', tile: 'bg-rose-100 text-rose-700', d: 'M7.5 3h9l-.6 5.2a3.9 3.9 0 01-7.8 0zM12 12v8M8.5 20.5h7M11 6.5l1.5 1.5-1 1' },
+  { key: '가구', tile: 'bg-slate-100 text-slate-600', d: 'M4.5 11V8a2 2 0 012-2h11a2 2 0 012 2v3M2.5 13a2 2 0 014 0v1h11v-1a2 2 0 014 0v5h-19zM5 18v2.5M19 18v2.5' },
+  { key: '가전', tile: 'bg-slate-100 text-slate-600', d: 'M4.5 11V8a2 2 0 012-2h11a2 2 0 012 2v3M2.5 13a2 2 0 014 0v1h11v-1a2 2 0 014 0v5h-19zM5 18v2.5M19 18v2.5' },
+  { key: '건축', tile: 'bg-slate-100 text-slate-600', d: 'M3 6h18v12H3zM3 12h18M9 6v6M15 12v6' },
+  { key: '팔레트', tile: 'bg-slate-100 text-slate-600', d: 'M6 4.5h12v9H6zM3 15h18M3 19.5h18M5 15v4.5M12 15v4.5M19 15v4.5' },
+  { key: '박스', tile: 'bg-slate-100 text-slate-600', d: 'M4 8h16v11H4zM4 8l2-3.5h12L20 8M10 8v4h4V8' },
+]
+const CARGO_DEFAULT = { tile: 'bg-slate-100 text-slate-600', d: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8' }
+const cargoKind = (t = '') => CARGO_KIND.find((k) => t.replace(/\s/g, '').includes(k.key)) ?? CARGO_DEFAULT
+
+export function CargoTag({ type, size = 'md' }) {
+  const k = cargoKind(type)
+  const box = size === 'sm' ? 'h-6 w-6 rounded-md' : 'h-7 w-7 rounded-lg'
+  return (
+    <span className="inline-flex min-w-0 items-center gap-2">
+      <span className={`grid shrink-0 place-items-center ${box} ${k.tile}`} aria-hidden="true">
+        <svg viewBox="0 0 24 24" className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={k.d} /></svg>
+      </span>
+      <span className="truncate font-semibold text-slate-900">{type ?? '-'}</span>
+    </span>
+  )
+}
+
+// 차종 아이콘: 카고 = 열린 짐칸, 윙바디 = 날개 열린 상자, 냉동탑차 = 상자 + 눈꽃, 무관 = 트럭 윤곽
+const VEHICLE_ICON = {
+  CARGO: 'M2 13h12V9H2zM14 9h4l3 3.5V16h-7M14 16H2v-3M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
+  WING: 'M2 7h12v9H2zM2 7l4-3.5M14 7l-4-3.5M14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
+  REFRIGERATED: 'M2 6h12v10H2zM8 8.5v5M5.8 9.8l4.4 2.4M10.2 9.8l-4.4 2.4M14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
+}
+const VEHICLE_ANY = 'M2 6h12v10H2zM14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z'
+
+export function VehicleTag({ type, label, ton, align = false }) {
+  return (
+    <span className={`inline-flex items-center text-[14px] text-slate-600 ${align ? 'gap-2' : 'gap-1.5'}`}>
+      {/* align: 위 CargoTag 타일(28px)과 같은 칸에 아이콘을 세워 위아래 줄을 맞춤 */}
+      <span className={align ? 'grid w-7 shrink-0 place-items-center' : 'shrink-0'} aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={VEHICLE_ICON[type] ?? VEHICLE_ANY} /></svg>
+      </span>
+      <span>{label}</span>
+      {ton && <b className="font-semibold text-slate-900">{ton}</b>}
+    </span>
+  )
+}
+
+/** 배차 대기인데 상차가 가까울 때(또는 이미 지났을 때) 상태 배지 옆에 붙는 작은 경고 */
+export function SoonTag({ at }) {
+  const late = pickupPassed(at)
+  return (
+    <span
+      className={`ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-semibold leading-none ${late ? 'bg-slate-100 text-slate-600' : 'bg-rose-50 text-rose-700'}`}
+      title={late ? '상차 시각이 지났는데 아직 배차 전이에요' : '상차 시각이 3시간 안으로 다가왔는데 아직 배차 전이에요'}
+    >
+      <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01" /></svg>
+      {late ? '상차 시각 지남' : '상차 임박'}
+    </span>
+  )
+}
+
+/*
+ * 경로 두 줄: 출발(채운 점) → 도착(빈 점), 시 · 구는 진하게 나머지 주소는 옅게
+ * sub: 각 줄 위에 붙는 작은 글 (예: "상차 11.05 09:00"), action: 각 줄 오른쪽 (예: 길찾기 버튼)
+ */
+export function RouteLines({ from, to, fromSub, toSub, fromAction, toAction, size = 'md' }) {
+  const text = size === 'lg' ? 'text-[17px] leading-6' : 'text-[16px] leading-5'
+  const top = size === 'lg' ? (fromSub ? 'top-[25px]' : 'top-[7px]') : (fromSub ? 'top-[23px]' : 'top-[5px]')
+  return (
+    <ol className="relative space-y-3 pl-5">
+      <span className={`absolute bottom-3 left-[4.5px] w-px bg-slate-300 ${fromSub ? 'top-7' : 'top-3'}`} aria-hidden="true" />
+      {[[from, fromSub, fromAction, '출발', 'bg-indigo-600'], [to, toSub, toAction, '도착', 'border-2 border-indigo-600 bg-white']].map(([addr, sub, action, label, dot]) => {
+        const words = (addr ?? '-').split(' ')
+        return (
+          <li key={label} className="relative flex items-start justify-between gap-3">
+            <span className={`absolute -left-5 z-10 h-2.5 w-2.5 rounded-full ${top} ${dot}`} aria-hidden="true" />
+            <div className="min-w-0">
+              {sub && <p className="mb-0.5 text-[13px] font-semibold text-slate-500">{sub}</p>}
+              <p className={text}>
+                <span className="sr-only">{label} </span>
+                <span className="font-semibold text-slate-900">{words.slice(0, 2).join(' ')}</span>
+                {words.length > 2 && <span className="text-slate-600"> {words.slice(2).join(' ')}</span>}
+              </p>
+            </div>
+            {action}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** 길찾기 (카카오맵 검색으로 열기 — 서버 없이 주소만 넘김) */
+export function MapLink({ addr }) {
+  if (!addr) return null
+  return (
+    <a
+      href={`https://map.kakao.com/link/search/${encodeURIComponent(addr)}`}
+      target="_blank"
+      rel="noreferrer"
+      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}
+      aria-label={`${addr} 길찾기 (카카오맵, 새 창)`}
+    >
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z" /></svg>
+      길찾기
+    </a>
+  )
+}
+
+/** 페이지 머리: 아이콘 타일 + 작은 위치 글 + 제목(건수 알약) + 한 줄 설명 (화주 · 기사 공통) */
+export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title, count, desc, right }) {
+  return (
+    <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl sm:h-14 sm:w-14 ${tile}`} aria-hidden="true">{icon}</span>
+        <div className="min-w-0">
+          {group && <p className="text-[13px] font-semibold text-slate-500">{group}</p>}
+          <h1 className="mt-0.5 flex items-center gap-2.5 text-[23px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[26px]">
+            {title}
+            {count != null && (
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[15px] font-bold tabular-nums text-slate-700 ring-1 ring-slate-200">
+                {count}<span className="sr-only">건</span>
+              </span>
+            )}
+          </h1>
+          {desc && <p className="mt-1 hidden text-[15px] text-slate-600 sm:block">{desc}</p>}
+        </div>
+      </div>
+      {right}
+    </div>
+  )
+}
+
+/** 줄 아이콘 하나 (24px 선 아이콘 path 문자열) */
+export function LineIcon({ d, className = 'h-6 w-6 sm:h-7 sm:w-7' }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+}
+
+export function Badge({ map, value, icon = false }) {
+  const s = map[value] ?? { label: value, cls: 'bg-slate-100 text-slate-500 ring-slate-200' }
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold leading-none ${s.cls}`}>
+      {icon && <StatusIcon status={value} className="h-3.5 w-3.5" animate />}
+      {s.label}
+    </span>
+  )
+}
+export const ShipmentBadge = ({ status }) => <Badge map={SHIPMENT_STATUS} value={status} icon />
+export const DispatchBadge = ({ status }) => <Badge map={DISPATCH_STATUS} value={status} icon />
 export const VehicleBadge = ({ status }) => <Badge map={VEHICLE_STATUS} value={status} />
 export const VerifyBadge = ({ status }) => <Badge map={VERIFY_STATUS} value={status} />
 
@@ -95,16 +310,38 @@ export function Alert({ type = 'error', children }) {
   return <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls}`}>{children}</div>
 }
 
-export function Empty({ title, desc, action }) {
+export function Empty({ title, desc, action, bare = false }) {
+  // bare: 이미 흰 판 안에 들어갈 때 (테두리 없이)
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-      <div className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-400">
-        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 7h13v10H3zM16 10h4l1 3v4h-5" /></svg>
-      </div>
-      <p className="font-semibold text-slate-700">{title}</p>
-      {desc && <p className="mt-1 text-sm text-slate-500">{desc}</p>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className={`flex flex-col items-center px-6 py-14 text-center ${bare ? '' : 'rounded-lg border border-slate-200 bg-white'}`}>
+      <EmptyTruck />
+      <p className="mt-5 text-[16px] font-semibold text-slate-700">{title}</p>
+      {desc && <p className="mt-1 text-[14px] text-slate-500">{desc}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
+  )
+}
+
+/** 빈 화면 그림: 정면에서 본 회색 화물차 */
+function EmptyTruck() {
+  return (
+    <svg viewBox="0 0 160 112" width="160" height="112" aria-hidden="true">
+      <ellipse cx="80" cy="104" rx="64" ry="5" fill="#e2e8f0" />
+      {/* 짐칸 */}
+      <rect x="40" y="6" width="80" height="34" rx="4" fill="#e2e8f0" />
+      <path d="M58 12v22M73 12v22M87 12v22M102 12v22" stroke="#cbd5e1" strokeWidth="5" strokeLinecap="round" />
+      {/* 운전석 */}
+      <path d="M26 46q0-6 6-6h96q6 0 6 6v42H26z" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="2" />
+      <path d="M36 48h88l6 14H30z" fill="#e2e8f0" />
+      <text x="80" y="77" textAnchor="middle" fontSize="9" fontWeight="700" fill="#94a3b8" fontFamily="inherit">화물잇다</text>
+      {/* 라이트 · 범퍼 */}
+      <rect x="32" y="82" width="22" height="7" rx="3.5" fill="#94a3b8" />
+      <rect x="106" y="82" width="22" height="7" rx="3.5" fill="#94a3b8" />
+      <rect x="64" y="83" width="32" height="5" rx="2" fill="#cbd5e1" />
+      {/* 바퀴 */}
+      <rect x="34" y="90" width="16" height="10" rx="2" fill="#94a3b8" />
+      <rect x="110" y="90" width="16" height="10" rx="2" fill="#94a3b8" />
+    </svg>
   )
 }
 
@@ -138,14 +375,6 @@ export function Route({ from, to, compact = false }) {
   )
 }
 
-export function InfoRow({ label, children }) {
-  return (
-    <div className="flex justify-between gap-4 py-2.5 text-sm">
-      <span className="shrink-0 text-slate-500">{label}</span>
-      <span className="text-right font-medium text-slate-800">{children ?? '-'}</span>
-    </div>
-  )
-}
 
 // ===== 드롭다운 (브라우저 기본 select 대신 — 목록 모양까지 디자인 통일) =====
 // options: [{ value, label }]. 키보드: ↑↓ 이동, Enter/Space 선택, Esc 닫기
@@ -281,5 +510,68 @@ export function PauseToggle({ paused, onToggle, className = '' }) {
         <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1" /><rect x="14" y="4.5" width="4" height="15" rx="1" /></svg>
       )}
     </button>
+  )
+}
+
+// ===== 로그인 뒤 화면 공통 (design.md 3.9) =====
+// 탭: 밑줄형. 둥근 알약·테두리 링을 쓰지 않아서 가로 스크롤 영역에서도 잘리지 않는다.
+// items: [{ value, label, count? }]
+// inCard: 흰 판 머리로 들어갈 때 (밑줄을 판 끝까지)
+export function Tabs({ items, value, onChange, label, inCard = false }) {
+  return (
+    <div className={`overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${inCard ? '' : '-mx-4 mb-5 px-4 sm:mx-0 sm:px-0'}`}>
+      <div role="tablist" aria-label={label} className={`flex w-max min-w-full gap-6 shadow-[inset_0_-1px_0_#e2e8f0] ${inCard ? 'px-4 sm:px-6' : ''}`}>
+        {items.map((t) => {
+          const on = t.value === value
+          return (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => onChange(t.value)}
+              className={`relative shrink-0 whitespace-nowrap border-b-2 py-3 text-[15px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
+                on ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              {t.icon && <span className="mr-1.5 inline-flex align-[-2px]">{typeof t.icon === 'function' ? t.icon(on) : t.icon}</span>}
+              {t.label}
+              {t.count != null && <span className={`ml-1.5 tabular-nums ${on ? 'text-slate-900' : 'text-slate-500'}`}>{t.count}</span>}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// 흰 판: 12px 모서리 + 1px 괘선 (그림자·링 없음)
+export function Sheet({ as: Tag = 'section', title, right, className = '', bodyClassName = '', children }) {
+  return (
+    <Tag className={`rounded-xl border border-slate-200 bg-white ${className}`}>
+      {(title || right) && (
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          {title && <h2 className="text-[16px] font-bold text-slate-900">{title}</h2>}
+          {right}
+        </div>
+      )}
+      <div className={bodyClassName}>{children}</div>
+    </Tag>
+  )
+}
+
+// 앱 화면 제목 (24px, 설명 한 줄, 오른쪽 버튼)
+export function AppTitle({ title, desc, right, back }) {
+  return (
+    <div className="mb-6">
+      {back}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-bold tracking-[-0.01em] text-slate-900">{title}</h1>
+          {desc && <p className="mt-1 text-[15px] text-slate-600">{desc}</p>}
+        </div>
+        {right}
+      </div>
+    </div>
   )
 }

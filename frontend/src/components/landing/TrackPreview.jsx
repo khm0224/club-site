@@ -107,6 +107,7 @@ function useLiveTrack(id, run, reduce) {
   const [s, setS] = useState(() => fresh(id))
   const [shown, setShown] = useState(START_P)
   const shownRef = useRef(START_P)
+  const lastStepRef = useRef(null) // 마지막으로 위치를 갱신한 시각 (null = 아직 안 움직임)
 
   // 다른 운송 건을 고르면 처음부터
   if (s.id !== id) {
@@ -116,20 +117,28 @@ function useLiveTrack(id, run, reduce) {
 
   useEffect(() => {
     shownRef.current = START_P
+    lastStepRef.current = null
   }, [id])
 
   // 5~10분 간격 갱신 (몇 초로 줄임)
+  // 처음 보이자마자(다른 건을 골라도) 첫 칸을 바로 움직이고, 멈췄다 다시 켜면 남은 시간만 기다림
   useEffect(() => {
     if (!run || reduce) return
-    const t = setInterval(() => {
+    const step = () => {
+      lastStepRef.current = performance.now()
       setS((x) => {
         if (x.target >= 1) return x
-        const step = 0.1 + ((x.n * 37) % 5) * 0.012
-        const next = x.target + step > 0.94 ? 1 : x.target + step
+        const d = 0.1 + ((x.n * 37) % 5) * 0.012
+        const next = x.target + d > 0.94 ? 1 : x.target + d
         return { ...x, target: next, hist: [...x.hist, x.target].slice(-6), clock: x.clock + (x.n % 2 ? 10 : 5), n: x.n + 1 }
       })
-    }, STEP_MS)
-    return () => clearInterval(t)
+    }
+    let t
+    const first = setTimeout(() => {
+      step()
+      t = setInterval(step, STEP_MS)
+    }, lastStepRef.current == null ? 150 : Math.max(150, STEP_MS - (performance.now() - lastStepRef.current)))
+    return () => { clearTimeout(first); clearInterval(t) }
   }, [run, reduce, id])
 
   // 도착 → 완료 팝업 → 초기화

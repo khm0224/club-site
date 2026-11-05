@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.user.dto.MyInfoUpdateRequest;
 import com.bootcamp.backend.user.dto.UserResponse;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.Driver;
@@ -43,6 +44,24 @@ public class UserServiceImpl implements UserService {
 			driver = driverRepository.findByUser_UserId(userId).orElse(null);
 		}
 		return UserResponse.of(user, myVerificationService.getMine(userId).verificationStatus(), company, driver);
+	}
+
+	/** 내 정보 수정: 이메일(로그인 아이디) · 연락처. 이메일은 다른 회원과 겹치면 409 */
+	@Override
+	public UserResponse updateMe(Long userId, MyInfoUpdateRequest req) {
+		User user = userRepository.findById(userId)
+				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
+
+		String email = req.getEmail().trim();
+		if (!email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmail(email)) {
+			throw BusinessException.conflict("이미 사용 중인 이메일입니다.");
+		}
+		user.changeContact(email, blankToNull(req.getPhone()));
+		return getMe(userId);
+	}
+
+	private static String blankToNull(String s) {
+		return (s == null || s.isBlank()) ? null : s.trim();
 	}
 
 	@Override

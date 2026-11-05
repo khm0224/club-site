@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { Logo, FOCUS } from '../common/ui'
-import { homeOf } from './ProtectedRoute'
+import { homeOf } from '../../utils/routes'
 
 /**
  * 공개 화면 헤더.

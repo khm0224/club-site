@@ -1,29 +1,34 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import ProtectedRoute from './components/layout/ProtectedRoute'
-import CompanyLayout from './components/layout/CompanyLayout'
-import DriverLayout from './components/layout/DriverLayout'
+import { Loading } from './components/common/ui'
 
+// 첫 화면(메인)은 바로 불러오고, 나머지 화면은 들어갈 때 따로 받는다 (첫 로딩 용량 줄이기).
+// 주소(Route path)와 화면 연결은 그대로.
 import MainPage from './pages/MainPage'
-import LoginPage from './pages/LoginPage'
-import SignupPage from './pages/SignupPage'
-import NotFoundPage from './pages/NotFoundPage'
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const SignupPage = lazy(() => import('./pages/SignupPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
-import DashboardPage from './pages/company/DashboardPage'
-import RequestCreatePage from './pages/company/RequestCreatePage'
-import RequestListPage from './pages/company/RequestListPage'
-import RequestDetailPage from './pages/company/RequestDetailPage'
-import CompanyMyInfoPage from './pages/company/MyInfoPage'
-import CompanyVerifyPage from './pages/company/VerifyPage'
+const CompanyLayout = lazy(() => import('./components/layout/CompanyLayout'))
+const DashboardPage = lazy(() => import('./pages/company/DashboardPage'))
+const RequestCreatePage = lazy(() => import('./pages/company/RequestCreatePage'))
+const RequestListPage = lazy(() => import('./pages/company/RequestListPage'))
+const RequestDetailPage = lazy(() => import('./pages/company/RequestDetailPage'))
+const CompanyMyInfoPage = lazy(() => import('./pages/company/MyInfoPage'))
+const CompanyVerifyPage = lazy(() => import('./pages/company/VerifyPage'))
 
-import OpenRequestListPage from './pages/driver/OpenRequestListPage'
-import OpenRequestDetailPage from './pages/driver/OpenRequestDetailPage'
-import OngoingPage from './pages/driver/OngoingPage'
-import MyAssignmentsPage from './pages/driver/MyAssignmentsPage'
-import VehiclesPage from './pages/driver/VehiclesPage'
-import DriverVerifyPage from './pages/driver/VerifyPage'
+const DriverLayout = lazy(() => import('./components/layout/DriverLayout'))
+const OpenRequestListPage = lazy(() => import('./pages/driver/OpenRequestListPage'))
+const OpenRequestDetailPage = lazy(() => import('./pages/driver/OpenRequestDetailPage'))
+const OngoingPage = lazy(() => import('./pages/driver/OngoingPage'))
+const MyAssignmentsPage = lazy(() => import('./pages/driver/MyAssignmentsPage'))
+const VehiclesPage = lazy(() => import('./pages/driver/VehiclesPage'))
+const DriverVerifyPage = lazy(() => import('./pages/driver/VerifyPage'))
 
 export default function App() {
   return (
+    <Suspense fallback={<Loading />}>
     <Routes>
       {/* ===== 공통 (회원 담당) ===== */}
       <Route path="/" element={<MainPage />} />
@@ -57,5 +62,6 @@ export default function App() {
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    </Suspense>
   )
 }

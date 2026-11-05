@@ -161,7 +161,7 @@ export default function MainPage() {
 
       {/* ⑥ 기사님 */}
       <section id="driver" className="overflow-hidden bg-slate-900 text-white">
-        <div className={`${WRAP} grid gap-14 pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20 lg:pt-24`}>
+        <div className={`${WRAP} grid gap-16 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20 lg:py-28`}>
           <Reveal>
             <p className="text-lg font-semibold text-indigo-300">기사님이신가요?</p>
             <h2 className="mt-3 text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
@@ -185,19 +185,23 @@ export default function MainPage() {
             <Link to="/signup?role=DRIVER" className={`${BTN} mt-10 h-14 bg-white px-7 text-lg text-slate-900 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-offset-slate-900`}>
               기사로 가입하기
             </Link>
-            <p className="mt-4 pb-4 text-[15px] text-slate-400 lg:pb-24">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에도 버튼 하나로 처리해요.</p>
+            <p className="mt-4 text-[15px] text-slate-400">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에도 버튼 하나로 처리해요.</p>
           </Reveal>
-          <Reveal delay={150}>
-            <DriverPreview />
-          </Reveal>
+          {/* 휴대폰은 자체 등장 연출(아래에서 솟아오름)이 있어서 Reveal로 감싸지 않음 */}
+          <DriverPreview />
         </div>
       </section>
 
-      {/* ⑦ 마무리: 운송장 모양 판 (본문 | 절취선 | 떼어 가는 쪽에 버튼) */}
+      {/* ⑦ 마무리: 운송장 모양 판 (본문 | 절취선 | 떼어 가는 쪽에 버튼) — 프린터에서 영수증처럼 뽑혀 나옴 */}
       <section className="bg-white">
         <div className={`${WRAP} py-20 lg:py-28`}>
-          <Reveal className="relative overflow-hidden rounded-3xl bg-indigo-800 text-white lg:grid lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="p-8 sm:p-12 lg:p-14">
+          <ReceiptPrint className="relative overflow-hidden bg-indigo-800 text-white lg:grid lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="p-8 pb-12 sm:p-12 sm:pb-14 lg:p-14 lg:pb-16">
+              {/* 출력 정보 줄 (영수증 머리) */}
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-indigo-400/50 pb-3 font-mono text-[12px] tracking-wide text-indigo-200">
+                <span>NO. HWM-0001 · 견적 예시</span>
+                <span>화물잇다 요금표 기준</span>
+              </div>
               <p className="text-[15px] font-semibold text-indigo-200">화물잇다 운송장 · 견적</p>
               <h2 className="mt-3 text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
                 첫 운송,
@@ -205,18 +209,29 @@ export default function MainPage() {
                 요금부터 확인해 보세요
               </h2>
               <p className="mt-4 max-w-lg text-lg leading-relaxed text-indigo-100">가입은 이메일만 있으면 1분이면 끝나요. 요금을 보고 마음에 들 때 요청하면 돼요.</p>
-              <dl className="mt-10 grid max-w-xl grid-cols-3 border-t border-indigo-500/60 pt-5 text-indigo-100">
+              {/* 요금 줄: 영수증처럼 항목 · 점선 · 금액 */}
+              <dl className="mt-9 max-w-md space-y-2.5 border-t border-dashed border-indigo-400/50 pt-5 text-[16px] text-indigo-100">
                 {[
-                  ['기본', '50,000원'],
-                  ['1km당', '1,500원'],
-                  ['1톤당', '20,000원'],
+                  ['기본 요금', '50,000원'],
+                  ['거리 1km당', '1,500원'],
+                  ['톤수 1톤당', '20,000원'],
                 ].map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="text-[14px]">{k}</dt>
-                    <dd className="mt-1 text-[20px] font-bold tabular-nums text-white">{v}</dd>
+                  <div key={k} className="flex items-baseline gap-3">
+                    <dt className="shrink-0">{k}</dt>
+                    <span className="mb-1 flex-1 border-b-2 border-dotted border-indigo-400/50" aria-hidden="true" />
+                    <dd className="shrink-0 font-bold tabular-nums text-white">{v}</dd>
                   </div>
                 ))}
+                <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-indigo-400/50 pt-3">
+                  <dt className="font-semibold text-white">추가 요금</dt>
+                  <dd className="font-bold text-white">없음</dd>
+                </div>
               </dl>
+              {/* 바코드 */}
+              <div className="mt-8 flex items-end gap-4 text-white/90">
+                <Barcode className="h-10 w-48" />
+                <span className="pb-0.5 font-mono text-[12px] tracking-[0.2em] text-indigo-200">HWM 0001 2026</span>
+              </div>
             </div>
 
             {/* 절취선 + 떼어 가는 쪽 */}
@@ -224,14 +239,13 @@ export default function MainPage() {
               {/* 절취선 양 끝 반원 홈 (섹션 바탕색) */}
               <span className="absolute -left-4 -top-4 h-8 w-8 rounded-full bg-white lg:hidden" aria-hidden="true" />
               <span className="absolute -right-4 -top-4 h-8 w-8 rounded-full bg-white lg:hidden" aria-hidden="true" />
-              <span className="absolute -left-4 -top-4 hidden h-8 w-8 rounded-full bg-white lg:block" aria-hidden="true" />
-              <span className="absolute -bottom-4 -left-4 hidden h-8 w-8 rounded-full bg-white lg:block" aria-hidden="true" />
+
               <p className="text-[14px] font-semibold text-indigo-200">지금 바로</p>
               <Link to="/signup?role=COMPANY" className={`${BTN} h-14 w-full bg-white text-lg text-indigo-800 hover:bg-indigo-50 active:bg-indigo-100 focus-visible:ring-white focus-visible:ring-offset-indigo-800`}>화주로 가입하기</Link>
               <a href="#top-search" className={`${BTN} h-14 w-full border border-indigo-300 text-lg text-white hover:bg-white/10 active:bg-white/20 focus-visible:ring-white focus-visible:ring-offset-indigo-800`}>요금 먼저 확인하기</a>
               <p className="mt-1 text-[13px] text-indigo-200">로그인하지 않아도 요금은 볼 수 있어요.</p>
             </div>
-          </Reveal>
+          </ReceiptPrint>
         </div>
       </section>
 
@@ -251,6 +265,68 @@ function useReducedMotion() {
     },
     () => mqReduce?.matches ?? false,
     () => false,
+  )
+}
+
+/** 운송장 출력: 위에 프린터 투입구, 판이 위에서부터 한 줄씩 끊기듯 인쇄되어 나옴 (인쇄 헤드 빛이 함께 내려감)
+ * 화면에 들어올 때마다 다시 출력. 움직임 줄이기면 처음부터 다 보임. 출력 중엔 프린터 불이 깜빡 */
+function ReceiptPrint({ className = '', children }) {
+  const ref = useRef(null)
+  const reduce = useReducedMotion()
+  const [phase, setPhase] = useState('wait') // 'wait' | 'print' | 'done'
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || reduce) return
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) setPhase((p) => (p === 'wait' ? 'print' : p))
+        else setPhase('wait') // 화면 밖으로 나가면 다시 감아 둠
+      },
+      { rootMargin: '-10% 0px -10% 0px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [reduce])
+
+  const shown = reduce ? 'done' : phase
+  return (
+    <div ref={ref} className="relative">
+      {/* 프린터 본체: 윗면 하이라이트 · 이름표 · 상태등 · 아래 배출구 */}
+      <div className="relative z-20 -mx-2 rounded-2xl bg-gradient-to-b from-slate-700 via-slate-800 to-slate-900 px-5 pb-3 pt-2.5 shadow-[0_10px_24px_-10px_rgba(15,23,42,0.7),inset_0_1px_0_rgba(255,255,255,0.18)] sm:-mx-4 sm:px-7" aria-hidden="true">
+        <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.12em] text-slate-400">
+          <span>HWAMUL·ITDA&nbsp;&nbsp;WAYBILL PRINTER</span>
+          <span className="flex items-center gap-2">
+            <span className={shown === 'print' ? 'text-emerald-300' : 'text-slate-400'}>{shown === 'print' ? 'PRINTING' : shown === 'done' ? 'READY' : 'STANDBY'}</span>
+            <span className={`h-2 w-2 rounded-full ${shown === 'print' ? 'receipt-led bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.7)]' : shown === 'done' ? 'bg-emerald-400' : 'bg-slate-600'}`} />
+          </span>
+        </div>
+        {/* 배출구 */}
+        <div className="mt-2 h-2.5 rounded-full bg-black shadow-[inset_0_2px_3px_rgba(0,0,0,0.9),0_1px_0_rgba(255,255,255,0.08)]" />
+      </div>
+      <div
+        className={`receipt-paper relative -mt-2.5 ${shown === 'print' ? 'receipt-print' : shown === 'wait' ? 'receipt-wait' : ''}`}
+        onAnimationEnd={(e) => e.target === e.currentTarget && setPhase('done')}
+      >
+        <div className={`receipt-edge ${className}`}>{children}</div>
+        {/* 배출구 바로 아래 그늘 (종이가 기기 밑에서 나오는 느낌) */}
+        <span className="pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b from-black/35 to-transparent" aria-hidden="true" />
+        {shown === 'print' && <span className="receipt-head" aria-hidden="true" />}
+      </div>
+    </div>
+  )
+}
+
+/** 바코드 (모양만, 고정 무늬) */
+const BARS = [3, 1, 2, 1, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 1, 1, 3, 2, 1, 1, 2, 3, 1, 1, 2, 1, 3, 1, 2, 1, 1, 2, 3, 1, 1, 2, 1, 3, 1, 1]
+// 막대 시작 위치를 미리 계산 (렌더 중에 값을 바꾸지 않게)
+const BAR_X = BARS.reduce((acc, w, i) => [...acc, i === 0 ? 0 : acc[i - 1] + BARS[i - 1]], [])
+const BAR_W = BARS.reduce((a, w) => a + w, 0)
+function Barcode({ className = '' }) {
+  return (
+    <svg viewBox={`0 0 ${BAR_W} 40`} preserveAspectRatio="none" className={className} fill="currentColor" aria-hidden="true">
+      {BARS.map((w, i) => (i % 2 === 0 ? <rect key={i} x={BAR_X[i]} y="0" width={w} height="40" /> : null))}
+    </svg>
   )
 }
 
@@ -790,60 +866,232 @@ function Scene({ p }) {
 
 /* ───────────── 기사 화면 예시 ───────────── */
 
-/** 기사 화면 예시: 휴대폰 틀 안에 실제 기사 앱(공개 요청) 모양. 아래쪽은 섹션 끝에서 잘려 보이게 */
+/** 기사 화면 예시: 휴대폰 안에서 실제로 쓰는 것처럼 저절로 진행되는 데모.
+ * 요청 수락 → 진행 중으로 이동 → 출발 → 상차 완료 → 하차 완료 → 다시 요청 찾기(새 요청이 올라옴) → 반복.
+ * 화면에 보일 때만 움직이고, 멈춤 버튼과 움직임 줄이기를 지킨다. 금액은 요금 공식 값. */
+const DEMO_JOBS = [
+  // 공식: 50,000 + 35km×1,500 + 1톤×20,000 = 122,500 / 50,000 + 50km×1,500 + 2.5톤×20,000 + 윙바디 10,000 = 185,000
+  // 50,000 + 12km×1,500 + 1톤×20,000 = 88,000
+  { fee: 122500, from: '서울 송파구', to: '경기 성남시', v: '카고 1톤, 35km', when: '내일 09:00' },
+  { fee: 185000, from: '인천 중구', to: '서울 강서구', v: '윙바디 2.5톤, 50km', when: '모레 14:00' },
+  { fee: 88000, from: '서울 성동구', to: '서울 강남구', v: '카고 1톤, 12km', when: '오늘 16:00' },
+]
+// [이름, 머무는 시간(ms)]
+const DEMO = [
+  ['list', 1600],
+  ['tapAccept', 650],
+  ['accepted', 900],
+  ['toOngoing', 1500],
+  ['tapDepart', 650],
+  ['departed', 1300],
+  ['tapPickup', 650],
+  ['pickedUp', 1300],
+  ['tapComplete', 650],
+  ['done', 2000],
+  ['backList', 2200],
+]
+const DEMO_STEPS = ['수락', '출발', '상차', '하차']
+const TAB_ICONS = [
+  ['요청 찾기', 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3'],
+  ['진행 중', 'M3 7h13v10H3zM16 10h4l1 3v4h-5'],
+  ['운송 내역', 'M4 6h16M4 12h16M4 18h10'],
+  ['내 정보', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0'],
+]
+
 function DriverPreview() {
-  const jobs = [
-    // 공식: 50,000 + 35km×1,500 + 1톤×20,000 = 122,500 / 50,000 + 50km×1,500 + 2.5톤×20,000 + 윙바디 10,000 = 185,000
-    { fee: 122500, from: '서울 송파구', to: '경기 성남시', v: '카고 1톤, 35km', when: '내일 09:00' },
-    { fee: 185000, from: '인천 중구', to: '서울 강서구', v: '윙바디 2.5톤, 50km', when: '모레 14:00' },
-  ]
-  const tabs = [
-    ['요청 찾기', 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3'],
-    ['진행 중', 'M3 7h13v10H3zM16 10h4l1 3v4h-5'],
-    ['운송 내역', 'M4 6h16M4 12h16M4 18h10'],
-    ['내 정보', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0'],
-  ]
+  const ref = useRef(null)
+  const reduce = useReducedMotion()
+  const [inView, setInView] = useState(false)
+  const [i, setI] = useState(0)
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      ([e]) => {
+        setInView(e.isIntersecting)
+        if (!e.isIntersecting) {
+          // 화면을 벗어나면 처음 장면으로 (다시 들어오면 솟아오르기부터)
+          setReady(false)
+          setI(0)
+        }
+      },
+      { threshold: 0.3 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  // 등장 순서: 휴대폰이 아래에서 솟아오름(1.1초) → 화면이 켜짐 → 데모 시작. 화면을 벗어나면 처음으로
+  useEffect(() => {
+    if (reduce || !inView) return
+    const t = setTimeout(() => setReady(true), 1700)
+    return () => clearTimeout(t)
+  }, [inView, reduce])
+  const shown = reduce || inView
+
+  const run = ready && !reduce
+  useEffect(() => {
+    if (!run) return
+    const t = setTimeout(() => setI((v) => (v + 1) % DEMO.length), DEMO[i][1])
+    return () => clearTimeout(t)
+  }, [i, run])
+
+  const phase = reduce ? 'list' : DEMO[i][0]
+  const at = (name) => DEMO.findIndex(([n]) => n === name)
+  const past = (name) => i >= at(name)
+  const onOngoing = !reduce && past('toOngoing') && !past('backList')
+  // 진행 단계: 0 수락, 1 출발, 2 상차, 3 하차
+  const step = past('done') ? 3 : past('pickedUp') ? 2 : past('departed') ? 1 : 0
+  const next = [
+    ['출발하기', '상차지로 출발할 때 눌러 주세요.', 'tapDepart'],
+    ['상차 완료', '짐을 다 실었으면 눌러 주세요.', 'tapPickup'],
+    ['하차 완료', '하차지에 짐을 내렸으면 눌러 주세요.', 'tapComplete'],
+  ][step]
+  const listJobs = !reduce && past('backList') ? [DEMO_JOBS[1], DEMO_JOBS[2]] : [DEMO_JOBS[0], DEMO_JOBS[1]]
+  const accepted = !reduce && past('accepted') && !past('backList')
+
   return (
-    <figure className="relative mx-auto w-[320px] sm:w-[340px]" aria-label="기사 화면 예시">
-      {/* 휴대폰 틀 */}
-      <div className="rounded-t-[48px] bg-slate-950 p-3 pb-0 shadow-[0_-10px_60px_rgba(99,102,241,0.18)] ring-1 ring-white/10">
-        <div className="relative h-[640px] overflow-hidden rounded-t-[38px] bg-page text-slate-900" aria-hidden="true">
-          {/* 앱 머리 */}
-          <div className="bg-white px-5 pb-4 pt-7">
-            <div className="flex items-center justify-between">
-              <p className="text-[20px] font-bold">공개 요청</p>
-              <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">
-                운행 가능
-                <span className="relative h-6 w-11 rounded-full bg-indigo-600">
-                  <span className="absolute right-0.5 top-0.5 h-5 w-5 rounded-full bg-white" />
-                </span>
-              </span>
-            </div>
-            <p className="mt-1 text-[13px] text-slate-600">내 차(카고 1톤 · 윙바디 2.5톤)로 할 수 있는 요청만 보여요</p>
+    <figure ref={ref} className="relative mx-auto w-[300px] sm:w-[330px]">
+      {/* 뒤쪽 빛: 휴대폰이 올라오면 같이 퍼짐 */}
+      <div
+        className={`pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(99,102,241,0.35),transparent)] transition-[opacity,scale] duration-[1400ms] ease-out motion-reduce:transition-none ${shown ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`}
+        aria-hidden="true"
+      />
+
+      {/* 옆에 떠오르는 알림: 데모 장면과 맞춰서 */}
+      <DemoChip show={!reduce && ready && past('backList')} className="-left-24 top-[22%]" icon="bell">
+        새 요청이 도착했어요
+      </DemoChip>
+      <DemoChip show={!reduce && ready && past('done') && !past('backList')} className="-right-24 bottom-[30%]" icon="check">
+        하차 완료 · 내역 저장
+      </DemoChip>
+
+      {/* 휴대폰 틀: 아래에서 기울어진 채 솟아올라 바로 섬 */}
+      <div
+        className={`relative rounded-[50px] bg-slate-950 p-3 shadow-[0_40px_80px_rgba(2,6,23,0.6),0_0_0_1px_rgba(255,255,255,0.08)] transition-[translate,rotate,scale,opacity] duration-[1100ms] ease-[cubic-bezier(0.2,0.9,0.25,1.15)] motion-reduce:transition-none ${
+          shown ? 'translate-y-0 rotate-0 scale-100 opacity-100' : 'translate-y-[160px] -rotate-6 scale-90 opacity-0'
+        }`}
+      >
+        {/* 옆 버튼 */}
+        <span className="absolute -left-[3px] top-28 h-12 w-[3px] rounded-l bg-slate-800" aria-hidden="true" />
+        <span className="absolute -right-[3px] top-36 h-16 w-[3px] rounded-r bg-slate-800" aria-hidden="true" />
+        <div
+          className="relative h-[620px] overflow-hidden rounded-[38px] bg-page text-slate-900"
+          aria-hidden="true"
+        >
+          {/* 카메라 섬 */}
+          <span className="absolute left-1/2 top-2.5 z-30 h-6 w-24 -translate-x-1/2 rounded-full bg-slate-950" />
+          {/* 화면 켜짐: 검은 화면이 걷힘 */}
+          <span className={`absolute inset-0 z-40 bg-slate-950 transition-opacity duration-700 motion-reduce:hidden ${shown ? 'opacity-0 delay-[900ms]' : 'opacity-100'}`} />
+          {/* 알림: 수락하면 잠깐 */}
+          <div
+            className={`absolute inset-x-4 top-11 z-20 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-[13px] font-semibold text-white shadow-lg transition-[opacity,translate] duration-300 ${
+              phase === 'toOngoing' ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'
+            }`}
+          >
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-500"><IconCheckTiny /></span>
+            배차 완료! 진행 중 화면으로 이동해요
           </div>
 
-          {/* 요청 카드 */}
-          <div className="space-y-3 p-4">
-            {jobs.map((j) => (
-              <div key={j.from} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-                <div className="flex items-baseline justify-between">
-                  <p className="text-[24px] font-bold leading-none tabular-nums tracking-tight">{won(j.fee)}</p>
-                  <span className="text-[12px] text-slate-500">{j.when}</span>
+          {/* 두 화면을 옆으로 넘김 */}
+          <div className={`flex h-full w-[200%] transition-transform duration-500 ease-out ${onOngoing ? '-translate-x-1/2' : 'translate-x-0'}`}>
+            {/* ① 요청 찾기 */}
+            <div className="h-full w-1/2">
+              <div className="bg-white px-5 pb-4 pt-11">
+                <div className="flex items-center justify-between">
+                  <p className="text-[20px] font-bold">공개 요청</p>
+                  <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">
+                    운행 가능
+                    <span className="relative h-6 w-11 rounded-full bg-indigo-600"><span className="absolute right-0.5 top-0.5 h-5 w-5 rounded-full bg-white" /></span>
+                  </span>
                 </div>
-                <div className="mt-3 space-y-1 text-[14px]">
-                  <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-indigo-600" />{j.from}</p>
-                  <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full border-2 border-indigo-600" />{j.to}</p>
-                </div>
-                <p className="mt-2 text-[13px] text-slate-600">{j.v}</p>
-                <span className="mt-3 flex h-11 items-center justify-center rounded-xl bg-indigo-700 text-[15px] font-semibold text-white">수락하기</span>
+                <p className="mt-1 text-[13px] text-slate-600">내 차(카고 1톤 · 윙바디 2.5톤)로 할 수 있는 요청만 보여요</p>
               </div>
-            ))}
+              <div className="space-y-3 p-4">
+                {listJobs.map((j, k) => {
+                  const first = k === 0 && !past('backList')
+                  const isNew = past('backList') && k === 1
+                  return (
+                    <div
+                      key={j.from}
+                      className={`rounded-2xl bg-white p-4 ring-1 transition-[box-shadow,opacity,translate] duration-500 ${isNew ? 'animate-[demo-in_600ms_ease-out_both] ring-indigo-300' : 'ring-slate-200'}`}
+                    >
+                      <div className="flex items-baseline justify-between">
+                        <p className="text-[24px] font-bold leading-none tabular-nums tracking-tight">{won(j.fee)}</p>
+                        <span className={`text-[12px] ${isNew ? 'font-semibold text-indigo-700' : 'text-slate-500'}`}>{isNew ? '방금 올라옴' : j.when}</span>
+                      </div>
+                      <div className="mt-3 space-y-1 text-[14px]">
+                        <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-indigo-600" />{j.from}</p>
+                        <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full border-2 border-indigo-600" />{j.to}</p>
+                      </div>
+                      <p className="mt-2 text-[13px] text-slate-600">{j.v}</p>
+                      <DemoButton
+                        tap={first && phase === 'tapAccept'}
+                        className={first && accepted ? 'bg-emerald-600' : 'bg-indigo-700'}
+                      >
+                        {first && accepted ? '수락했어요' : '수락하기'}
+                      </DemoButton>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* ② 진행 중 */}
+            <div className="h-full w-1/2">
+              <div className="bg-white px-5 pb-4 pt-11">
+                <p className="text-[20px] font-bold">진행 중</p>
+                <p className="mt-1 text-[13px] text-slate-600">운송 1건을 진행하고 있어요</p>
+              </div>
+              <div className="p-4">
+                <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+                  <div className="flex items-baseline justify-between">
+                    <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ring-1 ${['bg-indigo-50 text-indigo-700 ring-indigo-200', 'bg-sky-50 text-sky-700 ring-sky-200', 'bg-violet-50 text-violet-700 ring-violet-200', 'bg-emerald-50 text-emerald-700 ring-emerald-200'][step]}`}>
+                      {['배차 완료', '출발', '상차 완료', '하차 완료'][step]}
+                    </span>
+                    <p className="text-[22px] font-bold leading-none tabular-nums">{won(DEMO_JOBS[0].fee)}</p>
+                  </div>
+                  {/* 단계 */}
+                  <ol className="mt-4 grid grid-cols-4">
+                    {DEMO_STEPS.map((s, k) => (
+                      <li key={s} className="relative text-center">
+                        {k > 0 && <span className={`absolute right-1/2 top-[8px] h-0.5 w-full transition-colors duration-500 ${k <= step ? 'bg-indigo-600' : 'bg-slate-200'}`} />}
+                        <span className={`relative z-10 mx-auto block h-[18px] w-[18px] rounded-full transition-colors duration-500 ${k === step ? 'bg-indigo-600 ring-4 ring-indigo-100' : k < step ? 'bg-indigo-600' : 'border-2 border-slate-300 bg-white'}`} />
+                        <span className={`mt-1.5 block text-[12px] font-semibold ${k <= step ? 'text-slate-900' : 'text-slate-500'}`}>{s}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-[14px]">
+                    <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-indigo-600" />{DEMO_JOBS[0].from}</p>
+                    <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full border-2 border-indigo-600" />{DEMO_JOBS[0].to}</p>
+                  </div>
+                  {/* 지금 할 일 */}
+                  {step < 3 ? (
+                    <div className="mt-4 rounded-xl bg-indigo-50 p-3">
+                      <p className="text-[13px] font-semibold text-indigo-900">지금 할 일 · {next[1]}</p>
+                      <DemoButton tap={phase === next[2]} className="h-12 bg-indigo-700 text-[16px]">{next[0]}</DemoButton>
+                    </div>
+                  ) : (
+                    <div className="mt-4 flex animate-[demo-in_500ms_ease-out_both] items-center gap-3 rounded-xl bg-emerald-50 p-3">
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-emerald-600 text-white"><IconCheckSmall /></span>
+                      <span>
+                        <span className="block text-[15px] font-bold text-emerald-800">운송 완료</span>
+                        <span className="block text-[12px] text-emerald-800">운송 내역에 저장됐어요</span>
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* 아래 탭바 */}
-          <div className="absolute inset-x-0 bottom-0 grid grid-cols-4 border-t border-slate-200 bg-white pb-3 pt-2">
-            {tabs.map(([t, d], i) => (
-              <span key={t} className={`flex flex-col items-center gap-0.5 text-[11px] font-semibold ${i === 0 ? 'text-indigo-700' : 'text-slate-500'}`}>
+          <div className="absolute inset-x-0 bottom-0 grid grid-cols-4 border-t border-slate-200 bg-white pb-6 pt-2">
+            <span className="absolute bottom-2 left-1/2 h-1 w-28 -translate-x-1/2 rounded-full bg-slate-900" />
+            {TAB_ICONS.map(([t, d], k) => (
+              <span key={t} className={`flex flex-col items-center gap-0.5 text-[11px] font-semibold transition-colors duration-300 ${k === (onOngoing ? 1 : 0) ? 'text-indigo-700' : 'text-slate-500'}`}>
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
                 {t}
               </span>
@@ -851,8 +1099,39 @@ function DriverPreview() {
           </div>
         </div>
       </div>
-      <figcaption className="sr-only">기사 앱 공개 요청 화면 예시. 금액은 요금 공식으로 계산한 값입니다.</figcaption>
+      <figcaption className="sr-only">기사 앱 예시: 요청을 수락하고 출발, 상차, 하차를 버튼 하나씩 눌러 처리하는 모습. 금액은 요금 공식으로 계산한 값입니다.</figcaption>
     </figure>
+  )
+}
+
+/** 휴대폰 옆에 떠오르는 알림 조각 (1280px 이상에서만) */
+function DemoChip({ show, className = '', icon, children }) {
+  return (
+    <div
+      className={`absolute z-20 hidden items-center gap-2.5 whitespace-nowrap rounded-2xl bg-white px-4 py-3 text-[14px] font-semibold text-slate-900 shadow-[0_18px_40px_rgba(2,6,23,0.35)] transition-[opacity,translate,scale] duration-500 ease-[cubic-bezier(0.2,0.9,0.25,1.2)] xl:flex ${className} ${
+        show ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-3 scale-90 opacity-0'
+      }`}
+      aria-hidden="true"
+    >
+      <span className={`grid h-8 w-8 place-items-center rounded-full text-white ${icon === 'bell' ? 'bg-indigo-600' : 'bg-emerald-600'}`}>
+        {icon === 'bell' ? (
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" /></svg>
+        ) : (
+          <IconCheckSmall />
+        )}
+      </span>
+      {children}
+    </div>
+  )
+}
+
+/** 데모 속 버튼: tap 이면 손가락 누르는 원이 생기고 버튼이 살짝 눌린다 */
+function DemoButton({ tap, className = '', children }) {
+  return (
+    <span className={`relative mt-3 flex h-11 items-center justify-center overflow-hidden rounded-xl text-[15px] font-semibold text-white transition-[transform,background-color] duration-200 ${tap ? 'scale-[0.97]' : 'scale-100'} ${className}`}>
+      {children}
+      {tap && <span className="pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 animate-[demo-tap_650ms_ease-out_both] rounded-full bg-white/40" />}
+    </span>
   )
 }
 
