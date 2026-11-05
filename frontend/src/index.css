@@ -213,3 +213,8 @@ body {
   mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--z)) no-repeat,
     conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--z)) var(--z) repeat-x;
 }
+
+/* 인증 단계 넘김: 새 단계 판이 살짝 올라오며 나타남 */
+.wizard-in { animation: wizard-in 0.28s ease-out; }
+@keyframes wizard-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wizard-in { animation: none; } }
