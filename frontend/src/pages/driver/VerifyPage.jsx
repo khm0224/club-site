@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { applyDriverVerification, getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, FOCUS, Field, Input, Loading, VerifyBadge } from '../../components/common/ui'
-import { DriverTitle } from '../../components/layout/DriverLayout'
+import { Alert, AppTitle, Button, Field, FOCUS, Input, Loading, VerifyBadge } from '../../components/common/ui'
 import { CheckResults, DemoFill, PhoneVerify, StepHead } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_EXAMPLES } from '../../components/verification/demoData'
@@ -118,7 +117,7 @@ export default function DriverVerifyPage() {
     const label = info.workTypes?.find((w) => w.key === a?.workType)?.label
     return (
       <>
-        <DriverTitle title="기사 인증" desc="인증이 끝났어요. 이제 차량을 등록하고 요청을 수락할 수 있어요." />
+        <AppTitle title="기사 인증" desc="인증이 끝났어요. 이제 차량을 등록하고 요청을 수락할 수 있어요." />
         <div className="space-y-5">
           <CheckResults result={result} />
           <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
@@ -144,7 +143,7 @@ export default function DriverVerifyPage() {
 
   return (
     <>
-      <DriverTitle title="기사 인증" desc="인증을 마쳐야 차량을 등록하고 요청을 수락할 수 있어요." right={<VerifyBadge status={info.verificationStatus} />} />
+      <AppTitle title="기사 인증" desc="인증을 마쳐야 차량을 등록하고 요청을 수락할 수 있어요." right={<VerifyBadge status={info.verificationStatus} />} />
 
       <div className="space-y-5">
         {info.verificationStatus === 'REJECTED' && !result && (

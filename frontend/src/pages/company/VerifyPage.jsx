@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { applyCompanyVerification, getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Card, Field, Input, InfoRow, Loading, PageTitle, VerifyBadge } from '../../components/common/ui'
+import { Alert, AppTitle, Button, Card, Field, Input, InfoRow, Loading, VerifyBadge } from '../../components/common/ui'
 import { CheckResults, DemoFill, PhoneVerify, StepHead } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { COMPANY_EXAMPLES, PERSONAL_EXAMPLES } from '../../components/verification/demoData'
@@ -85,7 +85,7 @@ export default function CompanyVerifyPage() {
 
   return (
     <>
-      <PageTitle
+      <AppTitle
         title={isCompany ? '회사 인증' : '본인인증'}
         desc={isCompany ? '본인인증과 사업자 인증을 마쳐야 운송 요청을 등록할 수 있어요.' : '개인 화주는 본인인증만 마치면 운송 요청을 등록할 수 있어요.'}
         right={<VerifyBadge status={info.verificationStatus} />}

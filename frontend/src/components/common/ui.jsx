@@ -21,6 +21,16 @@ export function Card({ className = '', children }) {
   return <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>{children}</div>
 }
 
+/** 카드 안 항목 한 줄 (인증 화면): 라벨 고정 폭 + 값 왼쪽 정렬 */
+export function InfoRow({ label, children }) {
+  return (
+    <div className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-3 py-3 text-[15px]">
+      <span className="text-slate-500">{label}</span>
+      <span className="break-words font-medium text-slate-900">{children ?? '-'}</span>
+    </div>
+  )
+}
+
 
 const BTN = {
   primary: 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900 disabled:bg-indigo-300',
