@@ -156,13 +156,19 @@ export default function VehiclesPage() {
                       <VehicleTag type={TYPE_BY_LABEL[v.vehicleTypeLabel]} label={v.vehicleTypeLabel} ton={num(v.tonnage, '톤')} />
                     </div>
                     <span className="flex items-center gap-2">
-                      {added?.plate === v.plateNumber && <span className="rounded-md bg-emerald-100 px-2 py-1 text-[13px] font-semibold leading-none text-emerald-800">방금 등록</span>}
+                      {added?.plate === v.plateNumber && <span className="inline-flex h-6 items-center rounded-md bg-slate-900 px-2 text-[12.5px] font-semibold leading-none text-white">방금 등록</span>}
                       <VehicleBadge status={v.status} />
                     </span>
                   </div>
                   {/* 명의 · 승인 상태 (미승인 차는 수락에 못 씀) */}
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[14px] text-slate-600">
-                    <span>{v.ownerType === 'COMPANY' ? `${v.ownerCompanyName ?? '운송사'} 명의` : '내 명의'}</span>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[14px] text-slate-600">
+                    <span className="inline-flex items-center gap-1.5">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400" aria-hidden="true">
+                        <path d={v.ownerType === 'COMPANY' ? 'M4 21V7l8-4 8 4v14M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01' : 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0'} />
+                      </svg>
+                      <b className="font-semibold text-slate-900">{v.ownerType === 'COMPANY' ? v.ownerCompanyName ?? '운송사' : '내'}</b> 명의
+                    </span>
+                    <span className="h-3.5 w-px bg-slate-200" aria-hidden="true" />
                     <VerifyBadge status={v.verificationStatus} />
                     {v.verificationStatus !== 'APPROVED' && (
                       approved ? (

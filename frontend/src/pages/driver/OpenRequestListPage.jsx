@@ -185,15 +185,12 @@ export default function OpenRequestListPage() {
 // PC(1280px 이상) 칸 나누기 — 머리줄과 행이 같은 값을 씀
 const COLS = 'xl:grid xl:grid-cols-[140px_100px_minmax(0,1fr)_180px_96px_120px] xl:gap-5'
 
-/** 상차 언제: "오늘"·"내일"은 색 칩, 그 밖은 날짜 글자 + 시각 크게 */
+/** 상차 언제: "오늘"(빨강) · "내일"(남색)은 점 + 색 글자, 그 밖은 회색 날짜 + 시각 크게 */
 function When({ day, time, className = '' }) {
   return (
     <div className={className}>
-      <span
-        className={`inline-block rounded-md py-0.5 text-[13px] font-bold ${
-          day.today ? 'bg-rose-100 px-2 text-rose-700' : day.near ? 'bg-indigo-100 px-2 text-indigo-700' : day.past ? 'bg-slate-100 px-2 text-slate-500' : 'text-slate-600'
-        }`}
-      >
+      <span className={`inline-flex items-center gap-1.5 text-[13px] font-bold ${day.today ? 'text-rose-600' : day.near ? 'text-indigo-700' : 'text-slate-500'}`}>
+        {(day.today || day.near) && <span className={`h-1.5 w-1.5 rounded-full ${day.today ? 'bg-rose-500' : 'bg-indigo-500'}`} aria-hidden="true" />}
         {day.text}
       </span>
       <p className="mt-1 text-[20px] font-bold leading-none tabular-nums text-slate-900">{time ?? '-'}</p>

@@ -100,10 +100,11 @@ export default function MyInfoPage() {
           <p className="text-[22px] font-bold text-slate-900">{me.name}</p>
           <p className="mt-0.5 truncate text-[15px] text-slate-600">{me.email}</p>
         </div>
-        <div className="flex w-full flex-wrap gap-2 text-[14px] sm:w-auto">
-          <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">{c ? c.companyName : '개인 화주'}</span>
-          <span className="rounded-md bg-slate-100 px-2.5 py-1 text-slate-600">가입 {fullDate(me.createdAt)}</span>
-        </div>
+        <p className="w-full text-[14px] text-slate-500 sm:w-auto sm:text-right">
+          <b className="font-semibold text-slate-800">{c ? c.companyName : '개인 화주'}</b>
+          <span className="mx-2 text-slate-300" aria-hidden="true">|</span>
+          가입 <span className="tabular-nums">{fullDate(me.createdAt)}</span>
+        </p>
       </section>
 
       {/* 담당자 */}

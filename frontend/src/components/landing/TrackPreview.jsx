@@ -246,7 +246,7 @@ export default function TrackPreview() {
                           </span>
                           <span className="text-slate-700">{r.driver ?? '—'}</span>
                           <span>
-                            <span className={`inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ring-1 ${st.cls}`}>{st.label}</span>
+                            <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[12px] font-semibold text-slate-700"><span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} aria-hidden="true" />{st.label}</span>
                           </span>
                         </>
                       )

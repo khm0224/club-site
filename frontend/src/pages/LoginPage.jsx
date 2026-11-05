@@ -60,11 +60,14 @@ export default function LoginPage() {
         </p>
 
         {import.meta.env.DEV && (
-          <p className="mt-8 rounded-lg bg-page px-4 py-3 text-xs leading-relaxed text-slate-600">
-            개발용 샘플 계정은 로컬 DB에서 SEED_ENABLED=true로 실행했을 때만 있어요.
-            <br />
-            company1@test.com, driver1@test.com / test1234!
-          </p>
+          // 시연용 계정 (docs/웹테스트.md · postman테스트.md 로 ver2 DB 에 만든 계정). 개발 서버에서만 보임
+          <div className="mt-8 rounded-lg bg-page px-4 py-3 text-xs leading-relaxed text-slate-600">
+            <p>시연용 계정 · 비밀번호는 모두 <b className="font-semibold text-slate-800">password123</b></p>
+            <ul className="mt-1.5 space-y-0.5">
+              <li>기사: choi@test.com (직영) · kim@test.com (지입) · new@test.com (인증 전)</li>
+              <li>화주: hwaju@test.com (회사) · park@test.com (개인)</li>
+            </ul>
+          </div>
         )}
       </main>
     </div>

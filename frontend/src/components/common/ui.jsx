@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
-import { SHIPMENT_STATUS, DISPATCH_STATUS, VEHICLE_STATUS, VERIFY_STATUS, isCommercialPlate, pickupPassed } from '../../utils/format'
+import { SHIPMENT_STATUS, DISPATCH_STATUS, STATUS_COLOR, VEHICLE_STATUS, VERIFY_STATUS, isCommercialPlate, pickupPassed } from '../../utils/format'
 
 // 로고: 둥근 사각형 안에 화물차를 비워 낸 심볼(화물잇다 트럭 링크) + 글자. 색은 브랜드 잉크(indigo-700)
 export function Logo({ light = false }) {
@@ -193,10 +193,10 @@ export function SoonTag({ at }) {
   const late = pickupPassed(at)
   return (
     <span
-      className={`ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-semibold leading-none ${late ? 'bg-slate-100 text-slate-600' : 'bg-rose-50 text-rose-700'}`}
+      className={`ml-2 inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold ${late ? 'text-slate-500' : 'text-rose-600'}`}
       title={late ? '상차 시각이 지났는데 아직 배차 전이에요' : '상차 시각이 3시간 안으로 다가왔는데 아직 배차 전이에요'}
     >
-      <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01" /></svg>
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 1.5M9 2h6" /></svg>
       {late ? '상차 시각 지남' : '상차 임박'}
     </span>
   )
@@ -279,11 +279,23 @@ export function LineIcon({ d, className = 'h-6 w-6 sm:h-7 sm:w-7' }) {
   return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 }
 
+/*
+ * 상태 배지: 흰 바탕 + 옅은 테두리 + 앞의 작은 점(또는 상태 아이콘), 글자는 진한 회색
+ * 색은 점 하나에만 써서 표 안에서 시끄럽지 않게. 움직이는 상태(운송 중 · 출발)는 점이 은은하게 퍼짐
+ */
+const LIVE = new Set(['IN_TRANSIT', 'DEPARTED'])
 function Badge({ map, value, icon = false }) {
-  const s = map[value] ?? { label: value, cls: 'bg-slate-100 text-slate-500 ring-slate-200' }
+  const s = map[value] ?? { label: value, dot: 'bg-slate-400' }
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold leading-none ${s.cls}`}>
-      {icon && <StatusIcon status={value} className="h-3.5 w-3.5" animate />}
+    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[12.5px] font-semibold leading-none text-slate-700 shadow-[0_1px_0_rgba(15,23,42,0.03)]">
+      {icon ? (
+        <StatusIcon status={value} className={`h-3.5 w-3.5 ${STATUS_COLOR[value] ?? 'text-slate-400'}`} animate />
+      ) : (
+        <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+          {LIVE.has(value) && <span className={`absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:hidden ${s.dot}`} />}
+          <span className={`relative h-1.5 w-1.5 rounded-full ${s.dot}`} />
+        </span>
+      )}
       {s.label}
     </span>
   )

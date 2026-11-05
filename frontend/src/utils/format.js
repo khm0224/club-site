@@ -1,11 +1,11 @@
 // 화면 표시용 라벨 · 포맷 함수 모음 (백엔드 enum 과 이름을 맞춥니다)
 
 export const SHIPMENT_STATUS = {
-  REQUESTED: { label: '배차 대기', cls: 'bg-amber-100 text-amber-800 ring-amber-200' },
-  ASSIGNED: { label: '배차 완료', cls: 'bg-indigo-100 text-indigo-800 ring-indigo-200' },
-  IN_TRANSIT: { label: '운송 중', cls: 'bg-sky-100 text-sky-800 ring-sky-200' },
-  COMPLETED: { label: '완료', cls: 'bg-emerald-100 text-emerald-800 ring-emerald-200' },
-  CANCELED: { label: '취소', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  REQUESTED: { label: '배차 대기', dot: 'bg-amber-500' },
+  ASSIGNED: { label: '배차 완료', dot: 'bg-indigo-500' },
+  IN_TRANSIT: { label: '운송 중', dot: 'bg-sky-500' },
+  COMPLETED: { label: '완료', dot: 'bg-emerald-500' },
+  CANCELED: { label: '취소', dot: 'bg-slate-400' },
 }
 
 // 상태별 아이콘 색 (사이드바 · 숫자 판 · 탭에서 씀, 배지는 글자색을 따라감)
@@ -15,11 +15,11 @@ export const STATUS_COLOR = {
 }
 
 export const DISPATCH_STATUS = {
-  ASSIGNED: { label: '배차 완료', cls: 'bg-indigo-100 text-indigo-800 ring-indigo-200' },
-  DEPARTED: { label: '출발', cls: 'bg-sky-100 text-sky-800 ring-sky-200' },
-  PICKED_UP: { label: '상차 완료', cls: 'bg-violet-100 text-violet-800 ring-violet-200' },
-  COMPLETED: { label: '하차 완료', cls: 'bg-emerald-100 text-emerald-800 ring-emerald-200' },
-  CANCELED: { label: '취소', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  ASSIGNED: { label: '배차 완료', dot: 'bg-indigo-500' },
+  DEPARTED: { label: '출발', dot: 'bg-sky-500' },
+  PICKED_UP: { label: '상차 완료', dot: 'bg-violet-500' },
+  COMPLETED: { label: '하차 완료', dot: 'bg-emerald-500' },
+  CANCELED: { label: '취소', dot: 'bg-slate-400' },
 }
 
 export const VEHICLE_TYPES = [
@@ -30,19 +30,20 @@ export const VEHICLE_TYPES = [
 export const vehicleLabel = (v) => VEHICLE_TYPES.find((t) => t.value === v)?.label ?? '무관'
 
 export const VEHICLE_STATUS = {
-  AVAILABLE: { label: '운행 가능', cls: 'bg-emerald-100 text-emerald-800 ring-emerald-200' },
-  MAINTENANCE: { label: '정비 중', cls: 'bg-amber-100 text-amber-800 ring-amber-200' },
-  RETIRED: { label: '운행 중지', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  AVAILABLE: { label: '운행 가능', dot: 'bg-emerald-500' },
+  MAINTENANCE: { label: '정비 중', dot: 'bg-amber-500' },
+  RETIRED: { label: '운행 중지', dot: 'bg-slate-400' },
 }
 
+// 상태 표의 dot = 배지 앞 작은 점 색 (배지는 흰 바탕 + 옅은 테두리 + 점, ui.jsx Badge)
 // 인증 상태 — 화면용(GET /api/verifications/me, /api/users/me): NOT_SUBMITTED · REJECTED · APPROVED · SUSPENDED
 //            차량(vehicles.verificationStatus): NOT_APPROVED · APPROVED · SUSPENDED
 export const VERIFY_STATUS = {
-  NOT_SUBMITTED: { label: '인증 전', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
-  NOT_APPROVED: { label: '미승인', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
-  REJECTED: { label: '인증 거절', cls: 'bg-rose-50 text-rose-700 ring-rose-200' },
-  APPROVED: { label: '인증 완료', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  SUSPENDED: { label: '정지', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  NOT_SUBMITTED: { label: '인증 전', dot: 'bg-amber-500' },
+  NOT_APPROVED: { label: '미승인', dot: 'bg-amber-500' },
+  REJECTED: { label: '인증 거절', dot: 'bg-rose-500' },
+  APPROVED: { label: '인증 완료', dot: 'bg-emerald-500' },
+  SUSPENDED: { label: '정지', dot: 'bg-slate-400' },
 }
 
 // 인증 항목 이름 (백엔드 CheckItem 과 같음)

@@ -218,3 +218,19 @@ body {
 .wizard-in { animation: wizard-in 0.28s ease-out; }
 @keyframes wizard-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .wizard-in { animation: none; } }
+
+/* 차량 등록 "차고": 차가 오른쪽에서 들어와 멈춤 · 회전판 눈금 · 조명 깜빡 */
+.garage-drive-in { animation: garage-drive-in 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.08) both; }
+@keyframes garage-drive-in {
+  0% { transform: translateX(90%); opacity: 0; }
+  15% { opacity: 1; }
+  85% { transform: translateX(-2%); }
+  100% { transform: translateX(0); }
+}
+.garage-spin { animation: garage-spin 6s linear infinite; }
+@keyframes garage-spin { to { stroke-dashoffset: -240; } }
+.garage-light { animation: garage-light 0.7s ease-out; }
+@keyframes garage-light { 0% { opacity: 0.2; } 20% { opacity: 1; } 35% { opacity: 0.45; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .garage-drive-in, .garage-spin, .garage-light { animation: none; }
+}
