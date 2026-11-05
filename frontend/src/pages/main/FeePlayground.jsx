@@ -26,7 +26,8 @@ const CARGO_OPTIONS = [
 /*
  * 자동 예시: 사용자가 손대기 전까지 조건을 하나씩 바꿔 가며 요금이 어떻게 변하는지 보여 줌
  * - 정해 둔 순서로 한 번에 하나만 (무엇 때문에 요금이 바뀌었는지 보이게), 2.8초마다
- * - 화면에 보일 때만 돌고, 마우스를 올리거나 · 누르거나 · 키보드로 들어오면 그 자리에서 멈추고 다시 안 켬
+ * - 화면에 보일 때만 돌고, 직접 누르거나(클릭 · 터치) 키보드로 들어오면 그 자리에서 멈추고 다시 안 켬
+ *   (마우스를 올리는 것만으로는 안 멈춤 — 섹션 내비로 내려오면 커서가 저절로 올라가 있어서)
  * - 바뀐 칸은 잠깐 테두리가 빛남, 거리는 슬라이더가 미끄러지듯 이동
  * - 동작 줄이기 설정이면 처음부터 안 돎
  */
@@ -101,7 +102,6 @@ export default function FeePlayground() {
   return (
     <div
       ref={boxRef}
-      onPointerEnter={take}
       onPointerDown={take}
       onFocusCapture={take}
       className="rounded-3xl bg-page p-6 sm:p-10"

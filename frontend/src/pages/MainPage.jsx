@@ -736,7 +736,7 @@ function SideNav() {
       { rootMargin: '-45% 0px -50% 0px' },
     )
     els.forEach((el) => io.observe(el))
-    // 내비 바로 뒤가 어두운 구간(data-tone="dark")인지 스크롤할 때마다 확인 → 마지막 운송장 · 바닥글 등 목록에 없는 구간에서도 맞는 색
+    // 판 없이 선만 (선 색으로 가독성). 내비 바로 뒤가 어두운 구간(data-tone="dark")인지 스크롤할 때마다 확인 → 마지막 운송장 · 바닥글 등 목록에 없는 구간에서도 맞는 색
     let raf = 0
     const check = () => {
       raf = 0
@@ -753,9 +753,7 @@ function SideNav() {
     <nav
       data-side-nav
       aria-label="섹션 이동"
-      className={`fixed left-5 top-1/2 z-30 hidden -translate-y-1/2 rounded-xl px-3 py-2.5 shadow-sm ring-1 backdrop-blur transition-colors duration-300 motion-reduce:transition-none min-[1440px]:block ${
-        dark ? 'bg-slate-900/70 ring-white/10' : 'bg-white/85 ring-slate-200'
-      }`}
+      className="fixed left-6 top-1/2 z-30 hidden -translate-y-1/2 min-[1440px]:block"
     >
       <ol className="flex flex-col">
         {SECTIONS.map((s) => {
