@@ -364,7 +364,7 @@ export function Empty({ title, desc, action, bare = false, art }) {
 function EmptyTruck() {
   return (
     <svg viewBox="0 0 160 112" width="160" height="112" aria-hidden="true">
-      <ellipse cx="80" cy="104" rx="64" ry="5" fill="#e2e8f0" />
+      <ellipse cx="80" cy="101" rx="60" ry="4" fill="#e2e8f0" />
       {/* 짐칸 */}
       <rect x="40" y="6" width="80" height="34" rx="4" fill="#e2e8f0" />
       <path d="M58 12v22M73 12v22M87 12v22M102 12v22" stroke="#cbd5e1" strokeWidth="5" strokeLinecap="round" />

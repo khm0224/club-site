@@ -21,22 +21,24 @@ export default function EmptyArt({ kind, fallback = null }) {
   const moving = k === 'IN_TRANSIT'
   const b = BADGE[k]
   return (
-    <svg viewBox="0 0 200 124" width="200" height="124" className="overflow-visible" aria-hidden="true">
-      {/* 바닥 그림자 */}
-      <ellipse cx="100" cy="114" rx="66" ry="5" fill="#E2E8F0" />
+    <svg viewBox="0 0 200 116" width="200" height="116" className="overflow-visible" aria-hidden="true">
+      {/* 바닥 그림자: 바퀴 바로 밑 (뜨지 않게) */}
+      <ellipse cx="100" cy="103" rx="62" ry="4" fill="#E2E8F0" />
+      <ellipse cx="62" cy="102.5" rx="10" ry="2" fill="#CBD5E1" />
+      <ellipse cx="138" cy="102.5" rx="10" ry="2" fill="#CBD5E1" />
 
       {/* 운송 중: 발밑 도로 점선이 앞으로 다가옴 */}
       {moving && (
         <g stroke="#CBD5E1" strokeWidth="3" strokeLinecap="round">
-          <line x1="100" y1="106" x2="100" y2="124" strokeDasharray="6 7" className="ea-road" />
-          <line x1="58" y1="108" x2="40" y2="124" opacity="0.6" />
-          <line x1="142" y1="108" x2="160" y2="124" opacity="0.6" />
+          <line x1="100" y1="104" x2="100" y2="116" strokeDasharray="5 6" className="ea-road" />
+          <line x1="52" y1="104" x2="40" y2="116" opacity="0.6" />
+          <line x1="148" y1="104" x2="160" y2="116" opacity="0.6" />
         </g>
       )}
 
       {/* 완료: 옆에 내려둔 상자 */}
       {k === 'COMPLETED' && (
-        <g transform="translate(150 84)">
+        <g transform="translate(150 79)">
           <rect width="26" height="24" rx="2" fill="#E8C9A0" stroke="#C9A06B" strokeWidth="1.5" />
           <rect x="10" width="6" height="24" fill="#F3DFC1" />
           <rect x="3" y="15" width="8" height="5" rx="1" fill="#fff" opacity="0.9" />
@@ -45,7 +47,7 @@ export default function EmptyArt({ kind, fallback = null }) {
 
       {/* 취소: 라바콘 */}
       {k === 'CANCELED' && (
-        <g transform="translate(18 76)">
+        <g transform="translate(18 67)">
           <path d="M12 0l9 32H3z" fill="#FDBA74" />
           <path d="M8.6 11h6.8M6.4 20h11.2" stroke="#fff" strokeWidth="3.5" />
           <rect x="0" y="31" width="24" height="5" rx="1.5" fill="#FB923C" />
@@ -67,9 +69,9 @@ export default function EmptyArt({ kind, fallback = null }) {
           <rect x="34" y="92" width="16" height="10" rx="2" fill="#94A3B8" />
           <rect x="110" y="92" width="16" height="10" rx="2" fill="#94A3B8" />
           {moving && (
-            <g fill="#FEF3C7" opacity="0.7">
-              <path d="M32 91l-14 22h30l6-22z" className="ea-beam" />
-              <path d="M128 91l14 22h-30l-6-22z" className="ea-beam" />
+            <g fill="#FEF3C7" opacity="0.45" style={{ mixBlendMode: 'multiply' }}>
+              <path d="M33 91l-10 12h26l5-12z" className="ea-beam" />
+              <path d="M127 91l10 12h-26l-5-12z" className="ea-beam" />
             </g>
           )}
         </g>

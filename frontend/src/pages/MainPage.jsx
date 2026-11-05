@@ -729,21 +729,11 @@ const SECTIONS = [
 function SideNav() {
   const [active, setActive] = useState('top')
   const [dark, setDark] = useState(false)
-  // 지금 구간 이름은 평소엔 숨김 (선만). 구간이 바뀔 때 1.6초만 살짝 보여 주고, 내비에 마우스를 올리면 보임
-  const [peekId, setPeekId] = useState(null)
-  const peek = peekId != null && peekId === active
+  // 지금 구간을 따로 표시하지 않음 (선 · 이름 모두 마우스를 올린 항목만). 화면 읽기용 aria-current 만 유지
   useEffect(() => {
     const els = SECTIONS.map((s) => document.getElementById(s.id)).filter(Boolean)
-    let peekTimer = 0
     const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => {
-        if (!e.isIntersecting) return
-        setActive(e.target.id)
-        if (e.target.id === 'top') return
-        setPeekId(e.target.id)
-        clearTimeout(peekTimer)
-        peekTimer = setTimeout(() => setPeekId(null), 1600)
-      }),
+      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
       { rootMargin: '-45% 0px -50% 0px' },
     )
     els.forEach((el) => io.observe(el))
@@ -757,14 +747,14 @@ function SideNav() {
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(check) }
     check()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => { io.disconnect(); window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); clearTimeout(peekTimer) }
+    return () => { io.disconnect(); window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf) }
   }, [])
 
   return (
     <nav
       data-side-nav
       aria-label="섹션 이동"
-      className="group/nav fixed left-6 top-1/2 z-30 hidden -translate-y-1/2 min-[1440px]:block"
+      className="fixed left-6 top-1/2 z-30 hidden -translate-y-1/2 min-[1440px]:block"
     >
       <ol className="flex flex-col">
         {SECTIONS.map((s) => {
@@ -778,18 +768,12 @@ function SideNav() {
               >
                 <span
                   aria-hidden="true"
-                  className={`block h-[2px] rounded-full transition-[width,background-color] duration-300 ease-out motion-reduce:transition-none ${
-                    on
-                      ? `w-7 ${dark ? 'bg-white' : 'bg-slate-900'}`
-                      : `w-4 group-hover/item:w-7 group-focus-visible/item:w-7 ${dark ? 'bg-white/45 group-hover/item:bg-white' : 'bg-slate-400 group-hover/item:bg-slate-900'}`
-                  }`}
+                  className={`block h-[2px] w-4 rounded-full transition-[width,background-color] duration-300 ease-out group-hover/item:w-7 group-focus-visible/item:w-7 motion-reduce:transition-none ${dark ? 'bg-white/45 group-hover/item:bg-white' : 'bg-slate-400 group-hover/item:bg-slate-900'}`}
                 />
                 <span
-                  className={`flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none ${
-                    on ? (peek ? 'translate-x-0 opacity-100' : '-translate-x-1 opacity-0 group-hover/nav:translate-x-0 group-hover/nav:opacity-100 group-focus-within/nav:translate-x-0 group-focus-within/nav:opacity-100') : '-translate-x-1 opacity-0 group-hover/item:translate-x-0 group-hover/item:opacity-100 group-focus-visible/item:translate-x-0 group-focus-visible/item:opacity-100'
-                  } ${dark ? 'text-white' : 'text-slate-900'}`}
+                  className={`flex -translate-x-1 items-center gap-1.5 whitespace-nowrap text-sm font-semibold opacity-0 transition-[opacity,translate] duration-200 ease-out group-hover/item:translate-x-0 group-hover/item:opacity-100 group-focus-visible/item:translate-x-0 group-focus-visible/item:opacity-100 motion-reduce:transition-none ${dark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  <span className={dark ? 'text-white/60' : 'text-slate-500'}>{on ? <NavTruck /> : <NavParcel />}</span>
+                  <span className={dark ? 'text-white/60' : 'text-slate-500'}><NavParcel /></span>
                   {s.label}
                 </span>
               </a>
@@ -807,12 +791,5 @@ const NavParcel = () => (
   <svg {...navIco}>
     <path d="M12 3l8 4v10l-8 4-8-4V7z" />
     <path d="M4 7l8 4 8-4M12 11v10M8 5l8 4" />
-  </svg>
-)
-const NavTruck = () => (
-  <svg {...navIco}>
-    <path d="M2 6h12v10H2zM14 9h4l3 3.5V16h-7" />
-    <circle cx="6.5" cy="17.5" r="1.8" />
-    <circle cx="17.5" cy="17.5" r="1.8" />
   </svg>
 )
