@@ -153,3 +153,12 @@ export const driveTime = (km) => {
   const m = min % 60
   return `약 ${[h && `${h}시간`, m && `${m}분`].filter(Boolean).join(' ')}`
 }
+
+// 목록(페이지) 응답 방어: 서버가 data 를 비우거나 content 를 빼고 보내도 화면이 깨지지 않게
+export const asPage = (d) => ({ page: 1, totalPages: 0, totalElements: 0, ...(d ?? {}), content: Array.isArray(d?.content) ? d.content : [] })
+
+// 빈 입력은 null 로 (서버가 "값 없음"으로 받도록)
+export const orNull = (v) => (v === '' || v == null ? null : v)
+
+// 톤수 선택지 (운송 요청 · 차량 등록 공통)
+export const TONNAGES = ['1', '1.4', '2.5', '3.5', '5', '8', '11', '25']

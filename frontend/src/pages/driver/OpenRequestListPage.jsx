@@ -5,7 +5,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, CargoTag, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, RouteLines, Tabs, VehicleTag } from '../../components/common/ui'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_ICON } from '../../utils/driverIcons'
-import { dateTime, dayLabel, driveTime, num, perKm, vehicleLabel, won } from '../../utils/format'
+import { asPage, dateTime, dayLabel, driveTime, num, perKm, vehicleLabel, won } from '../../utils/format'
 
 // perkm(km당 높은 순)은 서버 정렬이 없어서 최신순으로 받은 이 페이지 안에서만 다시 정렬
 const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fee', label: '요금 높은 순' }, { value: 'pickup', label: '상차 빠른 순' }, { value: 'perkm', label: 'km당 높은 순' }]
@@ -33,16 +33,18 @@ export default function OpenRequestListPage() {
   const locked = me != null && me.verificationStatus !== 'APPROVED'
 
   useEffect(() => {
+    let alive = true // 탭 · 쪽을 빨리 바꾸면 늦게 온 이전 응답은 버림
     const fetchList = async () => {
       setData(null)
       try {
         const res = await getOpenRequests({ sort: apiSort, page, size: 12 })
-        setData(res.data)
+        if (alive) setData(asPage(res.data))
       } catch (err) {
-        setError(errorMessage(err))
+        if (alive) setError(errorMessage(err))
       }
     }
     fetchList()
+    return () => { alive = false }
   }, [apiSort, page, reload])
 
   // 목록에서 바로 수락: 핵심 내용을 한 번 더 보여 주고 확인
@@ -80,7 +82,7 @@ export default function OpenRequestListPage() {
       <div className="mb-4"><Alert>{error}</Alert></div>
 
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <Tabs label="정렬" items={SORTS} value={sort} onChange={(v) => setParams({ sort: v })} inCard />
+        <Tabs label="정렬" items={SORTS} value={sort} onChange={(v) => { setError(''); setParams({ sort: v }) }} inCard />
         {sort === 'perkm' && rows.length > 0 && (
           <p className="border-b border-slate-100 px-5 py-2.5 text-[13px] text-slate-500 xl:px-6">
             지금 보이는 {rows.length}건 안에서 km당 단가가 높은 순으로 정렬했어요. 5km 미만 짧은 일은 맨 뒤에 있어요.
@@ -175,7 +177,7 @@ export default function OpenRequestListPage() {
           </ul>
         )}
       </section>
-      {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={(p) => setParams({ sort, page: p })} />}
+      {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={(p) => { setError(''); setParams({ sort, page: p }) }} />}
     </>
   )
 }

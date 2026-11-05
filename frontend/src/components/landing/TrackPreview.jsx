@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useReducedMotion } from '../../utils/useReducedMotion'
 import { Link } from 'react-router-dom'
 import { FOCUS, PauseToggle } from '../common/ui'
 import { SHIPMENT_STATUS, won } from '../../utils/format'
@@ -77,14 +78,6 @@ function traveled(pts, p) {
 
 const fmtClock = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 
-const mq = typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
-function useReducedMotion() {
-  return useSyncExternalStore(
-    (cb) => (mq?.addEventListener('change', cb), () => mq?.removeEventListener('change', cb)),
-    () => mq?.matches ?? false,
-    () => false,
-  )
-}
 
 function useInView(ref) {
   const [on, setOn] = useState(false)

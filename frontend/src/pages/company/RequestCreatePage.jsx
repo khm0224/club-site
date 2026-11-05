@@ -5,7 +5,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Dropdown, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
-import { CARGO_TYPES, VEHICLE_TYPES, won, phoneFormat } from '../../utils/format'
+import { CARGO_TYPES, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
 import { loadRecentAddresses, saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
@@ -15,10 +15,8 @@ const EMPTY = {
   cargoType: CARGO_TYPES[0], cargoWeight: '', requiredVehicleType: '', requiredTonnage: '1',
   distanceKm: '', pickupAt: '', deliveryDueAt: '', memo: '',
 }
-const orNull = (v) => (v === '' ? null : v)
 // 휴대폰 번호 11자리 (010-0000-0000)
 const PHONE_RE = /^01\d-\d{4}-\d{4}$/
-const TONNAGES = ['1', '1.4', '2.5', '3.5', '5', '8', '11', '25']
 const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
 
 // 사이드바 "운송 요청하기"를 다시 누르거나 "다시 요청"으로 들어올 때마다 폼을 새로 시작 (이전 입력 · 불러온 값이 남지 않게)

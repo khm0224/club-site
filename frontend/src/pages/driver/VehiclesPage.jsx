@@ -62,7 +62,7 @@ export default function VehiclesPage() {
 
   // 성공 안내 띠는 띄우지 않음: 스위치 · 차량 목록이 바로 바뀌는 것으로 충분 (실패만 빨간 안내)
   const onToggle = async () => {
-    const next = !me.driver.drivable
+    const next = !me.driver?.drivable
     try { await changeDrivable(next); await load() } catch (err) { setError(errorMessage(err)) }
   }
 

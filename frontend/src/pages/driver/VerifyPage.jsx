@@ -6,7 +6,7 @@ import { Alert, Button, FOCUS, Loading } from '../../components/common/ui'
 import { ApprovedView, DemoFill, Headline, LineField, LineInput, PhoneVerify, PrimaryAction, ResultView, VerifyShell } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_EXAMPLES } from '../../components/verification/demoData'
-import { CHECK_ITEM_LABEL, bizFormat, dateTime } from '../../utils/format'
+import { CHECK_ITEM_LABEL, bizFormat, dateTime, orNull } from '../../utils/format'
 
 /*
  * 기사 인증 (/driver/verify, 로드맵 7장) — 본인확인 앱처럼 가운데 판 하나, 한 화면에 질문 하나
@@ -17,7 +17,6 @@ import { CHECK_ITEM_LABEL, bizFormat, dateTime } from '../../utils/format'
  * 데이터: getMyVerification() / applyDriverVerification(body) 그대로 (보내는 값 같음)
  */
 const EMPTY = { workType: null, phone: '', licenseNumber: '', licenseExpiryDate: '', freightCertificateNumber: '', businessNumber: '', carrierBusinessNumber: '' }
-const orNull = (v) => (v === '' || v == null ? null : v)
 
 export default function DriverVerifyPage() {
   const { reloadMe } = useLayoutMe()
@@ -147,7 +146,8 @@ export default function DriverVerifyPage() {
   }
 
   const phoneOk = info.phoneVerified
-  const back = showResult ? null : step > 0 ? () => go(step - 1) : null
+  const view = step === 2 && !selected ? 1 : step // ③인데 고른 방식이 없으면 ②로
+  const back = showResult ? null : view > 0 ? () => go(view - 1) : null
 
   return (
     <div className="mx-auto max-w-[600px]">
@@ -155,17 +155,17 @@ export default function DriverVerifyPage() {
         <div className="mb-4"><Alert><b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}</Alert></div>
       )}
 
-      <VerifyShell group="기사 인증" step={showResult ? 2 : step} total={3} onBack={back}>
+      <VerifyShell group="기사 인증" step={showResult ? 2 : view} total={3} onBack={back}>
         {/* 거절 결과 */}
         {showResult && result?.status === 'REJECTED' ? (
           <ResultView result={result}>
             <PrimaryAction type="button" onClick={() => go(2)}>고쳐서 다시 신청하기</PrimaryAction>
             <Button type="button" variant="ghost" size="lg" className="mt-2 w-full" onClick={() => go(1)}>일하는 방식 바꾸기</Button>
           </ResultView>
-        ) : step === 0 ? (
+        ) : view === 0 ? (
           /* ① 본인인증 */
           <PhoneVerify verified={phoneOk} phone={form.phone} name={me?.name} onPhoneChange={(v) => set('phone', v)} onVerified={onPhoneVerified} onNext={() => go(1)} />
-        ) : step === 1 ? (
+        ) : view === 1 ? (
           /* ② 일하는 방식 */
           <>
             <Headline title={'어떤 방식으로\n일하고 계세요?'} desc="방식에 따라 확인하는 자격이 달라요. 거절되면 다른 방식으로 다시 신청할 수 있어요." />
@@ -218,7 +218,7 @@ export default function DriverVerifyPage() {
             <PrimaryAction type="submit" className="mt-4" disabled={busy}>{busy ? '심사 중…' : '인증 신청하기'}</PrimaryAction>
           </form>
         ) : null}
-        {step !== 2 && !showResult && error && <div className="mt-4"><Alert>{error}</Alert></div>}
+        {view !== 2 && !showResult && error && <div className="mt-4"><Alert>{error}</Alert></div>}
       </VerifyShell>
 
       <DemoFill examples={DRIVER_EXAMPLES} onFill={onFill} />

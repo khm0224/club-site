@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PublicHeader from '../components/layout/PublicHeader'
 import { Logo, FOCUS, Dropdown, Segment, PauseToggle } from '../components/common/ui'
 import { estimateFee } from '../api/requestApi'
 import { CargoTruck, WingTruck, ColdTruck } from '../components/trucks/TruckArt'
 import { useHoverTimeline } from '../components/trucks/useHoverTimeline'
+import { useReducedMotion } from '../utils/useReducedMotion'
 import TrackPreview from '../components/landing/TrackPreview'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, SHIPMENT_STATUS, DISPATCH_STATUS, won } from '../utils/format'
@@ -256,17 +257,6 @@ export default function MainPage() {
 
 /* ───────────── 공통 훅 ───────────── */
 
-const mqReduce = typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
-function useReducedMotion() {
-  return useSyncExternalStore(
-    (cb) => {
-      mqReduce?.addEventListener('change', cb)
-      return () => mqReduce?.removeEventListener('change', cb)
-    },
-    () => mqReduce?.matches ?? false,
-    () => false,
-  )
-}
 
 /** 운송장 출력: 위에 프린터 투입구, 판이 위에서부터 한 줄씩 끊기듯 인쇄되어 나옴 (인쇄 헤드 빛이 함께 내려감)
  * 화면에 들어올 때마다 다시 출력. 움직임 줄이기면 처음부터 다 보임. 출력 중엔 프린터 불이 깜빡 */

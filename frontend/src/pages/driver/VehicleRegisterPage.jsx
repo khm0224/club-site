@@ -5,7 +5,7 @@ import { errorMessage } from '../../api/axios'
 import { Button, FOCUS, Field, Input, Loading, Plate, Segment } from '../../components/common/ui'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
-import { VEHICLE_TYPES, isCommercialPlate } from '../../utils/format'
+import { TONNAGES, VEHICLE_TYPES, isCommercialPlate } from '../../utils/format'
 
 /*
  * 기사: 차량 등록 (/driver/vehicles/new) — 차량 · 내 정보 화면에서 [+ 차량 등록]으로 들어옴
@@ -15,7 +15,6 @@ import { VEHICLE_TYPES, isCommercialPlate } from '../../utils/format'
  * 데이터: registerVehicle({ plateNumber, vehicleType, tonnage }) 그대로
  */
 const EMPTY = { plateNumber: '', vehicleType: 'CARGO', tonnage: '1' }
-const TONNAGES = ['1', '1.4', '2.5', '3.5', '5', '8', '11', '25']
 // 번호판 모양이 다 갖춰졌는지 (경기12바3456 · 12바3456 · 123바4567). 다 입력하기 전엔 경고를 띄우지 않으려고
 const PLATE_RE = /^(?:[가-힣]{2})?\d{2,3}[가-힣]\d{4}$/
 

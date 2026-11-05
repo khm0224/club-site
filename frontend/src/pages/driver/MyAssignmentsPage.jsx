@@ -4,7 +4,7 @@ import { getMyAssignments } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, CargoTag, DispatchBadge, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, RouteLines, StatusIcon, Tabs } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
-import { STATUS_COLOR, dateTime, driveTime, num, toMs, won } from '../../utils/format'
+import { STATUS_COLOR, asPage, dateTime, driveTime, num, toMs, won } from '../../utils/format'
 
 // 탭 아이콘: 진행 중 = 트럭, 완료 = 상자, 취소 = X (색은 고른 탭에만)
 const FILTERS = [
@@ -35,16 +35,19 @@ export default function MyAssignmentsPage() {
   const [openId, setOpenId] = useState(null) // 펼친 줄
 
   useEffect(() => {
+    let alive = true // 탭 · 쪽을 빨리 바꾸면 늦게 온 이전 응답은 버림
     const fetchList = async () => {
       setData(null)
+      setError('')
       try {
         const res = await getMyAssignments({ filter, page, size: 10 })
-        setData(res.data)
+        if (alive) setData(asPage(res.data))
       } catch (err) {
-        setError(errorMessage(err))
+        if (alive) setError(errorMessage(err))
       }
     }
     fetchList()
+    return () => { alive = false }
   }, [filter, page])
 
   // 이번 달 완료 합계 (완료 탭일 때만, 쪽을 넘겨도 다시 세지 않음)

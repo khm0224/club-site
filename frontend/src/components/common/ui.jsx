@@ -61,7 +61,6 @@ const INPUT = `${INPUT_BASE} h-11 text-sm`
 // big: 휴대폰에서 쓰는 큰 입력칸 (높이 48px · 글자 16px) / className 은 기본 모양 뒤에 덧붙임
 export const Input = ({ big = false, className = '', ...props }) => <input className={`${big ? `${INPUT_BASE} h-12 text-[16px]` : INPUT} ${className}`} {...props} />
 export const Textarea = (props) => <textarea className={`${INPUT} h-auto min-h-24 py-2.5`} {...props} />
-export const Select = ({ children, ...props }) => <select className={INPUT} {...props}>{children}</select>
 
 /*
  * 상태 아이콘 (직접 그린 24px 선 아이콘) — 글자만으로는 비슷해 보이는 상태를 모양으로도 구분
@@ -280,7 +279,7 @@ export function LineIcon({ d, className = 'h-6 w-6 sm:h-7 sm:w-7' }) {
   return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 }
 
-export function Badge({ map, value, icon = false }) {
+function Badge({ map, value, icon = false }) {
   const s = map[value] ?? { label: value, cls: 'bg-slate-100 text-slate-500 ring-slate-200' }
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold leading-none ${s.cls}`}>

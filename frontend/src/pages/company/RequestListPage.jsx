@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { getMyRequests } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, CargoTag, Empty, FOCUS, Loading, Pagination, ShipmentBadge, SoonTag, StatusIcon, Tabs, VehicleTag } from '../../components/common/ui'
-import { STATUS_COLOR, dateTime, num, pickupSoon, vehicleLabel, won } from '../../utils/format'
+import { STATUS_COLOR, asPage, dateTime, num, pickupSoon, vehicleLabel, won } from '../../utils/format'
 
 // 사이드바 운송 관리 메뉴에서 들어올 때 제목
 const STATUS_TITLE = { REQUESTED: '배차 대기', ASSIGNED: '배차 완료', IN_TRANSIT: '운송 중', COMPLETED: '완료 내역', CANCELED: '취소 내역' }
@@ -43,16 +43,19 @@ export default function RequestListPage() {
   const navigate = useNavigate()
 
   useEffect(() => {
+    let alive = true // 탭 · 쪽을 빨리 바꾸면 늦게 온 이전 응답은 버림
     const fetchList = async () => {
       setData(null)
+      setError('')
       try {
         const res = await getMyRequests({ status: status || undefined, page, size: 10 })
-        setData(res.data)
+        if (alive) setData(asPage(res.data))
       } catch (err) {
-        setError(errorMessage(err))
+        if (alive) setError(errorMessage(err))
       }
     }
     fetchList()
+    return () => { alive = false }
   }, [status, page])
 
   const go = (next) => setParams(Object.fromEntries(Object.entries({ status, page, ...next }).filter(([, v]) => v !== '' && v !== 1)))
