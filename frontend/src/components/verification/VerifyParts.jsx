@@ -11,20 +11,37 @@ import { phoneFormat } from '../../utils/format'
 /** 인증 화면 머리 타일 아이콘 (방패 + 체크) */
 export const VERIFY_ICON = 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4-4'
 
-/** 인증 안 된 계정에 레이아웃 상단에 보여주는 안내 띠 */
+/**
+ * 인증 안 된 계정에 레이아웃 상단에 보여주는 안내 띠 — 화면에서 가장 먼저 눈에 들어오게
+ * 왼쪽 굵은 색 막대 + 아이콘 타일(처음 한 번 퍼지는 고리) + 두 줄 글 + 큰 버튼
+ * 인증 전 = 주황, 거절 = 빨강
+ */
 export function VerifyBanner({ status, to, what }) {
   const rejected = status === 'REJECTED'
+  const c = rejected
+    ? { box: 'border-rose-300 bg-rose-50 before:bg-rose-500', tile: 'bg-rose-500 text-white', ring: 'bg-rose-400', title: 'text-rose-900', desc: 'text-rose-800' }
+    : { box: 'border-amber-300 bg-amber-50 before:bg-amber-500', tile: 'bg-amber-500 text-white', ring: 'bg-amber-400', title: 'text-amber-950', desc: 'text-amber-900' }
   return (
-    <div role="status" className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-5 py-3.5 ${rejected ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'}`}>
-      <p className={`flex items-center gap-2.5 text-[15px] ${rejected ? 'text-rose-900' : 'text-amber-900'}`}>
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true"><path d={VERIFY_ICON} /></svg>
-        <span>
-          <b className="font-semibold">{rejected ? '인증이 거절됐어요.' : '인증이 필요해요.'}</b>{' '}
-          {rejected ? '사유를 확인하고 다시 신청해 주세요.' : `인증을 마쳐야 ${what}할 수 있어요.`}
-        </span>
-      </p>
-      <Link to={to} className={`inline-flex h-10 shrink-0 items-center rounded-lg bg-indigo-700 px-4 text-[14px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
-        {rejected ? '다시 신청하기' : '인증하기'}
+    <div
+      role="status"
+      className={`relative mb-6 flex flex-wrap items-center gap-x-5 gap-y-3 overflow-hidden rounded-lg border py-4 pl-6 pr-4 shadow-sm before:absolute before:inset-y-0 before:left-0 before:w-1.5 sm:pr-5 ${c.box}`}
+    >
+      <span className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-lg ${c.tile}`} aria-hidden="true">
+        <span className={`absolute inset-0 rounded-lg opacity-60 motion-safe:animate-[ping_1.2s_ease-out_2_forwards] motion-reduce:hidden ${c.ring}`} />
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="relative"><path d={VERIFY_ICON} /></svg>
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className={`text-[17px] font-bold ${c.title}`}>{rejected ? '인증이 거절됐어요' : '아직 인증 전이에요'}</p>
+        <p className={`mt-0.5 text-[15px] ${c.desc}`}>
+          {rejected ? `사유를 확인하고 고쳐서 다시 신청하면 ${what}할 수 있어요.` : `인증을 마쳐야 ${what}할 수 있어요. 몇 분이면 끝나요.`}
+        </p>
+      </div>
+      <Link
+        to={to}
+        className={`inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-5 text-[15px] font-bold text-white shadow-sm hover:bg-indigo-800 sm:w-auto ${FOCUS}`}
+      >
+        {rejected ? '다시 신청하기' : '지금 인증하기'}
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </Link>
     </div>
   )
