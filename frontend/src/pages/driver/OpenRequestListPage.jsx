@@ -158,13 +158,15 @@ export default function OpenRequestListPage() {
         group="일감"
         title="운송 공고"
         desc="조건에 맞는 운송을 찾고 지원하세요."
-        right={me && <DriveBar on={drivable !== false} busy={toggling} cars={vehicles ? usableCars.length : null} fit={data && vehicles && !locked ? fitCount : null} total={rows.length} onToggle={() => setDrive(drivable === false)} />}
+        right={me && <div className="2xl:hidden"><DriveBar on={drivable !== false} busy={toggling} cars={vehicles ? usableCars.length : null} fit={data && vehicles && !locked ? fitCount : null} total={rows.length} onToggle={() => setDrive(drivable === false)} /></div>}
       />
       <div className="mb-4" aria-live="polite"><Alert>{error}</Alert></div>
 
 
-      {/* 위 도구줄: 공고 종류 칩 · 검색 */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      {/* 위 도구줄: 공고 종류 칩 · 검색
+          넓은 PC(카드 3열)에서는 카드 3칸과 같은 3칸 격자로: 칩 | 운행 상태 | 검색 → 아래 카드 줄과 세로선이 맞음
+          (그보다 좁으면 운행 상태는 제목 오른쪽) */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 2xl:grid 2xl:grid-cols-3 2xl:gap-4">
         <div role="radiogroup" aria-label="공고 종류" className="flex flex-wrap gap-2">
           {KINDS.map((o) => {
             const on = o.value === kind
@@ -176,11 +178,12 @@ export default function OpenRequestListPage() {
             )
           })}
         </div>
-        <label className="relative w-full sm:w-[360px]">
+        {me && <div className="hidden 2xl:block"><DriveBar on={drivable !== false} busy={toggling} cars={vehicles ? usableCars.length : null} fit={data && vehicles && !locked ? fitCount : null} total={rows.length} onToggle={() => setDrive(drivable === false)} /></div>}
+        <label className="relative w-full sm:w-[360px] 2xl:w-full">
           <span className="sr-only">제목 · 업체명 검색</span>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true"><path d="M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3" /></svg>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="제목 · 업체명 검색"
-            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-[15px] outline-none placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600" />
+            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-[15px] outline-none 2xl:h-[52px] placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600" />
         </label>
       </div>
 
@@ -270,7 +273,7 @@ function DriveBar({ on, busy, cars, fit, total, onToggle }) {
     ? [cars != null && `운행 가능 차량 ${cars}대`, fit != null && total > 0 && `이 쪽 ${fit}건 지원 가능`].filter(Boolean).join(' · ') || '끄면 새 공고에 지원할 수 없어요'
     : '둘러보기는 돼요 · 지원하려면 켜 주세요'
   return (
-    <section aria-label="운행 상태" className={`flex min-w-0 items-center gap-3 rounded-lg py-2.5 pl-3 pr-3.5 transition-colors motion-reduce:transition-none sm:min-w-[380px] ${on ? 'bg-indigo-700 text-white' : 'border border-slate-200 bg-white text-slate-900'}`}>
+    <section aria-label="운행 상태" className={`flex min-w-0 items-center gap-3 rounded-lg py-2 pl-3 pr-3.5 transition-colors motion-reduce:transition-none sm:min-w-[380px] 2xl:h-[52px] 2xl:min-w-0 2xl:py-0 ${on ? 'bg-indigo-700 text-white' : 'border border-slate-200 bg-white text-slate-900'}`}>
       <span className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-full ${on ? 'bg-white/15' : 'bg-slate-100 text-slate-500'}`} aria-hidden="true">
         {on && <span className="absolute inset-0 animate-ping rounded-full bg-white/20 motion-reduce:hidden" />}
         <LineIcon d={DRIVER_ICON.ongoing} className="relative h-5 w-5" />
