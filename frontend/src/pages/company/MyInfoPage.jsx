@@ -123,8 +123,8 @@ export default function MyInfoPage() {
                 <Field label="이메일 (로그인 아이디)" required>
                   <Input name="email" type="email" value={form.email} onChange={onChange} required maxLength={255} autoComplete="email" />
                 </Field>
-                <Field label="연락처">
-                  <Input name="phone" value={form.phone} onChange={onChange} placeholder="010-1234-5678" inputMode="numeric" />
+                <Field label="연락처" required>
+                  <Input name="phone" value={form.phone} onChange={onChange} placeholder="010-1234-5678" inputMode="numeric" required />
                 </Field>
                 <div className="flex justify-end gap-2 pt-1">
                   <Button type="button" variant="outline" onClick={() => setEditing(false)} disabled={saving}>취소</Button>
