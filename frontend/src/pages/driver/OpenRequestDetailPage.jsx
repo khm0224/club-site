@@ -125,14 +125,14 @@ export default function OpenRequestDetailPage() {
             <h2 className="text-[17px] font-bold text-slate-900">{e.canAccept && open ? '수락할 수 있어요' : '수락 전에 확인해 주세요'}</h2>
             <ul className="mt-3 space-y-2.5 text-[15px]">
               <Check ok={e.verified} text={e.verified ? '기사 인증을 마쳤어요' : '기사 인증이 필요해요'} />
-              <Check ok={e.drivable} text={e.drivable ? '운행 가능 상태예요' : '운행 불가 상태예요. 내 정보에서 켜 주세요'} />
+              <Check ok={e.drivable} text={e.drivable ? '운행 가능 상태예요' : '운행이 꺼져 있어요. 요청 찾기 맨 위에서 켤 수 있어요'} />
               <Check ok={e.hasSuitableVehicle} text={e.hasSuitableVehicle ? `조건에 맞는 차량 ${e.suitablePlateNumber}` : '조건에 맞는 승인된 운행 가능 차량이 없어요'} />
             </ul>
             {!e.verified ? (
               <Link to="/driver/verify" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>기사 인증하러 가기</Link>
             ) : (!e.hasSuitableVehicle || !e.drivable) && (
-              <Link to="/driver/vehicles" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>
-                {!e.drivable ? '운행 상태 켜러 가기' : '차량 등록하러 가기'}
+              <Link to={!e.hasSuitableVehicle ? '/driver/vehicles/new' : '/driver/open'} className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>
+                {!e.hasSuitableVehicle ? '맞는 차량 등록하러 가기' : '운행 상태 켜러 가기'}
               </Link>
             )}
             <div className="mt-4"><Alert>{error}</Alert></div>

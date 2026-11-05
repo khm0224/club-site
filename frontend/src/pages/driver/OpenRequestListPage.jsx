@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { acceptRequest, getOpenRequests } from '../../api/assignmentApi'
+import { getMyVehicles } from '../../api/vehicleApi'
+import { changeDrivable } from '../../api/userApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Dropdown, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, VehicleIcon } from '../../components/common/ui'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
@@ -20,6 +22,10 @@ const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fee', label: '
  * 지원하기 = 기존 바로 수락 API (확인창에서 바로 배차된다고 알려 줌)
  * 칩 · 검색은 지금 받은 쪽 안에서만 거름. km당 높은 순도 받은 12건 안에서 정렬
  * 기사 인증 전이면 [인증 후 지원] 링크 (서버도 403으로 막음)
+ * 맨 위 운행 상태 스위치 (차량 · 내 정보에서 옮겨 옴). 꺼져 있어도 목록은 보임 → [운행 켜고 지원] 한 번에
+ * 줄마다 "내 차로 가능한지" 미리 표시: 서버 canCarry 와 같은 규칙
+ *   (승인 APPROVED + 운행 가능 AVAILABLE + 차종 같음 + 톤수 이상, 차 목록 = GET /api/vehicles/me 와 같은 쿼리)
+ *   맞는 차가 없으면 [지원 불가]. 최종 판단은 수락 API 가 함
  * 데이터: getOpenRequests({ sort, page, size: 12 }) / acceptRequest(id) 그대로
  */
 export default function OpenRequestListPage() {
@@ -34,8 +40,43 @@ export default function OpenRequestListPage() {
   const [confirm, confirmDialog] = useConfirm()
   const apiSort = sort === 'perkm' ? 'latest' : sort
   // me: undefined = 불러오는 중, null = 실패 → 둘 다 잠그지 않고 서버 응답에 맡김
-  const { me } = useLayoutMe()
+  const { me, reloadMe } = useLayoutMe()
   const locked = me != null && me.verificationStatus !== 'APPROVED'
+  const [vehicles, setVehicles] = useState(null) // null = 불러오는 중 · 실패 → 차량 판단은 하지 않음
+  const [drivableNow, setDrivableNow] = useState(null) // 스위치를 누른 직후 값 (레이아웃 me 가 다시 올 때까지)
+  const drivable = drivableNow ?? me?.driver?.drivable
+  const [toggling, setToggling] = useState(false)
+  const [onlyMine, setOnlyMine] = useState(false) // 내 차로 지원 가능한 것만
+  useEffect(() => {
+    let alive = true
+    getMyVehicles().then((res) => alive && setVehicles(Array.isArray(res.data) ? res.data : [])).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  const usableCars = (vehicles ?? []).filter((v) => v.verificationStatus === 'APPROVED' && v.status === 'AVAILABLE')
+  // 이 공고에 내가 지원할 수 있는지: ok | off(운행만 꺼짐) | vehicle(맞는 차 없음) | verify(인증 전) | null(아직 모름)
+  const fitOf = (r) => {
+    if (me == null) return null
+    if (locked) return { state: 'verify' }
+    const car = vehicles ? usableCars.find((v) => (!r.requiredVehicleType || v.vehicleType === r.requiredVehicleType) && (r.requiredTonnage == null || Number(v.tonnage) >= Number(r.requiredTonnage))) : undefined
+    if (vehicles && !car) return { state: 'vehicle' }
+    return { state: drivable === false ? 'off' : 'ok', car }
+  }
+
+  const setDrive = async (next) => {
+    setToggling(true)
+    setError('')
+    try {
+      await changeDrivable(next)
+      setDrivableNow(next)
+      reloadMe()
+      return true
+    } catch (err) {
+      setError(errorMessage(err))
+      return false
+    } finally {
+      setToggling(false)
+    }
+  }
   const [kind, setKind] = useState('') // 공고 종류 칩 (전체 · 차량 지참 · 회사 차량 제공)
   const [q, setQ] = useState('')
   const [now, setNow] = useState(() => Date.now()) // 상차까지 남은 시간 (1분마다)
@@ -60,14 +101,16 @@ export default function OpenRequestListPage() {
   }, [apiSort, page, reload])
 
   // 목록에서 바로 수락: 핵심 내용을 한 번 더 보여 주고 확인
-  const onAccept = async (r) => {
+  const onAccept = async (r, fit) => {
+    const off = fit?.state === 'off'
     const ok = await confirm({
-      title: '이 공고에 지원할까요?',
-      desc: '지원하면 바로 배차돼서 진행 중으로 넘어가요.',
-      rows: [['운송비', won(r.estimatedFee)], ['거리', num(r.distanceKm, 'km')], ['출발', r.pickupAddress], ['도착', r.deliveryAddress], ['상차', dateTime(r.pickupAt)]],
-      okLabel: '지원하기',
+      title: off ? '운행을 켜고 지원할까요?' : '이 공고에 지원할까요?',
+      desc: off ? '운행 상태가 켜지고, 바로 배차돼서 진행 중으로 넘어가요.' : '지원하면 바로 배차돼서 진행 중으로 넘어가요.',
+      rows: [['운송비', won(r.estimatedFee)], ['거리', num(r.distanceKm, 'km')], ['출발', r.pickupAddress], ['도착', r.deliveryAddress], ['상차', dateTime(r.pickupAt)], ...(fit?.car ? [['내 차량', `${fit.car.plateNumber} · ${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`]] : [])],
+      okLabel: off ? '켜고 지원하기' : '지원하기',
     })
     if (!ok) return
+    if (off && !(await setDrive(true))) return
     setBusyId(r.shipmentId)
     setError('')
     try {
@@ -88,8 +131,9 @@ export default function OpenRequestListPage() {
     : rows
   const words = q.trim().toLowerCase()
   // 지금 공고는 전부 기사 차량으로 운송(차량 지참). 회사 차량 제공 공고는 서버에 생기면 여기서 갈림
-  const shown = sorted.filter((r) => (kind !== 'company') && (!words || [titleOf(r), r.pickupAddress, r.deliveryAddress, r.companyName].join(' ').toLowerCase().includes(words)))
-  const filtering = !!kind || !!words
+  const shown = sorted.filter((r) => (kind !== 'company') && (!onlyMine || ['ok', 'off'].includes(fitOf(r)?.state)) && (!words || [titleOf(r), r.pickupAddress, r.deliveryAddress, r.companyName].join(' ').toLowerCase().includes(words)))
+  const filtering = !!kind || !!words || onlyMine
+  const fitCount = rows.filter((r) => ['ok', 'off'].includes(fitOf(r)?.state)).length
 
   return (
     <>
@@ -100,7 +144,10 @@ export default function OpenRequestListPage() {
         title="운송 공고"
         desc="조건에 맞는 운송을 찾고 지원하세요."
       />
-      <div className="mb-4"><Alert>{error}</Alert></div>
+      <div className="mb-4" aria-live="polite"><Alert>{error}</Alert></div>
+
+      {/* 운행 상태: 켜야 지원 가능 (목록은 꺼져 있어도 둘러볼 수 있음) */}
+      {me && <DriveBar on={drivable !== false} busy={toggling} cars={vehicles ? usableCars.length : null} fit={data && vehicles && !locked ? fitCount : null} total={rows.length} onToggle={() => setDrive(drivable === false)} />}
 
       {/* 위 도구줄: 공고 종류 칩 · 검색 */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -133,6 +180,12 @@ export default function OpenRequestListPage() {
         <span id="open-sort-label" className="sr-only">정렬</span>
         <Dropdown id="open-sort" labelledBy="open-sort-label" value={sort} onChange={(v) => { setError(''); setParams({ sort: v }) }} options={SORTS} buttonClassName="h-9 border-0 bg-transparent px-1 text-[16px] font-semibold shadow-none" />
         {sort === 'perkm' && rows.length > 0 && <span className="text-[13px] text-slate-500">지금 쪽 안에서 정렬 · 5km 미만은 맨 뒤</span>}
+        {vehicles && !locked && (
+          <label className="ml-auto inline-flex cursor-pointer select-none items-center gap-2 text-[15px] font-medium text-slate-700">
+            <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-[18px] w-[18px] rounded border-slate-300 accent-indigo-700" />
+            내 차로 지원 가능한 것만
+          </label>
+        )}
       </div>
 
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
@@ -146,8 +199,8 @@ export default function OpenRequestListPage() {
         {!data && !error && <Loading />}
         {data && rows.length === 0 && <Empty bare title="지금은 올라온 공고가 없어요" desc="잠시 후 다시 확인해 주세요." />}
         {data && rows.length > 0 && shown.length === 0 && (
-          <Empty bare title={kind === 'company' ? '회사 차량 제공 공고는 아직 없어요' : '조건에 맞는 공고가 없어요'} desc={kind === 'company' ? '지금은 기사님 차량으로 운송하는 공고만 있어요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
-            action={<button type="button" onClick={() => { setKind(''); setQ('') }} className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>전체 보기</button>} />
+          <Empty bare title={kind === 'company' ? '회사 차량 제공 공고는 아직 없어요' : onlyMine && !words ? '이 쪽에는 내 차로 갈 수 있는 공고가 없어요' : '조건에 맞는 공고가 없어요'} desc={kind === 'company' ? '지금은 기사님 차량으로 운송하는 공고만 있어요.' : onlyMine && !words ? '다음 쪽을 보거나, 다른 차종 · 톤수 차량을 등록해 보세요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
+            action={<button type="button" onClick={() => { setKind(''); setQ(''); setOnlyMine(false) }} className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>전체 보기</button>} />
         )}
         {shown.length > 0 && (
           <ul className="divide-y divide-slate-200">
@@ -157,6 +210,7 @@ export default function OpenRequestListPage() {
               const drive = driveTime(r.distanceKm)
               const posted = toMs(r.requestedAt)
               const ago = posted ? elapsedText(Math.max(0, now - posted)) : null
+              const fit = fitOf(r)
               return (
                 <li key={r.shipmentId} className={`px-5 py-5 transition-colors hover:bg-slate-50/60 motion-reduce:transition-none xl:px-6 ${COLS} xl:items-center`}>
                   {/* 출발 → 도착 (시 · 구) */}
@@ -180,6 +234,7 @@ export default function OpenRequestListPage() {
                       <span className="text-[16px] font-semibold text-slate-900">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</span>
                     </span>
                     <span className="inline-flex h-7 items-center rounded-full border border-indigo-600 px-3 text-[13px] font-semibold text-indigo-700">차량 지참</span>
+                    <FitLine fit={fit} />
                   </div>
 
                   {/* 운송비 */}
@@ -205,14 +260,23 @@ export default function OpenRequestListPage() {
                         <span className="text-[15px] font-bold">인증 후 지원</span>
                         <span className="text-[12px] text-slate-500">기사 인증하러 가기</span>
                       </Link>
+                    ) : fit?.state === 'vehicle' ? (
+                      <Link
+                        to="/driver/vehicles/new"
+                        title="이 공고에 맞는 차량 등록하기"
+                        className={`inline-flex h-12 flex-col items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 xl:h-11 ${FOCUS}`}
+                      >
+                        <span className="text-[15px] font-bold">지원 불가</span>
+                        <span className="text-[12px]">맞는 차량 등록하기</span>
+                      </Link>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => onAccept(r)}
-                        disabled={busy || busyId != null}
-                        className={`h-12 rounded-lg bg-indigo-700 text-[16px] font-bold text-white transition-colors hover:bg-indigo-800 active:bg-indigo-900 disabled:opacity-60 motion-reduce:transition-none xl:h-11 ${FOCUS}`}
+                        onClick={() => onAccept(r, fit)}
+                        disabled={busy || busyId != null || toggling}
+                        className={`h-12 rounded-lg text-[16px] font-bold transition-colors disabled:opacity-60 motion-reduce:transition-none xl:h-11 ${FOCUS} ${fit?.state === 'off' ? 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600 hover:bg-indigo-50' : 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900'}`}
                       >
-                        {busy ? '지원 중…' : '지원하기'}
+                        {busy ? '지원 중…' : fit?.state === 'off' ? '운행 켜고 지원' : '지원하기'}
                       </button>
                     )}
                     <Link
@@ -292,5 +356,60 @@ function Recruit({ need, filled, className = '' }) {
       </span>
       <p className="mt-1.5 text-[14px] tabular-nums text-slate-500">{need - filled}대 남음</p>
     </div>
+  )
+}
+
+/** 줄마다 내 차로 가능한지: ✓ 내 차 번호 / ! 맞는 차량 없음 (필요 조건 함께) */
+function FitLine({ fit }) {
+  if (!fit || fit.state === 'verify') return null
+  if (fit.state === 'vehicle') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-rose-600">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
+        맞는 차량 없음
+      </span>
+    )
+  }
+  if (!fit.car) return null
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-emerald-700" title={`${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`}>
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10" /></svg>
+      내 차 <b className="font-semibold tabular-nums">{fit.car.plateNumber}</b>
+    </span>
+  )
+}
+
+/** 운행 상태 띠: 켜짐 = 남색, 꺼짐 = 흰 카드. 꺼져도 목록은 그대로 보이고 지원할 때만 켜 달라고 함 */
+function DriveBar({ on, busy, cars, fit, total, onToggle }) {
+  const sub = on
+    ? [cars != null && `운행 가능 차량 ${cars}대`, fit != null && total > 0 && `이 쪽 ${total}건 중 ${fit}건 지원 가능`].filter(Boolean).join(' · ') || '끄면 새 공고에 지원할 수 없어요.'
+    : '둘러보는 건 그대로 돼요. 지원하려면 운행을 켜 주세요.'
+  return (
+    <section className={`mb-5 flex items-center justify-between gap-4 rounded-lg px-5 py-4 transition-colors motion-reduce:transition-none ${on ? 'bg-indigo-700 text-white' : 'border border-slate-200 bg-white text-slate-900'}`}>
+      <div className="flex min-w-0 items-center gap-4">
+        <span className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-full ${on ? 'bg-white/15' : 'bg-slate-100 text-slate-500'}`} aria-hidden="true">
+          {on && <span className="absolute inset-0 animate-ping rounded-full bg-white/20 motion-reduce:hidden" />}
+          <LineIcon d={DRIVER_ICON.ongoing} className="relative h-[22px] w-[22px]" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[17px] font-bold">
+            <span className={`mr-2 text-[13px] font-semibold ${on ? 'text-indigo-200' : 'text-slate-500'}`}>운행 상태</span>
+            {on ? '새 요청을 받고 있어요' : '쉬는 중이에요'}
+          </p>
+          <p className={`mt-0.5 truncate text-[14px] ${on ? 'text-indigo-100' : 'text-slate-600'}`}>{sub}</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onToggle}
+        disabled={busy}
+        role="switch"
+        aria-checked={on}
+        aria-label="운행 상태"
+        className={`relative h-9 w-16 shrink-0 rounded-full transition-colors disabled:opacity-60 motion-reduce:transition-none ${FOCUS} ${on ? 'bg-white/25 focus-visible:ring-white focus-visible:ring-offset-indigo-700' : 'bg-slate-300'}`}
+      >
+        <span className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow transition-[left] motion-reduce:transition-none ${on ? 'left-8' : 'left-1'}`} />
+      </button>
+    </section>
   )
 }

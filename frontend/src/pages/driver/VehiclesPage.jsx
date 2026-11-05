@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { changeVehicleStatus, getMyVehicles, verifyVehicle } from '../../api/vehicleApi'
-import { changeDrivable, getMe } from '../../api/userApi'
+import { getMe } from '../../api/userApi'
 import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, FOCUS, InfoRow, LineIcon, Loading, PageHead, Plate, Segment, Tabs, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
@@ -10,8 +10,8 @@ import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num } from '../../ut
 
 /*
  * 기사: 차량 · 내 정보 — 한 화면에 다 늘어놓지 않게
- * 맨 위: 운행 상태 스위치 (가장 자주 쓰는 것)
- * 그 아래: 탭 [내 차량 | 기사 정보] (주소 ?tab=info 로 기억 → 새로고침 · 뒤로가기에도 유지)
+ * 운행 상태 스위치는 요청 찾기(/driver/open) 맨 위로 옮김 — 지원하는 곳에서 바로 켜고 끔
+ * 탭 [내 차량 | 기사 정보] (주소 ?tab=info 로 기억 → 새로고침 · 뒤로가기에도 유지)
  * 차량 등록은 따로 화면(/driver/vehicles/new) — 머리 오른쪽 · 내 차량 탭의 [+ 차량 등록]
  * 등록하고 돌아오면 그 차량 줄에 "방금 등록" 표시 (location.state.added)
  * 데이터: getMe() · getMyVehicles() · getMyVerification() / changeDrivable · verifyVehicle · changeVehicleStatus 그대로
@@ -60,12 +60,6 @@ export default function VehiclesPage() {
     return () => { alive = false }
   }, [])
 
-  // 성공 안내 띠는 띄우지 않음: 스위치 · 차량 목록이 바로 바뀌는 것으로 충분 (실패만 빨간 안내)
-  const onToggle = async () => {
-    const next = !me.driver?.drivable
-    try { await changeDrivable(next); await load() } catch (err) { setError(errorMessage(err)) }
-  }
-
   // 인증 기능 전에 등록한 미승인 차량 재검증 (실패 사유는 서버 문구 그대로). 성공은 배지가 "승인"으로 바뀌는 것으로 충분
   const onVerify = async (v) => {
     setError('')
@@ -81,7 +75,7 @@ export default function VehiclesPage() {
   }
 
   if (!me) return error ? <Alert>{error}</Alert> : <Loading />
-  const drv = me.driver ?? {} // 기사 정보가 비어 와도 화면이 깨지지 않게
+    const drv = me.driver ?? {} // 기사 정보가 비어 와도 화면이 깨지지 않게
   const usable = vehicles?.filter((v) => v.status === 'AVAILABLE' && v.verificationStatus === 'APPROVED').length ?? 0
   const approved = me.verificationStatus === 'APPROVED'
   const ap = verification?.approved
@@ -93,37 +87,10 @@ export default function VehiclesPage() {
 
   return (
     <>
-      <PageHead icon={<LineIcon d={DRIVER_ICON.me} />} group="내 정보" title="차량 · 내 정보" desc="운행 상태를 켜고, 승인된 차량이 있어야 요청을 수락할 수 있어요." right={<span className="hidden sm:block">{registerBtn}</span>} />
+      <PageHead icon={<LineIcon d={DRIVER_ICON.me} />} group="내 정보" title="차량 · 내 정보" desc="승인된 운행 가능 차량이 있어야 공고에 지원할 수 있어요. 운행 상태는 요청 찾기에서 켜요." right={<span className="hidden sm:block">{registerBtn}</span>} />
       <div className="mb-4" aria-live="polite"><Alert>{error}</Alert></div>
 
-      {/* 1. 운행 상태: 이 화면에서 가장 자주 쓰는 스위치 */}
-      <section className={`mb-5 flex items-center justify-between gap-4 rounded-lg p-5 sm:p-6 ${drv.drivable ? 'bg-indigo-700 text-white' : 'border border-slate-200 bg-white text-slate-900'}`}>
-        <div className="flex min-w-0 items-center gap-4">
-          <span className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-full ${drv.drivable ? 'bg-white/15' : 'bg-slate-100 text-slate-500'}`} aria-hidden="true">
-            {drv.drivable && <span className="absolute inset-0 animate-ping rounded-full bg-white/20 motion-reduce:hidden" />}
-            <LineIcon d={DRIVER_ICON.ongoing} className="relative h-6 w-6" />
-          </span>
-          <div className="min-w-0">
-            <p className={`text-[13px] font-semibold ${drv.drivable ? 'text-indigo-200' : 'text-slate-500'}`}>운행 상태</p>
-            <p className="mt-0.5 text-[20px] font-bold">{drv.drivable ? '새 요청을 받고 있어요' : '쉬는 중이에요'}</p>
-            <p className={`mt-0.5 text-[14px] ${drv.drivable ? 'text-indigo-100' : 'text-slate-600'}`}>
-              {drv.drivable ? `운행 가능 차량 ${usable}대 · 끄면 새 요청을 수락할 수 없어요.` : '켜면 조건이 맞는 요청을 수락할 수 있어요.'}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onToggle}
-          role="switch"
-          aria-checked={drv.drivable}
-          aria-label="운행 가능"
-          className={`relative h-9 w-16 shrink-0 rounded-full transition-colors motion-reduce:transition-none ${FOCUS} ${drv.drivable ? 'bg-white/25 focus-visible:ring-white focus-visible:ring-offset-indigo-700' : 'bg-slate-300'}`}
-        >
-          <span className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow transition-[left] motion-reduce:transition-none ${drv.drivable ? 'left-8' : 'left-1'}`} />
-        </button>
-      </section>
-
-      {/* 2. 탭: 내 차량 | 기사 정보 */}
+      {/* 탭: 내 차량 | 기사 정보 (운행 상태 스위치는 요청 찾기 맨 위로 옮김) */}
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         <Tabs
           inCard
