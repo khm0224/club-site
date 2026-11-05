@@ -1,42 +1,36 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { changeVehicleStatus, getMyVehicles, registerVehicle, verifyVehicle } from '../../api/vehicleApi'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { changeVehicleStatus, getMyVehicles, verifyVehicle } from '../../api/vehicleApi'
 import { changeDrivable, getMe } from '../../api/userApi'
 import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, FOCUS, Field, Input, LineIcon, Loading, PageHead, Plate, Segment, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
-import { VerifyRequired } from '../../components/verification/VerifyParts'
+import { Alert, Button, FOCUS, LineIcon, Loading, PageHead, Plate, Segment, Tabs, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
-import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, isCommercialPlate, num } from '../../utils/format'
+import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num } from '../../utils/format'
 
 /*
- * 기사: 차량 · 내 정보 (화주 "내 정보"와 같은 설정 화면 모양)
- * 1. 운행 상태 스위치 (가장 자주 쓰는 것, 맨 위 크게)
- * 2. 내 차량 (번호판 + 차종 아이콘 + 명의 · 승인 상태 + 상태 바꾸기, 미승인 차는 [검증하기]) / 오른쪽: 차량 등록
- * 3. 기사 정보 (인증 상태 · 일하는 방식 · 소속 + 면허 등)
- * 차량 등록은 기사 인증 승인 후만 (서버도 403). 명의: USER = 내 명의, COMPANY = 운송사 명의
- * 데이터: getMe() · getMyVehicles() · getMyVerification() / changeDrivable · registerVehicle · verifyVehicle · changeVehicleStatus 그대로
+ * 기사: 차량 · 내 정보 — 한 화면에 다 늘어놓지 않게
+ * 맨 위: 운행 상태 스위치 (가장 자주 쓰는 것)
+ * 그 아래: 탭 [내 차량 | 기사 정보] (주소 ?tab=info 로 기억 → 새로고침 · 뒤로가기에도 유지)
+ * 차량 등록은 따로 화면(/driver/vehicles/new) — 머리 오른쪽 · 내 차량 탭의 [+ 차량 등록]
+ * 등록하고 돌아오면 그 차량 줄에 "방금 등록" 표시 (location.state.added)
+ * 데이터: getMe() · getMyVehicles() · getMyVerification() / changeDrivable · verifyVehicle · changeVehicleStatus 그대로
  */
 const WORK_TYPE_LABEL = { DIRECT: '직영', JIIP: '지입', INDIVIDUAL: '개인', MIXED: '혼합' }
-const EMPTY = { plateNumber: '', vehicleType: 'CARGO', tonnage: '1' }
-const TONNAGES = ['1', '1.4', '2.5', '3.5', '5', '8', '11', '25']
 const STATUS_OPTIONS = Object.entries(VEHICLE_STATUS).map(([value, s]) => ({ value, label: s.label }))
 // vehicleTypeLabel(카고 · 윙바디 · 냉동탑차) → 아이콘용 코드
 const TYPE_BY_LABEL = Object.fromEntries(VEHICLE_TYPES.map((t) => [t.label, t.value]))
-// 번호판 모양이 다 갖춰졌는지 (경기12바3456 · 12바3456 · 123바4567). 다 입력하기 전엔 경고를 띄우지 않으려고
-const PLATE_RE = /^(?:[가-힣]{2})?\d{2,3}[가-힣]\d{4}$/
+const PLUS = <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
 
 export default function VehiclesPage() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'info' ? 'info' : 'vehicles'
+  const added = useLocation().state?.added ?? null // 등록 화면에서 돌아올 때 { plate, message }
   const [me, setMe] = useState(null)
   const [verification, setVerification] = useState(null)
   const [vehicles, setVehicles] = useState(null)
-  const [form, setForm] = useState(EMPTY)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
   const [verifyingId, setVerifyingId] = useState(null)
-  // 차량 등록 결과는 등록 폼 안(버튼 바로 위)에 표시: { ok, plate, message }
-  const [registerResult, setRegisterResult] = useState(null)
-  const editForm = (patch) => { setForm((f) => ({ ...f, ...patch })); setRegisterResult(null) }
 
   // 내 정보 + 내 차량 불러오기
   const load = async () => {
@@ -72,22 +66,6 @@ export default function VehiclesPage() {
     try { await changeDrivable(next); await load() } catch (err) { setError(errorMessage(err)) }
   }
 
-  const onRegister = async (e) => {
-    e.preventDefault()
-    setRegisterResult(null)
-    setBusy(true)
-    const plate = form.plateNumber.trim()
-    try {
-      const res = await registerVehicle({ ...form, plateNumber: plate })
-      const v = res.data
-      setForm(EMPTY)
-      await load()
-      setRegisterResult({ ok: true, plate, message: v?.ownerType === 'COMPANY' ? `${v.ownerCompanyName ?? '운송사'} 명의로 등록되고 나에게 배정됐어요.` : '내 명의 차량으로 등록됐어요.' })
-    } catch (err) {
-      setRegisterResult({ ok: false, plate, message: errorMessage(err) })
-    } finally { setBusy(false) }
-  }
-
   // 인증 기능 전에 등록한 미승인 차량 재검증 (실패 사유는 서버 문구 그대로). 성공은 배지가 "승인"으로 바뀌는 것으로 충분
   const onVerify = async (v) => {
     setError('')
@@ -107,10 +85,15 @@ export default function VehiclesPage() {
   const usable = vehicles?.filter((v) => v.status === 'AVAILABLE' && v.verificationStatus === 'APPROVED').length ?? 0
   const approved = me.verificationStatus === 'APPROVED'
   const ap = verification?.approved
+  const registerBtn = approved && (
+    <Link to="/driver/vehicles/new" className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-indigo-700 px-4 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
+      {PLUS} 차량 등록
+    </Link>
+  )
 
   return (
     <>
-      <PageHead icon={<LineIcon d={DRIVER_ICON.me} />} group="내 정보" title="차량 · 내 정보" desc="운행 상태와 차량을 관리해요. 둘 다 켜져 있어야 요청을 수락할 수 있어요." />
+      <PageHead icon={<LineIcon d={DRIVER_ICON.me} />} group="내 정보" title="차량 · 내 정보" desc="운행 상태를 켜고, 승인된 차량이 있어야 요청을 수락할 수 있어요." right={<span className="hidden sm:block">{registerBtn}</span>} />
       <div className="mb-4" aria-live="polite"><Alert>{error}</Alert></div>
 
       {/* 1. 운행 상태: 이 화면에서 가장 자주 쓰는 스위치 */}
@@ -140,25 +123,42 @@ export default function VehiclesPage() {
         </button>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-5">
-          {/* 2. 내 차량 */}
-          <Section title="내 차량" count={`${vehicles?.length ?? 0}대`} desc="승인된 운행 가능 차량만 요청 조건에 맞춰 봐요.">
+      {/* 2. 탭: 내 차량 | 기사 정보 */}
+      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <Tabs
+          inCard
+          label="차량 · 내 정보"
+          items={[{ value: 'vehicles', label: '내 차량', count: vehicles?.length ?? 0 }, { value: 'info', label: '기사 정보' }]}
+          value={tab}
+          onChange={(v) => setParams(v === 'info' ? { tab: 'info' } : {}, { replace: true })}
+        />
+
+        {tab === 'vehicles' ? (
+          <div role="tabpanel" aria-label="내 차량">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 sm:px-6">
+              <p className="text-[14px] text-slate-500">승인된 운행 가능 차량만 요청 조건에 맞춰 봐요. 운행 가능 <b className="font-semibold text-slate-800">{usable}대</b></p>
+              {vehicles?.length > 0 && <span className="sm:hidden">{registerBtn}</span>}
+            </div>
             {vehicles?.length === 0 && (
-              <p className="px-6 py-10 text-center text-[15px] text-slate-600">
-                등록된 차량이 없어요. {approved ? '차량 등록에서 추가해 주세요.' : '기사 인증을 마친 뒤 등록할 수 있어요.'}
-              </p>
+              <div className="px-6 py-12 text-center">
+                <p className="text-[16px] font-semibold text-slate-700">등록된 차량이 없어요</p>
+                <p className="mt-1 text-[14px] text-slate-500">{approved ? '영업용(노란 번호판) 차량을 등록해 주세요.' : '기사 인증을 마친 뒤 등록할 수 있어요.'}</p>
+                {approved && <Link to="/driver/vehicles/new" className={`mt-5 inline-flex h-11 items-center gap-1.5 rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>{PLUS} 차량 등록</Link>}
+              </div>
             )}
             <ul className="divide-y divide-slate-100">
               {vehicles?.map((v) => (
-                <li key={v.vehicleId} className="px-5 py-4 sm:px-6">
+                <li key={v.vehicleId} className={`px-5 py-4 sm:px-6 ${added?.plate === v.plateNumber ? 'bg-emerald-50/50' : ''}`}>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       {/* 번호판 모양 */}
                       <Plate number={v.plateNumber} />
                       <VehicleTag type={TYPE_BY_LABEL[v.vehicleTypeLabel]} label={v.vehicleTypeLabel} ton={num(v.tonnage, '톤')} />
                     </div>
-                    <VehicleBadge status={v.status} />
+                    <span className="flex items-center gap-2">
+                      {added?.plate === v.plateNumber && <span className="rounded-md bg-emerald-100 px-2 py-1 text-[13px] font-semibold leading-none text-emerald-800">방금 등록</span>}
+                      <VehicleBadge status={v.status} />
+                    </span>
                   </div>
                   {/* 명의 · 승인 상태 (미승인 차는 수락에 못 씀) */}
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-[14px] text-slate-600">
@@ -177,18 +177,15 @@ export default function VehiclesPage() {
                 </li>
               ))}
             </ul>
-          </Section>
-
-          {/* 3. 기사 정보 */}
-          <Section
-            title="기사 정보"
-            desc="바꿔야 하면 고객센터로 문의해 주세요."
-            action={
+          </div>
+        ) : (
+          <div role="tabpanel" aria-label="기사 정보">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 sm:px-6">
+              <p className="text-[14px] text-slate-500">바꿔야 하면 고객센터로 문의해 주세요.</p>
               <Link to="/driver/verify" className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold ${approved ? 'text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50' : 'bg-indigo-700 text-white hover:bg-indigo-800'} ${FOCUS}`}>
                 {approved ? '인증 정보' : '인증하기'}
               </Link>
-            }
-          >
+            </div>
             <dl>
               <Row label="인증 상태"><VerifyBadge status={me.verificationStatus} /></Row>
               {approved && (
@@ -207,78 +204,10 @@ export default function VehiclesPage() {
               <Row label="주 활동 지역">{drv.mainLocation}</Row>
               <Row label="선호 시간"><span className="tabular-nums">{drv.preferredStartTime ? `${drv.preferredStartTime.slice(0, 5)} ~ ${drv.preferredEndTime?.slice(0, 5) ?? ''}` : '-'}</span></Row>
             </dl>
-          </Section>
-        </div>
-
-        {/* 차량 등록 (기사 인증 후만) */}
-        {!approved ? (
-          <div className="lg:sticky lg:top-8 lg:self-start">
-            <VerifyRequired title="기사 인증 후 차량을 등록할 수 있어요" desc="영업용(노란 번호판) 차량만 등록할 수 있어요." to="/driver/verify" />
           </div>
-        ) : (
-        <section className="overflow-hidden rounded-lg border border-slate-200 bg-white lg:sticky lg:top-8 lg:self-start">
-          <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
-            <h2 className="text-[17px] font-bold text-slate-900">차량 등록</h2>
-            <p className="mt-0.5 text-[14px] text-slate-500">영업용(노란 번호판)만 등록할 수 있어요. 차종 · 톤수가 등록 정보와 같아야 해요.</p>
-          </div>
-          <form onSubmit={onRegister} className="space-y-5 px-5 py-5 sm:px-6">
-            <Field label="차량 번호" required>
-              <Input value={form.plateNumber} onChange={(e) => editForm({ plateNumber: e.target.value })} placeholder="경기12바3456" required />
-            </Field>
-            <PlatePreview value={form.plateNumber} />
-            <Segment label="차종" value={form.vehicleType} onChange={(t) => editForm({ vehicleType: t })} options={VEHICLE_TYPES} className="[&>p]:text-sm [&>p]:font-medium" />
-            <div>
-              <p id="tonnage-label" className="text-sm font-medium text-slate-700">적재 톤수</p>
-              <div role="radiogroup" aria-labelledby="tonnage-label" className="mt-2 grid grid-cols-4 gap-2">
-                {TONNAGES.map((t) => {
-                  const on = form.tonnage === t
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => editForm({ tonnage: t })}
-                      className={`h-11 rounded-lg text-[15px] font-semibold tabular-nums transition-colors motion-reduce:transition-none ${FOCUS} ${
-                        on ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      {t}톤
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-            <div aria-live="polite">
-              {registerResult && (
-                <div className={`rounded-lg border px-4 py-3 text-[14px] ${registerResult.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`}>
-                  <p className="font-bold">{registerResult.ok ? '등록 완료' : '등록 실패'} · <span className="tabular-nums">{registerResult.plate}</span></p>
-                  <p className="mt-0.5">{registerResult.message}</p>
-                </div>
-              )}
-            </div>
-            <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? '등록 중…' : '차량 등록하기'}</Button>
-          </form>
-        </section>
         )}
-      </div>
+      </section>
     </>
-  )
-}
-
-/** 설정 섹션: 제목(+개수) · 설명 줄 + 내용 */
-function Section({ title, count, desc, action, children }) {
-  return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
-        <div>
-          <h2 className="flex items-baseline gap-2 text-[17px] font-bold text-slate-900">{title}{count && <span className="text-[15px] font-semibold text-slate-500">{count}</span>}</h2>
-          {desc && <p className="mt-0.5 text-[14px] text-slate-500">{desc}</p>}
-        </div>
-        {action && <div className="shrink-0">{action}</div>}
-      </div>
-      {children}
-    </section>
   )
 }
 
@@ -292,18 +221,3 @@ function Row({ label, children }) {
   )
 }
 
-/** 입력 중인 번호판 미리보기: 영업용(바 · 사 · 아 · 자 · 배)이면 노란 번호판. 등록 가능 여부의 최종 판단은 서버 */
-function PlatePreview({ value }) {
-  const plate = value.replace(/\s/g, '')
-  if (!plate) return null
-  const complete = PLATE_RE.test(plate)
-  const commercial = isCommercialPlate(plate)
-  return (
-    <div className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-2" aria-live="polite">
-      <Plate number={plate} />
-      <p className={`text-[13px] ${complete && !commercial ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
-        {!complete ? '예) 경기12바3456 처럼 끝까지 넣어 주세요.' : commercial ? '영업용 번호판이에요.' : '자가용 번호판이에요. 영업용(바 · 사 · 아 · 자)만 등록돼요.'}
-      </p>
-    </div>
-  )
-}

@@ -24,6 +24,7 @@ const OpenRequestDetailPage = lazy(() => import('./pages/driver/OpenRequestDetai
 const OngoingPage = lazy(() => import('./pages/driver/OngoingPage'))
 const MyAssignmentsPage = lazy(() => import('./pages/driver/MyAssignmentsPage'))
 const VehiclesPage = lazy(() => import('./pages/driver/VehiclesPage'))
+const VehicleRegisterPage = lazy(() => import('./pages/driver/VehicleRegisterPage'))
 const DriverVerifyPage = lazy(() => import('./pages/driver/VerifyPage'))
 
 export default function App() {
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="ongoing" element={<OngoingPage />} />
           <Route path="history" element={<MyAssignmentsPage />} />
           <Route path="vehicles" element={<VehiclesPage />} />
+          <Route path="vehicles/new" element={<VehicleRegisterPage />} />
           <Route path="verify" element={<DriverVerifyPage />} />
         </Route>
       </Route>
