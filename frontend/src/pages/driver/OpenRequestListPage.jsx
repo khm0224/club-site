@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { acceptRequest, getOpenRequests } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, CargoTag, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, RouteLines, Tabs, VehicleTag } from '../../components/common/ui'
+import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { dateTime, dayLabel, driveTime, num, perKm, vehicleLabel, won } from '../../utils/format'
 
@@ -13,6 +14,7 @@ const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fee', label: '
  * 기사: 배차 대기(REQUESTED) 요청 목록 — 목록만 보고도 수락할 수 있게
  * 한 줄 = 운송비(+km당) | 상차 언제 | 출발 · 도착 전체 주소 | 화물 · 차량 · 무게 · 화주 | 거리 | [수락하기] [상세]
  * 수락 조건(운행 가능 · 맞는 차량)은 서버가 수락할 때 확인 → 안 되면 그 이유를 위에 띄움
+ * 기사 인증 전이면 [바로 수락] 대신 [인증 후 수락] 링크 (서버도 403으로 막음). 인증 상태는 레이아웃이 불러 둔 /api/users/me
  * 데이터: getOpenRequests({ sort, page, size: 12 }) / acceptRequest(id) 그대로 (상세 화면과 같은 수락 API)
  * km당 높은 순: 서버에는 sort=latest 로 보내고 받은 12건을 화면에서 정렬 (5km 미만은 맨 뒤)
  */
@@ -26,6 +28,9 @@ export default function OpenRequestListPage() {
   const [reload, setReload] = useState(0)
   const navigate = useNavigate()
   const apiSort = sort === 'perkm' ? 'latest' : sort
+  // me: undefined = 불러오는 중, null = 실패 → 둘 다 잠그지 않고 서버 응답에 맡김
+  const { me } = useLayoutMe()
+  const locked = me != null && me.verificationStatus !== 'APPROVED'
 
   useEffect(() => {
     const fetchList = async () => {
@@ -139,14 +144,24 @@ export default function OpenRequestListPage() {
 
                   {/* 바로 수락 + 상세 */}
                   <div className="mt-4 grid grid-cols-[1fr_auto] gap-2 xl:mt-0 xl:grid-cols-1">
-                    <button
-                      type="button"
-                      onClick={() => onAccept(r)}
-                      disabled={busy || busyId != null}
-                      className={`h-12 rounded-lg bg-indigo-700 text-[16px] font-bold text-white transition-colors hover:bg-indigo-800 active:bg-indigo-900 disabled:opacity-60 motion-reduce:transition-none xl:h-11 ${FOCUS}`}
-                    >
-                      {busy ? '수락 중…' : '바로 수락'}
-                    </button>
+                    {locked ? (
+                      <Link
+                        to="/driver/verify"
+                        className={`inline-flex h-12 flex-col items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 xl:h-11 ${FOCUS}`}
+                      >
+                        <span className="text-[15px] font-bold">인증 후 수락</span>
+                        <span className="text-[12px] text-slate-500">기사 인증하러 가기</span>
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onAccept(r)}
+                        disabled={busy || busyId != null}
+                        className={`h-12 rounded-lg bg-indigo-700 text-[16px] font-bold text-white transition-colors hover:bg-indigo-800 active:bg-indigo-900 disabled:opacity-60 motion-reduce:transition-none xl:h-11 ${FOCUS}`}
+                      >
+                        {busy ? '수락 중…' : '바로 수락'}
+                      </button>
+                    )}
                     <Link
                       to={`/driver/open/${r.shipmentId}`}
                       className={`inline-flex h-12 items-center justify-center rounded-lg px-4 text-[15px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 xl:h-9 xl:ring-0 xl:underline xl:underline-offset-4 ${FOCUS}`}

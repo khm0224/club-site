@@ -7,7 +7,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, Button, FOCUS, Field, Input, LineIcon, Loading, PageHead, Plate, Segment, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { DRIVER_ICON } from '../../utils/driverIcons'
-import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num } from '../../utils/format'
+import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, isCommercialPlate, num } from '../../utils/format'
 
 /*
  * 기사: 차량 · 내 정보 (화주 "내 정보"와 같은 설정 화면 모양)
@@ -23,6 +23,8 @@ const TONNAGES = ['1', '1.4', '2.5', '3.5', '5', '8', '11', '25']
 const STATUS_OPTIONS = Object.entries(VEHICLE_STATUS).map(([value, s]) => ({ value, label: s.label }))
 // vehicleTypeLabel(카고 · 윙바디 · 냉동탑차) → 아이콘용 코드
 const TYPE_BY_LABEL = Object.fromEntries(VEHICLE_TYPES.map((t) => [t.label, t.value]))
+// 번호판 모양이 다 갖춰졌는지 (경기12바3456 · 12바3456 · 123바4567). 다 입력하기 전엔 경고를 띄우지 않으려고
+const PLATE_RE = /^(?:[가-힣]{2})?\d{2,3}[가-힣]\d{4}$/
 
 export default function VehiclesPage() {
   const [me, setMe] = useState(null)
@@ -223,6 +225,7 @@ export default function VehiclesPage() {
             <Field label="차량 번호" required>
               <Input value={form.plateNumber} onChange={(e) => editForm({ plateNumber: e.target.value })} placeholder="경기12바3456" required />
             </Field>
+            <PlatePreview value={form.plateNumber} />
             <Segment label="차종" value={form.vehicleType} onChange={(t) => editForm({ vehicleType: t })} options={VEHICLE_TYPES} className="[&>p]:text-sm [&>p]:font-medium" />
             <div>
               <p id="tonnage-label" className="text-sm font-medium text-slate-700">적재 톤수</p>
@@ -285,6 +288,22 @@ function Row({ label, children }) {
     <div className="grid gap-1 border-b border-slate-100 px-5 py-3.5 last:border-b-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center sm:gap-4 sm:px-6">
       <dt className="text-[15px] text-slate-500">{label}</dt>
       <dd className="break-words text-[16px] font-medium text-slate-900">{children ?? '-'}</dd>
+    </div>
+  )
+}
+
+/** 입력 중인 번호판 미리보기: 영업용(바 · 사 · 아 · 자 · 배)이면 노란 번호판. 등록 가능 여부의 최종 판단은 서버 */
+function PlatePreview({ value }) {
+  const plate = value.replace(/\s/g, '')
+  if (!plate) return null
+  const complete = PLATE_RE.test(plate)
+  const commercial = isCommercialPlate(plate)
+  return (
+    <div className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-2" aria-live="polite">
+      <Plate number={plate} />
+      <p className={`text-[13px] ${complete && !commercial ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
+        {!complete ? '예) 경기12바3456 처럼 끝까지 넣어 주세요.' : commercial ? '영업용 번호판이에요.' : '자가용 번호판이에요. 영업용(바 · 사 · 아 · 자)만 등록돼요.'}
+      </p>
     </div>
   )
 }
