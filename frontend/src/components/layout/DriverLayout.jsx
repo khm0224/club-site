@@ -7,6 +7,7 @@ import { Loading, Logo, FOCUS, StatusIcon } from '../common/ui'
 import { STATUS_COLOR } from '../../utils/format'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { VerifyBanner } from '../verification/VerifyParts'
+import AccountCard from './AccountCard'
 
 /*
  * 기사 화면 틀 (design.md 4.6)
@@ -53,7 +54,17 @@ export default function DriverLayout() {
     <div className="min-h-screen bg-page pb-24 lg:flex lg:pb-0">
       {/* PC 사이드바 */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white px-5 py-6 lg:flex">
-        <Link to="/driver/open" className={`mb-7 self-start rounded-md ${FOCUS}`}><Logo /></Link>
+        <Link to="/driver/open" className={`mb-6 self-start rounded-md ${FOCUS}`}><Logo /></Link>
+        <AccountCard
+          name={user?.name}
+          suffix="기사님"
+          role="화물 기사"
+          email={user?.email}
+          meTo="/driver/vehicles?tab=info"
+          verifyTo="/driver/verify"
+          verified={me ? me.verificationStatus === 'APPROVED' : undefined}
+          onLogout={onLogout}
+        />
         <nav aria-label="기사 메뉴" className="flex flex-col gap-5">
           {GROUPS.map((g) => (
             <div key={g}>
@@ -85,11 +96,6 @@ export default function DriverLayout() {
             </div>
           ))}
         </nav>
-        <div className="mt-auto border-t border-slate-100 pt-4">
-          <p className="truncate text-[15px] font-semibold text-slate-900">{user?.name} 기사님</p>
-          <p className="truncate text-[13px] text-slate-600">{user?.email}</p>
-          <button type="button" onClick={onLogout} className={`mt-3 rounded text-[14px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>로그아웃</button>
-        </div>
       </aside>
 
       {/* 휴대폰 · 태블릿 머리줄 */}

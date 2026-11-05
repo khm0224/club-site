@@ -6,6 +6,7 @@ import { getMe } from '../../api/userApi'
 import { FOCUS, Loading, Logo, StatusIcon } from '../common/ui'
 import { STATUS_COLOR } from '../../utils/format'
 import { VerifyBanner } from '../verification/VerifyParts'
+import AccountCard from './AccountCard'
 
 /*
  * 화주 화면 틀 (design.md 4.5)
@@ -133,14 +134,18 @@ export default function CompanyLayout() {
     <div className="min-h-screen bg-page lg:flex">
       {/* PC 사이드바 */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white px-5 py-6 lg:flex">
-        <Link to="/company" className={`mb-7 self-start rounded-md ${FOCUS}`}><Logo /></Link>
+        <Link to="/company" className={`mb-6 self-start rounded-md ${FOCUS}`}><Logo /></Link>
+        <AccountCard
+          name={user?.name}
+          role={me?.company?.companyName ? `${me.company.companyName} · 화주` : '화주'}
+          email={user?.email}
+          meTo="/company/me"
+          verifyTo="/company/verify"
+          verified={me ? me.verificationStatus === 'APPROVED' : undefined}
+          onLogout={onLogout}
+        />
         {newBtn}
         <div className="mt-6">{nav}</div>
-        <div className="mt-auto border-t border-slate-100 pt-4">
-          <p className="truncate text-[15px] font-semibold text-slate-900">{user?.name}</p>
-          <p className="truncate text-[13px] text-slate-600">{user?.email}</p>
-          <button type="button" onClick={onLogout} className={`mt-3 rounded text-[14px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>로그아웃</button>
-        </div>
       </aside>
 
       {/* 휴대폰·태블릿 상단바 */}
