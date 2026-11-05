@@ -344,15 +344,14 @@ function LiveMap({ row, live, reduce, paused, onTogglePause }) {
 
       {/* 현재 위치 */}
       <div className={`absolute transition-opacity duration-300 ${live.done ? 'opacity-0' : ''}`} style={pct(cur.x, cur.y)}>
+        {/* 위치 신호: 고리 두 개가 번갈아 계속 퍼지고, 점 자체도 깜빡임 (일시정지 · 동작 줄이기면 멈춤) */}
         {!reduce && (
-          <span
-            key={live.n}
-            className="absolute left-0 top-0 h-10 w-10 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-indigo-500/40"
-            style={{ animationIterationCount: 2 }}
-            aria-hidden="true"
-          />
+          <>
+            <span className="track-beacon absolute left-0 top-0 h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-500/35" aria-hidden="true" />
+            <span className="track-beacon absolute left-0 top-0 h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-500/35 [animation-delay:0.8s]" aria-hidden="true" />
+          </>
         )}
-        <span className="absolute left-0 top-0 h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-indigo-700 shadow-[0_2px_8px_color-mix(in_oklab,var(--color-indigo-700)_50%,transparent)]" aria-hidden="true" />
+        <span className={`absolute left-0 top-0 h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-indigo-700 shadow-[0_2px_8px_color-mix(in_oklab,var(--color-indigo-700)_50%,transparent)] ${reduce ? '' : 'track-blink'}`} aria-hidden="true" />
         <span className="absolute bottom-4 left-0 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[12px] font-semibold text-white">
           {row.driver}
         </span>

@@ -265,3 +265,10 @@ body {
   100% { box-shadow: 0 0 0 10px rgb(99 102 241 / 0); }
 }
 @media (prefers-reduced-motion: reduce) { .fee-flash { animation: none; } }
+
+/* 메인 위치 미리보기: 기사 위치 점이 계속 깜빡이고 고리가 번갈아 퍼짐 (GPS 신호 느낌) */
+.track-beacon { animation: track-beacon 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+@keyframes track-beacon { 0% { transform: scale(0.45); opacity: 0.9; } 100% { transform: scale(1.6); opacity: 0; } }
+.track-blink { animation: track-blink 1.6s ease-in-out infinite; }
+@keyframes track-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .track-beacon, .track-blink { animation: none; } }
