@@ -4,18 +4,17 @@ import { acceptRequest, getOpenRequests } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, CargoTag, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, RouteLines, Tabs, VehicleTag } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
-import { dateTime, dayLabel, num, vehicleLabel, won } from '../../utils/format'
+import { dateTime, dayLabel, driveTime, num, perKm, vehicleLabel, won } from '../../utils/format'
 
-const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fee', label: '요금 높은 순' }, { value: 'pickup', label: '상차 빠른 순' }]
-
-/** km당 단가 — 5km 미만 짧은 일은 단가가 부풀려 보여서 안 보여 줌 */
-const perKm = (fee, km) => (fee && km >= 5 ? Math.round(fee / km / 10) * 10 : null)
+// perkm(km당 높은 순)은 서버 정렬이 없어서 최신순으로 받은 이 페이지 안에서만 다시 정렬
+const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fee', label: '요금 높은 순' }, { value: 'pickup', label: '상차 빠른 순' }, { value: 'perkm', label: 'km당 높은 순' }]
 
 /*
  * 기사: 배차 대기(REQUESTED) 요청 목록 — 목록만 보고도 수락할 수 있게
  * 한 줄 = 운송비(+km당) | 상차 언제 | 출발 · 도착 전체 주소 | 화물 · 차량 · 무게 · 화주 | 거리 | [수락하기] [상세]
  * 수락 조건(운행 가능 · 맞는 차량)은 서버가 수락할 때 확인 → 안 되면 그 이유를 위에 띄움
  * 데이터: getOpenRequests({ sort, page, size: 12 }) / acceptRequest(id) 그대로 (상세 화면과 같은 수락 API)
+ * km당 높은 순: 서버에는 sort=latest 로 보내고 받은 12건을 화면에서 정렬 (5km 미만은 맨 뒤)
  */
 export default function OpenRequestListPage() {
   const [params, setParams] = useSearchParams()
@@ -26,19 +25,20 @@ export default function OpenRequestListPage() {
   const [busyId, setBusyId] = useState(null)
   const [reload, setReload] = useState(0)
   const navigate = useNavigate()
+  const apiSort = sort === 'perkm' ? 'latest' : sort
 
   useEffect(() => {
     const fetchList = async () => {
       setData(null)
       try {
-        const res = await getOpenRequests({ sort, page, size: 12 })
+        const res = await getOpenRequests({ sort: apiSort, page, size: 12 })
         setData(res.data)
       } catch (err) {
         setError(errorMessage(err))
       }
     }
     fetchList()
-  }, [sort, page, reload])
+  }, [apiSort, page, reload])
 
   // 목록에서 바로 수락: 핵심 내용을 한 번 더 보여 주고 확인
   const onAccept = async (r) => {
@@ -58,6 +58,11 @@ export default function OpenRequestListPage() {
     }
   }
 
+  const rows = data?.content ?? []
+  const shown = sort === 'perkm'
+    ? [...rows].sort((a, b) => (perKm(b.estimatedFee, b.distanceKm) ?? -1) - (perKm(a.estimatedFee, a.distanceKm) ?? -1))
+    : rows
+
   return (
     <>
       <PageHead
@@ -71,11 +76,16 @@ export default function OpenRequestListPage() {
 
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         <Tabs label="정렬" items={SORTS} value={sort} onChange={(v) => setParams({ sort: v })} inCard />
+        {sort === 'perkm' && rows.length > 0 && (
+          <p className="border-b border-slate-100 px-5 py-2.5 text-[13px] text-slate-500 xl:px-6">
+            지금 보이는 {rows.length}건 안에서 km당 단가가 높은 순으로 정렬했어요. 5km 미만 짧은 일은 맨 뒤에 있어요.
+          </p>
+        )}
 
         {/* PC 머리줄 */}
         {data && data.content.length > 0 && (
           <div className={`hidden ${COLS} border-b border-slate-200 bg-slate-50 px-6 py-3 text-[14px] text-slate-500 xl:grid`}>
-            <span>운송비</span><span>상차</span><span>출발 → 도착</span><span>화물 · 차량</span><span>거리</span><span />
+            <span>운송비</span><span>상차</span><span>출발 → 도착</span><span>화물 · 차량</span><span>거리 · 운행</span><span />
           </div>
         )}
 
@@ -83,7 +93,7 @@ export default function OpenRequestListPage() {
         {data && data.content.length === 0 && <Empty bare title="지금은 대기 중인 일감이 없어요" desc="잠시 후 다시 확인해 주세요." />}
         {data && data.content.length > 0 && (
           <ul className="divide-y divide-slate-100">
-            {data.content.map((r) => {
+            {shown.map((r) => {
               const unit = perKm(r.estimatedFee, r.distanceKm)
               const day = dayLabel(r.pickupAt)
               const time = dateTime(r.pickupAt).split(' ')[1]
@@ -117,9 +127,15 @@ export default function OpenRequestListPage() {
                   </div>
 
                   {/* 거리 */}
-                  <p className="mt-2 text-[15px] text-slate-600 xl:mt-0 xl:text-[18px] xl:font-bold xl:tabular-nums xl:text-slate-900">
-                    <span className="xl:hidden">거리 </span>{num(r.distanceKm, 'km')}
-                  </p>
+                  <div className="mt-2 text-[15px] text-slate-600 xl:mt-0">
+                    <span className="xl:hidden">거리 </span>
+                    <span className="xl:block xl:text-[18px] xl:font-bold xl:tabular-nums xl:text-slate-900">{num(r.distanceKm, 'km')}</span>
+                    {driveTime(r.distanceKm) && (
+                      <span className="tabular-nums xl:mt-1 xl:block xl:whitespace-nowrap xl:text-[13px] xl:text-slate-500">
+                        <span className="xl:hidden"> · </span>{driveTime(r.distanceKm)}
+                      </span>
+                    )}
+                  </div>
 
                   {/* 바로 수락 + 상세 */}
                   <div className="mt-4 grid grid-cols-[1fr_auto] gap-2 xl:mt-0 xl:grid-cols-1">
@@ -150,7 +166,7 @@ export default function OpenRequestListPage() {
 }
 
 // PC(1280px 이상) 칸 나누기 — 머리줄과 행이 같은 값을 씀
-const COLS = 'xl:grid xl:grid-cols-[140px_100px_minmax(0,1fr)_180px_70px_120px] xl:gap-5'
+const COLS = 'xl:grid xl:grid-cols-[140px_100px_minmax(0,1fr)_180px_96px_120px] xl:gap-5'
 
 /** 상차 언제: "오늘"·"내일"은 색 칩, 그 밖은 날짜 글자 + 시각 크게 */
 function When({ day, time, className = '' }) {

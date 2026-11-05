@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { changeAssignment, getCurrentAssignments } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, CargoTag, DispatchBadge, Empty, FOCUS, LineIcon, Loading, MapLink, PageHead, RouteLines } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
-import { dateTime, num, won } from '../../utils/format'
+import { dateTime, driveTime, elapsedText, num, won } from '../../utils/format'
 
 /*
  * 기사: 진행 중인 운송. 버튼 하나로 다음 단계(출발 → 상차 → 하차)로 넘깁니다.
  * 운행 중에 보는 화면이라 "지금 할 일" 판을 단계 바로 아래, 크게 둔다.
  * 지금 가야 할 곳(상차 전이면 상차지, 상차 뒤면 하차지)에 길찾기 버튼.
+ * 30초마다 조용히 다시 불러옴(화주 취소 등 반영). 탭이 안 보이거나 버튼 처리 중이면 쉼, 화면에 돌아오면 바로 한 번
  * 데이터: getCurrentAssignments() / changeAssignment(id, step) 그대로
  */
 const NEXT = {
@@ -20,17 +21,24 @@ const NEXT = {
 const STEPS = [['ASSIGNED', '수락', 'acceptedAt'], ['DEPARTED', '출발', 'departedAt'], ['PICKED_UP', '상차', 'pickedUpAt'], ['COMPLETED', '하차', 'completedAt']]
 // 다음 단계 아래에 쓰는 지금 하는 일
 const NEXT_WORD = ['', '출발 준비 중', '상차지로 가는 중', '하차지로 가는 중']
+// 최근에 수락한 운송이 맨 위 (빈 응답이어도 깨지지 않게)
+// 받은 시각 (렌더 밖에서만 부름)
+const stamp = () => Date.now()
+const newestFirst = (arr) => [...(arr ?? [])].sort((a, b) => b.dispatchId - a.dispatchId)
 
 export default function OngoingPage() {
   const [list, setList] = useState(null)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState(null)
+  const [updatedAt, setUpdatedAt] = useState(null)
+  const [now, setNow] = useState(() => Date.now())
+  const busyRef = useRef(null) // 자동 새로고침이 버튼 처리 중간에 끼어들지 않게
 
   const load = async () => {
     try {
       const res = await getCurrentAssignments()
-      // 최근에 수락한 운송이 맨 위로 오게 정렬
-      setList([...res.data].sort((a, b) => b.dispatchId - a.dispatchId))
+      setList(newestFirst(res.data))
+      setUpdatedAt(stamp())
     } catch (err) {
       setError(errorMessage(err))
     }
@@ -38,16 +46,42 @@ export default function OngoingPage() {
   useEffect(() => {
     let alive = true
     getCurrentAssignments()
-      .then((res) => alive && setList([...res.data].sort((a, b) => b.dispatchId - a.dispatchId)))
+      .then((res) => { if (alive) { setList(newestFirst(res.data)); setUpdatedAt(Date.now()) } })
       .catch((err) => alive && setError(errorMessage(err)))
     return () => { alive = false }
+  }, [])
+
+  // 30초마다 자동 새로고침 + 10초마다 "n분 전" 갱신
+  useEffect(() => {
+    let alive = true
+    const refresh = () => {
+      if (document.hidden || busyRef.current != null) return
+      getCurrentAssignments()
+        .then((res) => {
+          if (!alive || busyRef.current != null) return
+          setList(newestFirst(res.data))
+          setUpdatedAt(Date.now())
+        })
+        .catch(() => {}) // 잠깐 끊겨도 화면은 그대로, 다음 번에 다시
+    }
+    const poll = setInterval(refresh, 30000)
+    const tick = setInterval(() => setNow(Date.now()), 10000)
+    const onShow = () => { if (!document.hidden) { setNow(Date.now()); refresh() } }
+    document.addEventListener('visibilitychange', onShow)
+    return () => {
+      alive = false
+      clearInterval(poll)
+      clearInterval(tick)
+      document.removeEventListener('visibilitychange', onShow)
+    }
   }, [])
 
   const run = async (d, step, confirmMsg) => {
     if (confirmMsg && !window.confirm(confirmMsg)) return
     setBusyId(d.dispatchId)
+    busyRef.current = d.dispatchId
     setError('')
-    try { await changeAssignment(d.dispatchId, step); await load() } catch (err) { setError(errorMessage(err)) } finally { setBusyId(null) }
+    try { await changeAssignment(d.dispatchId, step); await load() } catch (err) { setError(errorMessage(err)) } finally { setBusyId(null); busyRef.current = null }
   }
 
   return (
@@ -61,6 +95,16 @@ export default function OngoingPage() {
         desc="수락한 운송을 단계대로 처리해요. 버튼 하나로 다음 단계로 넘어가요."
       />
       <Alert>{error}</Alert>
+      {list && list.length > 0 && updatedAt && (
+        <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
+          <span className="relative flex h-2 w-2" aria-hidden="true">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
+          {elapsedText(Math.max(0, now - updatedAt)) === '방금' ? '방금' : `${elapsedText(now - updatedAt)} 전`} 업데이트 · 30초마다 자동
+          <button type="button" onClick={load} disabled={busyId != null} className={`rounded font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900 disabled:opacity-60 ${FOCUS}`}>새로고침</button>
+        </p>
+      )}
       {!list && !error && <Loading />}
       {list && list.length === 0 && (
         <Empty title="진행 중인 운송이 없어요" desc="요청 찾기에서 수락할 요청을 골라 보세요."
@@ -160,6 +204,12 @@ export default function OngoingPage() {
                         전화
                       </a>
                     )}
+                  </span>
+                </Row>
+                <Row label="운행 거리">
+                  <span className="tabular-nums">
+                    {num(d.distanceKm, 'km')}
+                    {driveTime(d.distanceKm) && <span className="ml-2 text-[15px] font-normal text-slate-500">상차지 → 하차지 {driveTime(d.distanceKm)}</span>}
                   </span>
                 </Row>
                 <Row label="화물"><span className="flex flex-wrap items-center gap-3"><CargoTag type={d.cargoType} size="sm" /><span className="text-slate-600">{num(d.cargoWeight, 'kg')}</span></span></Row>

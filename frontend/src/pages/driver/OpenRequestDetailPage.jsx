@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { acceptRequest, getOpenRequest } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, CargoTag, FOCUS, Loading, MapLink, RouteLines, ShipmentBadge, SoonTag, VehicleTag } from '../../components/common/ui'
-import { dateTime, num, pickupSoon, vehicleLabel, won } from '../../utils/format'
+import { dateTime, driveTime, num, perKm, pickupSoon, vehicleLabel, won } from '../../utils/format'
 
 /*
  * 기사: 요청 상세 + 수락. eligibility 로 수락 가능 여부를 미리 보여줍니다.
@@ -55,7 +55,7 @@ export default function OpenRequestDetailPage() {
   const open = data.status === 'REQUESTED'
   const label = !open ? '이미 배차된 요청이에요' : busy ? '수락 중…' : '이 요청 수락하기'
   const disabled = !open || !e.canAccept || busy
-  const unit = data.estimatedFee && data.distanceKm > 0 ? Math.round(data.estimatedFee / data.distanceKm / 10) * 10 : null
+  const unit = perKm(data.estimatedFee, data.distanceKm) // 목록과 같은 기준 (5km 미만은 숨김)
 
   return (
     <div className="pb-28 lg:pb-0">
@@ -92,7 +92,7 @@ export default function OpenRequestDetailPage() {
 
             {/* 핵심 숫자 3칸 */}
             <dl className="mt-6 grid grid-cols-3 divide-x divide-slate-200 rounded-lg bg-page py-3 text-center">
-              <Fact label="거리" value={num(data.distanceKm, 'km')} />
+              <Fact label="거리" value={num(data.distanceKm, 'km')} sub={driveTime(data.distanceKm)} />
               <Fact label="필요 차량" value={`${vehicleLabel(data.requiredVehicleType)} ${num(data.requiredTonnage, '톤')}`} />
               <Fact label="무게" value={num(data.cargoWeight, 'kg')} />
             </dl>
@@ -145,11 +145,14 @@ export default function OpenRequestDetailPage() {
   )
 }
 
-function Fact({ label, value }) {
+function Fact({ label, value, sub }) {
   return (
     <div className="px-2">
       <dt className="text-[12px] text-slate-600">{label}</dt>
-      <dd className="mt-0.5 text-[15px] font-bold tabular-nums text-slate-900">{value}</dd>
+      <dd className="mt-0.5 text-[15px] font-bold tabular-nums text-slate-900">
+        {value}
+        {sub && <span className="mt-0.5 block text-[12px] font-medium text-slate-500">{sub} 운행</span>}
+      </dd>
     </div>
   )
 }
