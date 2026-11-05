@@ -256,3 +256,12 @@ body {
 @media (min-width: 40rem) { .confirm-in { animation-name: confirm-pop; } }
 @keyframes confirm-pop { from { transform: scale(0.97); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .confirm-in, .confirm-in::backdrop { animation: none; } }
+
+/* 메인 요금 계산기 자동 예시: 방금 바뀐 칸이 잠깐 빛남 */
+.fee-flash { animation: fee-flash 1.2s ease-out; }
+@keyframes fee-flash {
+  0% { box-shadow: 0 0 0 0 rgb(99 102 241 / 0); }
+  20% { box-shadow: 0 0 0 6px rgb(99 102 241 / 0.18); }
+  100% { box-shadow: 0 0 0 10px rgb(99 102 241 / 0); }
+}
+@media (prefers-reduced-motion: reduce) { .fee-flash { animation: none; } }

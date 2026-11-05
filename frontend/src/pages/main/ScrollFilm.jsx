@@ -174,7 +174,7 @@ export default function ScrollFilm() {
   // 움직임 줄이기: 정지 사진 + 설명
   if (reduce || failed) {
     return (
-      <section id="how" className="bg-slate-950 text-white">
+      <section id="how" data-tone="dark" className="bg-slate-950 text-white">
         <div className={`${WRAP} py-20`}>
           {head}
           <ol className="mt-10 grid gap-10 md:grid-cols-2">
@@ -197,7 +197,7 @@ export default function ScrollFilm() {
   }
 
   return (
-    <section id="how" ref={sectionRef} className="relative h-[600vh] bg-slate-950 text-white">
+    <section id="how" data-tone="dark" ref={sectionRef} className="relative h-[600vh] bg-slate-950 text-white">
       <div className="sticky top-0 h-svh overflow-hidden">
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
 

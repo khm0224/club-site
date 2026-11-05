@@ -162,7 +162,7 @@ export default function MainPage() {
       </section>
 
       {/* ⑥ 기사님 */}
-      <section id="driver" className="overflow-hidden bg-slate-900 text-white">
+      <section id="driver" data-tone="dark" className="overflow-hidden bg-slate-900 text-white">
         <div className={`${WRAP} grid gap-16 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20 lg:py-28`}>
           <Reveal>
             <p className="text-lg font-semibold text-indigo-300">기사님이신가요?</p>
@@ -674,6 +674,13 @@ function HeroArtScene({ q, qi, st, si, fee, paused }) {
  * 그래야 중간의 긴 스크롤 영상(이용 방법)을 끝까지 다 지나가며 기다리지 않음 (토스 방식). */
 function useQuickAnchorJump() {
   useEffect(() => {
+    // 목적지 구간 맨 위가 화면 맨 위에 오도록 (아래로 가면 머리줄이 숨으니 0, 위로 가면 머리줄 높이만큼 비움)
+    const targetY = (el) => {
+      const top = window.scrollY + el.getBoundingClientRect().top
+      const header = top < window.scrollY ? (document.querySelector('header')?.offsetHeight ?? 64) : 0
+      return Math.max(0, Math.round(top - header))
+    }
+    let fix
     const onClick = (e) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       const a = e.target.closest?.('a[href^="#"]')
@@ -684,18 +691,25 @@ function useQuickAnchorJump() {
       e.preventDefault()
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       const vh = window.innerHeight
-      const dist = el.getBoundingClientRect().top
+      const goal = targetY(el)
+      const dist = goal - window.scrollY
       if (!reduce && Math.abs(dist) > vh * 1.2) {
         // 목적지 한 화면 반 앞(위로 갈 땐 뒤)까지 바로 이동
-        window.scrollTo({ top: window.scrollY + dist - Math.sign(dist) * vh * 0.6, behavior: 'instant' })
+        window.scrollTo({ top: goal - Math.sign(dist) * vh * 0.6, behavior: 'instant' })
       }
-      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+      window.scrollTo({ top: goal, behavior: reduce ? 'auto' : 'smooth' })
+      // 가는 도중 아래쪽 구간(따로 불러오는 요금 계산 · 기사 데모)이 그려져 위치가 밀리면 도착 후 한 번 맞춤
+      clearTimeout(fix)
+      fix = setTimeout(() => {
+        const again = targetY(el)
+        if (Math.abs(again - window.scrollY) > 4) window.scrollTo({ top: again, behavior: 'auto' })
+      }, reduce ? 50 : 900)
       history.replaceState(null, '', `#${id}`)
       if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1')
       el.focus({ preventScroll: true })
     }
     document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick)
+    return () => { document.removeEventListener('click', onClick); clearTimeout(fix) }
   }, [])
 }
 
@@ -711,10 +725,10 @@ const SECTIONS = [
   { id: 'vehicle', label: '차량 안내' },
   { id: 'driver', label: '기사님' },
 ]
-const DARK_SECTIONS = ['how', 'driver']
 
 function SideNav() {
   const [active, setActive] = useState('top')
+  const [dark, setDark] = useState(false)
   useEffect(() => {
     const els = SECTIONS.map((s) => document.getElementById(s.id)).filter(Boolean)
     const io = new IntersectionObserver(
@@ -722,12 +736,27 @@ function SideNav() {
       { rootMargin: '-45% 0px -50% 0px' },
     )
     els.forEach((el) => io.observe(el))
-    return () => io.disconnect()
+    // 내비 바로 뒤가 어두운 구간(data-tone="dark")인지 스크롤할 때마다 확인 → 마지막 운송장 · 바닥글 등 목록에 없는 구간에서도 맞는 색
+    let raf = 0
+    const check = () => {
+      raf = 0
+      const under = document.elementsFromPoint(8, window.innerHeight / 2).find((n) => !n.closest('[data-side-nav]'))
+      setDark(!!under?.closest('[data-tone="dark"]'))
+    }
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check) }
+    check()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { io.disconnect(); window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf) }
   }, [])
-  const dark = DARK_SECTIONS.includes(active)
 
   return (
-    <nav aria-label="섹션 이동" className="fixed left-6 top-1/2 z-30 hidden -translate-y-1/2 min-[1440px]:block">
+    <nav
+      data-side-nav
+      aria-label="섹션 이동"
+      className={`fixed left-5 top-1/2 z-30 hidden -translate-y-1/2 rounded-xl px-3 py-2.5 shadow-sm ring-1 backdrop-blur transition-colors duration-300 motion-reduce:transition-none min-[1440px]:block ${
+        dark ? 'bg-slate-900/70 ring-white/10' : 'bg-white/85 ring-slate-200'
+      }`}
+    >
       <ol className="flex flex-col">
         {SECTIONS.map((s) => {
           const on = s.id === active
@@ -743,13 +772,13 @@ function SideNav() {
                   className={`block h-[2px] rounded-full transition-[width,background-color] duration-300 ease-out motion-reduce:transition-none ${
                     on
                       ? `w-7 ${dark ? 'bg-white' : 'bg-slate-900'}`
-                      : `w-4 group-hover/item:w-7 group-focus-visible/item:w-7 ${dark ? 'bg-white/35 group-hover/item:bg-white' : 'bg-slate-300 group-hover/item:bg-slate-900'}`
+                      : `w-4 group-hover/item:w-7 group-focus-visible/item:w-7 ${dark ? 'bg-white/45 group-hover/item:bg-white' : 'bg-slate-400 group-hover/item:bg-slate-900'}`
                   }`}
                 />
                 <span
-                  className={`flex -translate-x-1 items-center gap-1.5 whitespace-nowrap text-sm font-semibold opacity-0 transition-[opacity,translate] duration-200 ease-out group-hover/item:translate-x-0 group-hover/item:opacity-100 group-focus-visible/item:translate-x-0 group-focus-visible/item:opacity-100 motion-reduce:transition-none ${
-                    dark ? 'text-white' : 'text-slate-900'
-                  }`}
+                  className={`flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none ${
+                    on ? 'translate-x-0 opacity-100' : '-translate-x-1 opacity-0 group-hover/item:translate-x-0 group-hover/item:opacity-100 group-focus-visible/item:translate-x-0 group-focus-visible/item:opacity-100'
+                  } ${dark ? 'text-white' : 'text-slate-900'}`}
                 >
                   <span className={dark ? 'text-white/60' : 'text-slate-500'}>{on ? <NavTruck /> : <NavParcel />}</span>
                   {s.label}
