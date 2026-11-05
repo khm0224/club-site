@@ -103,15 +103,30 @@ export default function CompanyLayout() {
     </nav>
   )
 
+  // 인증 전이면 버튼은 그대로 두되 자물쇠 + 아래 한 줄 안내 (눌러도 등록 화면에서 인증 안내가 나옴)
+  const locked = me != null && me.verificationStatus !== 'APPROVED'
   const newBtn = (
-    <Link
-      to="/company/requests/new"
-      onClick={() => setOpen(false)}
-      className={`flex h-11 items-center justify-center gap-2 rounded-lg bg-indigo-700 text-[15px] font-semibold text-white transition-colors hover:bg-indigo-800 active:bg-indigo-900 motion-reduce:transition-none ${FOCUS}`}
-    >
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      운송 요청하기
-    </Link>
+    <div>
+      <Link
+        to="/company/requests/new"
+        onClick={() => setOpen(false)}
+        className={`flex h-11 items-center justify-center gap-2 rounded-lg text-[15px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
+          locked ? 'bg-slate-100 text-slate-600 hover:bg-slate-200' : 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900'
+        }`}
+      >
+        {locked ? (
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3" /></svg>
+        ) : (
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        )}
+        운송 요청하기
+      </Link>
+      {locked && (
+        <Link to="/company/verify" onClick={() => setOpen(false)} className={`mt-1.5 block rounded text-center text-[13px] font-semibold text-amber-700 hover:underline ${FOCUS}`}>
+          인증 후 이용할 수 있어요
+        </Link>
+      )}
+    </div>
   )
 
   return (

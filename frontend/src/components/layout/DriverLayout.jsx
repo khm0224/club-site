@@ -102,7 +102,7 @@ export default function DriverLayout() {
       </header>
 
       <main className="min-w-0 flex-1 px-4 pb-8 pt-5 sm:px-8 sm:pt-8 xl:px-10">
-        <div className="max-w-[1200px]">
+        <div className="max-w-[1480px]">
           {/* 인증 전이면 맨 위 안내 띠 (인증 화면 자신에서는 숨김) */}
           {me && me.verificationStatus !== 'APPROVED' && pathname !== '/driver/verify' && (
             <VerifyBanner status={me.verificationStatus} to="/driver/verify" what="차량을 등록하고 요청을 수락" />

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { applyDriverVerification, getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, AppTitle, Button, Field, FOCUS, Input, Loading, VerifyBadge } from '../../components/common/ui'
-import { CheckResults, DemoFill, PhoneVerify, StepHead } from '../../components/verification/VerifyParts'
+import { Alert, Button, Field, FOCUS, Input, LineIcon, Loading, PageHead, VerifyBadge } from '../../components/common/ui'
+import { CheckResults, DemoFill, PhoneVerify, Row, StepCard, VERIFY_ICON } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_EXAMPLES } from '../../components/verification/demoData'
 import { CHECK_ITEM_LABEL, bizFormat, dateTime } from '../../utils/format'
@@ -12,6 +12,7 @@ import { CHECK_ITEM_LABEL, bizFormat, dateTime } from '../../utils/format'
  * 기사 인증 (/driver/verify, 로드맵 7장)
  * ① 본인인증 → ② 일하는 방식 선택 (서버가 내려준 workTypes 그대로) → ③ 번호 입력 (requiredItems 에 따라 칸 전환, prefill 로 미리 채움)
  * → 신청 → 항목별 결과. 거절되면 고쳐서 다시 신청.
+ * PC(lg↑): 왼쪽 단계 3개 / 오른쪽 고정 판(신청 결과 · 신청 버튼 · 시연용 예시). 휴대폰: 위에서 아래로, 신청 버튼은 맨 아래 크게
  */
 const EMPTY = { workType: null, phone: '', licenseNumber: '', licenseExpiryDate: '', freightCertificateNumber: '', businessNumber: '', carrierBusinessNumber: '' }
 const orNull = (v) => (v === '' || v == null ? null : v)
@@ -117,23 +118,22 @@ export default function DriverVerifyPage() {
     const label = info.workTypes?.find((w) => w.key === a?.workType)?.label
     return (
       <>
-        <AppTitle title="기사 인증" desc="인증이 끝났어요. 이제 차량을 등록하고 요청을 수락할 수 있어요." />
-        <div className="space-y-5">
+        <PageHead icon={<LineIcon d={VERIFY_ICON} />} tile="bg-emerald-100 text-emerald-700" group="내 정보" title="기사 인증" desc="인증이 끝났어요. 이제 차량을 등록하고 요청을 수락할 수 있어요." right={<VerifyBadge status="APPROVED" />} />
+        <div className="max-w-[880px] space-y-5">
           <CheckResults result={result} />
-          <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
-            <div className="flex items-center justify-between gap-3">
+          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
               <h2 className="text-[17px] font-bold text-slate-900">인증 정보</h2>
-              <VerifyBadge status="APPROVED" />
+              <p className="mt-0.5 text-[14px] text-slate-500">승인 뒤 일하는 방식 변경 · 운송사 이직은 아직 지원하지 않아요.</p>
             </div>
-            <dl className="mt-3 divide-y divide-slate-100 text-[15px]">
+            <dl>
               <Row label="일하는 방식">{label}</Row>
               <Row label="소속 운송사">{a?.carrierName}</Row>
               <Row label="본인 사업체">{a?.businessName}</Row>
-              <Row label="인증 시각">{dateTime(info.verifiedAt)}</Row>
+              <Row label="인증 시각"><span className="tabular-nums">{dateTime(info.verifiedAt)}</span></Row>
             </dl>
-            <p className="mt-3 text-[13px] text-slate-600">승인 뒤 일하는 방식 변경 · 운송사 이직은 아직 지원하지 않아요.</p>
           </section>
-          <Link to="/driver/vehicles" className={`flex h-12 items-center justify-center rounded-lg bg-indigo-700 text-[16px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>차량 등록하러 가기</Link>
+          <Link to="/driver/vehicles" className={`flex h-12 items-center justify-center rounded-lg bg-indigo-700 text-[16px] font-semibold text-white hover:bg-indigo-800 sm:inline-flex sm:px-6 ${FOCUS}`}>차량 등록하러 가기</Link>
         </div>
       </>
     )
@@ -141,96 +141,118 @@ export default function DriverVerifyPage() {
 
   const phoneOk = info.phoneVerified
 
+  const missing = !phoneOk ? '본인인증을 먼저 완료해 주세요.' : !selected ? '일하는 방식을 골라 주세요.' : null
+  const submit = (
+    <div>
+      <Button type="submit" form="driver-verify" size="lg" className="h-14 w-full text-[17px]" disabled={busy || !phoneOk || !selected}>
+        {busy ? '심사 중…' : '인증 신청하기'}
+      </Button>
+      {missing && <p className="mt-2 text-center text-[13px] text-slate-600">{missing}</p>}
+    </div>
+  )
+
   return (
     <>
-      <AppTitle title="기사 인증" desc="인증을 마쳐야 차량을 등록하고 요청을 수락할 수 있어요." right={<VerifyBadge status={info.verificationStatus} />} />
+      <PageHead icon={<LineIcon d={VERIFY_ICON} />} tile="bg-amber-100 text-amber-700" group="내 정보" title="기사 인증" desc="인증을 마쳐야 차량을 등록하고 요청을 수락할 수 있어요." right={<VerifyBadge status={info.verificationStatus} />} />
 
-      <div className="space-y-5">
-        {info.verificationStatus === 'REJECTED' && !result && (
-          <Alert>
-            <b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}
-            <span className="mt-1 block">입력값을 고치거나 일하는 방식을 바꿔 다시 신청해 주세요.</span>
-          </Alert>
-        )}
-        <CheckResults result={result} />
-        <div aria-live="polite"><Alert>{error}</Alert></div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        <div className="space-y-5">
+          {info.verificationStatus === 'REJECTED' && !result && (
+            <Alert>
+              <b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}
+              <span className="mt-1 block">입력값을 고치거나 일하는 방식을 바꿔 다시 신청해 주세요.</span>
+            </Alert>
+          )}
+          {/* 휴대폰: 결과는 맨 위에 */}
+          <div className="lg:hidden"><CheckResults result={result} /></div>
+          <div aria-live="polite"><Alert>{error}</Alert></div>
 
-        <DemoFill examples={DRIVER_EXAMPLES} onFill={onFill} />
+          {/* ① 본인인증 */}
+          <StepCard n={1} title="본인인증" done={phoneOk} desc={phoneOk ? null : '휴대폰으로 실명을 확인해요.'}>
+            <PhoneVerify verified={phoneOk} phone={form.phone} onPhoneChange={(v) => set('phone', v)} onVerified={onPhoneVerified} />
+          </StepCard>
 
-        {/* ① 본인인증 */}
-        <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
-          <StepHead n={1} title="본인인증" done={phoneOk} desc={phoneOk ? null : '휴대폰으로 실명을 확인해요.'} />
-          <PhoneVerify verified={phoneOk} phone={form.phone} onPhoneChange={(v) => set('phone', v)} onVerified={onPhoneVerified} />
-        </section>
+          <form id="driver-verify" onSubmit={onSubmit} className="space-y-5">
+            {/* ② 일하는 방식 */}
+            <StepCard n={2} title="일하는 방식" done={!!selected} desc="방식에 따라 필요한 자격이 달라요.">
+              <div role="radiogroup" aria-label="일하는 방식" className="grid gap-3 sm:grid-cols-2">
+                {info.workTypes.map((w) => {
+                  const on = w.key === form.workType
+                  return (
+                    <button key={w.key} type="button" role="radio" aria-checked={on} onClick={() => { set('workType', w.key); setResult(null) }}
+                      className={`rounded-lg border p-4 text-left transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'border-indigo-600 bg-indigo-50/60 shadow-[inset_0_0_0_1px] shadow-indigo-600' : 'border-slate-300 bg-white hover:bg-slate-50'}`}>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-[17px] font-bold text-slate-900">{w.label}</span>
+                        <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${on ? 'border-[6px] border-indigo-700' : 'border-slate-400'}`} aria-hidden="true" />
+                      </span>
+                      <span className="mt-1 block text-[14px] text-slate-600">{w.description}</span>
+                      <span className="mt-2 block text-[13px] text-slate-500">
+                        필요: {w.requiredItems.filter((i) => i !== 'IDENTITY').map((i) => CHECK_ITEM_LABEL[i]).join(' · ')}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </StepCard>
 
-        <form onSubmit={onSubmit} className="space-y-5">
-          {/* ② 일하는 방식 */}
-          <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
-            <StepHead n={2} title="일하는 방식" desc="방식에 따라 필요한 서류가 달라요." />
-            <div role="radiogroup" aria-label="일하는 방식" className="grid gap-3 sm:grid-cols-2">
-              {info.workTypes.map((w) => {
-                const on = w.key === form.workType
-                return (
-                  <button key={w.key} type="button" role="radio" aria-checked={on} onClick={() => { set('workType', w.key); setResult(null) }}
-                    className={`rounded-xl p-4 text-left ring-1 transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'bg-indigo-50 ring-2 ring-indigo-600' : 'bg-white ring-slate-300 hover:bg-slate-50'}`}>
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-[17px] font-bold text-slate-900">{w.label}</span>
-                      <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${on ? 'border-[6px] border-indigo-700' : 'border-slate-400'}`} aria-hidden="true" />
-                    </span>
-                    <span className="mt-1 block text-[14px] text-slate-600">{w.description}</span>
-                    <span className="mt-2 block text-[12px] text-slate-500">
-                      필요: {w.requiredItems.filter((i) => i !== 'IDENTITY').map((i) => CHECK_ITEM_LABEL[i]).join(' · ')}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          {/* ③ 번호 입력 */}
-          <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
-            <StepHead n={3} title="자격 정보" desc={selected ? `${selected.label} 방식에 필요한 항목이에요.` : '일하는 방식을 먼저 골라 주세요.'} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="운전면허 번호" required>
-                <Input name="licenseNumber" value={form.licenseNumber} onChange={onChange} placeholder="11-23-456789-01" required />
-              </Field>
-              <Field label="면허 유효기간" required>
-                <Input name="licenseExpiryDate" type="date" value={form.licenseExpiryDate} onChange={onChange} required />
-              </Field>
-              <Field label="화물운송 종사자격 번호" required>
-                <Input name="freightCertificateNumber" value={form.freightCertificateNumber} onChange={onChange} placeholder="2024-001234" required />
-              </Field>
-              {needs('BUSINESS') && (
-                <Field label="본인 사업자등록번호" required hint={form.workType === 'JIIP' ? '지입 차주는 개인사업자여야 해요.' : '내 운송 사업체의 번호예요.'}>
-                  <Input name="businessNumber" value={form.businessNumber} onChange={onChange} placeholder="000-00-00000" inputMode="numeric" required />
+            {/* ③ 번호 입력 */}
+            <StepCard n={3} title="자격 정보" desc={selected ? `${selected.label} 방식에 필요한 항목이에요.` : '일하는 방식을 먼저 골라 주세요.'}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="운전면허 번호" required>
+                  <Input name="licenseNumber" big className="tabular-nums" value={form.licenseNumber} onChange={onChange} placeholder="11-23-456789-01" required />
                 </Field>
-              )}
-              {needs('CARRIER') && (
-                <Field label="소속 운송사 사업자등록번호" required hint={form.workType === 'JIIP' ? '위·수탁 계약을 맺은 운송사예요.' : '직영으로 일하는 운송사예요.'}>
-                  <Input name="carrierBusinessNumber" value={form.carrierBusinessNumber} onChange={onChange} placeholder="000-00-00000" inputMode="numeric" required />
+                <Field label="면허 유효기간" required>
+                  <Input name="licenseExpiryDate" big className="tabular-nums" type="date" value={form.licenseExpiryDate} onChange={onChange} required />
                 </Field>
-              )}
-            </div>
-          </section>
+                <Field label="화물운송 종사자격 번호" required>
+                  <Input name="freightCertificateNumber" big className="tabular-nums" value={form.freightCertificateNumber} onChange={onChange} placeholder="2024-001234" required />
+                </Field>
+                {needs('BUSINESS') && (
+                  <Field label="본인 사업자등록번호" required hint={form.workType === 'JIIP' ? '지입 차주는 개인사업자여야 해요.' : '내 운송 사업체의 번호예요.'}>
+                    <Input name="businessNumber" big className="tabular-nums" value={form.businessNumber} onChange={onChange} placeholder="000-00-00000" inputMode="numeric" required />
+                  </Field>
+                )}
+                {needs('CARRIER') && (
+                  <Field label="소속 운송사 사업자등록번호" required hint={form.workType === 'JIIP' ? '위·수탁 계약을 맺은 운송사예요.' : '직영으로 일하는 운송사예요.'}>
+                    <Input name="carrierBusinessNumber" big className="tabular-nums" value={form.carrierBusinessNumber} onChange={onChange} placeholder="000-00-00000" inputMode="numeric" required />
+                  </Field>
+                )}
+              </div>
+            </StepCard>
+          </form>
 
-          <div>
-            <Button type="submit" size="lg" className="h-14 w-full text-[17px]" disabled={busy || !phoneOk || !selected}>
-              {busy ? '심사 중…' : '인증 신청하기'}
-            </Button>
-            {!phoneOk && <p className="mt-2 text-center text-[13px] text-slate-600">본인인증을 먼저 완료해 주세요.</p>}
-            {phoneOk && !selected && <p className="mt-2 text-center text-[13px] text-slate-600">일하는 방식을 골라 주세요.</p>}
+          {/* 휴대폰: 신청 버튼 · 예시는 맨 아래 */}
+          <div className="space-y-5 lg:hidden">
+            {submit}
+            <DemoFill examples={DRIVER_EXAMPLES} onFill={onFill} />
           </div>
-        </form>
+        </div>
+
+        {/* PC: 오른쪽 고정 판 */}
+        <aside className="hidden space-y-4 lg:sticky lg:top-8 lg:block">
+          <CheckResults result={result} />
+          <section className="rounded-lg border border-slate-200 bg-white p-5">
+            <h2 className="text-[16px] font-bold text-slate-900">신청하기</h2>
+            <ul className="mb-4 mt-3 space-y-2 text-[14px]">
+              <Need ok={phoneOk} text="본인인증" />
+              <Need ok={!!selected} text={selected ? `일하는 방식 · ${selected.label}` : '일하는 방식'} />
+            </ul>
+            {submit}
+            <p className="mt-3 text-[13px] text-slate-500">신청하면 바로 자동 심사돼요. 거절돼도 고쳐서 다시 신청할 수 있어요.</p>
+          </section>
+          <DemoFill examples={DRIVER_EXAMPLES} onFill={onFill} />
+        </aside>
       </div>
     </>
   )
 }
 
-function Row({ label, children }) {
+/** 오른쪽 판의 준비 항목 한 줄 */
+function Need({ ok, text }) {
   return (
-    <div className="flex justify-between gap-4 py-2.5">
-      <dt className="shrink-0 text-slate-600">{label}</dt>
-      <dd className="text-right font-medium text-slate-900">{children ?? '-'}</dd>
-    </div>
+    <li className="flex items-center gap-2">
+      <span className={`h-2 w-2 rounded-full ${ok ? 'bg-emerald-500' : 'bg-slate-300'}`} aria-hidden="true" />
+      <span className={ok ? 'text-slate-900' : 'text-slate-500'}><span className="sr-only">{ok ? '완료: ' : '남음: '}</span>{text}</span>
+    </li>
   )
 }

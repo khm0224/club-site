@@ -21,15 +21,6 @@ export function Card({ className = '', children }) {
   return <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>{children}</div>
 }
 
-/** 카드 안 항목 한 줄 (인증 화면): 라벨 고정 폭 + 값 왼쪽 정렬 */
-export function InfoRow({ label, children }) {
-  return (
-    <div className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-3 py-3 text-[15px]">
-      <span className="text-slate-500">{label}</span>
-      <span className="break-words font-medium text-slate-900">{children ?? '-'}</span>
-    </div>
-  )
-}
 
 
 const BTN = {
@@ -65,8 +56,10 @@ export function Field({ label, required, hint, error, children }) {
   )
 }
 
-const INPUT = 'w-full h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm outline-none transition-colors motion-reduce:transition-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 disabled:bg-slate-50'
-export const Input = (props) => <input className={INPUT} {...props} />
+const INPUT_BASE = 'w-full rounded-lg border border-slate-500 bg-white px-3.5 outline-none transition-colors motion-reduce:transition-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 disabled:bg-slate-50'
+const INPUT = `${INPUT_BASE} h-11 text-sm`
+// big: 휴대폰에서 쓰는 큰 입력칸 (높이 48px · 글자 16px) / className 은 기본 모양 뒤에 덧붙임
+export const Input = ({ big = false, className = '', ...props }) => <input className={`${big ? `${INPUT_BASE} h-12 text-[16px]` : INPUT} ${className}`} {...props} />
 export const Textarea = (props) => <textarea className={`${INPUT} h-auto min-h-24 py-2.5`} {...props} />
 export const Select = ({ children, ...props }) => <select className={INPUT} {...props}>{children}</select>
 

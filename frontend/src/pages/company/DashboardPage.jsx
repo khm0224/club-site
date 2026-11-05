@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getMyRequests, getSummary } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Empty, FOCUS, Loading, ShipmentBadge, SoonTag, StatusIcon, VehicleTag } from '../../components/common/ui'
+import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { STATUS_COLOR, dateTime, num, pickupSoon, shortAddr, vehicleLabel, won } from '../../utils/format'
 
 /*
@@ -26,6 +27,8 @@ export default function DashboardPage() {
   const [recent, setRecent] = useState(null)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const { me } = useLayoutMe()
+  const locked = me != null && me.verificationStatus !== 'APPROVED' // 인증 전: 빈 화면 안내를 "인증하고 요청하기"로
   const [notice, setNotice] = useState('') // 화면 안 알림 띠
   const [perm, setPerm] = useState(() => (CAN_NOTIFY ? Notification.permission : 'denied'))
   const prev = useRef(null) // 직전 숫자 (바뀜 비교용)
@@ -140,11 +143,17 @@ export default function DashboardPage() {
           <Empty
             bare
             title="신청한 운송이 없어요"
-            desc="주소와 차종만 넣으면 요금이 바로 나와요."
+            desc={locked ? (me.company ? '본인인증과 사업자 인증을 마치면 바로 운송을 요청할 수 있어요.' : '본인인증만 마치면 바로 운송을 요청할 수 있어요.') : '주소와 차종만 넣으면 요금이 바로 나와요.'}
             action={
-              <Link to="/company/requests/new" className={`inline-flex h-11 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-5 text-[15px] font-semibold text-slate-800 hover:bg-slate-50 ${FOCUS}`}>
-                운송 요청하기 <span aria-hidden="true">+</span>
-              </Link>
+              locked ? (
+                <Link to="/company/verify" className={`inline-flex h-11 items-center gap-1.5 rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
+                  인증하고 요청하기
+                </Link>
+              ) : (
+                <Link to="/company/requests/new" className={`inline-flex h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-5 text-[15px] font-semibold text-slate-800 hover:bg-slate-50 ${FOCUS}`}>
+                  운송 요청하기 <span aria-hidden="true">+</span>
+                </Link>
+              )
             }
           />
         )}

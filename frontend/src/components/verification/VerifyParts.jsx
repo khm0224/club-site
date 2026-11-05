@@ -6,17 +6,24 @@ import { Alert, Button, FOCUS, Input } from '../common/ui'
 import { phoneFormat } from '../../utils/format'
 
 // 인증 화면 공통 조각 (VERIFICATION_ROADMAP.md 7장)
+// 모양은 다른 업무 화면과 같게: 흰 판(rounded-lg + 테두리) · 판 머리(제목 · 설명) · 라벨 고정 폭 줄
 
-/** 인증 안 된 계정에 레이아웃 상단에 보여주는 안내 */
+/** 인증 화면 머리 타일 아이콘 (방패 + 체크) */
+export const VERIFY_ICON = 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4-4'
+
+/** 인증 안 된 계정에 레이아웃 상단에 보여주는 안내 띠 */
 export function VerifyBanner({ status, to, what }) {
   const rejected = status === 'REJECTED'
   return (
-    <div role="status" className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-[14px] ring-1 ${rejected ? 'bg-rose-50 text-rose-800 ring-rose-200' : 'bg-amber-50 text-amber-900 ring-amber-200'}`}>
-      <p>
-        <b className="font-semibold">{rejected ? '인증이 거절됐어요.' : '인증이 필요해요.'}</b>{' '}
-        {rejected ? '사유를 확인하고 다시 신청해 주세요.' : `인증을 완료해야 ${what}할 수 있어요.`}
+    <div role="status" className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-5 py-3.5 ${rejected ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'}`}>
+      <p className={`flex items-center gap-2.5 text-[15px] ${rejected ? 'text-rose-900' : 'text-amber-900'}`}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true"><path d={VERIFY_ICON} /></svg>
+        <span>
+          <b className="font-semibold">{rejected ? '인증이 거절됐어요.' : '인증이 필요해요.'}</b>{' '}
+          {rejected ? '사유를 확인하고 다시 신청해 주세요.' : `인증을 마쳐야 ${what}할 수 있어요.`}
+        </span>
       </p>
-      <Link to={to} className={`inline-flex h-9 shrink-0 items-center rounded-lg bg-slate-900 px-3.5 text-[13px] font-semibold text-white hover:bg-slate-700 ${FOCUS}`}>
+      <Link to={to} className={`inline-flex h-10 shrink-0 items-center rounded-lg bg-indigo-700 px-4 text-[14px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
         {rejected ? '다시 신청하기' : '인증하기'}
       </Link>
     </div>
@@ -26,26 +33,44 @@ export function VerifyBanner({ status, to, what }) {
 /** 인증이 필요한 기능 자리에 폼 대신 보여주는 안내 */
 export function VerifyRequired({ title, desc, to }) {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
-      <p className="text-[17px] font-bold text-slate-900">{title}</p>
-      <p className="mt-1.5 text-[15px] text-slate-600">{desc}</p>
+    <div className="rounded-lg border border-slate-200 bg-white px-6 py-10 text-center">
+      <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-slate-100 text-slate-500" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3" /></svg>
+      </span>
+      <p className="mt-4 text-[17px] font-bold text-slate-900">{title}</p>
+      <p className="mt-1 text-[15px] text-slate-600">{desc}</p>
       <Link to={to} className={`mt-5 inline-flex h-11 items-center rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>인증하러 가기</Link>
     </div>
   )
 }
 
-/** 섹션 머리: 번호 + 제목 + 완료 표시 */
-export function StepHead({ n, title, done, desc }) {
+/** 단계 판: 머리(번호 타일 · 제목 · 완료 · 설명) + 내용 */
+export function StepCard({ n, title, done, desc, children }) {
   return (
-    <div className="mb-4">
-      <h2 className="flex items-center gap-2.5 text-[17px] font-bold text-slate-900">
-        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] ${done ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white'}`} aria-hidden="true">
+    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-md text-[14px] font-bold ${done ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white'}`} aria-hidden="true">
           {done ? <CheckIcon /> : n}
         </span>
-        {title}
-        {done && <span className="text-[13px] font-semibold text-emerald-700">완료</span>}
-      </h2>
-      {desc && <p className="mt-1 pl-9.5 text-[14px] text-slate-600">{desc}</p>}
+        <div className="min-w-0">
+          <h2 className="flex flex-wrap items-center gap-2 text-[17px] font-bold leading-7 text-slate-900">
+            {title}
+            {done && <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[13px] font-semibold text-emerald-700">완료</span>}
+          </h2>
+          {desc && <p className="mt-0.5 text-[14px] text-slate-500">{desc}</p>}
+        </div>
+      </div>
+      <div className="px-5 py-5 sm:px-6">{children}</div>
+    </section>
+  )
+}
+
+/** 판 안 항목 한 줄: 라벨 고정 폭 + 값 왼쪽 정렬 */
+export function Row({ label, children }) {
+  return (
+    <div className="grid gap-1 border-b border-slate-100 px-5 py-3.5 last:border-b-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center sm:gap-4 sm:px-6">
+      <dt className="text-[15px] text-slate-500">{label}</dt>
+      <dd className="break-words text-[16px] font-medium text-slate-900">{children ?? '-'}</dd>
     </div>
   )
 }
@@ -53,6 +78,7 @@ export function StepHead({ n, title, done, desc }) {
 /**
  * 가상 휴대폰 본인인증: 번호 입력 → 인증번호 받기(시연용으로 화면에 표시) → 확인
  * phone 은 부모가 들고 있음 (시연용 예시 채우기 버튼이 번호도 바꾸기 때문)
+ * 기사는 휴대폰에서 하므로 입력칸 · 버튼 높이 48px
  */
 export function PhoneVerify({ verified, phone, onPhoneChange, onVerified }) {
   const [code, setCode] = useState('')
@@ -62,8 +88,9 @@ export function PhoneVerify({ verified, phone, onPhoneChange, onVerified }) {
 
   if (verified) {
     return (
-      <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-[15px] text-emerald-800 ring-1 ring-emerald-200">
-        <CheckIcon /> 본인인증을 마쳤어요{phone ? ` · ${phone}` : ''}
+      <p className="flex items-center gap-2 text-[15px] text-slate-700">
+        <span className="grid h-5 w-5 place-items-center rounded bg-emerald-600 text-white" aria-hidden="true"><CheckIcon size={12} /></span>
+        본인인증을 마쳤어요{phone ? <span className="tabular-nums text-slate-500">· {phone}</span> : ''}
       </p>
     )
   }
@@ -101,24 +128,25 @@ export function PhoneVerify({ verified, phone, onPhoneChange, onVerified }) {
       <div>
         <label htmlFor="verify-phone" className="mb-1.5 block text-sm font-medium text-slate-700">휴대폰 번호</label>
         <div className="flex gap-2">
-          <Input id="verify-phone" value={phone} onChange={(e) => { onPhoneChange(phoneFormat(e.target.value)); setSent(null) }}
+          <Input id="verify-phone" big className="tabular-nums" value={phone} onChange={(e) => { onPhoneChange(phoneFormat(e.target.value)); setSent(null) }}
             placeholder="010-1234-5678" inputMode="numeric" autoComplete="tel" />
-          <Button type="button" variant="outline" className="h-11 shrink-0" onClick={onRequest} disabled={busy || phone.replace(/\D/g, '').length < 10}>
+          <Button type="button" variant="outline" className="h-12 shrink-0 px-4 text-[15px]" onClick={onRequest} disabled={busy || phone.replace(/\D/g, '').length < 10}>
             {sent ? '다시 받기' : '인증번호 받기'}
           </Button>
         </div>
-        <p className="mt-1 text-xs text-slate-500">휴대폰 명의자 이름이 가입한 이름과 같아야 해요.</p>
+        <p className="mt-1.5 text-[13px] text-slate-500">휴대폰 명의자 이름이 가입한 이름과 같아야 해요.</p>
       </div>
 
       {sent && (
-        <form onSubmit={onConfirm} className="space-y-3">
-          <p className="rounded-lg bg-indigo-50 px-4 py-2.5 text-[14px] text-indigo-800 ring-1 ring-indigo-200">
-            시연용 인증번호 <b className="font-bold tabular-nums tracking-widest">{sent.demoCode}</b> · {Math.round(sent.expiresInSeconds / 60)}분 안에 입력해 주세요
+        <form onSubmit={onConfirm} className="space-y-3 border-t border-slate-100 pt-4">
+          <p className="text-[14px] text-slate-600">
+            시연용 인증번호 <b className="rounded-md bg-slate-100 px-2 py-0.5 font-bold tabular-nums tracking-widest text-slate-900">{sent.demoCode}</b>
+            <span className="ml-2 text-slate-500">{Math.round(sent.expiresInSeconds / 60)}분 안에 입력해 주세요</span>
           </p>
           <div className="flex gap-2">
-            <Input aria-label="인증번호 6자리" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            <Input aria-label="인증번호 6자리" big className="tabular-nums tracking-widest" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="인증번호 6자리" inputMode="numeric" autoComplete="one-time-code" />
-            <Button type="submit" className="h-11 shrink-0" disabled={busy || code.length !== 6}>확인</Button>
+            <Button type="submit" className="h-12 shrink-0 px-6 text-[15px]" disabled={busy || code.length !== 6}>확인</Button>
           </div>
         </form>
       )}
@@ -127,26 +155,26 @@ export function PhoneVerify({ verified, phone, onPhoneChange, onVerified }) {
   )
 }
 
-/** 인증 신청 결과: 항목별 ✅/❌ + 사유 (checks: [{ item, label, passed, message }]) */
+/** 인증 신청 결과: 항목별 통과 · 실패 + 사유 (checks: [{ item, label, passed, message }]) */
 export function CheckResults({ result }) {
   if (!result) return null
   const ok = result.status === 'APPROVED'
   return (
-    <section aria-live="polite" className={`rounded-2xl p-5 ring-1 sm:p-6 ${ok ? 'bg-emerald-50 ring-emerald-200' : 'bg-rose-50 ring-rose-200'}`}>
-      <h2 className={`text-[17px] font-bold ${ok ? 'text-emerald-800' : 'text-rose-800'}`}>
-        {ok ? '인증이 승인됐어요' : '인증이 거절됐어요'}
-      </h2>
-      {!ok && <p className="mt-1 text-[14px] text-rose-800">❌ 표시된 항목을 고치거나 일하는 방식을 바꿔 다시 신청할 수 있어요.</p>}
-      <ul className="mt-3 space-y-2 text-[15px]">
+    <section aria-live="polite" className={`overflow-hidden rounded-lg border bg-white ${ok ? 'border-emerald-300' : 'border-rose-300'}`}>
+      <div className={`border-b px-5 py-4 sm:px-6 ${ok ? 'border-emerald-100 bg-emerald-50' : 'border-rose-100 bg-rose-50'}`}>
+        <h2 className={`text-[17px] font-bold ${ok ? 'text-emerald-800' : 'text-rose-800'}`}>{ok ? '인증이 승인됐어요' : '인증이 거절됐어요'}</h2>
+        {!ok && <p className="mt-0.5 text-[14px] text-rose-800">빨간 항목을 고치거나 일하는 방식을 바꿔 다시 신청할 수 있어요.</p>}
+      </div>
+      <ul className="divide-y divide-slate-100">
         {result.checks.map((c) => (
-          <li key={c.item} className="flex items-start gap-2.5">
-            <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-white ${c.passed ? 'bg-emerald-600' : 'bg-rose-600'}`} aria-hidden="true">
+          <li key={c.item} className="flex items-start gap-3 px-5 py-3 text-[15px] sm:px-6">
+            <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded text-white ${c.passed ? 'bg-emerald-600' : 'bg-rose-600'}`} aria-hidden="true">
               {c.passed ? <CheckIcon size={12} /> : <XIcon />}
             </span>
-            <span>
+            <span className="min-w-0">
               <span className="sr-only">{c.passed ? '통과: ' : '실패: '}</span>
               <b className="font-semibold text-slate-900">{c.label}</b>
-              <span className={c.passed ? 'text-slate-600' : 'font-semibold text-rose-700'}> · {c.message}</span>
+              <span className={`block text-[14px] ${c.passed ? 'text-slate-500' : 'font-semibold text-rose-700'}`}>{c.message}</span>
             </span>
           </li>
         ))}
@@ -158,16 +186,21 @@ export function CheckResults({ result }) {
 /** 시연용 예시 채우기 버튼 묶음 (판단은 서버가 하므로 번호를 프론트에 둬도 괜찮음 — 로드맵 7장) */
 export function DemoFill({ examples, onFill }) {
   return (
-    <details className="rounded-xl bg-slate-50 px-4 py-3 text-[14px] ring-1 ring-slate-200">
-      <summary className={`cursor-pointer rounded font-semibold text-slate-700 ${FOCUS}`}>시연용 예시 채우기</summary>
-      <p className="mt-2 text-[13px] text-slate-600">가상 기관 데이터의 번호를 채워요. 가입한 이름이 예시 이름과 같아야 통과해요.</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {examples.map((ex) => (
-          <button key={ex.key} type="button" onClick={() => onFill(ex)}
-            className={`rounded-lg px-3 py-2 text-[13px] font-semibold ring-1 ${ex.fail ? 'bg-white text-rose-700 ring-rose-200 hover:bg-rose-50' : 'bg-white text-slate-800 ring-slate-300 hover:bg-slate-100'} ${FOCUS}`}>
-            {ex.title}
-          </button>
-        ))}
+    <details className="group overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <summary className={`flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50 sm:px-6 ${FOCUS}`}>
+        시연용 예시 채우기
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </summary>
+      <div className="border-t border-slate-100 px-5 py-4 sm:px-6">
+        <p className="text-[13px] text-slate-500">가상 기관 데이터의 번호를 채워요. 가입한 이름이 예시 이름과 같아야 통과해요.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {examples.map((ex) => (
+            <button key={ex.key} type="button" onClick={() => onFill(ex)}
+              className={`rounded-md border px-3 py-2 text-[13px] font-semibold ${ex.fail ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-slate-300 text-slate-800 hover:bg-slate-50'} ${FOCUS}`}>
+              {ex.title}
+            </button>
+          ))}
+        </div>
       </div>
     </details>
   )

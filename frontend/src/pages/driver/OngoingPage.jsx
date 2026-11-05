@@ -11,6 +11,7 @@ import { dateTime, driveTime, elapsedText, num, won } from '../../utils/format'
  * 운행 중에 보는 화면이라 "지금 할 일" 판을 단계 바로 아래, 크게 둔다.
  * 지금 가야 할 곳(상차 전이면 상차지, 상차 뒤면 하차지)에 길찾기 버튼.
  * 30초마다 조용히 다시 불러옴(화주 취소 등 반영). 탭이 안 보이거나 버튼 처리 중이면 쉼, 화면에 돌아오면 바로 한 번
+ * 넓은 PC에선 카드 안을 두 칸으로 (왼쪽 할 일 / 오른쪽 경로 · 정보)
  * 데이터: getCurrentAssignments() / changeAssignment(id, step) 그대로
  */
 const NEXT = {
@@ -128,6 +129,9 @@ export default function OngoingPage() {
                 <p className="text-[24px] font-bold leading-none tabular-nums tracking-tight text-slate-900">{won(d.estimatedFee)}</p>
               </div>
 
+              {/* 넓은 PC(1280px↑): 왼쪽 = 단계 · 지금 할 일 / 오른쪽 = 경로 · 받는 분 · 화물 (오른쪽이 비지 않게) */}
+              <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,520px)]">
+              <div className="xl:pb-6">
               {/* 단계: 지금 단계는 빛이 퍼지고, 다음 단계로 가는 선 위로 빛이 흐름 */}
               <ol className="grid grid-cols-4 px-3 pt-5 sm:px-6" aria-label="진행 단계">
                 {STEPS.map(([s, label, key], i) => {
@@ -181,6 +185,9 @@ export default function OngoingPage() {
                 </div>
               )}
 
+              </div>
+              {/* 오른쪽(넓은 PC): 경로 · 받는 분 · 화물 */}
+              <div className="xl:border-l xl:border-slate-100 xl:pb-1">
               {/* 경로: 지금 가야 할 곳에만 길찾기 */}
               <div className="mx-5 mt-5 sm:mx-6">
                 <RouteLines
@@ -194,7 +201,7 @@ export default function OngoingPage() {
               </div>
 
               {/* 받는 분 + 화물 */}
-              <dl className="mt-5 border-t border-slate-100">
+              <dl className="mt-5 border-t border-slate-100 xl:border-b-0">
                 <Row label="받는 분">
                   <span className="flex flex-wrap items-center gap-3">
                     {d.receiverName ?? '-'}
@@ -215,6 +222,8 @@ export default function OngoingPage() {
                 <Row label="화물"><span className="flex flex-wrap items-center gap-3"><CargoTag type={d.cargoType} size="sm" /><span className="text-slate-600">{num(d.cargoWeight, 'kg')}</span></span></Row>
                 <Row label="요청 사항">{d.memo ?? '-'}</Row>
               </dl>
+              </div>
+              </div>
             </article>
           )
         })}
