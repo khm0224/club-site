@@ -7,7 +7,8 @@ import { errorMessage } from '../../api/axios'
 import { Alert, Button, FOCUS, InfoRow, LineIcon, Loading, PageHead, Plate, Segment, Tabs, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import VehicleScene from '../../components/trucks/VehicleScene'
-import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num } from '../../utils/format'
+import { useVehicleRuns } from '../../components/driver/useVehicleRuns'
+import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num, shortAddr, won } from '../../utils/format'
 
 /*
  * 기사: 차량 · 내 정보 — 한 화면에 다 늘어놓지 않게
@@ -21,6 +22,35 @@ const WORK_TYPE_LABEL = { DIRECT: '직영', JIIP: '지입', INDIVIDUAL: '개인'
 const STATUS_OPTIONS = Object.entries(VEHICLE_STATUS).map(([value, s]) => ({ value, label: s.label }))
 // vehicleTypeLabel(카고 · 윙바디 · 냉동탑차) → 아이콘용 코드
 const TYPE_BY_LABEL = Object.fromEntries(VEHICLE_TYPES.map((t) => [t.label, t.value]))
+/** 이 차 운행 기록: 지금 운행 중(있으면) · 이번 달 건수 · 운송비 · 마지막 운행 */
+function VehicleRuns({ runs, plate }) {
+  if (!runs) return <p className="text-right text-[13px] text-slate-400">운행 기록 불러오는 중…</p>
+  if (runs.failed) return <p className="text-right text-[13px] text-slate-400">운행 기록을 불러오지 못했어요</p>
+  const r = runs.byPlate[plate]
+  const month = r?.month ?? { n: 0, fee: 0 }
+  return (
+    <div className="w-[260px] rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
+      {r?.now && (
+        <Link to="/driver/ongoing" className={`-mx-1 mb-2.5 flex items-center gap-2 rounded-md bg-indigo-700 px-2.5 py-1.5 text-[13px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
+          <span className="relative flex h-2 w-2"><span className="absolute inset-0 animate-ping rounded-full bg-white/70 motion-reduce:hidden" /><span className="relative h-2 w-2 rounded-full bg-white" /></span>
+          <span className="truncate">지금 운행 중 · {shortAddr(r.now.pickupAddress)} → {shortAddr(r.now.deliveryAddress)}</span>
+        </Link>
+      )}
+      <p className="text-[12.5px] font-semibold text-slate-500">{runs.m}월 이 차로 완료</p>
+      <p className="mt-0.5 flex items-baseline justify-between gap-3">
+        <b className="text-[20px] font-bold tabular-nums text-slate-900">{month.n}<span className="ml-0.5 text-[14px] font-semibold text-slate-500">건</span></b>
+        <b className="text-[18px] font-bold tabular-nums tracking-tight text-slate-900">{won(month.fee)}</b>
+      </p>
+      <p className="mt-2 border-t border-slate-200 pt-2 text-[13px] text-slate-600">
+        {r?.last ? (
+          <>마지막 운행 <b className="font-semibold tabular-nums text-slate-800">{dateTime(r.last.completedAt).split(' ')[0]}</b> · {shortAddr(r.last.pickupAddress)} → {shortAddr(r.last.deliveryAddress)}</>
+        ) : '아직 이 차로 완료한 운행이 없어요'}
+      </p>
+      {runs.capped && <p className="mt-1 text-[12px] text-slate-400">최근 완료 50건 기준</p>}
+    </div>
+  )
+}
+
 const PLUS = <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
 
 export default function VehiclesPage() {
@@ -32,6 +62,7 @@ export default function VehiclesPage() {
   const [vehicles, setVehicles] = useState(null)
   const [error, setError] = useState('')
   const [verifyingId, setVerifyingId] = useState(null)
+  const runs = useVehicleRuns() // 차량별 이번 달 운행 · 마지막 운행 · 지금 운행 (오른쪽 칸)
 
   // 내 정보 + 내 차량 불러오기
   const load = async () => {
@@ -153,10 +184,11 @@ export default function VehiclesPage() {
                   <div className="hidden flex-col items-center md:flex">
                     <VehicleScene status={v.status} type={v.vehicleType ?? TYPE_BY_LABEL[v.vehicleTypeLabel]} approved={v.verificationStatus === 'APPROVED'} />
                   </div>
-                  <span className="hidden items-center justify-end gap-2 self-start md:flex">
-                    {/* 상태 배지는 가운데 그림 설명과 겹쳐서 PC에서는 뺌 (휴대폰은 위 줄에 그대로) */}
-                    {added?.plate === v.plateNumber && <span className="inline-flex h-6 items-center rounded-md bg-slate-900 px-2 text-[12.5px] font-semibold leading-none text-white">방금 등록</span>}
-                  </span>
+                  {/* 오른쪽: 이 차 운행 기록 (상태 배지는 가운데 그림 설명과 겹쳐서 PC에서는 뺌, 휴대폰은 위 줄에 그대로) */}
+                  <div className="hidden min-w-0 justify-self-end md:block">
+                    {added?.plate === v.plateNumber && <p className="mb-2 text-right"><span className="inline-flex h-6 items-center rounded-md bg-slate-900 px-2 text-[12.5px] font-semibold leading-none text-white">방금 등록</span></p>}
+                    <VehicleRuns runs={runs} plate={v.plateNumber} />
+                  </div>
                   </div>
                   {v.verificationStatus !== 'APPROVED' && <p className="mt-1 text-[13px] text-slate-600">승인 전 차량으로는 요청을 수락할 수 없어요.</p>}
                   <Segment label="상태 바꾸기" value={v.status} onChange={(s) => s !== v.status && onStatus(v, s)} options={STATUS_OPTIONS} className="mt-3 [&>p]:text-[13px] [&>p]:font-medium [&>p]:text-slate-500" />
