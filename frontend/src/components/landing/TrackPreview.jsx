@@ -165,7 +165,8 @@ function useLiveTrack(id, run, reduce) {
     return () => cancelAnimationFrame(raf)
   }, [s.target, reduce])
 
-  return { ...s, shown: reduce ? 0.55 : shown }
+  // moving: 보이는 위치가 목표를 따라가는 중(=차가 달리는 중)
+  return { ...s, shown: reduce ? 0.55 : shown, moving: !reduce && s.target - shown > 0.002 }
 }
 
 export default function TrackPreview() {
@@ -294,6 +295,10 @@ export default function TrackPreview() {
 function LiveMap({ row, live, reduce, paused, onTogglePause }) {
   const pts = row.route
   const cur = pointAt(pts, live.shown)
+  // 차가 보는 방향: 지금 달리는 구간이 왼쪽으로 가면 그림을 뒤집음
+  const seg0 = pts[cur.i] ?? pts[0]
+  const seg1 = pts[cur.i + 1] ?? seg0
+  const faceLeft = seg1[0] < seg0[0]
   const [ox, oy] = pts[0]
   const [dx, dy] = pts[pts.length - 1]
   const pct = (x, y) => ({ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` })
@@ -342,17 +347,18 @@ function LiveMap({ row, live, reduce, paused, onTogglePause }) {
       <MapLabel style={pct(ox, oy)} className="-translate-x-1/2 translate-y-3">{row.from}</MapLabel>
       <MapLabel style={pct(dx, dy)} className="-translate-x-1/2 translate-y-1.5">{row.to}</MapLabel>
 
-      {/* 현재 위치 */}
+      {/* 현재 위치: 택배차. 달릴 때 = 통통 튀며 바퀴 돌고 뒤로 속도선 · 먼지 / 서 있을 때 = 살짝 떨리며 배기 연기 · 비상등 깜빡 */}
       <div className={`absolute transition-opacity duration-300 ${live.done ? 'opacity-0' : ''}`} style={pct(cur.x, cur.y)}>
-        {/* 위치 신호: 고리 두 개가 번갈아 계속 퍼지고, 점 자체도 깜빡임 (일시정지 · 동작 줄이기면 멈춤) */}
-        {!reduce && (
-          <>
-            <span className="track-beacon absolute left-0 top-0 h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-500/35" aria-hidden="true" />
-            <span className="track-beacon absolute left-0 top-0 h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-500/35 [animation-delay:0.8s]" aria-hidden="true" />
-          </>
-        )}
-        <span className={`absolute left-0 top-0 h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-indigo-700 shadow-[0_2px_8px_color-mix(in_oklab,var(--color-indigo-700)_50%,transparent)] ${reduce ? '' : 'track-blink'}`} aria-hidden="true" />
-        <span className="absolute bottom-4 left-0 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[12px] font-semibold text-white">
+        <span className="absolute left-0 top-0 h-2 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-900/20 blur-[2px]" aria-hidden="true" />
+        <span
+          className={`absolute left-0 top-0 block -translate-x-1/2 -translate-y-[88%] ${reduce ? '' : live.moving ? 'van-drive' : 'van-idle'}`}
+          aria-hidden="true"
+        >
+          <span className={`block transition-transform duration-300 motion-reduce:transition-none ${faceLeft ? '-scale-x-100' : ''}`}>
+            <DeliveryVan moving={live.moving && !reduce} />
+          </span>
+        </span>
+        <span className="absolute bottom-9 left-0 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[12px] font-semibold text-white">
           {row.driver}
         </span>
       </div>
@@ -409,5 +415,56 @@ function MapLabel({ style, className, children }) {
     <span style={style} className={`absolute whitespace-nowrap rounded bg-white/90 px-1.5 py-0.5 text-[12px] font-bold text-slate-800 ${className}`}>
       {children}
     </span>
+  )
+}
+
+/*
+ * 지도 위 택배차 (옆모습, 오른쪽을 봄). moving 이면 바퀴가 돌고 뒤로 속도선 · 먼지,
+ * 서 있으면 배기 연기가 피어오르고 지붕 비상등이 깜빡 (index.css van-*)
+ */
+function DeliveryVan({ moving }) {
+  return (
+    <svg viewBox="0 0 64 40" width="52" height="33" className="overflow-visible drop-shadow-[0_2px_3px_rgba(15,23,42,0.25)]">
+      {/* 달릴 때: 뒤쪽 속도선 · 먼지 */}
+      {moving && (
+        <g className="van-speed" stroke="#6366F1" strokeWidth="2.2" strokeLinecap="round" opacity="0.7">
+          <line x1="-14" y1="14" x2="-4" y2="14" />
+          <line x1="-20" y1="21" x2="-6" y2="21" />
+          <line x1="-12" y1="28" x2="-4" y2="28" />
+        </g>
+      )}
+      {moving && <circle className="van-dust" cx="2" cy="34" r="3" fill="#CBD5E1" />}
+      {/* 서 있을 때: 배기 연기 */}
+      {!moving && (
+        <g fill="#94A3B8">
+          <circle className="van-smoke" cx="0" cy="31" r="2.6" />
+          <circle className="van-smoke [animation-delay:0.6s]" cx="0" cy="31" r="2.2" />
+        </g>
+      )}
+      {/* 짐칸 */}
+      <rect x="2" y="4" width="38" height="26" rx="3" fill="#FFFFFF" stroke="#4338CA" strokeWidth="2" />
+      <rect x="2" y="21" width="38" height="4" fill="#4338CA" />
+      {/* 상자 표시 */}
+      <g transform="translate(14 8)" fill="none" stroke="#4338CA" strokeWidth="1.6" strokeLinejoin="round">
+        <path d="M0 3 L7 0 L14 3 L14 10 L7 13 L0 10 Z" />
+        <path d="M0 3 L7 6 L14 3 M7 6 V13" />
+      </g>
+      {/* 운전석 */}
+      <path d="M40 10 H51 Q55 10 57 15 L61 22 V30 H40 Z" fill="#4338CA" />
+      <path d="M43 13 H50 Q52 13 53.5 16 L56 21 H43 Z" fill="#C7D2FE" />
+      <rect x="58" y="24" width="3.5" height="3" rx="1" fill="#FDE68A" />
+      {/* 지붕 비상등 (서 있을 때 깜빡) */}
+      <rect x="45" y="7" width="6" height="3" rx="1.2" fill="#F59E0B" className={moving ? 'opacity-30' : 'van-hazard'} />
+      {/* 바퀴 */}
+      {[14, 50].map((cx) => (
+        <g key={cx}>
+          <circle cx={cx} cy="31" r="6" fill="#0F172A" />
+          <g className={moving ? 'van-wheel' : ''} style={{ transformOrigin: `${cx}px 31px` }}>
+            <circle cx={cx} cy="31" r="2.6" fill="#CBD5E1" />
+            <rect x={cx - 0.7} y="26.5" width="1.4" height="9" fill="#475569" />
+          </g>
+        </g>
+      ))}
+    </svg>
   )
 }

@@ -266,9 +266,21 @@ body {
 }
 @media (prefers-reduced-motion: reduce) { .fee-flash { animation: none; } }
 
-/* 메인 위치 미리보기: 기사 위치 점이 계속 깜빡이고 고리가 번갈아 퍼짐 (GPS 신호 느낌) */
-.track-beacon { animation: track-beacon 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
-@keyframes track-beacon { 0% { transform: scale(0.45); opacity: 0.9; } 100% { transform: scale(1.6); opacity: 0; } }
-.track-blink { animation: track-blink 1.6s ease-in-out infinite; }
-@keyframes track-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
-@media (prefers-reduced-motion: reduce) { .track-beacon, .track-blink { animation: none; } }
+/* 메인 위치 미리보기 택배차: 달릴 때(van-drive) 통통 · 바퀴 회전 · 속도선 · 먼지 / 서 있을 때(van-idle) 살짝 떨림 · 배기 연기 · 비상등 */
+.van-drive { animation: van-bounce 0.32s ease-in-out infinite alternate; }
+@keyframes van-bounce { from { translate: -50% -88%; } to { translate: -50% -96%; } }
+.van-idle { animation: van-shake 0.18s linear infinite alternate; }
+@keyframes van-shake { from { translate: -50% -88%; } to { translate: calc(-50% + 0.6px) -88%; } }
+.van-wheel { animation: van-wheel 0.35s linear infinite; }
+@keyframes van-wheel { to { transform: rotate(360deg); } }
+.van-speed { animation: van-speed 0.45s linear infinite; }
+@keyframes van-speed { from { transform: translateX(4px); opacity: 0.8; } to { transform: translateX(-8px); opacity: 0; } }
+.van-dust { animation: van-dust 0.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes van-dust { from { transform: translate(0, 0) scale(0.6); opacity: 0.8; } to { transform: translate(-12px, -3px) scale(1.6); opacity: 0; } }
+.van-smoke { animation: van-smoke 1.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes van-smoke { from { transform: translate(0, 0) scale(0.5); opacity: 0.7; } to { transform: translate(-9px, -10px) scale(1.7); opacity: 0; } }
+.van-hazard { animation: van-hazard 0.9s steps(1) infinite; }
+@keyframes van-hazard { 0% { opacity: 1; } 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) {
+  .van-drive, .van-idle, .van-wheel, .van-speed, .van-dust, .van-smoke, .van-hazard { animation: none; }
+}
