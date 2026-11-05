@@ -32,10 +32,8 @@ export const TRUCK_HERO = {
     exhaust: { x: 90, y: 81 },
   },
 }
+// 옆모습은 지도 위 화물차(TrackPreview)에서 윙바디만 씀
 export const TRUCK_SIDE = {
-  CARGO: { src: '/trucks/side-cargo.webp', w: 183, h: 75 },
   WING: { src: '/trucks/side-wing.webp', w: 187, h: 94 },
-  REFRIGERATED: { src: '/trucks/side-cold.webp', w: 192, h: 90 },
 }
-export const TRUCK_PIN = { src: '/trucks/pin.webp', w: 117, h: 147 }
 export const truckImg = (type) => TRUCK_IMG[type] ?? TRUCK_IMG.CARGO

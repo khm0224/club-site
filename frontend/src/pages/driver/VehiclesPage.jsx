@@ -65,6 +65,7 @@ export default function VehiclesPage() {
   const runs = useVehicleRuns() // 차량별 이번 달 운행 · 마지막 운행 · 지금 운행 (오른쪽 칸)
 
   // 내 정보 + 내 차량 불러오기
+  // 내 정보 + 내 차량 불러오기 (바꾼 뒤 다시)
   const load = async () => {
     try {
       const [meRes, vehicleRes, verifyRes] = await Promise.all([getMe(), getMyVehicles(), getMyVerification()])
@@ -75,20 +76,17 @@ export default function VehiclesPage() {
       setError(errorMessage(err))
     }
   }
+  // 처음 불러오기: 효과 안에서 직접 부르면 lint(set-state-in-effect)에 걸려서 같은 내용을 then 체인으로 (떠난 뒤 온 응답은 버림)
   useEffect(() => {
     let alive = true
-    const first = async () => {
-      try {
-        const [meRes, vehicleRes, verifyRes] = await Promise.all([getMe(), getMyVehicles(), getMyVerification()])
+    Promise.all([getMe(), getMyVehicles(), getMyVerification()])
+      .then(([meRes, vehicleRes, verifyRes]) => {
         if (!alive) return
         setMe(meRes.data)
         setVehicles(Array.isArray(vehicleRes.data) ? vehicleRes.data : [])
         setVerification(verifyRes.data)
-      } catch (err) {
-        if (alive) setError(errorMessage(err))
-      }
-    }
-    first()
+      })
+      .catch((err) => alive && setError(errorMessage(err)))
     return () => { alive = false }
   }, [])
 

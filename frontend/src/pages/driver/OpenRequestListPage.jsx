@@ -7,6 +7,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, Dropdown, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination } from '../../components/common/ui'
 import OrderCard from '../../components/driver/OrderCard'
 import OrderTable from '../../components/driver/OrderTable'
+import ViewSwitch from '../../components/common/ViewSwitch'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { asPage, dateTime, num, perKm, won } from '../../utils/format'
@@ -239,26 +240,6 @@ const readView = (params) => {
   const q = params.get('view')
   if (q === 'list' || q === 'card') return q
   try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'card' } catch { return 'card' }
-}
-const VIEWS = [
-  { value: 'card', label: '카드', d: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
-  { value: 'list', label: '목록', d: 'M4 6h16M4 12h16M4 18h16' },
-]
-function ViewSwitch({ value, onChange }) {
-  return (
-    <div role="radiogroup" aria-label="보기 방식" className="inline-flex rounded-lg bg-slate-100 p-1">
-      {VIEWS.map((o) => {
-        const on = o.value === value
-        return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={o.d} /></svg>
-            {o.label}
-          </button>
-        )
-      })}
-    </div>
-  )
 }
 
 const KINDS = [{ value: '', label: '전체' }, { value: 'own', label: '차량 지참' }, { value: 'company', label: '회사 차량 제공' }]

@@ -5,6 +5,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, Empty, FOCUS, Loading, Pagination, StatusIcon, Tabs } from '../../components/common/ui'
 import { ShipmentCard, ShipmentTable } from '../../components/company/ShipmentViews'
 import { useConfirm } from '../../components/common/useConfirm'
+import ViewSwitch from '../../components/common/ViewSwitch'
 import { STATUS_COLOR, asPage, num, toMs, won } from '../../utils/format'
 
 // 사이드바 운송 관리 메뉴에서 들어올 때 제목
@@ -200,7 +201,7 @@ export default function RequestListPage() {
               )
             })}
           </div>
-          <span className="ml-auto"><ViewSwitch value={view} onChange={changeView} /></span>
+          <span className="ml-auto"><ViewSwitch value={view} onChange={changeView} order={['list', 'card']} /></span>
           {filtering && data && (
             <p className="text-[13px] text-slate-500">
               이 쪽 <b className="font-semibold tabular-nums text-slate-800">{all.length}</b>건 중 <b className="font-semibold tabular-nums text-slate-800">{rows.length}</b>건
@@ -236,26 +237,6 @@ const readView = (params) => {
   const q = params.get('view')
   if (q === 'card') return 'card'
   try { return localStorage.getItem(VIEW_KEY) === 'card' ? 'card' : 'list' } catch { return 'list' }
-}
-const VIEWS = [
-  { value: 'list', label: '목록', d: 'M4 6h16M4 12h16M4 18h16' },
-  { value: 'card', label: '카드', d: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
-]
-function ViewSwitch({ value, onChange }) {
-  return (
-    <div role="radiogroup" aria-label="보기 방식" className="inline-flex rounded-lg bg-slate-100 p-1">
-      {VIEWS.map((o) => {
-        const on = o.value === value
-        return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={o.d} /></svg>
-            {o.label}
-          </button>
-        )
-      })}
-    </div>
-  )
 }
 
 // 상태 탭마다 빈 화면 문구 (그림은 Empty art={status})

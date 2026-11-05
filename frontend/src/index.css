@@ -273,8 +273,6 @@ body {
 @keyframes van-bounce { from { translate: -50% -88%; } to { translate: -50% -96%; } }
 .van-idle { animation: van-shake 0.18s linear infinite alternate; }
 @keyframes van-shake { from { translate: -50% -88%; } to { translate: calc(-50% + 0.6px) -88%; } }
-.van-wheel { animation: van-wheel 0.35s linear infinite; }
-@keyframes van-wheel { to { transform: rotate(360deg); } }
 .van-speed { animation: van-speed 0.45s linear infinite; }
 @keyframes van-speed { from { transform: translateX(4px); opacity: 0.8; } to { transform: translateX(-8px); opacity: 0; } }
 .van-dust { animation: van-dust 0.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
@@ -284,7 +282,7 @@ body {
 .van-hazard { animation: van-hazard 0.9s steps(1) infinite; }
 @keyframes van-hazard { 0% { opacity: 1; } 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) {
-  .van-drive, .van-idle, .van-wheel, .van-speed, .van-dust, .van-smoke, .van-hazard { animation: none; }
+  .van-drive, .van-idle, .van-speed, .van-dust, .van-smoke, .van-hazard { animation: none; }
 }
 
 /* 내 차량 상태 그림 (VehicleScene): transform · opacity 만 움직임 */
@@ -294,11 +292,7 @@ body {
 .vs-puff-2 { animation-delay: 0.6s; }
 .vs-puff-3 { animation-delay: 1.2s; }
 @keyframes vs-puff { 0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(14px, -12px) scale(2); } }
-.vs-light { animation: vs-light 2.4s ease-in-out infinite; }
 
-@keyframes vs-light { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-.vs-wrench { animation: vs-wrench 0.9s ease-in-out infinite alternate; }
-@keyframes vs-wrench { from { transform: rotate(-18deg); } to { transform: rotate(14deg); } }
 .vs-blink { animation: vs-blink 0.8s steps(1) infinite; }
 @keyframes vs-blink { 50% { opacity: 0.25; } }
 .vs[data-paused] * { animation-play-state: paused !important; }
