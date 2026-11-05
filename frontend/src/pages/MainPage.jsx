@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Dropdown, PauseToggle } from '../components/common/ui'
 import { estimateFee } from '../api/requestApi'
-import { CargoTruck, WingTruck, ColdTruck } from '../components/trucks/TruckArt'
-import { useHoverTimeline } from '../components/trucks/useHoverTimeline'
+import TruckPhoto from '../components/trucks/TruckPhoto'
+import { TRUCK_IMG } from '../components/trucks/truckImages'
 import { useReducedMotion } from '../utils/useReducedMotion'
 import TrackPreview from '../components/landing/TrackPreview'
 import PublicHeader from '../components/layout/PublicHeader'
@@ -149,9 +149,9 @@ export default function MainPage() {
           </Reveal>
           <ul className="mt-12 grid gap-5 md:grid-cols-3">
             {[
-              { name: '카고', Art: CargoTruck, d: '적재함 위가 열린 기본 화물차예요.', fit: '일반 화물, 팔레트, 건축 자재' },
-              { name: '윙바디', Art: WingTruck, d: '적재함 옆면이 날개처럼 열려요.', fit: '지게차 상하차, 박스 대량 운송' },
-              { name: '냉동탑차', Art: ColdTruck, d: '적재함 온도를 낮게 유지해요.', fit: '냉장, 냉동 식품' },
+              { name: '카고', type: 'CARGO', d: '적재함 위가 열린 기본 화물차예요.', fit: '일반 화물, 팔레트, 건축 자재' },
+              { name: '윙바디', type: 'WING', d: '적재함 옆면이 날개처럼 열려요.', fit: '지게차 상하차, 박스 대량 운송' },
+              { name: '냉동탑차', type: 'REFRIGERATED', d: '적재함 온도를 낮게 유지해요.', fit: '냉장, 냉동 식품' },
             ].map((v, i) => (
               <Reveal as="li" key={v.name} delay={i * 100}>
                 <VehicleCard v={v} />
@@ -508,17 +508,17 @@ function Row({ label, value }) {
 
 /* ───────────── 아이콘 · 일러스트 (직접 그린 SVG) ───────────── */
 
-/** 차량 카드: 마우스를 올리면 차종 특징 애니메이션(TruckArt.jsx) */
+/** 차량 카드: 컨셉 보드 화물차 사진. 마우스를 올리면 차가 살짝 앞으로 나옴 (transform만) */
 function VehicleCard({ v }) {
-  const [{ t, time }, hover] = useHoverTimeline(2600)
-  const { Art } = v
   return (
-    <div
-      {...hover}
-      className="group h-full overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow duration-300 hover:shadow-[0_16px_40px_rgba(15,23,42,0.10)] motion-reduce:transition-none"
-    >
-      <div className="relative bg-gradient-to-b from-sky-50 to-indigo-50 px-4 pb-2 pt-6">
-        <Art t={t} time={time} />
+    <div className="group h-full overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow duration-300 hover:shadow-[0_16px_40px_rgba(15,23,42,0.10)] motion-reduce:transition-none">
+      {/* 사진 높이가 차종마다 달라서 칸 높이를 고정하고 바닥에 맞춤 → 아래 글자 줄이 카드끼리 맞음 */}
+      <div className="relative flex h-[230px] items-end justify-center bg-gradient-to-b from-sky-50 to-indigo-50 px-6 pb-5">
+        <TruckPhoto
+          type={v.type}
+          imgClassName="max-h-[190px] !w-auto mx-auto"
+          className="w-full max-w-[360px] transition-transform duration-500 ease-out group-hover:-translate-x-2 group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+        />
       </div>
       <div className="p-6">
         <h3 className="text-2xl font-bold">{v.name}</h3>
@@ -559,7 +559,7 @@ function useCycle(length, ms, paused = false) {
 }
 
 /** 히어로 오른쪽: 3D 트럭 + 택배 상자(Fluent Emoji) + 떠 있는 카드들. 요금 예시와 진행 상태가 계속 바뀜 */
-/** 팔레트 위에 쌓인 상자 (TruckArt와 같은 평면 그림체) */
+/** 팔레트 위에 쌓인 상자 */
 function PalletBoxes() {
   const box = (x, y, w, h, k) => (
     <g key={k}>
@@ -616,9 +616,9 @@ function HeroArtScene({ q, qi, st, si, fee, paused }) {
         <span className="absolute inset-x-0 bottom-[calc(4.5rem-1.5rem)] h-px bg-slate-300 sm:bottom-[calc(5.5rem-1.5rem)]" />
       </div>
 
-      {/* 화물차(차량 안내와 같은 직접 그린 그림)가 땅에 서 있고, 뒤쪽에 상차를 기다리는 팔레트 화물. 정보 카드만 떠 있다 */}
+      {/* 화물차(컨셉 보드 사진)가 땅에 서 있고, 뒤쪽에 상차를 기다리는 팔레트 화물. 정보 카드만 떠 있다 */}
       <div className="absolute bottom-[65px] left-1 w-[290px] sm:bottom-[78px] sm:left-2 sm:w-[380px]">
-        <WingTruck t={0} />
+        <TruckPhoto img={TRUCK_IMG.WING} eager />
       </div>
       <div className="absolute bottom-[68px] right-4 w-[72px] sm:bottom-[83px] sm:right-5 sm:w-[96px]">
         <PalletBoxes />

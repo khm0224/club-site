@@ -1,4 +1,5 @@
-import { CargoTruck, ColdTruck, WingTruck } from './TruckArt'
+import TruckPhoto from './TruckPhoto'
+import { TRUCK_HERO, truckImg } from './truckImages'
 
 /*
  * 차량 등록 화면 오른쪽 "차고" 미리보기 (게임 차고에서 차를 고르는 느낌)
@@ -8,7 +9,8 @@ import { CargoTruck, ColdTruck, WingTruck } from './TruckArt'
  * - 동작 줄이기 설정이면 들어오는 움직임 · 회전판 · 조명 깜빡임 없음 (index.css garage-*)
  * props: type(CARGO | WING | REFRIGERATED), label(카고 …), tonnage('1' ~ '25'), plate(입력 중인 번호)
  */
-const ART = { CARGO: CargoTruck, WING: WingTruck, REFRIGERATED: ColdTruck }
+// 차종별 컨셉 보드 사진 (카고는 큰 사진이 있어서 그걸 씀)
+const imgOf = (type) => (type === 'CARGO' || !type ? TRUCK_HERO : truckImg(type))
 const TON_MIN = 1
 const TON_MAX = 25
 
@@ -19,7 +21,7 @@ const tonScale = (ton) => {
 }
 
 export default function GarageShowcase({ type, label, tonnage, plate }) {
-  const Art = ART[type] ?? CargoTruck
+  const img = imgOf(type)
   const scale = tonScale(tonnage)
   return (
     <figure className="relative overflow-hidden rounded-xl bg-[#0B1220] text-white shadow-[0_10px_30px_rgba(2,6,23,0.25)]" aria-label={`${label} ${tonnage}톤 미리보기`}>
@@ -85,10 +87,10 @@ export default function GarageShowcase({ type, label, tonnage, plate }) {
         <div className="absolute inset-x-0 bottom-[13%] flex justify-center">
           <div className="w-[74%] origin-bottom transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `scale(${scale})` }}>
             <div key={type} className="garage-drive-in relative">
-              <Art t={0} />
-              {/* 바닥 반사: 차 아래쪽(바퀴 쪽)만 뒤집어 흐리게 */}
-              <div className="pointer-events-none absolute inset-x-0 top-full flex aspect-[400/64] scale-y-[-1] items-end overflow-hidden opacity-[0.16] [mask-image:linear-gradient(to_top,#000,transparent_80%)]" aria-hidden="true">
-                <div className="w-full shrink-0"><Art t={0} /></div>
+              <TruckPhoto img={img} eager shadow={false} imgClassName="drop-shadow-[0_14px_18px_rgba(0,0,0,0.45)]" />
+              {/* 바닥 반사: 사진을 뒤집어 아래쪽만 흐리게 */}
+              <div className="pointer-events-none absolute inset-x-0 top-full h-[22%] scale-y-[-1] overflow-hidden opacity-[0.14] [mask-image:linear-gradient(to_top,#000,transparent_85%)]" aria-hidden="true">
+                <div className="absolute inset-x-0 bottom-0"><TruckPhoto img={img} shadow={false} /></div>
               </div>
             </div>
           </div>

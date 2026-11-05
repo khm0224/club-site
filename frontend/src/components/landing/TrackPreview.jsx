@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { TRUCK_SIDE } from '../trucks/truckImages'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { Link } from 'react-router-dom'
 import { FOCUS, PauseToggle } from '../common/ui'
@@ -419,52 +420,31 @@ function MapLabel({ style, className, children }) {
 }
 
 /*
- * 지도 위 택배차 (옆모습, 오른쪽을 봄). moving 이면 바퀴가 돌고 뒤로 속도선 · 먼지,
- * 서 있으면 배기 연기가 피어오르고 지붕 비상등이 깜빡 (index.css van-*)
+ * 지도 위 화물차 (컨셉 보드 옆모습 사진, 오른쪽을 보게 뒤집어 씀).
+ * moving 이면 뒤로 속도선 · 먼지, 서 있으면 배기 연기 + 지붕 비상등 깜빡 (index.css van-*)
+ * 통통 튀는 움직임(van-drive) · 떨림(van-idle)은 바깥 span 이 맡음
  */
 function DeliveryVan({ moving }) {
   return (
-    <svg viewBox="0 0 64 40" width="52" height="33" className="overflow-visible drop-shadow-[0_2px_3px_rgba(15,23,42,0.25)]">
-      {/* 달릴 때: 뒤쪽 속도선 · 먼지 */}
-      {moving && (
-        <g className="van-speed" stroke="#6366F1" strokeWidth="2.2" strokeLinecap="round" opacity="0.7">
-          <line x1="-14" y1="14" x2="-4" y2="14" />
-          <line x1="-20" y1="21" x2="-6" y2="21" />
-          <line x1="-12" y1="28" x2="-4" y2="28" />
-        </g>
-      )}
-      {moving && <circle className="van-dust" cx="2" cy="34" r="3" fill="#CBD5E1" />}
-      {/* 서 있을 때: 배기 연기 */}
-      {!moving && (
-        <g fill="#94A3B8">
-          <circle className="van-smoke" cx="0" cy="31" r="2.6" />
-          <circle className="van-smoke [animation-delay:0.6s]" cx="0" cy="31" r="2.2" />
-        </g>
-      )}
-      {/* 짐칸 */}
-      <rect x="2" y="4" width="38" height="26" rx="3" fill="#FFFFFF" stroke="#4338CA" strokeWidth="2" />
-      <rect x="2" y="21" width="38" height="4" fill="#4338CA" />
-      {/* 상자 표시 */}
-      <g transform="translate(14 8)" fill="none" stroke="#4338CA" strokeWidth="1.6" strokeLinejoin="round">
-        <path d="M0 3 L7 0 L14 3 L14 10 L7 13 L0 10 Z" />
-        <path d="M0 3 L7 6 L14 3 M7 6 V13" />
-      </g>
-      {/* 운전석 */}
-      <path d="M40 10 H51 Q55 10 57 15 L61 22 V30 H40 Z" fill="#4338CA" />
-      <path d="M43 13 H50 Q52 13 53.5 16 L56 21 H43 Z" fill="#C7D2FE" />
-      <rect x="58" y="24" width="3.5" height="3" rx="1" fill="#FDE68A" />
-      {/* 지붕 비상등 (서 있을 때 깜빡) */}
-      <rect x="45" y="7" width="6" height="3" rx="1.2" fill="#F59E0B" className={moving ? 'opacity-30' : 'van-hazard'} />
-      {/* 바퀴 */}
-      {[14, 50].map((cx) => (
-        <g key={cx}>
-          <circle cx={cx} cy="31" r="6" fill="#0F172A" />
-          <g className={moving ? 'van-wheel' : ''} style={{ transformOrigin: `${cx}px 31px` }}>
-            <circle cx={cx} cy="31" r="2.6" fill="#CBD5E1" />
-            <rect x={cx - 0.7} y="26.5" width="1.4" height="9" fill="#475569" />
+    <span className="relative block w-[64px]">
+      <svg viewBox="0 0 64 32" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+        {moving && (
+          <g className="van-speed" stroke="#6366F1" strokeWidth="2.2" strokeLinecap="round" opacity="0.7">
+            <line x1="-14" y1="9" x2="-4" y2="9" />
+            <line x1="-20" y1="16" x2="-6" y2="16" />
+            <line x1="-12" y1="23" x2="-4" y2="23" />
           </g>
-        </g>
-      ))}
-    </svg>
+        )}
+        {moving && <circle className="van-dust" cx="2" cy="28" r="3" fill="#CBD5E1" />}
+        {!moving && (
+          <g fill="#94A3B8">
+            <circle className="van-smoke" cx="0" cy="26" r="2.6" />
+            <circle className="van-smoke [animation-delay:0.6s]" cx="0" cy="26" r="2.2" />
+          </g>
+        )}
+        <rect x="50" y="-1" width="6" height="3" rx="1.2" fill="#F59E0B" className={moving ? 'opacity-0' : 'van-hazard'} />
+      </svg>
+      <img src={TRUCK_SIDE.WING.src} width={TRUCK_SIDE.WING.w} height={TRUCK_SIDE.WING.h} alt="" draggable="false" decoding="async" className="relative block h-auto w-full -scale-x-100 select-none drop-shadow-[0_2px_3px_rgba(15,23,42,0.25)]" />
+    </span>
   )
 }

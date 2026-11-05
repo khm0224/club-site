@@ -21,8 +21,6 @@ const WORK_TYPE_LABEL = { DIRECT: '직영', JIIP: '지입', INDIVIDUAL: '개인'
 const STATUS_OPTIONS = Object.entries(VEHICLE_STATUS).map(([value, s]) => ({ value, label: s.label }))
 // vehicleTypeLabel(카고 · 윙바디 · 냉동탑차) → 아이콘용 코드
 const TYPE_BY_LABEL = Object.fromEntries(VEHICLE_TYPES.map((t) => [t.label, t.value]))
-// 상태 그림 밑 한 줄
-const sceneText = (v) => (v.verificationStatus !== 'APPROVED' ? '승인 전 · 검증하면 쓸 수 있어요' : v.status === 'MAINTENANCE' ? '정비 중 · 공고 매칭에서 빠져요' : v.status === 'RETIRED' ? '운행 중지 · 공고 매칭에서 빠져요' : '시동 대기 중 · 맞는 공고에 지원할 수 있어요')
 const PLUS = <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
 
 export default function VehiclesPage() {
@@ -119,7 +117,7 @@ export default function VehiclesPage() {
             <ul className="divide-y divide-slate-100">
               {vehicles?.map((v) => (
                 <li key={v.vehicleId} className={`px-5 py-4 sm:px-6 ${added?.plate === v.plateNumber ? 'bg-emerald-50/50' : ''}`}>
-                  <div className="md:grid md:grid-cols-[minmax(0,1fr)_240px_minmax(0,1fr)] md:items-center md:gap-6">
+                  <div className="md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-6">
                   <div className="min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-3 md:justify-start">
                     <div className="flex items-center gap-3">
@@ -153,8 +151,7 @@ export default function VehiclesPage() {
                   </div>
                   {/* 가운데: 상태 그림 + 한 줄 설명 (태블릿 이상) */}
                   <div className="hidden flex-col items-center md:flex">
-                    <VehicleScene status={v.status} type={v.vehicleType ?? TYPE_BY_LABEL[v.vehicleTypeLabel]} approved={v.verificationStatus === 'APPROVED'} className="h-[72px] w-[200px]" />
-                    <p className="mt-1 text-[13px] font-medium text-slate-500">{sceneText(v)}</p>
+                    <VehicleScene status={v.status} type={v.vehicleType ?? TYPE_BY_LABEL[v.vehicleTypeLabel]} approved={v.verificationStatus === 'APPROVED'} />
                   </div>
                   <span className="hidden items-center justify-end gap-2 self-start md:flex">
                     {added?.plate === v.plateNumber && <span className="inline-flex h-6 items-center rounded-md bg-slate-900 px-2 text-[12.5px] font-semibold leading-none text-white">방금 등록</span>}

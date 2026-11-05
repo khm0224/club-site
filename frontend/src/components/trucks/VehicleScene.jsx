@@ -1,15 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
+import TruckPhoto from './TruckPhoto'
 
 /*
- * 차량 상태 그림 (내 차량 목록 가운데) — 상태마다 다른 짧은 연출
- *   AVAILABLE  : 시동 걸린 채 대기 — 차체 미세 떨림 · 배기 연기 · 전조등 깜빡
- *   MAINTENANCE: 잭으로 들어 올린 차 + 렌치가 바퀴를 조임 · 경광등
- *   RETIRED    : 회색으로 주차, 라바콘 — 움직임 없음
- *   승인 전 차량: 점선 윤곽 + "승인 전" (움직임 없음)
- * 성능: SVG 하나 + CSS transform · opacity 애니메이션만 (레이아웃 · 페인트 다시 안 함)
- *       화면 밖으로 나가면 IntersectionObserver 로 일시정지, 움직임 줄이기 설정이면 정지 그림
+ * 차량 상태 그림 (내 차량 목록 가운데) — 컨셉 보드 화물차 사진 + 상태마다 짧은 연출
+ *   AVAILABLE  : 시동 걸린 채 대기 — 차체 미세 떨림 · 뒤쪽 배기 연기
+ *   MAINTENANCE: 앞쪽이 살짝 들린 차 + 잭 · 렌치 · 경광등
+ *   RETIRED    : 흑백으로 주차, 라바콘 — 움직임 없음
+ *   승인 전 차량: 흐리게 + 점선 테두리 — 움직임 없음
+ * 아래 한 줄 설명은 상태색 점 + 굵은 글씨로 강조 (그림과 같은 가운데 축)
+ * 성능: 사진 1장(webp, 30KB 안팎) + CSS transform · opacity 애니메이션만
+ *       화면 밖이면 IntersectionObserver 로 일시정지, 움직임 줄이기 설정이면 정지 그림
  * type: CARGO | WING | REFRIGERATED (vehicleType)
  */
+const TEXT = {
+  idle: { dot: 'bg-emerald-500', ping: true, title: '시동 대기 중', sub: '맞는 공고에 바로 지원할 수 있어요', tone: 'text-emerald-700' },
+  fix: { dot: 'bg-amber-500', title: '정비 중', sub: '공고 매칭에서 잠시 빠져요', tone: 'text-amber-700' },
+  off: { dot: 'bg-slate-400', title: '운행 중지', sub: '공고 매칭에서 빠져요', tone: 'text-slate-700' },
+  pending: { dot: 'bg-slate-300', title: '승인 전', sub: '검증을 마치면 쓸 수 있어요', tone: 'text-slate-700' },
+}
+
 export default function VehicleScene({ status, type, approved = true, className = '' }) {
   const ref = useRef(null)
   const [visible, setVisible] = useState(true)
@@ -22,85 +31,53 @@ export default function VehicleScene({ status, type, approved = true, className 
   }, [])
 
   const mode = !approved ? 'pending' : status === 'MAINTENANCE' ? 'fix' : status === 'RETIRED' ? 'off' : 'idle'
-  const body = mode === 'off' || mode === 'pending' ? '#CBD5E1' : type === 'REFRIGERATED' ? '#E0F2FE' : '#EEF2FF'
-  const line = mode === 'off' || mode === 'pending' ? '#94A3B8' : '#334155'
-  const cab = mode === 'off' || mode === 'pending' ? '#E2E8F0' : '#4F46E5'
+  const txt = TEXT[mode]
+  const photo = {
+    idle: 'vs-idle',
+    fix: '[transform:translateY(-5%)_rotate(-2deg)] origin-bottom-right',
+    off: 'grayscale opacity-60',
+    pending: 'grayscale opacity-35',
+  }[mode]
 
   return (
-    <div ref={ref} data-paused={visible ? undefined : ''} className={`vs ${className}`} aria-hidden="true">
-      <svg viewBox="0 0 220 84" className="h-full w-full overflow-visible">
-        {/* 바닥 */}
-        <line x1="6" y1="72" x2="214" y2="72" stroke="#E2E8F0" strokeWidth="2" strokeLinecap="round" />
+    <div ref={ref} data-paused={visible ? undefined : ''} className={`vs flex flex-col items-center ${className}`}>
+      {/* 그림 칸: 높이 고정 + 바닥 맞춤 → 차종마다 사진 비율이 달라도 글 줄이 같은 자리 */}
+      <div className={`flex h-[92px] w-[240px] items-end justify-center ${mode === 'pending' ? 'rounded-lg border-2 border-dashed border-slate-300' : ''}`} aria-hidden="true">
+        {/* 연출 위치는 사진 기준 (사진 폭에 맞춘 상자 안) */}
+        <div className="relative h-[86px] w-fit">
+          <TruckPhoto type={type} className="h-full" imgClassName={`!h-full !w-auto ${photo}`} shadow={mode !== 'pending'} />
 
-        {/* 정비: 잭 */}
-        {mode === 'fix' && (
-          <g>
-            <rect x="128" y="64" width="22" height="8" rx="1.5" fill="#F59E0B" />
-            <path d="M132 64l7-10 7 10" fill="none" stroke="#B45309" strokeWidth="2.5" strokeLinejoin="round" />
-          </g>
-        )}
-
-        {/* 차 전체 (상태별 움직임) */}
-        <g className={mode === 'idle' ? 'vs-idle' : ''} transform={mode === 'fix' ? 'translate(0 -6) rotate(-2 110 60)' : undefined}>
-          {/* 짐칸 */}
-          {type === 'CARGO' ? (
-            <g fill={body} stroke={line} strokeWidth="2.2" strokeLinejoin="round" strokeDasharray={mode === 'pending' ? '5 4' : undefined}>
-              <rect x="22" y="40" width="104" height="18" rx="2" />
-              <path d="M40 40v18M58 40v18M76 40v18M94 40v18M112 40v18" />
-            </g>
-          ) : (
-            <g strokeDasharray={mode === 'pending' ? '5 4' : undefined}>
-              <rect x="22" y="16" width="104" height="42" rx="3" fill={body} stroke={line} strokeWidth="2.2" />
-              {type === 'WING' && <path d="M22 26h104" stroke={line} strokeWidth="1.6" opacity="0.5" />}
-              {type === 'REFRIGERATED' && (
-                <g stroke={mode === 'off' || mode === 'pending' ? '#94A3B8' : '#0284C7'} strokeWidth="2" strokeLinecap="round" className={mode === 'idle' ? 'vs-frost' : ''}>
-                  <path d="M74 27v20M65.3 32l17.4 10M82.7 32l-17.4 10" />
-                </g>
-              )}
-            </g>
+          {mode === 'idle' && (
+            <span className="absolute bottom-[16%] right-[2%] h-3 w-3">
+              <span className="vs-puff absolute inset-0 rounded-full bg-slate-300" />
+              <span className="vs-puff vs-puff-2 absolute inset-0 rounded-full bg-slate-300" />
+              <span className="vs-puff vs-puff-3 absolute inset-0 rounded-full bg-slate-300" />
+            </span>
           )}
-          {/* 운전석 */}
-          <path d="M126 58V28h22l14 14v16z" fill={cab} stroke={line} strokeWidth="2.2" strokeLinejoin="round" strokeDasharray={mode === 'pending' ? '5 4' : undefined} />
-          <path d="M131 33h15l9 9h-24z" fill="#fff" opacity={mode === 'off' || mode === 'pending' ? 0.7 : 0.9} />
-          {/* 전조등 */}
-          <rect x="158" y="48" width="5" height="4" rx="1" fill={mode === 'idle' ? '#FDE68A' : '#E2E8F0'} className={mode === 'idle' ? 'vs-light' : ''} />
-          {/* 경광등 (정비) */}
-          {mode === 'fix' && <rect x="134" y="22" width="9" height="6" rx="2" fill="#F59E0B" className="vs-blink" />}
-          {/* 바퀴 */}
-          {[48, 104, 146].map((x) => (
-            <g key={x}>
-              <circle cx={x} cy="62" r="9" fill="#1E293B" opacity={mode === 'off' || mode === 'pending' ? 0.45 : 1} />
-              <circle cx={x} cy="62" r="3.5" fill="#E2E8F0" />
-            </g>
-          ))}
-        </g>
 
-        {/* 대기: 배기 연기 */}
-        {mode === 'idle' && (
-          <g fill="#CBD5E1">
-            <circle cx="16" cy="60" r="4" className="vs-puff" />
-            <circle cx="16" cy="60" r="4" className="vs-puff vs-puff-2" />
-            <circle cx="16" cy="60" r="4" className="vs-puff vs-puff-3" />
-          </g>
-        )}
+          {mode === 'fix' && (
+            <>
+              <svg viewBox="0 0 24 14" className="absolute bottom-[2%] left-[22%] w-[11%]"><rect x="1" y="9" width="22" height="5" rx="1.5" fill="#F59E0B" /><path d="M5 9l7-8 7 8" fill="none" stroke="#B45309" strokeWidth="2.4" strokeLinejoin="round" /></svg>
+              <svg viewBox="0 0 30 30" className="vs-wrench absolute bottom-[6%] -left-[6%] w-[13%]" style={{ transformOrigin: '80% 80%' }}><path d="M24 24L9 9" stroke="#475569" strokeWidth="4" strokeLinecap="round" /><circle cx="7" cy="7" r="5" fill="none" stroke="#475569" strokeWidth="3" /></svg>
+              <span className="vs-blink absolute left-[30%] top-[2%] h-2.5 w-5 rounded-sm bg-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.8)]" />
+            </>
+          )}
 
-        {/* 정비: 렌치 */}
-        {mode === 'fix' && (
-          <g className="vs-wrench" style={{ transformOrigin: '146px 56px' }}>
-            <path d="M146 56l22 -14" stroke="#64748B" strokeWidth="4" strokeLinecap="round" />
-            <circle cx="170" cy="40.5" r="5" fill="none" stroke="#64748B" strokeWidth="3" />
-          </g>
-        )}
+          {mode === 'off' && (
+            <svg viewBox="0 0 20 28" className="absolute bottom-[2%] -left-[10%] w-[9%]"><path d="M10 0l7 25H3z" fill="#FB923C" /><path d="M7.2 9h5.6M5.4 16h9.2" stroke="#fff" strokeWidth="3" /><rect x="0" y="24" width="20" height="4" rx="1" fill="#EA580C" /></svg>
+          )}
+        </div>
+      </div>
 
-        {/* 운행 중지: 라바콘 */}
-        {mode === 'off' && (
-          <g transform="translate(184 46)">
-            <path d="M6 0l7 26H-1z" fill="#FB923C" />
-            <path d="M3.4 10h5.2M1.7 17h8.6" stroke="#fff" strokeWidth="3" />
-            <rect x="-4" y="24" width="20" height="3" rx="1" fill="#EA580C" />
-          </g>
-        )}
-      </svg>
+      {/* 상태 한 줄 (강조) */}
+      <p className="mt-2 flex items-center gap-2 whitespace-nowrap text-[14px]">
+        <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+          {txt.ping && <span className={`absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:hidden ${txt.dot}`} />}
+          <span className={`relative h-2.5 w-2.5 rounded-full ${txt.dot}`} />
+        </span>
+        <b className={`font-bold ${txt.tone}`}>{txt.title}</b>
+        <span className="font-medium text-slate-600">{txt.sub}</span>
+      </p>
     </div>
   )
 }

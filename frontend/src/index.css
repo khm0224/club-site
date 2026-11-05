@@ -291,11 +291,10 @@ body {
 .vs-puff { transform-box: fill-box; transform-origin: center; animation: vs-puff 1.8s ease-out infinite; opacity: 0; }
 .vs-puff-2 { animation-delay: 0.6s; }
 .vs-puff-3 { animation-delay: 1.2s; }
-@keyframes vs-puff { 0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(-14px, -10px) scale(1.8); } }
+@keyframes vs-puff { 0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(14px, -12px) scale(2); } }
 .vs-light { animation: vs-light 2.4s ease-in-out infinite; }
+
 @keyframes vs-light { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-.vs-frost { transform-box: fill-box; transform-origin: center; animation: vs-frost 6s linear infinite; }
-@keyframes vs-frost { to { transform: rotate(360deg); } }
 .vs-wrench { animation: vs-wrench 0.9s ease-in-out infinite alternate; }
 @keyframes vs-wrench { from { transform: rotate(-18deg); } to { transform: rotate(14deg); } }
 .vs-blink { animation: vs-blink 0.8s steps(1) infinite; }
