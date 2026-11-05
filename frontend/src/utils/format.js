@@ -146,10 +146,15 @@ export const perKm = (fee, km) => (fee && Number(km) >= 5 ? Math.round(fee / Num
 
 // 예상 운행 시간(어림): 처음 20km는 시내 시속 30km, 그 뒤는 시속 70km로 계산, 10분 단위
 // 막힘 · 쉬는 시간 · 상하차 시간은 빠져 있음 → 화면에는 항상 "약"을 붙여 보여 줌
-export const driveTime = (km) => {
+// 예상 운행 분 (시내 20km까지 시속 30, 그 뒤 시속 70 · 10분 단위 반올림)
+export const driveMinutes = (km) => {
   const k = Number(km)
   if (!k || k <= 0) return null
-  const min = Math.max(10, Math.round(((Math.min(k, 20) / 30 + Math.max(k - 20, 0) / 70) * 60) / 10) * 10)
+  return Math.max(10, Math.round(((Math.min(k, 20) / 30 + Math.max(k - 20, 0) / 70) * 60) / 10) * 10)
+}
+export const driveTime = (km) => {
+  const min = driveMinutes(km)
+  if (min == null) return null
   const h = Math.floor(min / 60)
   const m = min % 60
   return `약 ${[h && `${h}시간`, m && `${m}분`].filter(Boolean).join(' ')}`
