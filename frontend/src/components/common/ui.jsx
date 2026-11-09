@@ -318,14 +318,15 @@ export function MapLink({ addr }) {
 }
 
 /** 페이지 머리: 아이콘 타일 + 작은 위치 글 + 제목(건수 알약) + 한 줄 설명 (화주 · 기사 공통) */
-export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title, count, desc, right }) {
+// headingRef: 제목으로 포커스를 옮겨야 할 때만 넘김 (그때만 tabIndex=-1 + 포커스 표시)
+export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title, count, desc, right, headingRef }) {
   return (
     <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6">
       <div className="flex min-w-0 items-center gap-3 sm:gap-4">
         <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl sm:h-14 sm:w-14 ${tile}`} aria-hidden="true">{icon}</span>
         <div className="min-w-0">
           {group && <p className="text-[13px] font-semibold text-slate-500">{group}</p>}
-          <h1 className="mt-0.5 flex items-center gap-2.5 text-[23px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[26px]">
+          <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`mt-0.5 flex items-center gap-2.5 text-[23px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[26px] ${headingRef ? `rounded ${FOCUS}` : ''}`}>
             {title}
             {count != null && (
               <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-white px-2 text-[15px] font-bold leading-none tabular-nums text-slate-700 ring-1 ring-slate-200">

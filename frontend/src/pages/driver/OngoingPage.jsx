@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { changeAssignment, getCurrentAssignments } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, CargoTag, DispatchBadge, Empty, FOCUS, InfoRow, LineIcon, Loading, MapLink, PageHead, RouteLines } from '../../components/common/ui'
+import { Alert, Button, CargoTag, DispatchBadge, Empty, FOCUS, InfoRow, LineIcon, Loading, MapLink, PageHead, RouteLines } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { dateTime, dayLabel, driveTime, elapsedText, num, toMs, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
@@ -24,69 +24,162 @@ const NEXT = {
 const STEPS = [['ASSIGNED', '수락', 'acceptedAt'], ['DEPARTED', '출발', 'departedAt'], ['PICKED_UP', '상차', 'pickedUpAt'], ['COMPLETED', '하차', 'completedAt']]
 // 다음 단계 아래에 쓰는 지금 하는 일
 const NEXT_WORD = ['', '출발 준비 중', '상차지로 가는 중', '하차지로 가는 중']
-// 최근에 수락한 운송이 맨 위 (빈 응답이어도 깨지지 않게)
+// 처리 결과 한 줄 (화면 낭독기용 상태 줄). 하차 완료 · 배차 취소는 카드가 목록에서 빠짐
+const DONE_MSG = { depart: '출발로 바꿨어요', pickup: '상차 완료로 바꿨어요', complete: '운송을 마쳤어요', cancel: '배차를 취소했어요' }
+// 처리는 됐는데 목록을 다시 못 받았을 때 화면에 먼저 반영할 값
+const AFTER = { depart: ['DEPARTED', 'departedAt'], pickup: ['PICKED_UP', 'pickedUpAt'] }
 // 받은 시각 (렌더 밖에서만 부름)
 const stamp = () => Date.now()
+// 서버와 같은 모양의 지금 시각 "2026-11-09T14:02:00" (한국 시간 문자열)
+const localIso = () => {
+  const t = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`
+}
+// 최근에 수락한 운송이 맨 위 (빈 응답이어도 깨지지 않게)
 const newestFirst = (arr) => [...(Array.isArray(arr) ? arr : [])].sort((a, b) => b.dispatchId - a.dispatchId)
+// 단계 시각: 오늘이면 시각만, 다른 날이면 날짜까지 ("11.8 14:30")
+const stepTime = (s) => (dayLabel(s).today ? dateTime(s).split(' ')[1] : dateTime(s))
+const headingId = (id) => `ongoing-h-${id}`
+const errorId = (id) => `ongoing-err-${id}`
 
 export default function OngoingPage() {
   const [list, setList] = useState(null)
-  const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('') // 처음 불러오기 실패 (목록이 아직 없을 때만) → 다시 불러오기
+  const [retrying, setRetrying] = useState(false)
+  const [stale, setStale] = useState(false) // 자동 · 수동 새로고침 실패 → 점 멈춤 + "연결이 끊겨 다시 시도 중"
+  const [actionError, setActionError] = useState(null) // { id, msg } 버튼 처리 실패 → 그 카드 안에
+  const [pageError, setPageError] = useState('') // 실패했는데 카드가 이미 빠졌을 때만 맨 위에
+  const [statusMsg, setStatusMsg] = useState('') // 화면 낭독기 상태 줄
   const [busyId, setBusyId] = useState(null)
   const [updatedAt, setUpdatedAt] = useState(null)
-  const [now, setNow] = useState(() => Date.now())
+  const [focusReq, setFocusReq] = useState(null) // { target: dispatchId | 'head' } 카드가 빠진 뒤 옮길 곳
   const [confirm, confirmDialog] = useConfirm()
   const busyRef = useRef(null) // 자동 새로고침이 버튼 처리 중간에 끼어들지 않게
+  const seqRef = useRef(0) // 요청 번호: 가장 마지막 요청의 응답만 화면에 씀
+  const listRef = useRef(null) // 콜백 안에서 지금 목록을 읽기 위한 사본
+  const aliveRef = useRef(true)
+  const headRef = useRef(null)
 
-  const load = async () => {
+  const putList = useCallback((next) => {
+    listRef.current = next
+    setList(next)
+  }, [])
+
+  // 목록 불러오기 (처음 · 다시 불러오기 · 새로고침 · 30초 자동 · 버튼 처리 뒤 모두 여기로)
+  // 반환: 새 목록, 실패했거나 더 새 요청에 밀렸으면 null
+  const fetchList = useCallback(async () => {
+    const seq = ++seqRef.current
     try {
       const res = await getCurrentAssignments()
-      setList(newestFirst(res.data))
+      if (!aliveRef.current || seq !== seqRef.current) return null
+      const next = newestFirst(res.data)
+      putList(next)
       setUpdatedAt(stamp())
+      setLoadError('')
+      setStale(false)
+      return next
     } catch (err) {
-      setError(errorMessage(err))
+      if (!aliveRef.current || seq !== seqRef.current) return null
+      // 아직 목록이 없으면 안내 + 다시 불러오기, 이미 있으면 화면은 그대로 두고 연결 끊김 표시
+      if (listRef.current == null) setLoadError(errorMessage(err))
+      else setStale(true)
+      return null
     }
-  }
-  useEffect(() => {
-    let alive = true
-    getCurrentAssignments()
-      .then((res) => { if (alive) { setList(newestFirst(res.data)); setUpdatedAt(Date.now()) } })
-      .catch((err) => alive && setError(errorMessage(err)))
-    return () => { alive = false }
-  }, [])
+  }, [putList])
 
-  // 30초마다 자동 새로고침 + 10초마다 "n분 전" 갱신
   useEffect(() => {
-    let alive = true
+    aliveRef.current = true
+    // 첫 불러오기. fetchList 안의 setState 는 모두 응답 뒤라 콜백에서 시작 (효과 본문에서 바로 부르지 않음)
+    Promise.resolve().then(fetchList)
+    return () => { aliveRef.current = false }
+  }, [fetchList])
+
+  // 30초마다 조용히 새로고침, 탭이 다시 보이면 바로 한 번
+  useEffect(() => {
     const refresh = () => {
       if (document.hidden || busyRef.current != null) return
-      getCurrentAssignments()
-        .then((res) => {
-          if (!alive || busyRef.current != null) return
-          setList(newestFirst(res.data))
-          setUpdatedAt(Date.now())
-        })
-        .catch(() => {}) // 잠깐 끊겨도 화면은 그대로, 다음 번에 다시
+      fetchList()
     }
     const poll = setInterval(refresh, 30000)
-    const tick = setInterval(() => setNow(Date.now()), 10000)
-    const onShow = () => { if (!document.hidden) { setNow(Date.now()); refresh() } }
+    const onShow = () => { if (!document.hidden) refresh() }
     document.addEventListener('visibilitychange', onShow)
     return () => {
-      alive = false
       clearInterval(poll)
-      clearInterval(tick)
       document.removeEventListener('visibilitychange', onShow)
     }
-  }, [])
+  }, [fetchList])
+
+  const retry = async () => {
+    setRetrying(true)
+    const next = await fetchList()
+    if (!aliveRef.current) return
+    setRetrying(false)
+    // 성공하면 버튼이 사라지므로 포커스를 페이지 제목으로 (실패면 버튼에 그대로 남음)
+    if (next) setFocusReq({ target: 'head' })
+  }
+
+  // 카드가 빠진 뒤: 다음 카드 제목으로, 없으면 이전 카드, 그것도 없으면 페이지 제목으로 포커스
+  useEffect(() => {
+    if (!focusReq) return
+    const el = focusReq.target === 'head' ? headRef.current : document.getElementById(headingId(focusReq.target))
+    el?.focus()
+  }, [focusReq])
+
+  // 카드 안 오류가 화면 밖이면 그 자리까지만 스크롤 (움직임 줄이기면 바로)
+  useEffect(() => {
+    if (!actionError) return
+    const el = document.getElementById(errorId(actionError.id))
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    if (r.top >= 80 && r.bottom <= window.innerHeight) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+  }, [actionError])
 
   // ask: 확인 판 내용 (없으면 바로 실행)
-  const run = async (d, step, ask) => {
+  const run = async (d, step, label, ask) => {
+    if (busyRef.current != null) return
     if (ask && !(await confirm(ask))) return
-    setBusyId(d.dispatchId)
-    busyRef.current = d.dispatchId
-    setError('')
-    try { await changeAssignment(d.dispatchId, step); await load() } catch (err) { setError(errorMessage(err)) } finally { setBusyId(null); busyRef.current = null }
+    if (busyRef.current != null) return
+    const id = d.dispatchId
+    busyRef.current = id
+    seqRef.current++ // 이미 떠난 자동 새로고침 응답은 버림 (처리 전 상태로 되돌아가지 않게)
+    setBusyId(id)
+    setActionError(null)
+    setPageError('')
+    setStatusMsg(`${label} 처리 중…`)
+    const before = listRef.current ?? []
+    let failMsg = null
+    try { await changeAssignment(id, step) } catch (err) { failMsg = errorMessage(err) }
+    // 성공이든 실패든 서버 상태로 다시 맞춤 (실패 이유가 화주 취소 등일 수 있어서)
+    let next = await fetchList()
+    if (!aliveRef.current) return
+    if (!failMsg && !next) {
+      // 처리는 됐는데 목록을 못 받음 → 화면에 먼저 반영 (다음 자동 새로고침에서 서버 값으로 맞춰짐)
+      const cur = listRef.current ?? []
+      next = AFTER[step]
+        ? cur.map((x) => (x.dispatchId === id ? { ...x, status: AFTER[step][0], [AFTER[step][1]]: localIso() } : x))
+        : cur.filter((x) => x.dispatchId !== id)
+      putList(next)
+    }
+    const now = next ?? listRef.current ?? []
+    const stillHere = now.some((x) => x.dispatchId === id)
+    busyRef.current = null
+    setBusyId(null)
+    if (failMsg) {
+      setStatusMsg('')
+      if (stillHere) setActionError({ id, msg: failMsg })
+      else { setPageError(failMsg); setFocusReq({ target: 'head' }) }
+      return
+    }
+    setStatusMsg(DONE_MSG[step])
+    if (!stillHere) {
+      const i = before.findIndex((x) => x.dispatchId === id)
+      const order = [...before.slice(i + 1), ...before.slice(0, Math.max(0, i)).reverse()]
+      const target = order.find((x) => now.some((y) => y.dispatchId === x.dispatchId))
+      setFocusReq({ target: target ? target.dispatchId : 'head' })
+    }
   }
 
   return (
@@ -99,20 +192,34 @@ export default function OngoingPage() {
         title="진행 중"
         count={list ? list.length : null}
         desc="수락한 운송을 단계대로 처리해요. 버튼 하나로 다음 단계로 넘어가요."
+        headingRef={headRef}
       />
-      <Alert>{error}</Alert>
+      {/* 처리 중 · 처리 결과 한 줄 (늘 그려 둔 상태 줄) */}
+      <p role="status" className="sr-only">{statusMsg}</p>
+      {/* 처리에 실패했는데 그 카드가 이미 빠진 경우만 여기 (나머지는 카드 안) */}
+      <Alert live className="mb-4">{pageError}</Alert>
+      {!list && (
+        <Alert live className="mb-4">
+          {loadError && (
+            <span className="flex flex-wrap items-center justify-between gap-3">
+              <span>{loadError}</span>
+              <Button variant="outline" busy={retrying} onClick={retry}>{retrying ? '불러오는 중…' : '다시 불러오기'}</Button>
+            </span>
+          )}
+        </Alert>
+      )}
       {list && list.length > 0 && updatedAt && (
         <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
           <span className="relative flex h-2 w-2" aria-hidden="true">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+            {!stale && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />}
+            <span className={`relative inline-flex h-2 w-2 rounded-full ${stale ? 'bg-slate-400' : 'bg-emerald-500'}`} />
           </span>
-          {elapsedText(Math.max(0, now - updatedAt)) === '방금' ? '방금' : `${elapsedText(now - updatedAt)} 전`} 업데이트 · 30초마다 자동
-          <button type="button" onClick={load} disabled={busyId != null} className={`rounded font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900 disabled:opacity-60 ${FOCUS}`}>새로고침</button>
+          <UpdatedAgo at={updatedAt} stale={stale} />
+          <button type="button" onClick={() => fetchList()} disabled={busyId != null} className={`rounded font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900 disabled:opacity-60 ${FOCUS}`}>새로고침</button>
         </p>
       )}
       {list && list.length > 0 && <TodaySummary list={list} />}
-      {!list && !error && <Loading />}
+      {!list && !loadError && <Loading />}
       {list && list.length === 0 && (
         <Empty title="진행 중인 운송이 없어요" desc="요청 찾기에서 수락할 요청을 골라 보세요."
           action={<Link to="/driver/open" className={`inline-flex h-11 items-center rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>요청 찾기</Link>} />
@@ -124,12 +231,12 @@ export default function OngoingPage() {
           const busy = busyId === d.dispatchId
           const toPickup = d.status === 'ASSIGNED' || d.status === 'DEPARTED' // 아직 상차 전
           return (
-            <article key={d.dispatchId} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <article key={d.dispatchId} aria-labelledby={headingId(d.dispatchId)} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
               {/* 머리: 상태 + 요금 */}
               <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
                 <div className="min-w-0">
                   <DispatchBadge status={d.status} />
-                  <p className="mt-2 text-[14px] text-slate-600">{d.companyName ?? '화주'} · 운송번호 {d.shipmentId}</p>
+                  <h2 id={headingId(d.dispatchId)} tabIndex={-1} className={`mt-2 rounded text-[14px] text-slate-600 ${FOCUS}`}>{d.companyName ?? '화주'} · 운송번호 {d.shipmentId}</h2>
                   {d.plateNumber && <p className="mt-0.5 text-[14px] text-slate-600">내 차량 <b className="font-semibold text-slate-800">{d.plateNumber}</b></p>}
                 </div>
                 <p className="text-[24px] font-bold leading-none tabular-nums tracking-tight text-slate-900">{won(d.estimatedFee)}</p>
@@ -161,31 +268,40 @@ export default function OngoingPage() {
                         {done && !cur && <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l4 4 10-10" /></svg>}
                         {nxt && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-500 motion-reduce:animate-none" />}
                       </span>
-                      <span className={`mt-2 block text-[14px] font-semibold ${done ? 'text-slate-900' : nxt ? 'text-indigo-700' : 'text-slate-500'}`}>{label}</span>
+                      <span className={`mt-2 block text-[14px] font-semibold ${done ? 'text-slate-900' : nxt ? 'text-indigo-700' : 'text-slate-500'}`}>
+                        {label}<span className="sr-only"> {cur ? '지금' : done ? '완료' : '남음'}</span>
+                      </span>
                       <span className={`block text-[12px] tabular-nums ${nxt ? 'font-semibold text-indigo-600' : 'text-slate-600'}`}>
-                        {d[key] ? dateTime(d[key]).split(' ')[1] : nxt ? <>{NEXT_WORD[i]}<span className="step-dots" aria-hidden="true" /></> : ' '}
+                        {d[key] ? stepTime(d[key]) : nxt ? <>{NEXT_WORD[i]}<span className="step-dots" aria-hidden="true" /></> : ' '}
                       </span>
                     </li>
                   )
                 })}
               </ol>
 
+              {/* 이 카드의 버튼 처리 실패 (늘 그려 둔 칸에 문구만 넣고 뺌) */}
+              <Alert live className="mx-4 mt-5 sm:mx-6">
+                {actionError?.id === d.dispatchId && <span id={errorId(d.dispatchId)} className="block scroll-mt-20">{actionError.msg}</span>}
+              </Alert>
+
               {/* 지금 할 일 */}
               {next && (
                 <div className="mx-4 mt-5 rounded-lg bg-indigo-700 p-4 text-white sm:mx-6 sm:p-5">
                   <p className="text-[13px] font-semibold text-indigo-200">지금 할 일</p>
                   <p className="mt-0.5 text-[17px] font-bold">{next.desc}</p>
+                  {/* 처리 중에도 disabled 를 쓰지 않음 → 포커스가 버튼에 남음. 두 번 누름은 run 이 막음 */}
                   <button
                     type="button"
-                    disabled={busy}
-                    onClick={() => run(d, next.step, next.step === 'complete' ? { title: '하차 완료 처리할까요?', desc: '짐을 다 내렸는지 확인해 주세요. 완료하면 되돌릴 수 없어요.', rows: [['하차지', d.deliveryAddress], ['받는 분', d.receiverName ?? '-']], okLabel: '하차 완료' } : null)}
-                    className="mt-3 flex h-14 w-full items-center justify-center rounded-lg bg-white text-[18px] font-bold text-indigo-800 transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-700 disabled:opacity-60 motion-reduce:transition-none"
+                    aria-disabled={busy || undefined}
+                    aria-busy={busy || undefined}
+                    onClick={() => { if (!busy) run(d, next.step, next.label, next.step === 'complete' ? { title: '하차 완료 처리할까요?', desc: '짐을 다 내렸는지 확인해 주세요. 완료하면 되돌릴 수 없어요.', rows: [['하차지', d.deliveryAddress], ['받는 분', d.receiverName ?? '-']], okLabel: '하차 완료' } : null) }}
+                    className="mt-3 flex h-14 w-full items-center justify-center rounded-lg bg-white text-[18px] font-bold text-indigo-800 transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-700 aria-disabled:opacity-60 aria-busy:cursor-progress motion-reduce:transition-none"
                   >
                     {busy ? '처리 중…' : next.label}
                   </button>
                   {d.status === 'ASSIGNED' && (
-                    <button type="button" className={`mt-3 w-full rounded text-[14px] font-semibold text-indigo-100 underline underline-offset-4 hover:text-white disabled:opacity-60 ${FOCUS}`} disabled={busy}
-                      onClick={() => run(d, 'cancel', { title: '배차를 취소할까요?', desc: '이 요청은 다시 다른 기사님께 공개돼요.', okLabel: '배차 취소', cancelLabel: '돌아가기', danger: true })}>배차 취소</button>
+                    <button type="button" className="mt-3 w-full rounded text-[14px] font-semibold text-indigo-100 underline underline-offset-4 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-700 aria-disabled:opacity-60" aria-disabled={busy || undefined}
+                      onClick={() => { if (!busy) run(d, 'cancel', '배차 취소', { title: '배차를 취소할까요?', desc: '이 요청은 다시 다른 기사님께 공개돼요.', okLabel: '배차 취소', cancelLabel: '돌아가기', danger: true }) }}>배차 취소</button>
                   )}
                   {d.status !== 'ASSIGNED' && <p className="mt-2 text-center text-[13px] text-indigo-200">출발 후에는 배차를 취소할 수 없어요.</p>}
                 </div>
@@ -236,6 +352,26 @@ export default function OngoingPage() {
       </div>
     </>
   )
+}
+
+/**
+ * "n분 전 업데이트" 글자만 10초마다 다시 그림 (페이지 전체가 다시 그려지지 않게)
+ * stale: 마지막 새로고침이 실패함
+ */
+function UpdatedAgo({ at, stale }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 10000)
+    const onShow = () => { if (!document.hidden) setNow(Date.now()) }
+    document.addEventListener('visibilitychange', onShow)
+    return () => {
+      clearInterval(tick)
+      document.removeEventListener('visibilitychange', onShow)
+    }
+  }, [])
+  if (stale) return '연결이 끊겨 다시 시도 중'
+  const ago = elapsedText(Math.max(0, now - at))
+  return `${ago === '방금' ? '방금' : `${ago} 전`} 업데이트 · 30초마다 자동`
 }
 
 /**
