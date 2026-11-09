@@ -7,7 +7,31 @@
 
 ---
 
-## 0. 시작 전에 꼭 할 것
+## 0-2차. ver18 DB에서 서버 켜기 (2차부터는 이것만)
+
+2차부터 서버는 **ver18 DB에서만** 켜집니다. `ddl-auto=validate`라서 엔티티와 DB가 다르면 서버가 시작하지 않고, 1차 DB에 붙이면 거기서 멈추므로 1차 DB는 바뀌지 않습니다.
+
+1. **새 DB 준비** (둘 중 하나)
+   - **내 컴퓨터 (Docker)**: 프로젝트 맨 위에서 `docker compose up -d` → 처음 켤 때 [`db/화물_ver18.sql`](../db/화물_ver18.sql) + [`db/화물_ver18_seed.sql`](../db/화물_ver18_seed.sql)이 자동으로 들어감. 처음부터 다시: `docker compose down -v` 후 다시 `up -d`
+   - **새 Supabase 프로젝트**: SQL Editor에 `화물_ver18.sql` 전체를 붙여 넣고 Run → 이어서 `화물_ver18_seed.sql` Run. **1차 DB에는 실행하지 않습니다.**
+2. **IDE 실행 설정에 환경변수 4개** (설정 파일에는 쓰지 않음)
+
+| 이름 | Docker일 때 | 설명 |
+|---|---|---|
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/hwamul_ver18` | 새 DB 주소 |
+| `SPRING_DATASOURCE_USERNAME` | `hwamul` | |
+| `SPRING_DATASOURCE_PASSWORD` | `hwamul` | |
+| `JWT_SECRET` | 32자 이상 아무 무작위 문자열 | **필수** (M3, 기본값 없음 → 없으면 서버가 안 켜짐) |
+
+3. **확인**: 서버가 켜지면 `POST /api/auth/login` `{"email":"hwaju@test.com","password":"password123"}` → `200`
+   - 시드 계정 · 요청은 [`db/화물_ver18_seed.sql`](../db/화물_ver18_seed.sql) 맨 위 설명 (아래 "테스트 계정"과 같은 이메일 · 비밀번호 + `admin@test.com`, 1차 0~8단계를 모두 마친 상태)
+4. **Docker도 DB도 없이 확인만**: `backend` 폴더에서 `./gradlew test` → 테스트용 내장 PostgreSQL에 ver18 + 시드를 넣고 `validate`로 서버를 띄워 로그인 · 조회 API까지 확인 (`BackendApplicationTests`, `Ver18SchemaTest`)
+
+> 아래 0번 이후는 **1차(ver08) 때 기록**입니다. 2차 API가 바뀌면 각 파트가 자기 이름으로 새 단계를 추가합니다 (2차_내용 9번).
+
+---
+
+## 0. 시작 전에 꼭 할 것 (1차 기록)
 
 1. **DB에 적용 SQL 실행**
    - Supabase SQL Editor에 [`db/ver08_A단계_적용.sql`](db/ver08_A단계_적용.sql)을 통째로 붙여 넣고 Run 해요. DB마다 한 번이면 돼요.

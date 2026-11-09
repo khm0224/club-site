@@ -1,21 +1,27 @@
-# 로컬 개발용 PostgreSQL (Supabase 대신 내 컴퓨터에서 쓸 때)
-#   켜기:   docker compose up -d
+# 로컬 개발용 PostgreSQL - 2차(ver18) DB (Supabase 1차 DB 대신 내 컴퓨터에서 쓸 때)
+#   켜기:   docker compose up -d        (처음 켤 때 db/화물_ver18.sql → db/화물_ver18_seed.sql 자동 실행)
 #   끄기:   docker compose stop
-#   초기화: docker compose down -v   (데이터 전부 삭제)
+#   초기화: docker compose down -v      (데이터 전부 삭제 → 다시 켜면 ver18 + 시드로 새로 만듦)
+# 서버 연결 (IDE 실행 설정의 환경변수):
+#   SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/hwamul_ver18
+#   SPRING_DATASOURCE_USERNAME=hwamul   SPRING_DATASOURCE_PASSWORD=hwamul   JWT_SECRET=(32자 이상 무작위 문자열)
+# 1차용 볼륨(pro01-data)과 섞이지 않게 볼륨 이름을 새로 씀
 services:
   db:
     image: postgres:16
-    container_name: pro01-postgres
+    container_name: hwamul-ver18-postgres
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_DB: pro01
-      POSTGRES_USER: pro01
-      POSTGRES_PASSWORD: pro01
+      POSTGRES_DB: hwamul_ver18
+      POSTGRES_USER: hwamul
+      POSTGRES_PASSWORD: hwamul
       TZ: Asia/Seoul
+      PGTZ: Asia/Seoul
     volumes:
-      - pro01-data:/var/lib/postgresql/data
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - hwamul-ver18-data:/var/lib/postgresql/data
+      - ./db/화물_ver18.sql:/docker-entrypoint-initdb.d/01_ver18.sql:ro
+      - ./db/화물_ver18_seed.sql:/docker-entrypoint-initdb.d/02_ver18_seed.sql:ro
 
 volumes:
-  pro01-data:
+  hwamul-ver18-data:
