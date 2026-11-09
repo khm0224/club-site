@@ -1,0 +1,156 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { applyCompanyVerification, getMyVerification } from '../../api/verificationApi'
+import { errorMessage } from '../../api/axios'
+import { Alert, FOCUS, Loading } from '../../components/common/ui'
+import { ApprovedView, DemoFill, Headline, LineField, LineInput, PhoneVerify, PrimaryAction, ResultView, VerifyShell } from '../../components/verification/VerifyParts'
+import { useLayoutMe } from '../../components/verification/useLayoutMe'
+import { COMPANY_EXAMPLES, PERSONAL_EXAMPLES } from '../../components/verification/demoData'
+import { bizFormat, dateTime } from '../../utils/format'
+
+/*
+ * 화주 인증 (/company/verify, 로드맵 7장)
+ * - 회사 화주: ① 본인인증 → ② 사업자 인증 (사업자번호는 가입 값 · 읽기 전용, 대표자명 수정 가능, 개업일자 입력)
+ * - 개인 화주: ① 본인인증만 (본인인증 = 승인)
+ * 서버 응답의 requiredItems 에 BUSINESS 가 있으면 회사 화주
+ * 본인확인 앱처럼 가운데 판 하나, 한 화면에 질문 하나. 회사 화주는 본인인증 끝나면 자동으로 ② 사업자 인증, 이미 했으면 ②부터
+ * 거절되면 결과 화면 → [고쳐서 다시 신청]
+ */
+export default function CompanyVerifyPage() {
+  const { reloadMe } = useLayoutMe()
+  const [info, setInfo] = useState(null)
+  const [phone, setPhone] = useState('')
+  const [form, setForm] = useState({ representativeName: '', openDate: '' })
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [step, setStep] = useState(0)
+  const [showResult, setShowResult] = useState(false)
+  const { me } = useLayoutMe()
+  const go = (n) => { setError(''); setShowResult(false); setStep(n); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+
+  // fillForm: 처음 한 번만 prefill 로 입력칸을 채움
+  const applyInfo = (data, fillForm) => {
+    setInfo(data)
+    if (fillForm) {
+      const p = data.prefill ?? {}
+      setPhone(p.phone ?? '')
+      setForm({ representativeName: p.representativeName ?? '', openDate: p.openDate ?? '' })
+      setStep(data.phoneVerified && data.requiredItems?.includes('BUSINESS') ? 1 : 0)
+    }
+  }
+  const load = async () => {
+    try {
+      const res = await getMyVerification()
+      applyInfo(res.data, false)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+  useEffect(() => {
+    getMyVerification().then((res) => applyInfo(res.data, true)).catch((err) => setError(errorMessage(err)))
+  }, [])
+
+  // 본인인증이 끝나면 회사 화주는 바로 사업자 인증 단계로
+  const onPhoneVerified = async () => {
+    await load()
+    reloadMe()
+    if (info?.requiredItems?.includes('BUSINESS')) go(1)
+  }
+
+  const onFill = (ex) => {
+    setResult(null)
+    if (!info?.phoneVerified) setPhone(ex.phone)
+    if (ex.openDate) setForm({ representativeName: ex.representativeName, openDate: ex.openDate })
+    if (info?.phoneVerified && info?.requiredItems?.includes('BUSINESS')) go(1)
+  }
+
+  const onSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    setResult(null)
+    setBusy(true)
+    try {
+      const res = await applyCompanyVerification({
+        openDate: form.openDate,
+        representativeName: form.representativeName.trim() || null, // 비우면 가입 값 그대로
+      })
+      setResult(res.data)
+      setShowResult(true)
+      await load()
+      if (res.data.status === 'APPROVED') reloadMe()
+    } catch (err) {
+      setError(errorMessage(err))
+      if (err?.response?.status === 409) await load()
+    } finally {
+      setBusy(false)
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  if (!info) return error ? <Alert>{error}</Alert> : <Loading />
+
+  const isCompany = info.requiredItems?.includes('BUSINESS')
+  const phoneOk = info.phoneVerified
+  const approved = info.verificationStatus === 'APPROVED'
+
+  const total = isCompany ? 2 : 1
+
+  // 승인 완료
+  if (approved) {
+    return (
+      <div className="mx-auto max-w-[600px]">
+        <VerifyShell group={isCompany ? '회사 인증' : '본인인증'} step={0} total={1}>
+          <ApprovedView
+            title={isCompany ? '회사 인증이 끝났어요' : '본인인증이 끝났어요'}
+            rows={[
+              ['사업자번호', isCompany ? bizFormat(info.prefill?.companyBusinessNumber) : null],
+              ['대표자', isCompany ? info.prefill?.representativeName ?? '-' : null],
+              ['인증 시각', dateTime(info.verifiedAt)],
+            ]}
+            action={<Link to="/company/requests/new" className={`mt-8 flex h-14 w-full items-center justify-center rounded-lg bg-indigo-700 text-[17px] font-bold text-white hover:bg-indigo-800 ${FOCUS}`}>운송 요청하러 가기</Link>}
+          />
+        </VerifyShell>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto max-w-[600px]">
+      {info.verificationStatus === 'REJECTED' && !result && (
+        <div className="mb-4"><Alert><b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}</Alert></div>
+      )}
+
+      <VerifyShell group={isCompany ? '회사 인증' : '본인인증'} step={showResult ? 1 : step} total={total} onBack={!showResult && step > 0 ? () => go(0) : null}>
+        {showResult && result?.status === 'REJECTED' ? (
+          <ResultView result={result}>
+            <PrimaryAction type="button" onClick={() => go(1)}>고쳐서 다시 신청하기</PrimaryAction>
+          </ResultView>
+        ) : step === 0 ? (
+          <PhoneVerify verified={phoneOk} phone={phone} name={me?.name} onPhoneChange={setPhone} onVerified={onPhoneVerified}
+            onNext={isCompany ? () => go(1) : null} nextLabel="다음 · 사업자 인증" />
+        ) : (
+          <form onSubmit={onSubmit}>
+            <Headline title={'사업자 정보를\n확인할게요'} desc="국세청 진위확인처럼 사업자번호 · 대표자명 · 개업일자 세 가지가 모두 맞아야 해요." />
+            <div className="space-y-7">
+              <LineField label="사업자등록번호" hint="가입할 때 넣은 번호예요. 틀렸다면 새로 가입해 주세요.">
+                <LineInput value={bizFormat(info.prefill?.companyBusinessNumber)} readOnly disabled />
+              </LineField>
+              <LineField label="대표자명" hint="신청하는 분이 대표자가 아니어도 돼요.">
+                <LineInput className="tabular-nums" value={form.representativeName} onChange={(e) => setForm({ ...form, representativeName: e.target.value })} placeholder="홍길동" />
+              </LineField>
+              <LineField label="개업일자">
+                <LineInput type="date" value={form.openDate} onChange={(e) => setForm({ ...form, openDate: e.target.value })} required />
+              </LineField>
+            </div>
+            <div className="mt-6" aria-live="polite"><Alert>{error}</Alert></div>
+            <PrimaryAction type="submit" className="mt-4" disabled={busy || !phoneOk}>{busy ? '확인 중…' : '사업자 인증 신청하기'}</PrimaryAction>
+          </form>
+        )}
+        {step === 0 && !showResult && error && <div className="mt-4"><Alert>{error}</Alert></div>}
+      </VerifyShell>
+
+      <DemoFill examples={isCompany ? COMPANY_EXAMPLES : PERSONAL_EXAMPLES} onFill={onFill} />
+    </div>
+  )
+}

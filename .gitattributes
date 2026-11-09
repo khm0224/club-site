@@ -1,0 +1,7 @@
+# 줄바꿈 통일 (윈도우 · 맥 섞여도 diff 가 깨지지 않게)
+* text=auto eol=lf
+*.bat text eol=crlf
+gradlew text eol=lf
+*.jar binary
+*.png binary
+*.jpg binary

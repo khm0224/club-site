@@ -1,0 +1,258 @@
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { createRequest, estimateFee } from '../../api/requestApi'
+import { errorMessage } from '../../api/axios'
+import { Alert, AppTitle, Button, Dropdown, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
+import { VerifyRequired } from '../../components/verification/VerifyParts'
+import { useLayoutMe } from '../../components/verification/useLayoutMe'
+import { CARGO_TYPES, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
+import { loadRecentAddresses, saveRecentAddresses } from '../../utils/recentAddress'
+
+// 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
+// 화면: 질문형 3단계(어디서 어디로 / 무엇을 어떤 차로 / 언제) + 오른쪽 고정 예상 운송비 (design.md 4.4)
+// P0: ver18 칸 이름으로만 맞춤. 주소 검색 · 화물 상세 · 결제 방식 · 1-5 확인 등 새 양식은 P2-1 이 다시 만듦
+const EMPTY = {
+  pickupAddress: '', deliveryAddress: '', deliveryContactName: '', deliveryContactPhone: '',
+  cargoType: CARGO_TYPES[0].value, cargoWeightKg: '', requiredVehicleType: '', requiredTonnage: '1',
+  distanceKm: '', pickupAt: '', deliveryDueAt: '', notes: '',
+}
+// 휴대폰 번호 11자리 (010-0000-0000)
+const PHONE_RE = /^01\d-\d{4}-\d{4}$/
+const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
+
+// 사이드바 "운송 요청하기"를 다시 누르거나 "다시 요청"으로 들어올 때마다 폼을 새로 시작 (이전 입력 · 불러온 값이 남지 않게)
+export default function RequestCreatePage() {
+  const location = useLocation()
+  return <RequestCreateForm key={location.key} />
+}
+
+function RequestCreateForm() {
+  const location = useLocation()
+  const copied = location.state?.copy ?? null // 요청 상세의 "같은 조건으로 다시 요청"에서 넘어온 값
+  const [form, setForm] = useState(() => (copied ? fromCopy(copied) : EMPTY))
+  const [recent] = useState(loadRecentAddresses)
+  const [fee, setFee] = useState(null)
+  const [error, setError] = useState('')
+  const [phoneError, setPhoneError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const navigate = useNavigate()
+  const { me } = useLayoutMe()
+
+  const onChange = (e) => {
+    const { name, value } = e.target
+    // 받는 분 연락처는 010-1111-1111 형식으로 자동 변환
+    if (name === 'deliveryContactPhone') setPhoneError('')
+    setForm({ ...form, [name]: name === 'deliveryContactPhone' ? phoneFormat(value) : value })
+  }
+  // 버튼형 선택(드롭다운·선택 버튼)도 같은 onChange 로 보낸다
+  const pick = (name) => (value) => onChange({ target: { name, value } })
+
+  // 요금 미리보기 (입력 멈추고 0.4초 뒤 호출)
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      try {
+        const res = await estimateFee({
+          distanceKm: orNull(form.distanceKm),
+          requiredTonnage: orNull(form.requiredTonnage),
+          requiredVehicleType: orNull(form.requiredVehicleType),
+          cargoTemperature: 'AMBIENT', // 온도 · 파손 주의 입력은 P2-1
+          fragile: false,
+        })
+        setFee(res.data)
+      } catch {
+        setFee(null)
+      }
+    }, 400)
+    return () => clearTimeout(t)
+  }, [form.distanceKm, form.requiredTonnage, form.requiredVehicleType])
+
+  const onSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    // 연락처는 선택 항목 — 입력했다면 11자리여야 함
+    if (form.deliveryContactPhone && !PHONE_RE.test(form.deliveryContactPhone)) {
+      setPhoneError('연락처 11자리를 모두 입력해 주세요.')
+      return
+    }
+    setLoading(true)
+    try {
+      const body = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, orNull(v)]))
+      const res = await createRequest(body)
+      saveRecentAddresses(form.pickupAddress, form.deliveryAddress)
+      navigate(`/company/requests/${res.data.shipmentId}`, { replace: true })
+    } catch (err) {
+      setError(errorMessage(err))
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // 미인증이면 폼 대신 안내 (서버도 403). me 를 못 불러왔으면(null) 폼을 보여주고 서버 응답에 맡김
+  if (me === undefined) return <Loading />
+  if (me && me.verificationStatus !== 'APPROVED') {
+    return (
+      <>
+        <AppTitle title="운송 요청" />
+        <VerifyRequired
+          title="인증을 완료해야 운송 요청을 등록할 수 있어요"
+          desc={me.company ? '본인인증과 사업자 인증을 마쳐 주세요.' : '본인인증만 마치면 바로 등록할 수 있어요.'}
+          to="/company/verify"
+        />
+      </>
+    )
+  }
+
+  const feeRows = fee && [
+    ['기본 요금', fee.baseFee], ['거리 요금', fee.distanceFee], ['톤수 요금', fee.tonnageFee],
+    ['차종 추가', fee.vehicleFee], ['화물 추가', fee.cargoFee],
+  ]
+
+  return (
+    <>
+      <AppTitle title="운송 요청" desc="등록하면 조건이 맞는 기사님이 확인하고 수락해요. 예상 운송비는 입력하는 대로 바로 바뀌어요." />
+      <form onSubmit={onSubmit} className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:pb-0">
+        <div className="space-y-4">
+          <Alert>{error}</Alert>
+          <Alert type="info">새 등록 양식(주소 검색 · 화물 상세 · 결제 방식)으로 바꾸는 중이에요. 지금은 이 화면으로 등록이 되지 않아요. (2차 P2)</Alert>
+          {copied && (
+            <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
+              요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">상차 희망 시각만 새로 정해 주세요.</b>
+            </p>
+          )}
+
+          <Step n="1" title="어디서 어디로 보내나요?">
+            <Field label="상차지 주소" required><Input name="pickupAddress" value={form.pickupAddress} onChange={onChange} placeholder="예) 서울 성동구 성수이로 88" required /></Field>
+            <RecentChips list={recent} current={form.pickupAddress} onPick={pick('pickupAddress')} label="상차지" />
+            <Field label="하차지 주소" required><Input name="deliveryAddress" value={form.deliveryAddress} onChange={onChange} placeholder="예) 경기 평택시 포승읍 평택항로 25" required /></Field>
+            <RecentChips list={recent} current={form.deliveryAddress} onPick={pick('deliveryAddress')} label="하차지" />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="거리 (km)" hint="지도 연동 전이라 직접 입력"><Input name="distanceKm" type="number" min="0" step="0.1" value={form.distanceKm} onChange={onChange} placeholder="예) 35" /></Field>
+              <Field label="받는 분"><Input name="deliveryContactName" value={form.deliveryContactName} onChange={onChange} placeholder="이름" /></Field>
+              <Field label="받는 분 연락처" error={phoneError}><Input name="deliveryContactPhone" value={form.deliveryContactPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" aria-invalid={!!phoneError} /></Field>
+            </div>
+          </Step>
+
+          <Step n="2" title="어떤 화물을, 어떤 차로 보내나요?">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <p id="cargo-type-label" className="mb-1.5 text-sm font-medium text-slate-700">품목 <span className="text-rose-600">*</span></p>
+                <Dropdown id="cargo-type" labelledBy="cargo-type-label" value={form.cargoType} onChange={pick('cargoType')} options={CARGO_TYPES}
+                  buttonClassName={`h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600`} />
+              </div>
+              <Field label="화물 무게 (kg)"><Input name="cargoWeightKg" type="number" min="0.1" step="0.1" value={form.cargoWeightKg} onChange={onChange} placeholder="예) 800" /></Field>
+            </div>
+            <Segment label="필요 차종" value={form.requiredVehicleType} onChange={pick('requiredVehicleType')} options={VEHICLE_OPTIONS} className="[&>p]:text-sm [&>p]:font-medium" />
+            <div>
+              <p id="tonnage-label" className="text-sm font-medium text-slate-700">필요 톤수</p>
+              <div role="radiogroup" aria-labelledby="tonnage-label" className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-10">
+                {TONNAGES.map((t) => {
+                  const on = form.requiredTonnage === t
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => pick('requiredTonnage')(t)}
+                      className={`h-11 rounded-lg text-[15px] font-semibold tabular-nums transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'bg-slate-900 text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
+                    >
+                      {t}톤
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </Step>
+
+          <Step n="3" title="언제 보내나요?">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="상차 희망 시각" required><Input name="pickupAt" type="datetime-local" value={form.pickupAt} onChange={onChange} required /></Field>
+              <Field label="도착 기한"><Input name="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} /></Field>
+            </div>
+            <Field label="요청 사항" hint={`${form.notes.length}/500`}><Textarea name="notes" maxLength={500} value={form.notes} onChange={onChange} placeholder="예) 지게차 하차 가능, 도착 30분 전 연락 부탁드립니다." /></Field>
+          </Step>
+        </div>
+
+        {/* 예상 운송비: PC 오른쪽 고정 */}
+        <div className="hidden lg:sticky lg:top-8 lg:block lg:self-start">
+          <Sheet bodyClassName="px-5 py-5">
+            <p className="text-[14px] font-semibold text-slate-700">예상 운송비</p>
+            <p className="mt-1 text-[32px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total) : '-'}</p>
+            {feeRows && (
+              <dl className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-[14px]">
+                {feeRows.map(([k, v]) => (
+                  <div key={k} className="flex justify-between">
+                    <dt className="text-slate-600">{k}</dt>
+                    <dd className={`tabular-nums ${v ? 'font-semibold text-slate-900' : 'text-slate-500'}`}>{won(v)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <p className="mt-4 text-[13px] leading-relaxed text-slate-600">등록할 때 서버에서 같은 공식으로 다시 계산해요. 100원 단위 올림, 추가 요금 없음.</p>
+            <Button type="submit" size="lg" className="mt-5 h-12 w-full text-[16px]" disabled={loading}>{loading ? '등록 중…' : '이 내용으로 요청 등록'}</Button>
+          </Sheet>
+        </div>
+
+        {/* 예상 운송비: 휴대폰·태블릿 아래 고정 바 */}
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
+          <div className="mx-auto flex max-w-6xl items-center gap-4">
+            <div className="shrink-0">
+              <p className="text-[12px] text-slate-600">예상 운송비</p>
+              <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total) : '-'}</p>
+            </div>
+            <Button type="submit" size="lg" className="h-12 flex-1 text-[16px]" disabled={loading}>{loading ? '등록 중…' : '요청 등록'}</Button>
+          </div>
+        </div>
+      </form>
+    </>
+  )
+}
+
+/** 질문형 단계 판: 왼쪽 번호 + 제목 */
+function Step({ n, title, children }) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white px-5 py-5 sm:px-6">
+      <h2 className="flex items-center gap-3 text-[17px] font-bold text-slate-900">
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-slate-900 text-[13px] font-bold tabular-nums text-white" aria-hidden="true">{n}</span>
+        {title}
+      </h2>
+      <div className="mt-5 space-y-4">{children}</div>
+    </section>
+  )
+}
+
+/** 복사해 온 요청 → 폼 값 (날짜는 지났을 테니 비움, 품목은 목록에 있는 코드만) */
+function fromCopy(c) {
+  const str = (v) => (v == null ? '' : String(v))
+  const cargo = CARGO_TYPES.find((t) => t.value === c.cargoType)?.value ?? CARGO_TYPES[0].value
+  const ton = c.requiredTonnage == null ? '1' : String(Number(c.requiredTonnage))
+  return {
+    ...EMPTY,
+    pickupAddress: str(c.pickupAddress), deliveryAddress: str(c.deliveryAddress),
+    deliveryContactName: str(c.deliveryContactName), deliveryContactPhone: str(c.deliveryContactPhone),
+    cargoType: cargo, cargoWeightKg: str(c.cargoWeightKg), requiredVehicleType: str(c.requiredVehicleType),
+    requiredTonnage: ton, distanceKm: str(c.distanceKm), notes: str(c.notes).slice(0, 500),
+  }
+}
+
+/** 최근 쓴 주소 칩 (이 브라우저에 저장된 것, 지금 칸에 있는 값은 빼고 최대 4개) */
+function RecentChips({ list, current, onPick, label }) {
+  const items = list.filter((a) => a !== current).slice(0, 4)
+  if (items.length === 0) return null
+  return (
+    <div className="-mt-2 flex flex-wrap items-center gap-1.5" aria-label={`최근 쓴 ${label} 주소`}>
+      <span className="mr-1 text-[13px] font-semibold text-slate-500">최근</span>
+      {items.map((a) => (
+        <button
+          key={a}
+          type="button"
+          onClick={() => onPick(a)}
+          className={`max-w-full truncate rounded-full border border-slate-200 bg-white px-3 py-1 text-[13px] text-slate-700 hover:border-slate-400 hover:text-slate-900 ${FOCUS}`}
+        >
+          {a}
+        </button>
+      ))}
+    </div>
+  )
+}

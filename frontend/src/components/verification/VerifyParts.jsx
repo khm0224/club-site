@@ -1,0 +1,344 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { confirmPhoneCode, requestPhoneCode } from '../../api/verificationApi'
+import { errorMessage } from '../../api/axios'
+import { Alert, Button, FOCUS } from '../common/ui'
+import { phoneFormat } from '../../utils/format'
+
+// 인증 화면 공통 조각 (VERIFICATION_ROADMAP.md 7장)
+// 모양은 다른 업무 화면과 같게: 흰 판(rounded-lg + 테두리) · 판 머리(제목 · 설명) · 라벨 고정 폭 줄
+
+/** 인증 화면 머리 타일 아이콘 (방패 + 체크) */
+const VERIFY_ICON = 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4-4'
+
+/**
+ * 인증 안 된 계정에 레이아웃 상단에 보여주는 안내 띠 — 화면에서 가장 먼저 눈에 들어오게
+ * 왼쪽 굵은 색 막대 + 아이콘 타일(처음 한 번 퍼지는 고리) + 두 줄 글 + 큰 버튼
+ * 인증 전 = 주황, 거절 = 빨강
+ */
+export function VerifyBanner({ status, to, what }) {
+  const rejected = status === 'REJECTED'
+  const c = rejected
+    ? { box: 'border-rose-300 bg-rose-50 before:bg-rose-500', tile: 'bg-rose-500 text-white', ring: 'bg-rose-400', title: 'text-rose-900', desc: 'text-rose-800' }
+    : { box: 'border-amber-300 bg-amber-50 before:bg-amber-500', tile: 'bg-amber-500 text-white', ring: 'bg-amber-400', title: 'text-amber-950', desc: 'text-amber-900' }
+  return (
+    <div
+      role="status"
+      className={`relative mb-6 flex flex-wrap items-center gap-x-5 gap-y-3 overflow-hidden rounded-lg border py-4 pl-6 pr-4 shadow-sm before:absolute before:inset-y-0 before:left-0 before:w-1.5 sm:pr-5 ${c.box}`}
+    >
+      <span className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-lg ${c.tile}`} aria-hidden="true">
+        <span className={`absolute inset-0 rounded-lg opacity-60 motion-safe:animate-[ping_1.2s_ease-out_2_forwards] motion-reduce:hidden ${c.ring}`} />
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="relative"><path d={VERIFY_ICON} /></svg>
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className={`text-[17px] font-bold ${c.title}`}>{rejected ? '인증이 거절됐어요' : '아직 인증 전이에요'}</p>
+        <p className={`mt-0.5 text-[15px] ${c.desc}`}>
+          {rejected ? `사유를 확인하고 고쳐서 다시 신청하면 ${what}할 수 있어요.` : `인증을 마쳐야 ${what}할 수 있어요. 몇 분이면 끝나요.`}
+        </p>
+      </div>
+      <Link
+        to={to}
+        className={`inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-5 text-[15px] font-bold text-white shadow-sm hover:bg-indigo-800 sm:w-auto ${FOCUS}`}
+      >
+        {rejected ? '다시 신청하기' : '지금 인증하기'}
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      </Link>
+    </div>
+  )
+}
+
+/** 인증이 필요한 기능 자리에 폼 대신 보여주는 안내 */
+export function VerifyRequired({ title, desc, to }) {
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-6 py-10 text-center">
+      <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-slate-100 text-slate-500" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3" /></svg>
+      </span>
+      <p className="mt-4 text-[17px] font-bold text-slate-900">{title}</p>
+      <p className="mt-1 text-[15px] text-slate-600">{desc}</p>
+      <Link to={to} className={`mt-5 inline-flex h-11 items-center rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>인증하러 가기</Link>
+    </div>
+  )
+}
+
+/* ===================== 인증 진행 화면 (본인확인 앱처럼) =====================
+ * 가운데 좁은 판 하나 + 한 화면에 질문 하나 + 큰 입력칸 + 아래 큰 버튼
+ * 판 머리: [‹ 이전] 묶음 이름 ······ 2 / 3   + 얇은 진행 막대
+ */
+export function VerifyShell({ group, step, total, onBack, children }) {
+  const pct = total > 1 ? Math.round(((step + 1) / total) * 100) : 100
+  return (
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+      <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
+        {onBack ? (
+          <button type="button" onClick={onBack} className={`inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 ${FOCUS}`}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+            이전
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-2 px-2 text-[14px] font-semibold text-slate-500">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={VERIFY_ICON} /></svg>
+            {group}
+          </span>
+        )}
+        {total > 1 && <span className="px-2 text-[14px] font-semibold tabular-nums text-slate-500" aria-label={`${total}단계 중 ${step + 1}단계`}><b className="text-indigo-700">{step + 1}</b> / {total}</span>}
+      </div>
+      {total > 1 && (
+        <div className="h-1 bg-slate-100" aria-hidden="true">
+          <div className="h-full rounded-r-full bg-indigo-600 transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+        </div>
+      )}
+      <div key={step} className="wizard-in px-6 pb-7 pt-8 sm:px-10 sm:pb-9 sm:pt-10">{children}</div>
+    </section>
+  )
+}
+
+/** 화면 질문: 큰 제목(줄바꿈 \n 허용) + 설명 */
+export function Headline({ title, desc }) {
+  return (
+    <div className="mb-8">
+      <h2 className="whitespace-pre-line text-[24px] font-bold leading-[1.35] tracking-[-0.02em] text-slate-900 sm:text-[26px]">{title}</h2>
+      {desc && <p className="mt-2.5 text-[15px] leading-relaxed text-slate-600">{desc}</p>}
+    </div>
+  )
+}
+
+/** 판 맨 아래 큰 버튼 (가득 찬 폭, 56px) */
+export function PrimaryAction({ children, className = '', ...props }) {
+  return <Button size="lg" className={`mt-8 h-14 w-full text-[17px] font-bold ${className}`} {...props}>{children}</Button>
+}
+
+/** 밑줄형 큰 입력칸 (본인확인 앱 모양) */
+export function LineField({ label, hint, children }) {
+  return (
+    <label className="block">
+      <span className="block text-[14px] font-semibold text-slate-500">{label}</span>
+      {children}
+      {hint && <span className="mt-1.5 block text-[13px] text-slate-500">{hint}</span>}
+    </label>
+  )
+}
+const LINE_INPUT = 'mt-1 block h-14 w-full border-0 border-b-2 border-slate-300 bg-transparent px-0.5 text-[20px] font-semibold tabular-nums text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-indigo-600 disabled:text-slate-500 motion-reduce:transition-none'
+export const LineInput = ({ className = '', ...props }) => <input className={`${LINE_INPUT} ${className}`} {...props} />
+
+/** 인증번호 6칸: 실제 입력은 투명한 input 하나, 보이는 건 칸 6개 */
+function OtpBoxes({ value, onChange, disabled }) {
+  const ref = useRef(null)
+  const [focused, setFocused] = useState(false)
+  useEffect(() => { ref.current?.focus() }, [])
+  return (
+    <div className="relative" onClick={() => ref.current?.focus()}>
+      <div className="grid grid-cols-6 gap-2 sm:gap-2.5" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => {
+          const ch = value[i]
+          const active = focused && (i === value.length || (i === 5 && value.length === 6))
+          return (
+            <span key={i} className={`grid h-14 place-items-center rounded-lg border-2 text-[24px] font-bold tabular-nums transition-colors motion-reduce:transition-none sm:h-16 ${active ? 'border-indigo-600 bg-indigo-50/40' : ch ? 'border-slate-400 bg-white' : 'border-slate-200 bg-slate-50'}`}>
+              {ch ?? (active ? <span className="h-6 w-0.5 animate-pulse bg-indigo-600 motion-reduce:animate-none" /> : '')}
+            </span>
+          )
+        })}
+      </div>
+      <input
+        ref={ref}
+        aria-label="인증번호 6자리"
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        disabled={disabled}
+        className="absolute inset-0 h-full w-full cursor-text opacity-0"
+      />
+    </div>
+  )
+}
+
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
+
+/**
+ * 가상 휴대폰 본인인증 — 화면 두 개: ① 번호 입력 → [인증번호 받기] ② 6칸 입력 + 남은 시간 → [확인]
+ * phone 은 부모가 들고 있음 (시연용 예시 채우기 버튼이 번호도 바꾸기 때문)
+ * name: 가입 이름 (안내 문구에 보여 줌), onNext: 이미 인증한 계정이 다음으로 갈 때
+ */
+export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, onNext, nextLabel = '다음' }) {
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(null) // { demoCode, expiresInSeconds }
+  const [left, setLeft] = useState(0) // 남은 초
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  // 남은 시간 1초씩 줄이기
+  useEffect(() => {
+    if (!sent) return
+    const t = setInterval(() => setLeft((n) => (n > 0 ? n - 1 : 0)), 1000)
+    return () => clearInterval(t)
+  }, [sent])
+
+  if (verified) {
+    return (
+      <>
+        <Headline title={'본인인증을 마쳤어요'} desc={phone ? `${phone} 번호로 확인했어요.` : null} />
+        <div className="flex items-center gap-3 rounded-lg bg-emerald-50 px-4 py-4 text-[15px] font-semibold text-emerald-800">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-600 text-white" aria-hidden="true"><CheckIcon size={16} /></span>
+          휴대폰 명의자와 가입 이름이 같아요
+        </div>
+        {onNext && <PrimaryAction type="button" onClick={onNext}>{nextLabel}</PrimaryAction>}
+      </>
+    )
+  }
+
+  const onRequest = async () => {
+    setError('')
+    setBusy(true)
+    try {
+      const res = await requestPhoneCode(phone)
+      setSent(res.data)
+      setLeft(res.data?.expiresInSeconds ?? 180)
+      setCode('')
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onConfirm = async (e) => {
+    e.preventDefault()
+    setError('')
+    setBusy(true)
+    try {
+      const res = await confirmPhoneCode(phone, code)
+      await onVerified(res.data)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // ② 인증번호 입력
+  if (sent) {
+    const expired = left <= 0
+    return (
+      <form onSubmit={onConfirm}>
+        <Headline title={'문자로 받은\n인증번호 6자리를 입력해 주세요'} desc={<><b className="font-semibold tabular-nums text-slate-800">{phone}</b> 번호로 보냈어요.</>} />
+        <OtpBoxes value={code} onChange={setCode} disabled={busy} />
+        <div className="mt-3 flex items-center justify-between text-[14px]">
+          <span className={`tabular-nums ${expired ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>
+            {expired ? '시간이 지났어요. 다시 받아 주세요.' : <>남은 시간 <b className="font-semibold text-indigo-700">{mmss(left)}</b></>}
+          </span>
+          <span className="flex items-center gap-3">
+            <button type="button" onClick={() => { setSent(null); setError('') }} className={`rounded font-semibold text-slate-500 hover:text-slate-900 ${FOCUS}`}>번호 바꾸기</button>
+            <button type="button" onClick={onRequest} disabled={busy} className={`rounded font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 ${FOCUS}`}>다시 받기</button>
+          </span>
+        </div>
+        {/* 시연용: 실제 문자 대신 화면에 표시 */}
+        <p className="mt-5 flex items-center gap-2 rounded-lg border border-dashed border-slate-300 px-4 py-3 text-[14px] text-slate-600">
+          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] font-semibold text-slate-500">시연용</span>
+          인증번호 <b className="font-bold tabular-nums tracking-[0.2em] text-slate-900">{sent.demoCode}</b>
+          <button type="button" onClick={() => setCode(String(sent.demoCode))} className={`ml-auto rounded text-[13px] font-semibold text-indigo-700 hover:underline ${FOCUS}`}>채우기</button>
+        </p>
+        <div className="mt-4"><Alert>{error}</Alert></div>
+        <PrimaryAction type="submit" className="mt-4" disabled={busy || code.length !== 6 || expired}>{busy ? '확인 중…' : '확인'}</PrimaryAction>
+      </form>
+    )
+  }
+
+  // ① 번호 입력
+  return (
+    <>
+      <Headline title={'본인 확인을 위해\n휴대폰 번호를 입력해 주세요'} desc={`휴대폰 명의자 이름이 가입한 이름${name ? `(${name})` : ''}과 같아야 해요.`} />
+      <LineField label="휴대폰 번호">
+        <LineInput id="verify-phone" value={phone} onChange={(e) => onPhoneChange(phoneFormat(e.target.value))} placeholder="010-0000-0000" inputMode="numeric" autoComplete="tel" autoFocus />
+      </LineField>
+      <div className="mt-4"><Alert>{error}</Alert></div>
+      <PrimaryAction type="button" className="mt-4" onClick={onRequest} disabled={busy || phone.replace(/\D/g, '').length < 10}>
+        {busy ? '보내는 중…' : '인증번호 받기'}
+      </PrimaryAction>
+    </>
+  )
+}
+
+/** 결과 화면: 큰 표시 + 항목별 통과 · 실패 (checks: [{ item, label, passed, message }]) */
+export function ResultView({ result, children }) {
+  const ok = result.status === 'APPROVED'
+  return (
+    <div aria-live="polite">
+      <div className="flex flex-col items-center text-center">
+        <span className={`grid h-16 w-16 place-items-center rounded-full ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-600'}`} aria-hidden="true">
+          {ok ? <CheckIcon size={30} /> : <XIcon size={28} />}
+        </span>
+        <h2 className="mt-5 text-[24px] font-bold tracking-[-0.02em] text-slate-900">{ok ? '인증이 승인됐어요' : '인증이 거절됐어요'}</h2>
+        <p className="mt-2 text-[15px] text-slate-600">{ok ? '이제 모든 기능을 쓸 수 있어요.' : '아래 빨간 항목을 확인해 주세요.'}</p>
+      </div>
+      <ul className="mt-7 divide-y divide-slate-100 rounded-lg border border-slate-200">
+        {result.checks.map((c) => (
+          <li key={c.item} className="flex items-start gap-3 px-4 py-3.5 text-[15px]">
+            <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-white ${c.passed ? 'bg-emerald-600' : 'bg-rose-600'}`} aria-hidden="true">
+              {c.passed ? <CheckIcon size={12} /> : <XIcon />}
+            </span>
+            <span className="min-w-0">
+              <span className="sr-only">{c.passed ? '통과: ' : '실패: '}</span>
+              <b className="font-semibold text-slate-900">{c.label}</b>
+              <span className={`block text-[14px] ${c.passed ? 'text-slate-500' : 'font-semibold text-rose-700'}`}>{c.message}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {children}
+    </div>
+  )
+}
+
+/** 승인 완료 화면 (인증을 이미 마친 계정이 다시 들어왔을 때) */
+export function ApprovedView({ title, rows, action }) {
+  return (
+    <div>
+      <div className="flex flex-col items-center text-center">
+        <span className="grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-700" aria-hidden="true"><CheckIcon size={30} /></span>
+        <h2 className="mt-5 text-[24px] font-bold tracking-[-0.02em] text-slate-900">{title}</h2>
+      </div>
+      <dl className="mt-7 divide-y divide-slate-100 rounded-lg border border-slate-200">
+        {rows.filter(([, v]) => v != null).map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[110px_minmax(0,1fr)] gap-3 px-4 py-3.5 text-[15px]">
+            <dt className="text-slate-500">{k}</dt>
+            <dd className="break-words font-semibold text-slate-900">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {action}
+    </div>
+  )
+}
+
+/** 시연용 예시 채우기 (판단은 서버가 하므로 번호를 프론트에 둬도 괜찮음 — 로드맵 7장). 인증 판 아래에 작게 */
+export function DemoFill({ examples, onFill }) {
+  return (
+    <details className="group mt-4 rounded-lg border border-dashed border-slate-300 bg-white/60">
+      <summary className={`flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-[14px] font-semibold text-slate-500 hover:text-slate-800 ${FOCUS}`}>
+        <span className="flex items-center gap-2"><span className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] text-slate-500">시연용</span>예시 번호 채우기</span>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </summary>
+      <div className="border-t border-dashed border-slate-200 px-5 py-4">
+        <p className="text-[13px] text-slate-500">가상 기관 데이터의 번호를 채워요. 가입한 이름이 예시 이름과 같아야 통과해요.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {examples.map((ex) => (
+            <button key={ex.key} type="button" onClick={() => onFill(ex)}
+              className={`rounded-md border px-3 py-2 text-[13px] font-semibold ${ex.fail ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-slate-300 text-slate-800 hover:bg-slate-50'} ${FOCUS}`}>
+              {ex.title}
+            </button>
+          ))}
+        </div>
+      </div>
+    </details>
+  )
+}
+
+function CheckIcon({ size = 14 }) {
+  return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10" /></svg>
+}
+function XIcon({ size = 12 }) {
+  return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+}

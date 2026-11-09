@@ -1,0 +1,163 @@
+package com.bootcamp.backend.request.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+import com.bootcamp.backend.request.entity.CargoTemperature;
+import com.bootcamp.backend.request.entity.CargoType;
+import com.bootcamp.backend.request.entity.LoadType;
+import com.bootcamp.backend.request.entity.PackagingType;
+import com.bootcamp.backend.request.entity.PaymentMethod;
+import com.bootcamp.backend.request.entity.VehicleProvisionType;
+import com.bootcamp.backend.vehicle.entity.VehicleType;
+
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 운송 요청 등록 (ver18 직행 요청 칸). 운임은 받지 않고 서버에서 계산합니다.
+ *
+ * P0: 칸 모양 + 필수 여부만. 규칙 검사(2차_내용 P2-2 표: 톤수 10개 · 무게 ≤ 톤수 · 온도 ↔ 차종 ·
+ * 상차 ≥ 지금 + 1시간 · 기타 품명 등)와 등록 화면은 P2, 경유지 · 왕복 · 화물 항목은 P4 가 붙입니다.
+ */
+@Getter
+@NoArgsConstructor
+public class ShipmentCreateRequest {
+
+	@Size(max = 255, message = "공고 제목은 255자 이하로 입력해 주세요.")
+	private String title;
+
+	// ===== 상차지 (주소 검색 결과) =====
+	private Long pickupLocationId;
+
+	@NotBlank(message = "주소 검색으로 주소를 선택해 주세요.")
+	private String pickupAddress;
+
+	private String pickupDetailAddress;
+
+	@NotBlank(message = "주소 검색으로 주소를 선택해 주세요.")
+	private String pickupZonecode;
+
+	@NotBlank(message = "주소 검색으로 주소를 선택해 주세요.")
+	private String pickupSido;
+
+	@NotBlank(message = "주소 검색으로 주소를 선택해 주세요.")
+	private String pickupSigungu;
+
+	@NotNull(message = "주소 검색으로 주소를 선택해 주세요.")
+	private BigDecimal pickupLat;
+
+	@NotNull(message = "주소 검색으로 주소를 선택해 주세요.")
+	private BigDecimal pickupLng;
+
+	@NotBlank(message = "상차지 담당자 이름을 입력해 주세요.")
+	private String pickupContactName;
+
+	@NotBlank(message = "상차지 담당자 연락처를 입력해 주세요.")
+	private String pickupContactPhone;
+
+	private String pickupMemo;
+
+	// ===== 하차지 =====
+	private Long deliveryLocationId;
+
+	@NotBlank(message = "주소 검색으로 주소를 선택해 주세요.")
+	private String deliveryAddress;
+
+	private String deliveryDetailAddress;
+
+	@NotBlank(message = "주소 검색으로 주소를 선택해 주세요.")
+	private String deliveryZonecode;
+
+	@NotBlank(message = "주소 검색으로 주소를 선택해 주세요.")
+	private String deliverySido;
+
+	@NotBlank(message = "주소 검색으로 주소를 선택해 주세요.")
+	private String deliverySigungu;
+
+	@NotNull(message = "주소 검색으로 주소를 선택해 주세요.")
+	private BigDecimal deliveryLat;
+
+	@NotNull(message = "주소 검색으로 주소를 선택해 주세요.")
+	private BigDecimal deliveryLng;
+
+	@NotBlank(message = "하차지 담당자 이름을 입력해 주세요.")
+	private String deliveryContactName;
+
+	@NotBlank(message = "하차지 담당자 연락처를 입력해 주세요.")
+	private String deliveryContactPhone;
+
+	private String deliveryMemo;
+
+	// ===== 화물 =====
+	@NotNull(message = "품목을 선택해 주세요.")
+	private CargoType cargoType;
+
+	private String cargoDescription;
+
+	@NotNull(message = "포장 형태와 수량을 입력해 주세요.")
+	private PackagingType cargoPackagingType;
+
+	@NotNull(message = "포장 형태와 수량을 입력해 주세요.")
+	@Positive(message = "포장 형태와 수량을 입력해 주세요.")
+	private Integer cargoQuantity;
+
+	@NotNull(message = "화물 무게를 입력해 주세요.")
+	@DecimalMin(value = "0.01", message = "화물 무게를 확인해 주세요.")
+	private BigDecimal cargoWeightKg;
+
+	private BigDecimal cargoVolumeM3;
+
+	@NotNull(message = "온도를 선택해 주세요.")
+	private CargoTemperature cargoTemperature;
+
+	private boolean fragile;
+	private boolean nonStackable;
+	private boolean keepDry;
+
+	/** 1-5 "취급 불가 화물 아님" 확인 체크 */
+	@AssertTrue(message = "취급 불가 화물이 아님을 확인해 주세요.")
+	private boolean excludedCargoConfirmed;
+
+	// ===== 차량 =====
+	/** null = 차종 무관 */
+	private VehicleType requiredVehicleType;
+
+	@NotNull(message = "필요 톤수를 목록에서 선택해 주세요.")
+	private BigDecimal requiredTonnage;
+
+	private boolean requiresLift;
+	private boolean requiresDriverLoading;
+
+	/** 지도 키가 없을 때 직접 입력 (P2-4 에서 좌표로 자동 계산) */
+	@NotNull(message = "거리를 입력해 주세요.")
+	@DecimalMin(value = "0.1", message = "거리를 확인해 주세요.")
+	private BigDecimal distanceKm;
+
+	// ===== 조건 =====
+	@NotNull(message = "결제 방식을 선택해 주세요.")
+	private PaymentMethod paymentMethod;
+
+	private boolean urgent;
+	private boolean vatIncluded;
+	private LoadType loadType;
+	/** null = 무관 */
+	private VehicleProvisionType vehicleProvisionType;
+
+	// ===== 일정 =====
+	@NotNull(message = "상차 희망 시각을 입력해 주세요.")
+	private LocalDateTime pickupAt;
+
+	private LocalDateTime deliveryAt;
+
+	private LocalDateTime deliveryDueAt;
+
+	@Size(max = 2000, message = "요청 사항은 2000자 이하로 입력해 주세요.")
+	private String notes;
+}

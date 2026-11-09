@@ -1,0 +1,70 @@
+package com.bootcamp.backend.request.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import com.bootcamp.backend.request.entity.CargoTemperature;
+import com.bootcamp.backend.request.entity.CargoType;
+import com.bootcamp.backend.request.entity.PackagingType;
+import com.bootcamp.backend.request.entity.PaymentMethod;
+import com.bootcamp.backend.request.entity.Shipment;
+import com.bootcamp.backend.request.entity.ShipmentStatus;
+import com.bootcamp.backend.request.entity.TripType;
+import com.bootcamp.backend.vehicle.entity.VehicleType;
+
+/**
+ * 요청의 공개 가능한 칸 묶음 (화주 목록 · 상세, 기사 공개 목록 · 상세, 기사 내 운송이 같이 씀).
+ * 응답 DTO 에서 @JsonUnwrapped 로 펼쳐서 내보내므로 JSON 은 1차처럼 평평한 모양.
+ * 연락처(담당자 이름 · 전화)는 넣지 않음 → 배차 전 기사에게 비공개 (7번 "이미 잘 되어 있는 것")
+ */
+public record ShipmentSummary(
+		Long shipmentId,
+		String title,
+		UUID groupId,
+		TripType tripType,
+		String pickupAddress,
+		String pickupDetailAddress,
+		String pickupSido,
+		String pickupSigungu,
+		String deliveryAddress,
+		String deliveryDetailAddress,
+		String deliverySido,
+		String deliverySigungu,
+		CargoType cargoType,
+		String cargoDescription,
+		PackagingType cargoPackagingType,
+		int cargoQuantity,
+		BigDecimal cargoWeightKg,
+		CargoTemperature cargoTemperature,
+		boolean fragile,
+		boolean nonStackable,
+		boolean keepDry,
+		VehicleType requiredVehicleType,
+		BigDecimal requiredTonnage,
+		boolean requiresLift,
+		BigDecimal distanceKm,
+		BigDecimal estimatedFare,
+		PaymentMethod paymentMethod,
+		boolean urgent,
+		LocalDateTime pickupAt,
+		LocalDateTime deliveryDueAt,
+		String pickupMemo,
+		String deliveryMemo,
+		String notes,
+		ShipmentStatus status,
+		LocalDateTime requestedAt,
+		String companyName) {
+
+	public static ShipmentSummary from(Shipment s) {
+		return new ShipmentSummary(s.getShipmentId(), s.getTitle(), s.getGroupId(), s.getTripType(),
+				s.getPickupAddress(), s.getPickupDetailAddress(), s.getPickupSido(), s.getPickupSigungu(),
+				s.getDeliveryAddress(), s.getDeliveryDetailAddress(), s.getDeliverySido(), s.getDeliverySigungu(),
+				s.getCargoType(), s.getCargoDescription(), s.getCargoPackagingType(), s.getCargoQuantity(),
+				s.getCargoWeightKg(), s.getCargoTemperature(), s.isFragile(), s.isNonStackable(), s.isKeepDry(),
+				s.getRequiredVehicleType(), s.getRequiredTonnage(), s.isRequiresLift(), s.getDistanceKm(),
+				s.getEstimatedFare(), s.getPaymentMethod(), s.isUrgent(), s.getPickupAt(), s.getDeliveryDueAt(),
+				s.getPickupMemo(), s.getDeliveryMemo(), s.getNotes(), s.getStatus(), s.getRequestedAt(),
+				s.getSenderCompany() == null ? null : s.getSenderCompany().getCompanyName());
+	}
+}

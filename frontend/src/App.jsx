@@ -1,14 +1,73 @@
-import { Routes, Route } from 'react-router-dom'
-import Home from './pages/Home.jsx'
-import TestMain from './pages/TestMain.jsx'
+import { lazy, Suspense } from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import ProtectedRoute from './components/layout/ProtectedRoute'
+import { Loading } from './components/common/ui'
+import ErrorBoundary from './components/common/ErrorBoundary'
 
-function App() {
+// 첫 화면(메인)은 바로 불러오고, 나머지 화면은 들어갈 때 따로 받는다 (첫 로딩 용량 줄이기).
+// 주소(Route path)와 화면 연결은 그대로.
+import MainPage from './pages/MainPage'
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const SignupPage = lazy(() => import('./pages/SignupPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+
+const CompanyLayout = lazy(() => import('./components/layout/CompanyLayout'))
+const DashboardPage = lazy(() => import('./pages/company/DashboardPage'))
+const RequestCreatePage = lazy(() => import('./pages/company/RequestCreatePage'))
+const RequestListPage = lazy(() => import('./pages/company/RequestListPage'))
+const RequestDetailPage = lazy(() => import('./pages/company/RequestDetailPage'))
+const CompanyMyInfoPage = lazy(() => import('./pages/company/MyInfoPage'))
+const CompanyVerifyPage = lazy(() => import('./pages/company/VerifyPage'))
+
+const DriverLayout = lazy(() => import('./components/layout/DriverLayout'))
+const OpenRequestListPage = lazy(() => import('./pages/driver/OpenRequestListPage'))
+const OpenRequestDetailPage = lazy(() => import('./pages/driver/OpenRequestDetailPage'))
+const OngoingPage = lazy(() => import('./pages/driver/OngoingPage'))
+const MyAssignmentsPage = lazy(() => import('./pages/driver/MyAssignmentsPage'))
+const VehiclesPage = lazy(() => import('./pages/driver/VehiclesPage'))
+const VehicleRegisterPage = lazy(() => import('./pages/driver/VehicleRegisterPage'))
+const DriverVerifyPage = lazy(() => import('./pages/driver/VerifyPage'))
+
+export default function App() {
   return (
+    // 메인 · 로그인 · 가입 화면용 바깥 안전망 (화주 · 기사 화면은 레이아웃 안에서 본문만 따로 감쌈)
+    <ErrorBoundary>
+    <Suspense fallback={<Loading />}>
     <Routes>
-      <Route path="/" element={<TestMain />} />
-      <Route path="/home" element={<Home />} />
+      {/* ===== 공통 (회원 담당) ===== */}
+      <Route path="/" element={<MainPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
+
+      {/* ===== 회사 · 화주 (운송 요청 담당) ===== */}
+      <Route element={<ProtectedRoute role="COMPANY" />}>
+        <Route path="/company" element={<CompanyLayout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="requests/new" element={<RequestCreatePage />} />
+          <Route path="requests" element={<RequestListPage />} />
+          <Route path="requests/:id" element={<RequestDetailPage />} />
+          <Route path="me" element={<CompanyMyInfoPage />} />
+          <Route path="verify" element={<CompanyVerifyPage />} />
+        </Route>
+      </Route>
+
+      {/* ===== 기사 (배차 · 운송 진행 / 차량 담당) ===== */}
+      <Route element={<ProtectedRoute role="DRIVER" />}>
+        <Route path="/driver" element={<DriverLayout />}>
+          <Route index element={<Navigate to="open" replace />} />
+          <Route path="open" element={<OpenRequestListPage />} />
+          <Route path="open/:id" element={<OpenRequestDetailPage />} />
+          <Route path="ongoing" element={<OngoingPage />} />
+          <Route path="history" element={<MyAssignmentsPage />} />
+          <Route path="vehicles" element={<VehiclesPage />} />
+          <Route path="vehicles/new" element={<VehicleRegisterPage />} />
+          <Route path="verify" element={<DriverVerifyPage />} />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    </Suspense>
+    </ErrorBoundary>
   )
 }
-
-export default App

@@ -1,0 +1,10 @@
+스크롤 스토리 실사 영상 출처 (Pexels 무료 라이선스: 상업 이용·편집 가능, 출처 표기 의무 없음)
+https://www.pexels.com/license/
+
+1-pack.mp4     https://www.pexels.com/video/a-business-person-preparing-a-package-7308090/   (0~7초 사용)
+2-load.mp4     https://www.pexels.com/video/men-loading-boxes-into-the-van-4296840/          (0~6초 사용)
+3-drive.mp4    https://www.pexels.com/video/aerial-view-of-truck-on-rural-road-31025198/     (2~10초 사용)
+4-deliver.mp4  https://www.pexels.com/video/man-delivering-a-parcel-on-doorstep-6715794/     (4.5~12.5초 사용)
+
+변환: 1280x720, H.264 CRF 27, 소리 제거, faststart. 원본은 raw/ (Git 제외)
+주의: 영상 속 인물이 우리 서비스를 추천하는 것처럼 보이게 쓰지 않는다 (Pexels 라이선스 조건)
