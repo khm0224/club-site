@@ -1,6 +1,6 @@
 package com.bootcamp.backend.settlement.entity;
 
-/** settlements.status (B2). 엔티티는 P6 */
+/** settlements.status (B2). 엔티티 Settlement, 로직은 P6 */
 public enum SettlementStatus {
 	PENDING("정산 대기"),
 	CONFIRMED("금액 확정"),

@@ -35,7 +35,8 @@ import lombok.NoArgsConstructor;
  *
  * P0 은 칸 선언 + 상태 변경 메서드까지. 입력 검사 · 값 채우기는 담당 파트:
  * 화물 · 주소 · 조건 · 운임 = P2, 경유지 · 왕복 · 최대 동시 적재량 계산 = P4, 정기 배송 칸 = P5.
- * 아직 엔티티가 없는 테이블(saved_locations · recurring_*)은 id 칸(Long)으로만 두고, 담당 파트가 연관관계로 바꿉니다.
+ * saved_locations · recurring_* 를 가리키는 칸은 id 칸(Long)으로 둠 (엔티티 SavedLocation · RecurringShipment* 는 있음).
+ * 연관관계(@ManyToOne)가 필요하면 담당 파트(P2 · P5)가 바꿉니다.
  */
 @Entity
 @Table(name = "shipments")
