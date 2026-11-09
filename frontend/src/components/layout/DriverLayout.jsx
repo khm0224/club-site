@@ -29,7 +29,7 @@ const GROUPS = ['일감', '기록', '내 정보']
 const HISTORY = [
   { filter: 'ACTIVE', label: '진행 중 내역', status: 'IN_TRANSIT', hover: 'group-hover:text-sky-600' },
   { filter: 'COMPLETED', label: '완료 내역', status: 'COMPLETED', hover: 'group-hover:text-emerald-600' },
-  { filter: 'CANCELED', label: '취소 내역', status: 'CANCELED', hover: 'group-hover:text-slate-600' },
+  { filter: 'CANCELLED', label: '취소 내역', status: 'CANCELLED', hover: 'group-hover:text-slate-600' },
 ]
 const ITEM = 'relative flex h-12 items-center gap-3 rounded-lg px-3 text-[16px] font-semibold transition-colors motion-reduce:transition-none'
 const ON = 'bg-slate-100 text-slate-900 before:absolute before:inset-y-3 before:-left-3 before:w-[3px] before:rounded-full before:bg-indigo-700'

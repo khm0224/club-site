@@ -11,7 +11,7 @@ function calcFee({ km, ton, vehicle, cargo }) {
   const base = FEE.base
   const distance = Math.round(km * FEE.perKm)
   const tonnage = Math.round(Number(ton) * FEE.perTon)
-  const vehicleFee = vehicle === 'WING' ? 10000 : vehicle === 'REFRIGERATED' ? 30000 : 0
+  const vehicleFee = vehicle === 'WING_BODY' ? 10000 : vehicle === 'REFRIGERATED' || vehicle === 'FREEZER' ? 30000 : 0
   const cargoFee = cargo === 'COLD' ? 20000 : cargo === 'FRAGILE' ? 15000 : 0
   const sum = base + distance + tonnage + vehicleFee + cargoFee
   return { base, distance, tonnage, vehicleFee, cargoFee, total: Math.ceil(sum / 100) * 100 }
@@ -32,7 +32,7 @@ const CARGO_OPTIONS = [
  * - 동작 줄이기 설정이면 처음부터 안 돎
  */
 const START = { km: 35, ton: '1', vehicle: 'CARGO', cargo: 'NORMAL' }
-const DEMO = [{ km: 120 }, { vehicle: 'WING' }, { cargo: 'COLD' }, { ton: '5' }, { km: 230 }, { vehicle: 'REFRIGERATED' }, { cargo: 'FRAGILE' }, { ton: '2.5' }, START]
+const DEMO = [{ km: 120 }, { vehicle: 'WING_BODY' }, { cargo: 'COLD' }, { ton: '5' }, { km: 230 }, { vehicle: 'REFRIGERATED' }, { cargo: 'FRAGILE' }, { ton: '2.5' }, START]
 const DEMO_MS = 2800
 
 export default function FeePlayground() {

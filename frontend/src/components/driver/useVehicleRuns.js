@@ -30,9 +30,9 @@ export function useVehicleRuns() {
         for (const d of items) {
           if (!d.plateNumber) continue
           const v = of(d.plateNumber)
-          const t = toMs(d.completedAt)
-          if (t != null && t >= from) { v.month.n++; v.month.fee += d.estimatedFee ?? 0 }
-          if (t != null && (!v.last || t > toMs(v.last.completedAt))) v.last = d
+          const t = toMs(d.deliveredAt)
+          if (t != null && t >= from) { v.month.n++; v.month.fee += d.estimatedFare ?? 0 }
+          if (t != null && (!v.last || t > toMs(v.last.deliveredAt))) v.last = d
         }
         if (p >= (res.data?.totalPages ?? 1)) break
         if (p >= MAX_PAGES) { capped = true; break }

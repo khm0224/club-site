@@ -5,12 +5,12 @@ import TruckPhoto from './TruckPhoto'
  * 차량 상태 그림 (내 차량 목록 가운데) — 컨셉 보드 화물차 사진 + 상태마다 짧은 연출
  *   AVAILABLE  : 시동 걸린 채 대기 — 차체 미세 떨림 · 뒤쪽 배기 연기
  *   MAINTENANCE: 정비소 2주식 리프트 — 기둥 두 개 사이에서 차가 천천히 올라갔다 내려옴 · 기둥 위 경광등
- *   RETIRED    : 흑백으로 주차, 라바콘 — 움직임 없음
+ *   INACTIVE   : 흑백으로 주차, 라바콘 — 움직임 없음
  *   승인 전 차량: 흐리게 + 점선 테두리 — 움직임 없음
  * 아래 한 줄 설명은 상태색 점 + 굵은 글씨로 강조 (그림과 같은 가운데 축)
  * 성능: 사진 1장(webp, 30KB 안팎) + CSS transform · opacity 애니메이션만
  *       화면 밖이면 IntersectionObserver 로 일시정지, 움직임 줄이기 설정이면 정지 그림
- * type: CARGO | WING | REFRIGERATED (vehicleType)
+ * type: CARGO | BOX | WING_BODY | REFRIGERATED | FREEZER (vehicleType)
  */
 const TEXT = {
   idle: { dot: 'bg-emerald-500', ping: true, title: '시동 대기 중', sub: '맞는 공고에 바로 지원할 수 있어요', tone: 'text-emerald-700' },
@@ -30,7 +30,7 @@ export default function VehicleScene({ status, type, approved = true, className 
     return () => io.disconnect()
   }, [])
 
-  const mode = !approved ? 'pending' : status === 'MAINTENANCE' ? 'fix' : status === 'RETIRED' ? 'off' : 'idle'
+  const mode = !approved ? 'pending' : status === 'MAINTENANCE' ? 'fix' : status === 'INACTIVE' ? 'off' : 'idle'
   const txt = TEXT[mode]
   const photo = {
     idle: 'vs-idle',

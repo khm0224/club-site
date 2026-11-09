@@ -14,7 +14,7 @@ import { TONNAGES } from '../../utils/format'
  *   모두 CSS transform · opacity (index.css gw-*), 움직임 줄이기면 멈춘 그림
  * - 숫자(제원)는 지어내지 않고 고른 값만 보여 줌
  * - 동작 줄이기 설정이면 들어오는 움직임 · 회전판 · 조명 깜빡임 없음 (index.css garage-*)
- * props: type(CARGO | WING | REFRIGERATED), label(카고 …), tonnage('1' ~ '25'), plate(입력 중인 번호)
+ * props: type(CARGO | BOX | WING_BODY | REFRIGERATED | FREEZER), label(카고 …), tonnage('1' ~ '25'), plate(입력 중인 번호)
  */
 // 차종별 컨셉 보드 사진 (카고는 큰 사진이 있어서 그걸 씀)
 const imgOf = (type) => (type === 'CARGO' || !type ? TRUCK_HERO : truckImg(type))

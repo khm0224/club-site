@@ -1,39 +1,171 @@
-// 화면 표시용 라벨 · 포맷 함수 모음 (백엔드 enum 과 이름을 맞춥니다)
+// 화면 표시용 라벨 · 포맷 함수 모음 (백엔드 enum 과 이름을 맞춥니다). 라벨은 이 파일 한 곳에서만 관리 (2차_내용 0-1 원칙 4)
 
+// ===== ver18 코드 → 화면 라벨 (2차_내용 0-4 표). DB · API 는 영어 코드, 화면은 여기 라벨만 씁니다 =====
+// 목록은 { value, label } 배열 (드롭다운 · 탭), xxxLabel(v) 는 한 값의 라벨
+
+// 상태 표: label = 배지 글자, dot = 배지 앞 작은 점 색, icon = 상태 아이콘(ui.jsx StatusIcon) 키
+// 같은 코드라도 요청 · 배차에서 뜻이 다름 (요청 PICKED_UP = 운송 중 트럭, 배차 PICKED_UP = 상차 완료 상자)
 export const SHIPMENT_STATUS = {
-  REQUESTED: { label: '배차 대기', dot: 'bg-amber-500' },
-  ASSIGNED: { label: '배차 완료', dot: 'bg-indigo-500' },
-  IN_TRANSIT: { label: '운송 중', dot: 'bg-sky-500' },
-  COMPLETED: { label: '완료', dot: 'bg-emerald-500' },
-  CANCELED: { label: '취소', dot: 'bg-slate-400' },
+  REQUESTED: { label: '배차 대기', dot: 'bg-amber-500', icon: 'REQUESTED' },
+  ASSIGNED: { label: '배차 완료', dot: 'bg-indigo-500', icon: 'ASSIGNED' },
+  PICKED_UP: { label: '운송 중', dot: 'bg-sky-500', icon: 'IN_TRANSIT' },
+  DELIVERED: { label: '하차 완료', dot: 'bg-teal-500', icon: 'DELIVERED' },
+  COMPLETED: { label: '완료', dot: 'bg-emerald-500', icon: 'COMPLETED' },
+  CANCELLED: { label: '취소', dot: 'bg-slate-400', icon: 'CANCELLED' },
 }
 
-// 상태별 아이콘 색 (사이드바 · 숫자 판 · 탭에서 씀, 배지는 글자색을 따라감)
+export const ASSIGNMENT_STATUS = {
+  PENDING: { label: '수락 대기', dot: 'bg-amber-500', icon: 'REQUESTED' },
+  ACCEPTED: { label: '배차 확정', dot: 'bg-indigo-500', icon: 'ASSIGNED' },
+  DEPARTED: { label: '출발', dot: 'bg-sky-500', icon: 'DEPARTED' },
+  PICKED_UP: { label: '상차 완료', dot: 'bg-violet-500', icon: 'PICKED_UP' },
+  DELIVERED: { label: '하차 완료', dot: 'bg-teal-500', icon: 'DELIVERED' },
+  COMPLETED: { label: '완료', dot: 'bg-emerald-500', icon: 'COMPLETED' },
+  REJECTED: { label: '거절', dot: 'bg-rose-400', icon: 'CANCELLED' },
+  CANCELLED: { label: '취소', dot: 'bg-slate-400', icon: 'CANCELLED' },
+}
+
+export const APPLICATION_STATUS = {
+  PENDING: { label: '검토 중', dot: 'bg-amber-500', icon: 'REQUESTED' },
+  SELECTED: { label: '선정', dot: 'bg-indigo-500', icon: 'ASSIGNED' },
+  REJECTED: { label: '거절', dot: 'bg-rose-400', icon: 'CANCELLED' },
+  WITHDRAWN: { label: '철회', dot: 'bg-slate-400', icon: 'CANCELLED' },
+  CANCELLED: { label: '배차 취소됨', dot: 'bg-slate-400', icon: 'CANCELLED' },
+}
+
+export const SETTLEMENT_STATUS = {
+  PENDING: { label: '정산 대기', dot: 'bg-amber-500' },
+  CONFIRMED: { label: '금액 확정', dot: 'bg-indigo-500' },
+  PAID: { label: '지급 완료', dot: 'bg-emerald-500' },
+  ON_HOLD: { label: '보류', dot: 'bg-rose-400' },
+  CANCELLED: { label: '취소', dot: 'bg-slate-400' },
+}
+
+// 상태 아이콘 키별 색 (사이드바 · 숫자 판 · 탭 · 배지 아이콘). 키는 위 표의 icon 값
 export const STATUS_COLOR = {
   REQUESTED: 'text-amber-600', ASSIGNED: 'text-indigo-600', DEPARTED: 'text-sky-600', PICKED_UP: 'text-violet-600',
-  IN_TRANSIT: 'text-sky-600', COMPLETED: 'text-emerald-600', CANCELED: 'text-slate-500',
+  IN_TRANSIT: 'text-sky-600', DELIVERED: 'text-teal-600', COMPLETED: 'text-emerald-600', CANCELLED: 'text-slate-500',
 }
+/** 요청 상태 코드 → 아이콘 키 (PICKED_UP 은 트럭 그림) */
+export const shipmentIcon = (status) => SHIPMENT_STATUS[status]?.icon ?? status
 
-export const DISPATCH_STATUS = {
-  ASSIGNED: { label: '배차 완료', dot: 'bg-indigo-500' },
-  DEPARTED: { label: '출발', dot: 'bg-sky-500' },
-  PICKED_UP: { label: '상차 완료', dot: 'bg-violet-500' },
-  COMPLETED: { label: '하차 완료', dot: 'bg-emerald-500' },
-  CANCELED: { label: '취소', dot: 'bg-slate-400' },
-}
+const labelOf = (list) => (v, empty = '-') => list.find((t) => t.value === v)?.label ?? (v == null ? empty : v)
+const toList = (table) => Object.entries(table).map(([value, t]) => ({ value, label: t.label }))
+export const shipmentStatusLabel = labelOf(toList(SHIPMENT_STATUS))
+export const assignmentStatusLabel = labelOf(toList(ASSIGNMENT_STATUS))
 
+// 차종 5개. 요청은 null = 무관. hint = 고를 때 보조 설명
 export const VEHICLE_TYPES = [
-  { value: 'CARGO', label: '카고' },
-  { value: 'WING', label: '윙바디' },
-  { value: 'REFRIGERATED', label: '냉동탑차' },
+  { value: 'CARGO', label: '카고', hint: '적재함 위가 열린 기본 화물차' },
+  { value: 'BOX', label: '탑차', hint: '지붕 · 옆면이 막힌 상자형' },
+  { value: 'WING_BODY', label: '윙바디', hint: '옆면이 날개처럼 열림' },
+  { value: 'REFRIGERATED', label: '냉장탑차', hint: '0~10℃' },
+  { value: 'FREEZER', label: '냉동탑차', hint: '영하, 냉장도 가능' },
 ]
-export const vehicleLabel = (v) => VEHICLE_TYPES.find((t) => t.value === v)?.label ?? '무관'
+// 요청의 차종은 null = 무관
+export const vehicleLabel = (v) => (v == null ? '무관' : labelOf(VEHICLE_TYPES)(v))
+// 온도 관리 차 (냉장 · 냉동) - 아이콘 색 구분용
+export const isColdVehicle = (v) => v === 'REFRIGERATED' || v === 'FREEZER'
 
 export const VEHICLE_STATUS = {
   AVAILABLE: { label: '운행 가능', dot: 'bg-emerald-500' },
   MAINTENANCE: { label: '정비 중', dot: 'bg-amber-500' },
-  RETIRED: { label: '운행 중지', dot: 'bg-slate-400' },
+  INACTIVE: { label: '운행 중지', dot: 'bg-slate-400' },
 }
+
+// 요청 톤수 10개 (필수, 무관 없음 · shipments.required_tonnage). 차량 등록도 이 눈금으로 고름
+export const TONNAGES = ['1', '1.4', '2.5', '3.5', '5', '8', '11', '14', '18', '25']
+
+export const CARGO_TYPES = [
+  { value: 'GENERAL_GOODS', label: '일반 공산품 · 부품' },
+  { value: 'FOOD_AGRI', label: '식품 · 농산물' },
+  { value: 'CONSTRUCTION', label: '건축자재 · 철강' },
+  { value: 'FURNITURE_APPLIANCE', label: '가구 · 가전' },
+  { value: 'PACKAGED_MACHINERY', label: '포장된 기계 · 부품' },
+  { value: 'HOUSEHOLD', label: '생활용품 · 잡화' },
+  { value: 'OTHER', label: '기타' },
+]
+export const cargoTypeLabel = labelOf(CARGO_TYPES)
+
+export const PACKAGING_TYPES = [
+  { value: 'PALLET', label: '팔레트' },
+  { value: 'BOX', label: '박스' },
+  { value: 'UNPACKED', label: '포장 없음' },
+  { value: 'OTHER', label: '기타' },
+]
+export const packagingLabel = labelOf(PACKAGING_TYPES)
+
+// 온도 (기본값 없음 → 화주가 꼭 고름)
+export const CARGO_TEMPERATURES = [
+  { value: 'AMBIENT', label: '상온' },
+  { value: 'CHILLED', label: '냉장' },
+  { value: 'FROZEN', label: '냉동' },
+]
+export const temperatureLabel = labelOf(CARGO_TEMPERATURES)
+
+// 취급 주의 (boolean 3칸, 응답 칸 이름)
+export const HANDLING_FLAGS = [
+  { key: 'fragile', label: '파손 주의' },
+  { key: 'nonStackable', label: '위로 쌓기 금지' },
+  { key: 'keepDry', label: '습기 주의' },
+]
+export const handlingLabels = (r) => HANDLING_FLAGS.filter((f) => r?.[f.key]).map((f) => f.label)
+
+// 결제 방식 (기본값 없음)
+export const PAYMENT_METHODS = [
+  { value: 'RECEIPT', label: '인수증 (후불)' },
+  { value: 'PREPAID', label: '선불' },
+  { value: 'COD', label: '착불' },
+]
+export const paymentLabel = labelOf(PAYMENT_METHODS)
+
+export const LOAD_TYPES = [
+  { value: 'EXCLUSIVE', label: '독차' },
+  { value: 'SHARED_ALLOWED', label: '혼적 허용' },
+]
+export const loadTypeLabel = labelOf(LOAD_TYPES)
+
+// 차량 제공 (null = 무관)
+export const VEHICLE_PROVISION_TYPES = [
+  { value: 'DRIVER_PROVIDED', label: '기사 차량' },
+  { value: 'COMPANY_PROVIDED', label: '회사 차량' },
+]
+export const vehicleProvisionLabel = (v) => (v == null ? '무관' : labelOf(VEHICLE_PROVISION_TYPES)(v))
+
+export const TRIP_TYPES = [
+  { value: 'ONE_WAY', label: '편도' },
+  { value: 'ROUND_TRIP', label: '왕복' },
+]
+export const tripTypeLabel = labelOf(TRIP_TYPES)
+
+export const STOP_TYPES = [
+  { value: 'PICKUP', label: '상차' },
+  { value: 'DROPOFF', label: '하차' },
+  { value: 'BOTH', label: '하차 + 상차' },
+]
+export const stopTypeLabel = labelOf(STOP_TYPES)
+
+export const NOTIFICATION_TYPES = [
+  { value: 'APPLICATION_RECEIVED', label: '지원 도착' },
+  { value: 'APPLICATION_SELECTED', label: '선정됨' },
+  { value: 'APPLICATION_REJECTED', label: '거절됨' },
+  { value: 'ASSIGNMENT_CANCELLED', label: '배차 취소' },
+  { value: 'SHIPMENT_STATUS_CHANGED', label: '운송 상태 변경' },
+  { value: 'RECURRING_OFFER', label: '정기 운송 우선 제안' },
+  { value: 'VERIFICATION_RESULT', label: '인증 결과' },
+  { value: 'LICENSE_EXPIRING', label: '면허 만료 임박' },
+  { value: 'SETTLEMENT_PAID', label: '정산 지급' },
+  { value: 'NOTICE', label: '공지' },
+]
+export const notificationTypeLabel = labelOf(NOTIFICATION_TYPES)
+
+export const COMPANY_ROLES = [
+  { value: 'ADMIN', label: '관리자' },
+  { value: 'DISPATCHER', label: '배차 담당' },
+  { value: 'REQUESTER', label: '요청 담당' },
+  { value: 'DRIVER', label: '기사' },
+]
+export const companyRoleLabel = labelOf(COMPANY_ROLES)
 
 // 상태 표의 dot = 배지 앞 작은 점 색 (배지는 흰 바탕 + 옅은 테두리 + 점, ui.jsx Badge)
 // 인증 상태 — 화면용(GET /api/verifications/me, /api/users/me): NOT_SUBMITTED · REJECTED · APPROVED · SUSPENDED
@@ -55,8 +187,6 @@ export const CHECK_ITEM_LABEL = {
   CARRIER: '소속 운송사',
   VEHICLE: '차량',
 }
-
-export const CARGO_TYPES =['일반 화물', '팔레트', '박스', '가구 · 가전', '건축 자재', '냉장 식품', '냉동 식품', '파손 주의']
 
 export const won = (n) => (n == null ? '-' : `${Number(n).toLocaleString('ko-KR')}원`)
 export const num = (n, unit = '') => (n == null || n === '' ? '-' : `${Number(n).toLocaleString('ko-KR')}${unit}`)
@@ -166,5 +296,3 @@ export const asPage = (d) => ({ page: 1, totalPages: 0, totalElements: 0, ...(d 
 // 빈 입력은 null 로 (서버가 "값 없음"으로 받도록)
 export const orNull = (v) => (v === '' || v == null ? null : v)
 
-// 톤수 선택지 (운송 요청 · 차량 등록 공통)
-export const TONNAGES = ['1', '1.4', '2.5', '3.5', '5', '8', '11', '25']

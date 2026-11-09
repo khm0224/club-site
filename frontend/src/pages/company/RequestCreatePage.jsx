@@ -10,10 +10,11 @@ import { loadRecentAddresses, saveRecentAddresses } from '../../utils/recentAddr
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
 // 화면: 질문형 3단계(어디서 어디로 / 무엇을 어떤 차로 / 언제) + 오른쪽 고정 예상 운송비 (design.md 4.4)
+// P0: ver18 칸 이름으로만 맞춤. 주소 검색 · 화물 상세 · 결제 방식 · 1-5 확인 등 새 양식은 P2-1 이 다시 만듦
 const EMPTY = {
-  pickupAddress: '', deliveryAddress: '', receiverName: '', receiverPhone: '',
-  cargoType: CARGO_TYPES[0], cargoWeight: '', requiredVehicleType: '', requiredTonnage: '1',
-  distanceKm: '', pickupAt: '', deliveryDueAt: '', memo: '',
+  pickupAddress: '', deliveryAddress: '', deliveryContactName: '', deliveryContactPhone: '',
+  cargoType: CARGO_TYPES[0].value, cargoWeightKg: '', requiredVehicleType: '', requiredTonnage: '1',
+  distanceKm: '', pickupAt: '', deliveryDueAt: '', notes: '',
 }
 // 휴대폰 번호 11자리 (010-0000-0000)
 const PHONE_RE = /^01\d-\d{4}-\d{4}$/
@@ -40,8 +41,8 @@ function RequestCreateForm() {
   const onChange = (e) => {
     const { name, value } = e.target
     // 받는 분 연락처는 010-1111-1111 형식으로 자동 변환
-    if (name === 'receiverPhone') setPhoneError('')
-    setForm({ ...form, [name]: name === 'receiverPhone' ? phoneFormat(value) : value })
+    if (name === 'deliveryContactPhone') setPhoneError('')
+    setForm({ ...form, [name]: name === 'deliveryContactPhone' ? phoneFormat(value) : value })
   }
   // 버튼형 선택(드롭다운·선택 버튼)도 같은 onChange 로 보낸다
   const pick = (name) => (value) => onChange({ target: { name, value } })
@@ -54,7 +55,8 @@ function RequestCreateForm() {
           distanceKm: orNull(form.distanceKm),
           requiredTonnage: orNull(form.requiredTonnage),
           requiredVehicleType: orNull(form.requiredVehicleType),
-          cargoType: form.cargoType,
+          cargoTemperature: 'AMBIENT', // 온도 · 파손 주의 입력은 P2-1
+          fragile: false,
         })
         setFee(res.data)
       } catch {
@@ -62,13 +64,13 @@ function RequestCreateForm() {
       }
     }, 400)
     return () => clearTimeout(t)
-  }, [form.distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoType])
+  }, [form.distanceKm, form.requiredTonnage, form.requiredVehicleType])
 
   const onSubmit = async (e) => {
     e.preventDefault()
     setError('')
     // 연락처는 선택 항목 — 입력했다면 11자리여야 함
-    if (form.receiverPhone && !PHONE_RE.test(form.receiverPhone)) {
+    if (form.deliveryContactPhone && !PHONE_RE.test(form.deliveryContactPhone)) {
       setPhoneError('연락처 11자리를 모두 입력해 주세요.')
       return
     }
@@ -112,6 +114,7 @@ function RequestCreateForm() {
       <form onSubmit={onSubmit} className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:pb-0">
         <div className="space-y-4">
           <Alert>{error}</Alert>
+          <Alert type="info">새 등록 양식(주소 검색 · 화물 상세 · 결제 방식)으로 바꾸는 중이에요. 지금은 이 화면으로 등록이 되지 않아요. (2차 P2)</Alert>
           {copied && (
             <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
               요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">상차 희망 시각만 새로 정해 주세요.</b>
@@ -125,24 +128,24 @@ function RequestCreateForm() {
             <RecentChips list={recent} current={form.deliveryAddress} onPick={pick('deliveryAddress')} label="하차지" />
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="거리 (km)" hint="지도 연동 전이라 직접 입력"><Input name="distanceKm" type="number" min="0" step="0.1" value={form.distanceKm} onChange={onChange} placeholder="예) 35" /></Field>
-              <Field label="받는 분"><Input name="receiverName" value={form.receiverName} onChange={onChange} placeholder="이름" /></Field>
-              <Field label="받는 분 연락처" error={phoneError}><Input name="receiverPhone" value={form.receiverPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" aria-invalid={!!phoneError} /></Field>
+              <Field label="받는 분"><Input name="deliveryContactName" value={form.deliveryContactName} onChange={onChange} placeholder="이름" /></Field>
+              <Field label="받는 분 연락처" error={phoneError}><Input name="deliveryContactPhone" value={form.deliveryContactPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" aria-invalid={!!phoneError} /></Field>
             </div>
           </Step>
 
           <Step n="2" title="어떤 화물을, 어떤 차로 보내나요?">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <p id="cargo-type-label" className="mb-1.5 text-sm font-medium text-slate-700">화물 종류 <span className="text-rose-600">*</span></p>
-                <Dropdown id="cargo-type" labelledBy="cargo-type-label" value={form.cargoType} onChange={pick('cargoType')} options={CARGO_TYPES.map((c) => ({ value: c, label: c }))}
+                <p id="cargo-type-label" className="mb-1.5 text-sm font-medium text-slate-700">품목 <span className="text-rose-600">*</span></p>
+                <Dropdown id="cargo-type" labelledBy="cargo-type-label" value={form.cargoType} onChange={pick('cargoType')} options={CARGO_TYPES}
                   buttonClassName={`h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600`} />
               </div>
-              <Field label="화물 무게 (kg)"><Input name="cargoWeight" type="number" min="0.1" step="0.1" value={form.cargoWeight} onChange={onChange} placeholder="예) 800" /></Field>
+              <Field label="화물 무게 (kg)"><Input name="cargoWeightKg" type="number" min="0.1" step="0.1" value={form.cargoWeightKg} onChange={onChange} placeholder="예) 800" /></Field>
             </div>
             <Segment label="필요 차종" value={form.requiredVehicleType} onChange={pick('requiredVehicleType')} options={VEHICLE_OPTIONS} className="[&>p]:text-sm [&>p]:font-medium" />
             <div>
               <p id="tonnage-label" className="text-sm font-medium text-slate-700">필요 톤수</p>
-              <div role="radiogroup" aria-labelledby="tonnage-label" className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
+              <div role="radiogroup" aria-labelledby="tonnage-label" className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-10">
                 {TONNAGES.map((t) => {
                   const on = form.requiredTonnage === t
                   return (
@@ -167,7 +170,7 @@ function RequestCreateForm() {
               <Field label="상차 희망 시각" required><Input name="pickupAt" type="datetime-local" value={form.pickupAt} onChange={onChange} required /></Field>
               <Field label="도착 기한"><Input name="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} /></Field>
             </div>
-            <Field label="요청 사항" hint={`${form.memo.length}/500`}><Textarea name="memo" maxLength={500} value={form.memo} onChange={onChange} placeholder="예) 지게차 하차 가능, 도착 30분 전 연락 부탁드립니다." /></Field>
+            <Field label="요청 사항" hint={`${form.notes.length}/500`}><Textarea name="notes" maxLength={500} value={form.notes} onChange={onChange} placeholder="예) 지게차 하차 가능, 도착 30분 전 연락 부탁드립니다." /></Field>
           </Step>
         </div>
 
@@ -219,17 +222,17 @@ function Step({ n, title, children }) {
   )
 }
 
-/** 복사해 온 요청 → 폼 값 (날짜는 지났을 테니 비움, 화물 종류는 띄어쓰기가 달라도 목록 값으로 맞춤) */
+/** 복사해 온 요청 → 폼 값 (날짜는 지났을 테니 비움, 품목은 목록에 있는 코드만) */
 function fromCopy(c) {
   const str = (v) => (v == null ? '' : String(v))
-  const cargo = CARGO_TYPES.find((t) => t.replace(/\s/g, '') === String(c.cargoType ?? '').replace(/\s/g, '')) ?? CARGO_TYPES[0]
+  const cargo = CARGO_TYPES.find((t) => t.value === c.cargoType)?.value ?? CARGO_TYPES[0].value
   const ton = c.requiredTonnage == null ? '1' : String(Number(c.requiredTonnage))
   return {
     ...EMPTY,
     pickupAddress: str(c.pickupAddress), deliveryAddress: str(c.deliveryAddress),
-    receiverName: str(c.receiverName), receiverPhone: str(c.receiverPhone),
-    cargoType: cargo, cargoWeight: str(c.cargoWeight), requiredVehicleType: str(c.requiredVehicleType),
-    requiredTonnage: ton, distanceKm: str(c.distanceKm), memo: str(c.memo).slice(0, 500),
+    deliveryContactName: str(c.deliveryContactName), deliveryContactPhone: str(c.deliveryContactPhone),
+    cargoType: cargo, cargoWeightKg: str(c.cargoWeightKg), requiredVehicleType: str(c.requiredVehicleType),
+    requiredTonnage: ton, distanceKm: str(c.distanceKm), notes: str(c.notes).slice(0, 500),
   }
 }
 

@@ -7,7 +7,7 @@
  */
 export const TRUCK_IMG = {
   CARGO: { src: '/trucks/cargo.webp', w: 512, h: 245 },
-  WING: {
+  WING_BODY: {
     src: '/trucks/wing.webp', w: 520, h: 266,
     rig: {
       rims: [{ src: '/trucks/wing-rim1.webp', x: 32.31, y: 80.08, w: 5.19, h: 13.91, sx: 0.73 }, { src: '/trucks/wing-rim2.webp', x: 71.35, y: 80.08, w: 3.65, h: 11.28, sx: 0.633 }],
@@ -34,6 +34,9 @@ export const TRUCK_HERO = {
 }
 // 옆모습은 지도 위 화물차(TrackPreview)에서 윙바디만 씀
 export const TRUCK_SIDE = {
-  WING: { src: '/trucks/side-wing.webp', w: 187, h: 94 },
+  WING_BODY: { src: '/trucks/side-wing.webp', w: 187, h: 94 },
 }
+// ver18 차종 5개: 탑차는 윙바디 그림(닫힌 상자), 냉동탑차는 냉장탑차 그림을 같이 씀 (전용 그림은 나중에)
+TRUCK_IMG.BOX = TRUCK_IMG.WING_BODY
+TRUCK_IMG.FREEZER = TRUCK_IMG.REFRIGERATED
 export const truckImg = (type) => TRUCK_IMG[type] ?? TRUCK_IMG.CARGO

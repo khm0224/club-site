@@ -41,7 +41,7 @@ export default function OpenRequestDetailPage() {
     const ok = await confirm({
       title: '이 요청을 수락할까요?',
       desc: '수락하면 바로 진행 중으로 넘어가요.',
-      rows: [['운송비', won(data.estimatedFee)], ['출발', data.pickupAddress], ['도착', data.deliveryAddress], ['상차', dateTime(data.pickupAt)]],
+      rows: [['운송비', won(data.estimatedFare)], ['출발', data.pickupAddress], ['도착', data.deliveryAddress], ['상차', dateTime(data.pickupAt)]],
       okLabel: '수락하기',
     })
     if (!ok) return
@@ -63,7 +63,7 @@ export default function OpenRequestDetailPage() {
   const open = data.status === 'REQUESTED'
   const label = !open ? '이미 배차된 요청이에요' : busy ? '수락 중…' : '이 요청 수락하기'
   const disabled = !open || !e.canAccept || busy
-  const unit = perKm(data.estimatedFee, data.distanceKm) // 목록과 같은 기준 (5km 미만은 숨김)
+  const unit = perKm(data.estimatedFare, data.distanceKm) // 목록과 같은 기준 (5km 미만은 숨김)
 
   return (
     <div className="pb-28 lg:pb-0">
@@ -83,7 +83,7 @@ export default function OpenRequestDetailPage() {
               <span className="flex items-center"><ShipmentBadge status={data.status} />{pickupSoon(data.status, data.pickupAt) && <SoonTag at={data.pickupAt} />}</span>
             </div>
             <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p className="text-[34px] font-bold leading-none tracking-tight tabular-nums text-slate-900">{won(data.estimatedFee)}</p>
+              <p className="text-[34px] font-bold leading-none tracking-tight tabular-nums text-slate-900">{won(data.estimatedFare)}</p>
               {unit && <p className="text-[15px] font-semibold tabular-nums text-indigo-700">km당 {num(unit)}원</p>}
             </div>
 
@@ -103,7 +103,7 @@ export default function OpenRequestDetailPage() {
             <dl className="mt-6 grid grid-cols-3 divide-x divide-slate-200 rounded-lg bg-page py-3 text-center">
               <Fact label="거리" value={num(data.distanceKm, 'km')} sub={driveTime(data.distanceKm)} />
               <Fact label="필요 차량" value={`${vehicleLabel(data.requiredVehicleType)} ${num(data.requiredTonnage, '톤')}`} />
-              <Fact label="무게" value={num(data.cargoWeight, 'kg')} />
+              <Fact label="무게" value={num(data.cargoWeightKg, 'kg')} />
             </dl>
           </section>
 
@@ -111,9 +111,9 @@ export default function OpenRequestDetailPage() {
           <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
             <h2 className="border-b border-slate-100 px-5 py-4 text-[17px] font-bold text-slate-900 sm:px-6">화물</h2>
             <dl>
-              <InfoRow w={88} label="종류"><CargoTag type={data.cargoType} size="sm" /></InfoRow>
+              <InfoRow w={88} label="종류"><CargoTag type={data.cargoType} temperature={data.cargoTemperature} fragile={data.fragile} size="sm" /></InfoRow>
               <InfoRow w={88} label="필요 차량"><VehicleTag type={data.requiredVehicleType} label={vehicleLabel(data.requiredVehicleType)} ton={num(data.requiredTonnage, '톤 이상')} /></InfoRow>
-              <InfoRow w={88} label="요청 사항">{data.memo}</InfoRow>
+              <InfoRow w={88} label="요청 사항">{data.notes}</InfoRow>
             </dl>
             <p className="border-t border-slate-100 px-5 py-3 text-[13px] text-slate-500 sm:px-6">받는 분 연락처는 수락한 뒤에 보여요.</p>
           </section>
@@ -148,7 +148,7 @@ export default function OpenRequestDetailPage() {
         <div className="mx-auto flex max-w-5xl items-center gap-4">
           <div className="shrink-0">
             <p className="text-[12px] text-slate-600">운송비</p>
-            <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{won(data.estimatedFee)}</p>
+            <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{won(data.estimatedFare)}</p>
           </div>
           <Button size="lg" className="h-13 flex-1 text-[16px]" onClick={onAccept} disabled={disabled}>{label}</Button>
         </div>

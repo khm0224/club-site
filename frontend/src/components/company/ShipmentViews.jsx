@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { CargoTag, FOCUS, ShipmentBadge, VehicleIcon } from '../common/ui'
-import { dayLabel, driveMinutes, driveTime, elapsedText, num, toMs, vehicleLabel, won } from '../../utils/format'
+import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, toMs, vehicleLabel, won } from '../../utils/format'
 
 /*
  * 화주 운송 요청 목록 보기 2가지 — 표(ShipmentTable) · 카드(ShipmentCard). 같은 데이터 · 같은 판단
@@ -10,8 +10,9 @@ import { dayLabel, driveMinutes, driveTime, elapsedText, num, toMs, vehicleLabel
  * 도착 예상은 서버 값이 아니라 상차 시각 + 거리로 계산한 대략값 ("약")
  * props: rows · now(ms) · onCopy(r) · onCancel(r) · busyId
  */
-const STEPS = ['요청', '배차', '운송', '완료']
-const STEP_OF = { REQUESTED: 0, ASSIGNED: 1, IN_TRANSIT: 2, COMPLETED: 3 }
+// ver18 요청 상태: 요청 → 배차 → 운송(PICKED_UP) → 하차(DELIVERED, 화주 완료 확인 대기) → 완료
+const STEPS = ['요청', '배차', '운송', '하차', '완료']
+const STEP_OF = { REQUESTED: 0, ASSIGNED: 1, PICKED_UP: 2, DELIVERED: 3, COMPLETED: 4 }
 const COLS = 'lg:grid lg:grid-cols-[96px_minmax(0,1.25fr)_minmax(0,1fr)_150px_140px_120px_160px] lg:items-center lg:gap-5'
 
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
@@ -37,9 +38,9 @@ const attention = (r, now) => {
   return null
 }
 
-/** 진행 막대: 요청 → 배차 → 운송 → 완료 (취소면 회색 한 줄) */
+/** 진행 막대: 요청 → 배차 → 운송 → 하차 → 완료 (취소면 회색 한 줄) */
 function Progress({ status, compact = false }) {
-  if (status === 'CANCELED') return <p className="text-[13px] font-semibold text-slate-400">취소된 요청</p>
+  if (status === 'CANCELLED') return <p className="text-[13px] font-semibold text-slate-400">취소된 요청</p>
   const at = STEP_OF[status] ?? 0
   return (
     <ol className="flex items-center gap-1" aria-label={`진행 단계: ${STEPS[at]}`}>
@@ -85,7 +86,7 @@ function Driver({ r, now }) {
       </span>
     )
   }
-  if (r.status === 'CANCELED') return <span className="text-slate-400">-</span>
+  if (r.status === 'CANCELLED') return <span className="text-slate-400">-</span>
   const t = toMs(r.requestedAt)
   return (
     <span className="text-[14px] leading-tight text-slate-500">
@@ -121,7 +122,7 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
         {rows.map((r) => {
           const warn = attention(r, now)
           const arr = arriveMs(r)
-          const off = r.status === 'CANCELED'
+          const off = r.status === 'CANCELLED'
           return (
             <li
               key={r.shipmentId}
@@ -149,7 +150,7 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
 
               {/* 화물 · 차량 */}
               <div className="mt-3 min-w-0 space-y-1.5 text-[15px] lg:mt-0">
-                <p className="flex min-w-0 items-center gap-2"><CargoTag type={r.cargoType} size="sm" />{r.cargoWeight ? <span className="shrink-0 text-[13px] text-slate-500">{num(r.cargoWeight, 'kg')}</span> : null}</p>
+                <p className="flex min-w-0 items-center gap-2"><CargoTag type={r.cargoType} temperature={r.cargoTemperature} fragile={r.fragile} size="sm" />{r.cargoWeightKg ? <span className="shrink-0 text-[13px] text-slate-500">{num(r.cargoWeightKg, 'kg')}</span> : null}</p>
                 <p className="flex min-w-0 items-center gap-2 text-slate-700">
                   <VehicleTile type={r.requiredVehicleType} />
                   <span className="truncate">{vehicleLabel(r.requiredVehicleType)} <b className="font-semibold text-slate-900">{num(r.requiredTonnage, '톤')}</b></span>
@@ -166,7 +167,7 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
               <div className="mt-3 min-w-0 lg:mt-0"><Driver r={r} now={now} /></div>
 
               {/* 운송비 */}
-              <p className={`mt-3 text-[18px] font-bold tabular-nums tracking-tight lg:mt-0 lg:text-right ${off ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFee)}</p>
+              <p className={`mt-3 text-[18px] font-bold tabular-nums tracking-tight lg:mt-0 lg:text-right ${off ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</p>
 
               {/* 바로 하기 */}
               <div className="mt-3 lg:mt-0 lg:flex lg:justify-end"><Actions r={r} onCopy={onCopy} onCancel={onCancel} busy={busyId === r.shipmentId} /></div>
@@ -182,7 +183,7 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
 export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
   const warn = attention(r, now)
   const arr = arriveMs(r)
-  const off = r.status === 'CANCELED'
+  const off = r.status === 'CANCELLED'
   return (
     <article className={`flex h-full flex-col overflow-hidden rounded-xl border bg-white transition-shadow hover:shadow-[0_6px_20px_-10px_rgba(15,23,42,0.25)] motion-reduce:transition-none ${warn ? 'border-rose-200' : 'border-slate-200'}`}>
       <div className="px-4 pb-3 pt-3.5">
@@ -195,7 +196,7 @@ export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
             <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" />
             <Addr addr={r.deliveryAddress} mark="하" tone="bg-rose-600" label="하차지" />
           </ol>
-          <p className={`shrink-0 text-[21px] font-extrabold leading-none tracking-tight tabular-nums ${off ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFee)}</p>
+          <p className={`shrink-0 text-[21px] font-extrabold leading-none tracking-tight tabular-nums ${off ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</p>
         </div>
         {warn && <p className="mt-2.5 flex items-center gap-1.5 rounded-md bg-rose-50 px-2.5 py-1.5 text-[13px] font-bold text-rose-700"><Warn />{warn}</p>}
       </div>
@@ -204,7 +205,7 @@ export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
         <Cell label="도착 예상" value={off ? '-' : arr ? `약 ${hhmm(new Date(arr))}` : '-'} />
         <Cell label="거리" value={r.distanceKm != null ? <>{num(r.distanceKm, 'km')}{driveTime(r.distanceKm) && <span className="ml-1 text-[13px] font-medium text-slate-500">{driveTime(r.distanceKm).replace('약 ', '')}</span>}</> : '-'} />
         <Cell label="차량" value={<span className="inline-flex min-w-0 items-center gap-2"><VehicleTile type={r.requiredVehicleType} /><span className="truncate">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</span></span>} />
-        <Cell label="화물" value={<span className="text-[15px]"><CargoTag type={r.cargoType} size="sm" /></span>} />
+        <Cell label="화물" value={<span className="text-[15px]"><CargoTag type={r.cargoType} temperature={r.cargoTemperature} fragile={r.fragile} size="sm" /></span>} />
         <Cell label="기사" value={<Driver r={r} now={now} />} />
       </dl>
       <div className="mt-auto p-3"><Actions r={r} onCopy={onCopy} onCancel={onCancel} busy={busy} wide /></div>
@@ -228,7 +229,7 @@ function Warn() {
 /** 차종 아이콘을 화물 아이콘(CargoTag sm)과 같은 24px 칸에 → 화물 · 차량 두 줄 글자 시작이 맞음 */
 function VehicleTile({ type }) {
   return (
-    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${type === 'REFRIGERATED' ? 'bg-sky-50 text-sky-600' : 'bg-slate-100 text-slate-600'}`} aria-hidden="true">
+    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${isColdVehicle(type) ? 'bg-sky-50 text-sky-600' : 'bg-slate-100 text-slate-600'}`} aria-hidden="true">
       <VehicleIcon type={type} className="h-4 w-4" />
     </span>
   )

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { CargoTag, FOCUS, VehicleIcon } from '../common/ui'
-import { dayLabel, driveTime, elapsedText, num, perKm, toMs, vehicleLabel, won } from '../../utils/format'
+import { cargoTypeLabel, dayLabel, driveTime, elapsedText, isColdVehicle, num, perKm, toMs, vehicleLabel, won } from '../../utils/format'
 
 /*
  * 기사 공고 목록(표) 보기 — 카드 보기(OrderCard)와 같은 데이터 · 같은 판단을 한 줄에
@@ -15,7 +15,7 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
       </div>
       <ul className="divide-y divide-slate-100">
         {rows.map((r) => {
-          const unit = perKm(r.estimatedFee, r.distanceKm)
+          const unit = perKm(r.estimatedFare, r.distanceKm)
           const busy = busyId === r.shipmentId
           const drive = driveTime(r.distanceKm)
           const posted = toMs(r.requestedAt)
@@ -41,18 +41,18 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
 
               {/* 화물 · 차량 */}
               <div className="mt-3 min-w-0 space-y-1.5 text-[15px] xl:mt-0">
-                <p className="flex min-w-0 items-center"><CargoTag type={r.cargoType} size="sm" /></p>
+                <p className="flex min-w-0 items-center"><CargoTag type={r.cargoType} temperature={r.cargoTemperature} fragile={r.fragile} size="sm" /></p>
                 <p className="flex min-w-0 items-center gap-2 text-slate-700">
-                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${r.requiredVehicleType === 'REFRIGERATED' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700'}`} aria-hidden="true">
+                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${isColdVehicle(r.requiredVehicleType) ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700'}`} aria-hidden="true">
                     <VehicleIcon type={r.requiredVehicleType} className="h-4 w-4" />
                   </span>
-                  <span className="truncate"><b className="font-semibold text-slate-900">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</b>{r.cargoWeight ? ` · ${num(r.cargoWeight, 'kg')}` : ''}</span>
+                  <span className="truncate"><b className="font-semibold text-slate-900">{vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}</b>{r.cargoWeightKg ? ` · ${num(r.cargoWeightKg, 'kg')}` : ''}</span>
                 </p>
               </div>
 
               {/* 운송비 + km당 */}
               <div className="mt-3 xl:mt-0 xl:text-center">
-                <p className="text-[20px] font-extrabold leading-tight tracking-tight tabular-nums text-slate-900">{won(r.estimatedFee)}</p>
+                <p className="text-[20px] font-extrabold leading-tight tracking-tight tabular-nums text-slate-900">{won(r.estimatedFare)}</p>
                 <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{unit ? <>km당 <b className="font-semibold text-slate-700">{num(unit)}원</b></> : '1대 · 편도'}</p>
               </div>
 
@@ -93,7 +93,7 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
 }
 
 /** 공고 제목: 서버에 제목 칸이 없어서 화물 종류로 만듦 (예: "냉장 식품 운송 기사 모집") */
-const titleOf = (r) => `${r.cargoType ?? '화물'} 운송 기사 모집`
+const titleOf = (r) => r.title ?? `${r.cargoType ? cargoTypeLabel(r.cargoType) : '화물'} 운송 기사 모집`
 
 const BTN = 'inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-2 text-[14px] font-bold'
 

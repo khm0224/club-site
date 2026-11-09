@@ -26,13 +26,13 @@ const ROADS = [
 ]
 const ROWS = [
   {
-    id: 'A', no: 'HW-2411', from: '성수', to: '판교', driver: '기사 A', car: '카고 1톤', status: 'IN_TRANSIT',
+    id: 'A', no: 'HW-2411', from: '성수', to: '판교', driver: '기사 A', car: '카고 1톤', status: 'PICKED_UP',
     route: [[96, 96], [210, 96], [440, 236], [522, 236]],
   },
   { id: 'B', no: 'HW-2412', from: '이천', to: '용인', driver: null, status: 'REQUESTED' },
   { id: 'C', no: 'HW-2408', from: '상암', to: '시청', driver: '기사 B', status: 'COMPLETED' },
   {
-    id: 'D', no: 'HW-2413', from: '수원', to: '평택항', driver: '기사 C', car: '윙바디 2.5톤', status: 'IN_TRANSIT',
+    id: 'D', no: 'HW-2413', from: '수원', to: '평택항', driver: '기사 C', car: '윙바디 2.5톤', status: 'PICKED_UP',
     route: [[110, 320], [210, 320], [210, 236], [440, 236], [440, 96], [530, 96]],
   },
 ]
@@ -444,7 +444,7 @@ function DeliveryVan({ moving }) {
         )}
         <rect x="50" y="-1" width="6" height="3" rx="1.2" fill="#F59E0B" className={moving ? 'opacity-0' : 'van-hazard'} />
       </svg>
-      <img src={TRUCK_SIDE.WING.src} width={TRUCK_SIDE.WING.w} height={TRUCK_SIDE.WING.h} alt="" draggable="false" decoding="async" className="relative block h-auto w-full -scale-x-100 select-none drop-shadow-[0_2px_3px_rgba(15,23,42,0.25)]" />
+      <img src={TRUCK_SIDE.WING_BODY.src} width={TRUCK_SIDE.WING_BODY.w} height={TRUCK_SIDE.WING_BODY.h} alt="" draggable="false" decoding="async" className="relative block h-auto w-full -scale-x-100 select-none drop-shadow-[0_2px_3px_rgba(15,23,42,0.25)]" />
     </span>
   )
 }

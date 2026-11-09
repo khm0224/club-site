@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { CargoTag, FOCUS, VehicleIcon } from '../common/ui'
-import { dayLabel, driveMinutes, driveTime, elapsedText, num, perKm, toMs, vehicleLabel, won } from '../../utils/format'
+import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, perKm, toMs, vehicleLabel, won } from '../../utils/format'
 
 /*
  * 기사 공고 카드 한 장 — 화물 콜 앱(전국24시콜 · 화물맨 류)에서 기사님이 늘 보던 순서 · 표기로
@@ -15,7 +15,7 @@ import { dayLabel, driveMinutes, driveTime, elapsedText, num, perKm, toMs, vehic
  * 도착(당착/내착 · 시각)은 서버 값이 아니라 상차 시각 + 거리로 계산한 대략값
  */
 export default function OrderCard({ r, fit, now, busy = false, disabled = false, onAccept }) {
-  const unit = perKm(r.estimatedFee, r.distanceKm)
+  const unit = perKm(r.estimatedFare, r.distanceKm)
   const posted = toMs(r.requestedAt)
   const ago = posted ? elapsedText(Math.max(0, now - posted)) : null
   const detail = `/driver/open/${r.shipmentId}`
@@ -35,7 +35,7 @@ export default function OrderCard({ r, fit, now, busy = false, disabled = false,
             <Place mark="하" tone="bg-rose-600" full={r.deliveryAddress} label="하차지" />
           </ol>
           <div className="shrink-0 text-right">
-            <p className="text-[22px] font-extrabold leading-none tracking-tight tabular-nums text-slate-900">{won(r.estimatedFee)}</p>
+            <p className="text-[22px] font-extrabold leading-none tracking-tight tabular-nums text-slate-900">{won(r.estimatedFare)}</p>
             <p className="mt-1.5 text-[13px] tabular-nums text-slate-500">{unit ? <>km당 <b className="font-bold text-slate-700">{num(unit)}원</b></> : '짧은 거리'}</p>
           </div>
         </div>
@@ -58,12 +58,12 @@ export default function OrderCard({ r, fit, now, busy = false, disabled = false,
         {/* 3) 차량 · 화물 */}
         <div className="mt-2 flex min-w-0 items-center gap-2 text-[15px] text-slate-700">
           <span className="inline-flex shrink-0 items-center gap-1.5 font-bold text-slate-900">
-            <VehicleIcon type={r.requiredVehicleType} className={`h-[18px] w-[18px] ${r.requiredVehicleType === 'REFRIGERATED' ? 'text-sky-600' : 'text-slate-500'}`} />
+            <VehicleIcon type={r.requiredVehicleType} className={`h-[18px] w-[18px] ${isColdVehicle(r.requiredVehicleType) ? 'text-sky-600' : 'text-slate-500'}`} />
             {vehicleLabel(r.requiredVehicleType)} {num(r.requiredTonnage, '톤')}
           </span>
           <span className="text-slate-300" aria-hidden="true">·</span>
-          <span className="min-w-0 truncate"><CargoTag type={r.cargoType} size="sm" /></span>
-          {r.cargoWeight ? <span className="shrink-0 tabular-nums text-slate-500">{num(r.cargoWeight, 'kg')}</span> : null}
+          <span className="min-w-0 truncate"><CargoTag type={r.cargoType} temperature={r.cargoTemperature} fragile={r.fragile} size="sm" /></span>
+          {r.cargoWeightKg ? <span className="shrink-0 tabular-nums text-slate-500">{num(r.cargoWeightKg, 'kg')}</span> : null}
         </div>
 
         {/* 4) 단건 · 업체 · 등록 */}

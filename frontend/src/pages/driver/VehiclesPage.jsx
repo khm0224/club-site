@@ -43,7 +43,7 @@ function VehicleRuns({ runs, plate }) {
       </p>
       <p className="mt-2 border-t border-slate-200 pt-2 text-[13px] text-slate-600">
         {r?.last ? (
-          <>마지막 운행 <b className="font-semibold tabular-nums text-slate-800">{dateTime(r.last.completedAt).split(' ')[0]}</b> · {shortAddr(r.last.pickupAddress)} → {shortAddr(r.last.deliveryAddress)}</>
+          <>마지막 운행 <b className="font-semibold tabular-nums text-slate-800">{dateTime(r.last.deliveredAt).split(' ')[0]}</b> · {shortAddr(r.last.pickupAddress)} → {shortAddr(r.last.deliveryAddress)}</>
         ) : '아직 이 차로 완료한 운행이 없어요'}
       </p>
       {runs.capped && <p className="mt-1 text-[12px] text-slate-400">최근 완료 50건 기준</p>}

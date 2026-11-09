@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
 import EmptyArt from './EmptyArt'
-import { SHIPMENT_STATUS, DISPATCH_STATUS, STATUS_COLOR, VEHICLE_STATUS, VERIFY_STATUS, isCommercialPlate, pickupPassed } from '../../utils/format'
+import { SHIPMENT_STATUS, ASSIGNMENT_STATUS, APPLICATION_STATUS, SETTLEMENT_STATUS, STATUS_COLOR, VEHICLE_STATUS, VERIFY_STATUS, cargoTypeLabel, isCommercialPlate, pickupPassed } from '../../utils/format'
 
 // 로고: 둥근 사각형 안에 화물차를 비워 낸 심볼(화물잇다 트럭 링크) + 글자. 색은 브랜드 잉크(indigo-700)
 export function Logo({ light = false }) {
@@ -83,7 +83,8 @@ export const Textarea = (props) => <textarea className={`${INPUT} h-auto min-h-2
 
 /*
  * 상태 아이콘 (직접 그린 24px 선 아이콘) — 글자만으로는 비슷해 보이는 상태를 모양으로도 구분
- * 배차 대기 = 시계, 배차 완료 = 사람+체크, 출발 = 화살표, 상차 완료 = 상자, 운송 중 = 트럭, 완료 = 체크, 취소 = X
+ * 배차 대기 = 시계, 배차 완료 = 사람+체크, 출발 = 화살표, 상차 완료 = 상자, 운송 중 = 트럭, 하차 완료 = 원 체크, 완료 = 상자 3개, 취소 = X
+ * 키는 '아이콘 키' (format.js 상태 표의 icon). 요청 PICKED_UP(운송 중) 은 IN_TRANSIT 그림, 배차 PICKED_UP(상차 완료) 은 상자
  */
 const STATUS_PATH = {
   REQUESTED: 'M12 7v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
@@ -91,8 +92,9 @@ const STATUS_PATH = {
   DEPARTED: 'M4 12h14M13 6l6 6-6 6',
   PICKED_UP: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
   IN_TRANSIT: 'M2 5h12v11H2zM14 9h4l3 4v3h-7M7 19.5a2 2 0 100-4 2 2 0 000 4zM17 19.5a2 2 0 100-4 2 2 0 000 4z',
+  DELIVERED: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM8 12.5l2.8 2.8L16 9.5',
   COMPLETED: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM8 12.5l2.8 2.8L16 9.5',
-  CANCELED: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9 9l6 6M15 9l-6 6',
+  CANCELLED: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9 9l6 6M15 9l-6 6',
 }
 /*
  * animate: 상태 배지 · 홈 숫자 판에서만 아주 작게 움직임 (사이드바 · 탭은 가만히)
@@ -131,7 +133,7 @@ export function StatusIcon({ status, className = 'h-4 w-4', animate = false }) {
         {animate && <path d="M1 22h22" strokeWidth="1.6" strokeDasharray="2.5 3.5" className="si-a si-road" />}
       </>
     )
-  } else if (status === 'CANCELED') {
+  } else if (status === 'CANCELLED') {
     // X가 "아니요" 하듯 좌우로 고개를 저음
     body = (
       <g className={a('si-shake')}>
@@ -172,25 +174,36 @@ const CARGO_KIND = [
 ]
 const CARGO_DEFAULT = { tile: 'bg-slate-100 text-slate-600', d: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8' }
 const cargoKind = (t = '') => CARGO_KIND.find((k) => t.replace(/\s/g, '').includes(k.key)) ?? CARGO_DEFAULT
+// ver18: 품목 코드 → 아이콘 낱말 (온도 · 파손 주의가 있으면 그 색이 먼저)
+const CARGO_CODE_KEY = { FURNITURE_APPLIANCE: '가구', CONSTRUCTION: '건축', PACKAGED_MACHINERY: '박스', HOUSEHOLD: '박스' }
+const cargoKindOf = (type, temperature, fragile) => {
+  if (temperature === 'FROZEN') return cargoKind('냉동')
+  if (temperature === 'CHILLED') return cargoKind('냉장')
+  if (fragile) return cargoKind('파손')
+  return CARGO_CODE_KEY[type] ? cargoKind(CARGO_CODE_KEY[type]) : cargoKind(type ?? '')
+}
 
-export function CargoTag({ type, size = 'md' }) {
-  const k = cargoKind(type)
+/** 화물 태그. type = 품목 코드(cargoType), temperature · fragile 을 넘기면 냉장 · 냉동 · 파손 색으로 */
+export function CargoTag({ type, temperature, fragile, size = 'md' }) {
+  const k = cargoKindOf(type, temperature, fragile)
   const box = size === 'sm' ? 'h-6 w-6 rounded-md' : 'h-7 w-7 rounded-lg'
   return (
     <span className="inline-flex min-w-0 items-center gap-2">
       <span className={`grid shrink-0 place-items-center ${box} ${k.tile}`} aria-hidden="true">
         <svg viewBox="0 0 24 24" className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={k.d} /></svg>
       </span>
-      <span className="truncate font-semibold text-slate-900">{type ?? '-'}</span>
+      <span className="truncate font-semibold text-slate-900">{cargoTypeLabel(type)}</span>
     </span>
   )
 }
 
-// 차종 아이콘: 카고 = 열린 짐칸, 윙바디 = 날개 열린 상자, 냉동탑차 = 상자 + 눈꽃, 무관 = 트럭 윤곽
+// 차종 아이콘: 카고 = 열린 짐칸, 탑차 = 닫힌 상자, 윙바디 = 날개 열린 상자, 냉장탑차 = 상자 + 온도계, 냉동탑차 = 상자 + 눈꽃, 무관 = 트럭 윤곽
 const VEHICLE_ICON = {
   CARGO: 'M2 13h12V9H2zM14 9h4l3 3.5V16h-7M14 16H2v-3M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
-  WING: 'M2 7h12v9H2zM2 7l4-3.5M14 7l-4-3.5M14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
-  REFRIGERATED: 'M2 6h12v10H2zM8 8.5v5M5.8 9.8l4.4 2.4M10.2 9.8l-4.4 2.4M14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
+  BOX: 'M2 6h12v10H2zM2 10h12M14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
+  WING_BODY: 'M2 7h12v9H2zM2 7l4-3.5M14 7l-4-3.5M14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
+  REFRIGERATED: 'M2 6h12v10H2zM8 8v4.5a1.6 1.6 0 11-1 0V8a.5.5 0 011 0zM14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
+  FREEZER: 'M2 6h12v10H2zM8 8.5v5M5.8 9.8l4.4 2.4M10.2 9.8l-4.4 2.4M14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z',
 }
 const VEHICLE_ANY = 'M2 6h12v10H2zM14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z'
 
@@ -309,14 +322,15 @@ export function LineIcon({ d, className = 'h-6 w-6 sm:h-7 sm:w-7' }) {
  */
 const LIVE = new Set(['IN_TRANSIT', 'DEPARTED'])
 function Badge({ map, value, icon = false }) {
-  const s = map[value] ?? { label: value, dot: 'bg-slate-400' }
+  const s = map[value] ?? { label: value ?? '-', dot: 'bg-slate-400' }
+  const iconKey = s.icon ?? value
   return (
     <span className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 text-[13.5px] font-semibold leading-none text-slate-800 shadow-[0_1px_0_rgba(15,23,42,0.03)]">
       {icon ? (
-        <StatusIcon status={value} className={`h-4 w-4 ${STATUS_COLOR[value] ?? 'text-slate-400'}`} animate />
+        <StatusIcon status={iconKey} className={`h-4 w-4 ${STATUS_COLOR[iconKey] ?? 'text-slate-400'}`} animate />
       ) : (
         <span className="relative flex h-2 w-2" aria-hidden="true">
-          {LIVE.has(value) && <span className={`absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:hidden ${s.dot}`} />}
+          {LIVE.has(iconKey) && <span className={`absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:hidden ${s.dot}`} />}
           <span className={`relative h-2 w-2 rounded-full ${s.dot}`} />
         </span>
       )}
@@ -324,8 +338,11 @@ function Badge({ map, value, icon = false }) {
     </span>
   )
 }
+// 상태 배지 4종 (2차_내용 1-4): 요청 · 배차 · 지원서 · 정산. 라벨 · 색은 format.js 상태 표
 export const ShipmentBadge = ({ status }) => <Badge map={SHIPMENT_STATUS} value={status} icon />
-export const DispatchBadge = ({ status }) => <Badge map={DISPATCH_STATUS} value={status} icon />
+export const AssignmentBadge = ({ status }) => <Badge map={ASSIGNMENT_STATUS} value={status} icon />
+export const ApplicationBadge = ({ status }) => <Badge map={APPLICATION_STATUS} value={status} icon />
+export const SettlementBadge = ({ status }) => <Badge map={SETTLEMENT_STATUS} value={status} />
 export const VehicleBadge = ({ status }) => <Badge map={VEHICLE_STATUS} value={status} />
 export const VerifyBadge = ({ status }) => <Badge map={VERIFY_STATUS} value={status} />
 

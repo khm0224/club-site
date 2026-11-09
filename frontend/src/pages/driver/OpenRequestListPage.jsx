@@ -10,12 +10,12 @@ import OrderTable from '../../components/driver/OrderTable'
 import ViewSwitch from '../../components/common/ViewSwitch'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_ICON } from '../../utils/driverIcons'
-import { asPage, dateTime, num, perKm, won } from '../../utils/format'
+import { asPage, cargoTypeLabel, dateTime, num, perKm, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 
 // perkm(km당 높은 순)은 서버 정렬이 없어서 최신순으로 받은 이 페이지 안에서만 다시 정렬
 const PAGE_SIZE = 6 // 한 쪽에 6건 = PC 카드 3열 × 2줄이 딱 맞게
-const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fee', label: '요금 높은 순' }, { value: 'pickup', label: '상차 빠른 순' }, { value: 'perkm', label: 'km당 높은 순' }]
+const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fare', label: '요금 높은 순' }, { value: 'pickup', label: '상차 빠른 순' }, { value: 'perkm', label: 'km당 높은 순' }]
 
 /*
  * 기사: 배차 대기(REQUESTED) 요청 목록 — 팀원 "운송 공고" 시안 양식 그대로 (아이콘은 우리 것)
@@ -122,7 +122,7 @@ export default function OpenRequestListPage() {
     const ok = await confirm({
       title: off ? '운행을 켜고 지원할까요?' : '이 공고에 지원할까요?',
       desc: off ? '운행 상태가 켜지고, 바로 배차돼서 진행 중으로 넘어가요.' : '지원하면 바로 배차돼서 진행 중으로 넘어가요.',
-      rows: [['운송비', won(r.estimatedFee)], ['거리', num(r.distanceKm, 'km')], ['출발', r.pickupAddress], ['도착', r.deliveryAddress], ['상차', dateTime(r.pickupAt)], ...(fit?.car ? [['내 차량', `${fit.car.plateNumber} · ${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`]] : [])],
+      rows: [['운송비', won(r.estimatedFare)], ['거리', num(r.distanceKm, 'km')], ['출발', r.pickupAddress], ['도착', r.deliveryAddress], ['상차', dateTime(r.pickupAt)], ...(fit?.car ? [['내 차량', `${fit.car.plateNumber} · ${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`]] : [])],
       okLabel: off ? '켜고 지원하기' : '지원하기',
     })
     if (!ok) return
@@ -143,7 +143,7 @@ export default function OpenRequestListPage() {
 
   const rows = data?.content ?? []
   const sorted = sort === 'perkm'
-    ? [...rows].sort((a, b) => (perKm(b.estimatedFee, b.distanceKm) ?? -1) - (perKm(a.estimatedFee, a.distanceKm) ?? -1))
+    ? [...rows].sort((a, b) => (perKm(b.estimatedFare, b.distanceKm) ?? -1) - (perKm(a.estimatedFare, a.distanceKm) ?? -1))
     : rows
   const words = q.trim().toLowerCase()
   // 지금 공고는 전부 기사 차량으로 운송(차량 지참). 회사 차량 제공 공고는 서버에 생기면 여기서 갈림
@@ -245,7 +245,7 @@ const readView = (params) => {
 const KINDS = [{ value: '', label: '전체' }, { value: 'own', label: '차량 지참' }, { value: 'company', label: '회사 차량 제공' }]
 
 /** 공고 제목: 서버에 제목 칸이 없어서 화물 종류로 만듦 (예: "냉장 식품 운송 기사 모집") */
-const titleOf = (r) => `${r.cargoType ?? '화물'} 운송 기사 모집`
+const titleOf = (r) => r.title ?? `${r.cargoType ? cargoTypeLabel(r.cargoType) : '화물'} 운송 기사 모집`
 
 /** 운행 상태 띠: 켜짐 = 남색, 꺼짐 = 흰 카드. 꺼져도 목록은 그대로 보이고 지원할 때만 켜 달라고 함 */
 function DriveBar({ on, busy, cars, fit, total, onToggle }) {

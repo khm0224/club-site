@@ -150,8 +150,8 @@ export default function MainPage() {
           <ul className="mt-12 grid gap-5 md:grid-cols-3">
             {[
               { name: '카고', type: 'CARGO', d: '적재함 위가 열린 기본 화물차예요.', fit: '일반 화물, 팔레트, 건축 자재' },
-              { name: '윙바디', type: 'WING', d: '적재함 옆면이 날개처럼 열려요.', fit: '지게차 상하차, 박스 대량 운송' },
-              { name: '냉동탑차', type: 'REFRIGERATED', d: '적재함 온도를 낮게 유지해요.', fit: '냉장, 냉동 식품' },
+              { name: '윙바디', type: 'WING_BODY', d: '적재함 옆면이 날개처럼 열려요.', fit: '지게차 상하차, 박스 대량 운송' },
+              { name: '냉장 · 냉동탑차', type: 'REFRIGERATED', d: '적재함 온도를 낮게 유지해요. 냉동탑차는 냉장도 돼요.', fit: '냉장, 냉동 식품' },
             ].map((v, i) => (
               <Reveal as="li" key={v.name} delay={i * 100}>
                 <VehicleCard v={v} />
@@ -387,7 +387,7 @@ function FareSearch() {
     }
     setLoading(true)
     try {
-      const res = await estimateFee({ distanceKm: km, requiredTonnage: Number(form.tonnage), requiredVehicleType: form.vehicle, cargoType: '일반 화물' })
+      const res = await estimateFee({ distanceKm: km, requiredTonnage: Number(form.tonnage), requiredVehicleType: form.vehicle, cargoTemperature: 'AMBIENT', fragile: false })
       setFee(res.data)
     } catch (err) {
       setErrors({ server: errorMessage(err) })
@@ -618,7 +618,7 @@ function HeroArtScene({ q, qi, st, si, fee, paused }) {
 
       {/* 화물차(컨셉 보드 사진)가 땅에 서 있고, 뒤쪽에 상차를 기다리는 팔레트 화물. 정보 카드만 떠 있다 */}
       <div className="absolute bottom-[65px] left-1 w-[290px] sm:bottom-[78px] sm:left-2 sm:w-[380px]">
-        <TruckPhoto img={TRUCK_IMG.WING} eager />
+        <TruckPhoto img={TRUCK_IMG.WING_BODY} eager />
       </div>
       <div className="absolute bottom-[68px] right-4 w-[72px] sm:bottom-[83px] sm:right-5 sm:w-[96px]">
         <PalletBoxes />

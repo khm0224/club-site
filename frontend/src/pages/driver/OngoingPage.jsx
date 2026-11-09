@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { changeAssignment, getCurrentAssignments } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, CargoTag, DispatchBadge, Empty, FOCUS, InfoRow, LineIcon, Loading, MapLink, PageHead, RouteLines } from '../../components/common/ui'
+import { Alert, AssignmentBadge, CargoTag, Empty, FOCUS, InfoRow, LineIcon, Loading, MapLink, PageHead, RouteLines } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { dateTime, dayLabel, driveTime, elapsedText, num, toMs, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
@@ -16,18 +16,19 @@ import { useConfirm } from '../../components/common/useConfirm'
  * 넓은 PC에선 카드 안을 두 칸으로 (왼쪽 할 일 / 오른쪽 경로 · 정보)
  * 데이터: getCurrentAssignments() / changeAssignment(id, step) 그대로
  */
+// 키 = 배차 상태 (assignmentStatus). ver18: 확정 = ACCEPTED, 하차 완료 = DELIVERED (화주 완료 확인은 P4)
 const NEXT = {
-  ASSIGNED: { step: 'depart', label: '출발하기', desc: '상차지로 출발할 때 눌러 주세요.' },
+  ACCEPTED: { step: 'depart', label: '출발하기', desc: '상차지로 출발할 때 눌러 주세요.' },
   DEPARTED: { step: 'pickup', label: '상차 완료', desc: '짐을 다 실었으면 눌러 주세요.' },
   PICKED_UP: { step: 'complete', label: '하차 완료', desc: '하차지에 짐을 내렸으면 눌러 주세요.' },
 }
-const STEPS = [['ASSIGNED', '수락', 'acceptedAt'], ['DEPARTED', '출발', 'departedAt'], ['PICKED_UP', '상차', 'pickedUpAt'], ['COMPLETED', '하차', 'completedAt']]
+const STEPS = [['ACCEPTED', '수락', 'acceptedAt'], ['DEPARTED', '출발', 'departedAt'], ['PICKED_UP', '상차', 'pickedUpAt'], ['DELIVERED', '하차', 'deliveredAt']]
 // 다음 단계 아래에 쓰는 지금 하는 일
 const NEXT_WORD = ['', '출발 준비 중', '상차지로 가는 중', '하차지로 가는 중']
 // 최근에 수락한 운송이 맨 위 (빈 응답이어도 깨지지 않게)
 // 받은 시각 (렌더 밖에서만 부름)
 const stamp = () => Date.now()
-const newestFirst = (arr) => [...(Array.isArray(arr) ? arr : [])].sort((a, b) => b.dispatchId - a.dispatchId)
+const newestFirst = (arr) => [...(Array.isArray(arr) ? arr : [])].sort((a, b) => b.shipmentAssignmentId - a.shipmentAssignmentId)
 
 export default function OngoingPage() {
   const [list, setList] = useState(null)
@@ -83,10 +84,10 @@ export default function OngoingPage() {
   // ask: 확인 판 내용 (없으면 바로 실행)
   const run = async (d, step, ask) => {
     if (ask && !(await confirm(ask))) return
-    setBusyId(d.dispatchId)
-    busyRef.current = d.dispatchId
+    setBusyId(d.shipmentAssignmentId)
+    busyRef.current = d.shipmentAssignmentId
     setError('')
-    try { await changeAssignment(d.dispatchId, step); await load() } catch (err) { setError(errorMessage(err)) } finally { setBusyId(null); busyRef.current = null }
+    try { await changeAssignment(d.shipmentAssignmentId, step); await load() } catch (err) { setError(errorMessage(err)) } finally { setBusyId(null); busyRef.current = null }
   }
 
   return (
@@ -119,20 +120,20 @@ export default function OngoingPage() {
       )}
       <div className="space-y-5">
         {list?.map((d) => {
-          const next = NEXT[d.status]
-          const idx = STEPS.findIndex(([s]) => s === d.status)
-          const busy = busyId === d.dispatchId
-          const toPickup = d.status === 'ASSIGNED' || d.status === 'DEPARTED' // 아직 상차 전
+          const next = NEXT[d.assignmentStatus]
+          const idx = STEPS.findIndex(([s]) => s === d.assignmentStatus)
+          const busy = busyId === d.shipmentAssignmentId
+          const toPickup = d.assignmentStatus === 'ACCEPTED' || d.assignmentStatus === 'DEPARTED' // 아직 상차 전
           return (
-            <article key={d.dispatchId} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <article key={d.shipmentAssignmentId} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
               {/* 머리: 상태 + 요금 */}
               <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
                 <div className="min-w-0">
-                  <DispatchBadge status={d.status} />
+                  <AssignmentBadge status={d.assignmentStatus} />
                   <p className="mt-2 text-[14px] text-slate-600">{d.companyName ?? '화주'} · 운송번호 {d.shipmentId}</p>
                   {d.plateNumber && <p className="mt-0.5 text-[14px] text-slate-600">내 차량 <b className="font-semibold text-slate-800">{d.plateNumber}</b></p>}
                 </div>
-                <p className="text-[24px] font-bold leading-none tabular-nums tracking-tight text-slate-900">{won(d.estimatedFee)}</p>
+                <p className="text-[24px] font-bold leading-none tabular-nums tracking-tight text-slate-900">{won(d.estimatedFare)}</p>
               </div>
 
               {/* 넓은 PC(1280px↑): 왼쪽 = 단계 · 지금 할 일 / 오른쪽 = 경로 · 받는 분 · 화물 (오른쪽이 비지 않게) */}
@@ -178,16 +179,16 @@ export default function OngoingPage() {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => run(d, next.step, next.step === 'complete' ? { title: '하차 완료 처리할까요?', desc: '짐을 다 내렸는지 확인해 주세요. 완료하면 되돌릴 수 없어요.', rows: [['하차지', d.deliveryAddress], ['받는 분', d.receiverName ?? '-']], okLabel: '하차 완료' } : null)}
+                    onClick={() => run(d, next.step, next.step === 'complete' ? { title: '하차 완료 처리할까요?', desc: '짐을 다 내렸는지 확인해 주세요. 완료하면 되돌릴 수 없어요.', rows: [['하차지', d.deliveryAddress], ['받는 분', d.deliveryContactName ?? '-']], okLabel: '하차 완료' } : null)}
                     className="mt-3 flex h-14 w-full items-center justify-center rounded-lg bg-white text-[18px] font-bold text-indigo-800 transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-700 disabled:opacity-60 motion-reduce:transition-none"
                   >
                     {busy ? '처리 중…' : next.label}
                   </button>
-                  {d.status === 'ASSIGNED' && (
+                  {d.assignmentStatus === 'ACCEPTED' && (
                     <button type="button" className={`mt-3 w-full rounded text-[14px] font-semibold text-indigo-100 underline underline-offset-4 hover:text-white disabled:opacity-60 ${FOCUS}`} disabled={busy}
                       onClick={() => run(d, 'cancel', { title: '배차를 취소할까요?', desc: '이 요청은 다시 다른 기사님께 공개돼요.', okLabel: '배차 취소', cancelLabel: '돌아가기', danger: true })}>배차 취소</button>
                   )}
-                  {d.status !== 'ASSIGNED' && <p className="mt-2 text-center text-[13px] text-indigo-200">출발 후에는 배차를 취소할 수 없어요.</p>}
+                  {d.assignmentStatus !== 'ACCEPTED' && <p className="mt-2 text-center text-[13px] text-indigo-200">출발 후에는 배차를 취소할 수 없어요.</p>}
                 </div>
               )}
 
@@ -210,9 +211,9 @@ export default function OngoingPage() {
               <dl className="mt-5 border-t border-slate-100 xl:border-b-0">
                 <InfoRow w={88} label="받는 분">
                   <span className="flex flex-wrap items-center gap-3">
-                    {d.receiverName ?? '-'}
-                    {d.receiverPhone && (
-                      <a href={`tel:${d.receiverPhone}`} className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[14px] font-semibold text-indigo-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>
+                    {d.deliveryContactName ?? '-'}
+                    {d.deliveryContactPhone && (
+                      <a href={`tel:${d.deliveryContactPhone}`} className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[14px] font-semibold text-indigo-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>
                         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2" /></svg>
                         전화
                       </a>
@@ -225,8 +226,8 @@ export default function OngoingPage() {
                     {driveTime(d.distanceKm) && <span className="ml-2 text-[15px] font-normal text-slate-500">상차지 → 하차지 {driveTime(d.distanceKm)}</span>}
                   </span>
                 </InfoRow>
-                <InfoRow w={88} label="화물"><span className="flex flex-wrap items-center gap-3"><CargoTag type={d.cargoType} size="sm" /><span className="text-slate-600">{num(d.cargoWeight, 'kg')}</span></span></InfoRow>
-                <InfoRow w={88} label="요청 사항">{d.memo ?? '-'}</InfoRow>
+                <InfoRow w={88} label="화물"><span className="flex flex-wrap items-center gap-3"><CargoTag type={d.cargoType} temperature={d.cargoTemperature} fragile={d.fragile} size="sm" /><span className="text-slate-600">{num(d.cargoWeightKg, 'kg')}</span></span></InfoRow>
+                <InfoRow w={88} label="요청 사항">{d.notes ?? '-'}</InfoRow>
               </dl>
               </div>
               </div>
@@ -244,14 +245,14 @@ export default function OngoingPage() {
  * 운송비 합계는 화주가 낸 운송비 기준 (기사 지급액과 다를 수 있어 "운송비"로 표시)
  */
 function TodaySummary({ list }) {
-  const beforePickup = (d) => d.status === 'ASSIGNED' || d.status === 'DEPARTED'
+  const beforePickup = (d) => d.assignmentStatus === 'ACCEPTED' || d.assignmentStatus === 'DEPARTED'
   const todayPickups = list.filter((d) => beforePickup(d) && dayLabel(d.pickupAt).today).length
   const nexts = list
     .map((d) => ({ d, at: beforePickup(d) ? d.pickupAt : d.deliveryDueAt, kind: beforePickup(d) ? '상차' : '도착 기한' }))
     .filter((x) => toMs(x.at) != null)
     .sort((a, b) => toMs(a.at) - toMs(b.at))
   const next = nexts[0]
-  const total = list.reduce((sum, d) => sum + (d.estimatedFee ?? 0), 0)
+  const total = list.reduce((sum, d) => sum + (d.estimatedFare ?? 0), 0)
   const cells = [
     ['진행 중', `${list.length}건`],
     ['오늘 상차', `${todayPickups}건`],

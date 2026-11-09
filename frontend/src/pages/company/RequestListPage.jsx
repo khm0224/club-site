@@ -6,27 +6,28 @@ import { Alert, Empty, FOCUS, Loading, Pagination, StatusIcon, Tabs } from '../.
 import { ShipmentCard, ShipmentTable } from '../../components/company/ShipmentViews'
 import { useConfirm } from '../../components/common/useConfirm'
 import ViewSwitch from '../../components/common/ViewSwitch'
-import { STATUS_COLOR, asPage, num, toMs, won } from '../../utils/format'
+import { SHIPMENT_STATUS, STATUS_COLOR, asPage, num, shipmentIcon, toMs, won } from '../../utils/format'
 
 // 사이드바 운송 관리 메뉴에서 들어올 때 제목
-const STATUS_TITLE = { REQUESTED: '배차 대기', ASSIGNED: '배차 완료', IN_TRANSIT: '운송 중', COMPLETED: '완료 내역', CANCELED: '취소 내역' }
+const STATUS_TITLE = { REQUESTED: '배차 대기', ASSIGNED: '배차 완료', PICKED_UP: '운송 중', DELIVERED: '하차 완료', COMPLETED: '완료 내역', CANCELLED: '취소 내역' }
 
 // 머리 아이콘 타일 색 + 한 줄 설명
 const HEAD = {
   REQUESTED: { tile: 'bg-amber-100 text-amber-700', desc: '기사님 수락을 기다리는 요청이에요. 이 단계에선 취소할 수 있어요.' },
   ASSIGNED: { tile: 'bg-indigo-100 text-indigo-700', desc: '기사님이 정해졌어요. 상세에서 연락처를 볼 수 있어요.' },
-  IN_TRANSIT: { tile: 'bg-sky-100 text-sky-700', desc: '지금 짐을 싣고 이동 중인 운송이에요.' },
-  COMPLETED: { tile: 'bg-emerald-100 text-emerald-700', desc: '하차까지 끝난 운송이에요.' },
-  CANCELED: { tile: 'bg-slate-200 text-slate-600', desc: '취소한 요청이에요.' },
+  PICKED_UP: { tile: 'bg-sky-100 text-sky-700', desc: '지금 짐을 싣고 이동 중인 운송이에요.' },
+  DELIVERED: { tile: 'bg-teal-100 text-teal-700', desc: '하차가 끝났어요. 확인하면 운송이 완료돼요.' },
+  COMPLETED: { tile: 'bg-emerald-100 text-emerald-700', desc: '완료 확인까지 끝난 운송이에요.' },
+  CANCELLED: { tile: 'bg-slate-200 text-slate-600', desc: '취소한 요청이에요.' },
 }
 
 const TABS = [
   { value: '', label: '전체' },
-  ...['REQUESTED', 'ASSIGNED', 'IN_TRANSIT', 'COMPLETED', 'CANCELED'].map((v) => ({
+  ...['REQUESTED', 'ASSIGNED', 'PICKED_UP', 'DELIVERED', 'COMPLETED', 'CANCELLED'].map((v) => ({
     value: v,
-    label: { REQUESTED: '배차 대기', ASSIGNED: '배차 완료', IN_TRANSIT: '운송 중', COMPLETED: '완료', CANCELED: '취소' }[v],
-    // 색은 고른 탭에만 (나머지는 회색 아이콘)
-    icon: (on) => <StatusIcon status={v} className={`h-4 w-4 ${on ? STATUS_COLOR[v] : 'text-slate-400'}`} />,
+    label: SHIPMENT_STATUS[v].label,
+    // 색은 고른 탭에만 (나머지는 회색 아이콘). 아이콘 키는 상태 표의 icon (PICKED_UP = 트럭)
+    icon: (on) => <StatusIcon status={shipmentIcon(v)} className={`h-4 w-4 ${on ? STATUS_COLOR[shipmentIcon(v)] : 'text-slate-400'}`} />,
   })),
 ]
 
@@ -125,7 +126,7 @@ export default function RequestListPage() {
     const ok = await confirm({
       title: '이 요청을 취소할까요?',
       desc: '취소하면 기사님 목록에서 바로 사라지고, 되돌릴 수 없어요.',
-      rows: [['요청번호', `#${r.shipmentId}`], ['출발', r.pickupAddress], ['도착', r.deliveryAddress], ['운송비', won(r.estimatedFee)]],
+      rows: [['요청번호', `#${r.shipmentId}`], ['출발', r.pickupAddress], ['도착', r.deliveryAddress], ['운송비', won(r.estimatedFare)]],
       okLabel: '요청 취소', cancelLabel: '돌아가기', danger: true,
     })
     if (!ok) return
@@ -140,7 +141,7 @@ export default function RequestListPage() {
       setBusyId(null)
     }
   }
-  const COUNT = { REQUESTED: summary?.requested, ASSIGNED: summary?.assigned, IN_TRANSIT: summary?.inTransit }
+  const COUNT = { REQUESTED: summary?.requested, ASSIGNED: summary?.assigned, PICKED_UP: summary?.pickedUp, DELIVERED: summary?.delivered }
   const tabs = TABS.map((t) => (COUNT[t.value] != null ? { ...t, count: COUNT[t.value] } : t))
 
   return (
@@ -151,7 +152,7 @@ export default function RequestListPage() {
         <div className="flex min-w-0 items-center gap-4">
           <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl ${HEAD[status]?.tile ?? 'bg-slate-900 text-white'}`} aria-hidden="true">
             {status
-              ? <StatusIcon status={status} className="h-7 w-7" animate />
+              ? <StatusIcon status={shipmentIcon(status)} className="h-7 w-7" animate />
               : <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M5 6h.01M5 12h.01M5 18h.01" /></svg>}
           </span>
           <div className="min-w-0">
@@ -243,7 +244,8 @@ const readView = (params) => {
 const EMPTY_TEXT = {
   REQUESTED: ['배차를 기다리는 요청이 없어요', '새로 요청하면 여기서 기사님을 기다려요.'],
   ASSIGNED: ['배차 완료된 요청이 없어요', '기사님이 수락하면 여기로 와요.'],
-  IN_TRANSIT: ['지금 운송 중인 화물이 없어요', '상차가 끝나면 여기서 위치를 볼 수 있어요.'],
-  COMPLETED: ['아직 완료된 운송이 없어요', '하차까지 끝난 운송이 여기에 모여요.'],
-  CANCELED: ['취소된 요청이 없어요', '취소한 요청이 생기면 여기에 남아요.'],
+  PICKED_UP: ['지금 운송 중인 화물이 없어요', '상차가 끝나면 여기서 위치를 볼 수 있어요.'],
+  DELIVERED: ['완료 확인을 기다리는 운송이 없어요', '하차가 끝난 운송이 여기에 모여요.'],
+  COMPLETED: ['아직 완료된 운송이 없어요', '완료 확인까지 끝난 운송이 여기에 모여요.'],
+  CANCELLED: ['취소된 요청이 없어요', '취소한 요청이 생기면 여기에 남아요.'],
 }

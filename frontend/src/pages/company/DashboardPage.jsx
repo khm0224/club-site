@@ -19,7 +19,8 @@ const POLL_MS = 60000
 // 숫자가 늘었을 때 알려 줄 말
 const CHANGE_TEXT = [
   ['assigned', '기사님이 배차를 수락했어요'],
-  ['inTransit', '운송이 시작됐어요'],
+  ['pickedUp', '운송이 시작됐어요'],
+  ['delivered', '하차가 끝났어요'],
   ['completedThisMonth', '운송이 완료됐어요'],
 ]
 export default function DashboardPage() {
@@ -57,7 +58,7 @@ export default function DashboardPage() {
         const s = (await getSummary()).data
         const before = prev.current
         prev.current = s
-        if (['requested', 'assigned', 'inTransit', 'completedThisMonth'].every((k) => s[k] === before[k])) return
+        if (['requested', 'assigned', 'pickedUp', 'delivered', 'completedThisMonth'].every((k) => s[k] === before[k])) return
         const recentRes = await getMyRequests({ page: 1, size: 5 })
         setSummary(s)
         setRecent(recentRes.data.content)
@@ -78,7 +79,7 @@ export default function DashboardPage() {
   const cells = summary && [
     { s: 'REQUESTED', label: '배차 대기', value: summary.requested, to: '/company/requests?status=REQUESTED' },
     { s: 'ASSIGNED', label: '배차 완료', value: summary.assigned, to: '/company/requests?status=ASSIGNED' },
-    { s: 'IN_TRANSIT', label: '운송 중', value: summary.inTransit, to: '/company/requests?status=IN_TRANSIT' },
+    { s: 'IN_TRANSIT', label: '운송 중', value: summary.pickedUp, to: '/company/requests?status=PICKED_UP' },
     { s: 'COMPLETED', label: '이번 달 완료', value: summary.completedThisMonth, to: '/company/requests?status=COMPLETED' },
   ]
 
@@ -125,7 +126,7 @@ export default function DashboardPage() {
             ))}
             <div className="col-span-2 border-t border-slate-100 px-6 py-5 lg:col-span-1 lg:border-t-0">
               <p className="text-[15px] font-medium text-slate-600">이번 달 운송비</p>
-              <p className="mt-2 whitespace-nowrap text-[28px] font-bold leading-none tabular-nums tracking-tight text-slate-900">{won(summary.feeThisMonth)}</p>
+              <p className="mt-2 whitespace-nowrap text-[28px] font-bold leading-none tabular-nums tracking-tight text-slate-900">{won(summary.fareThisMonth)}</p>
               <p className="mt-2 text-[13px] text-slate-500">하차 완료된 운송 기준</p>
             </div>
           </div>
@@ -185,7 +186,7 @@ export default function DashboardPage() {
                     <td className="truncate px-4 py-4 font-semibold text-slate-900">{shortAddr(r.pickupAddress)}</td>
                     <td className="truncate px-4 py-4 font-semibold text-slate-900">{shortAddr(r.deliveryAddress)}</td>
                     <td className="whitespace-nowrap px-4 py-4">{r.driverName ? <span className="font-semibold text-slate-900">{r.driverName}</span> : <span className="text-slate-400">배정 전</span>}</td>
-                    <td className={`whitespace-nowrap px-6 py-4 text-[17px] font-bold tabular-nums tracking-tight ${r.status === 'CANCELED' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFee)}</td>
+                    <td className={`whitespace-nowrap px-6 py-4 text-[17px] font-bold tabular-nums tracking-tight ${r.status === 'CANCELLED' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -198,7 +199,7 @@ export default function DashboardPage() {
                   <Link to={`/company/requests/${r.shipmentId}`} className={`block px-5 py-4 ${FOCUS}`}>
                     <div className="flex items-center justify-between gap-3">
                       <span className="inline-flex items-center gap-3"><span className="w-6 text-[14px] tabular-nums text-slate-500">{r.shipmentId}</span><ShipmentBadge status={r.status} /></span>
-                      <b className={`text-[16px] tabular-nums ${r.status === 'CANCELED' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFee)}</b>
+                      <b className={`text-[16px] tabular-nums ${r.status === 'CANCELLED' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</b>
                     </div>
                     <p className="mt-2 pl-9 text-[16px] font-semibold text-slate-900">{shortAddr(r.pickupAddress)} → {shortAddr(r.deliveryAddress)}</p>
                     <p className="mt-1 pl-9 text-[14px] text-slate-600">상차 {dateTime(r.pickupAt)} · {r.driverName ?? '기사 대기'}</p>

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../utils/useReducedMotion'
-import { SHIPMENT_STATUS, DISPATCH_STATUS } from '../../utils/format'
+import { SHIPMENT_STATUS, ASSIGNMENT_STATUS } from '../../utils/format'
 import { WRAP, ease } from './shared'
 
 // 메인 페이지 구간 (MainPage.jsx 에서 나눔)
 const STORY = [
   { video: '1-pack', short: '화물 등록', badge: SHIPMENT_STATUS.REQUESTED, t: '화물을 등록하면', d: '주소와 화물 정보만 넣으면 요금이 바로 확정되고, 기사님들에게 요청이 보여요.' },
-  { video: '2-load', short: '기사 수락과 상차', badge: DISPATCH_STATUS.PICKED_UP, t: '조건이 맞는 기사님이\n수락하고 상차해요', d: '차종과 톤수가 맞는 기사님만 요청을 볼 수 있어서, 엉뚱한 차가 오지 않아요.' },
-  { video: '3-drive', short: '실시간 운송', badge: SHIPMENT_STATUS.IN_TRANSIT, t: '지금 어디쯤인지\n화면에서 바로 봐요', d: '출발, 상차, 하차가 바뀔 때마다 화주 화면에 바로 반영돼요. 전화로 물어볼 필요가 없어요.' },
-  { video: '4-deliver', short: '하차 완료', badge: DISPATCH_STATUS.COMPLETED, t: '받는 곳에 도착하면\n운송 끝', d: '하차 완료와 함께 운송 내역과 요금이 그대로 남아요.' },
+  { video: '2-load', short: '기사 수락과 상차', badge: ASSIGNMENT_STATUS.PICKED_UP, t: '조건이 맞는 기사님이\n수락하고 상차해요', d: '차종과 톤수가 맞는 기사님만 요청을 볼 수 있어서, 엉뚱한 차가 오지 않아요.' },
+  { video: '3-drive', short: '실시간 운송', badge: SHIPMENT_STATUS.PICKED_UP, t: '지금 어디쯤인지\n화면에서 바로 봐요', d: '출발, 상차, 하차가 바뀔 때마다 화주 화면에 바로 반영돼요. 전화로 물어볼 필요가 없어요.' },
+  { video: '4-deliver', short: '하차 완료', badge: ASSIGNMENT_STATUS.DELIVERED, t: '받는 곳에 도착하면\n운송 끝', d: '하차 완료와 함께 운송 내역과 요금이 그대로 남아요.' },
 ]
 
 const clamp = (v) => Math.min(1, Math.max(0, v))

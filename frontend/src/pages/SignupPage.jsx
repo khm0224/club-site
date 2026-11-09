@@ -9,6 +9,8 @@ import { bizFormat } from '../utils/format'
 // 메인에서 /signup?role=COMPANY 또는 ?role=DRIVER 로 오면 유형이 미리 선택됩니다.
 const EMPTY = {
   email: '', password: '', passwordConfirm: '', name: '', phone: '',
+  // 약관 · 개인정보 동의 (필수, ver18 users 에 동의 시각 + 문구 버전 저장. 문구 원문 화면은 P1-6)
+  agreeTerms: false, agreePrivacy: false,
   // 회사
   companyName: '', businessNumber: '', representativeName: '', companyPhone: '', address: '',
   // 기사
@@ -59,8 +61,12 @@ export default function SignupPage() {
     setError('')
     if (pwMismatch) return setError('비밀번호가 서로 다릅니다.')
     if (emailState === 'dup') return setError('이미 가입된 이메일입니다.')
+    if (!form.agreeTerms || !form.agreePrivacy) return setError('이용약관과 개인정보 수집 · 이용에 동의해 주세요.')
     setLoading(true)
-    const common = { email: form.email.trim(), password: form.password, name: form.name, phone: form.phone }
+    const common = {
+      email: form.email.trim(), password: form.password, name: form.name, phone: form.phone,
+      agreeTerms: form.agreeTerms, agreePrivacy: form.agreePrivacy,
+    }
     const orNull = (v) => (v === '' ? null : v)
     try {
       if (isPersonal) {
@@ -204,7 +210,27 @@ export default function SignupPage() {
                 </section>
               )}
 
-              <Button type="submit" className="w-full py-3" disabled={loading}>{loading ? '가입 중…' : '회원가입'}</Button>
+              <fieldset className="space-y-2.5 border-t border-slate-100 pt-6">
+                <legend className="mb-2 text-sm font-bold text-slate-900">약관 동의</legend>
+                {[
+                  ['agreeTerms', '이용약관에 동의합니다'],
+                  ['agreePrivacy', '개인정보 수집 · 이용에 동의합니다'],
+                ].map(([name, label]) => (
+                  <label key={name} className="flex cursor-pointer items-center gap-2.5 text-[15px] text-slate-800">
+                    <input
+                      type="checkbox"
+                      name={name}
+                      checked={form[name]}
+                      onChange={(e) => set(name, e.target.checked)}
+                      required
+                      className="h-5 w-5 shrink-0 rounded border-slate-400 accent-indigo-700"
+                    />
+                    <span><b className="font-semibold text-rose-600">(필수)</b> {label}</span>
+                  </label>
+                ))}
+              </fieldset>
+
+              <Button type="submit" className="w-full py-3" disabled={loading || !form.agreeTerms || !form.agreePrivacy}>{loading ? '가입 중…' : '회원가입'}</Button>
             </div>
           </form>
         )}

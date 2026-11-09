@@ -2,9 +2,9 @@
  * 빈 화면 그림 — 기본 빈 화면(정면 회색 트럭)과 같은 그림체로, 상태마다 다른 장면
  *   REQUESTED(배차 대기) : 트럭 + 주황 시계 배지(바늘이 돎) · 말줄임 점이 깜빡
  *   ASSIGNED(배차 완료)  : 트럭 + 남색 기사 확인 배지(체크가 그려짐)
- *   IN_TRANSIT · ACTIVE  : 전조등 켜고 통통 달리는 트럭 · 발밑 도로 점선이 다가옴
- *   COMPLETED(완료)       : 트럭 + 옆에 내려둔 상자 · 초록 체크 배지
- *   CANCELED(취소)        : 흐린 트럭 + 라바콘 · 회색 X 배지
+ *   IN_TRANSIT · ACTIVE · PICKED_UP(운송 중) : 전조등 켜고 통통 달리는 트럭 · 발밑 도로 점선이 다가옴
+ *   COMPLETED(완료) · DELIVERED(하차 완료) : 트럭 + 옆에 내려둔 상자 · 초록 체크 배지
+ *   CANCELLED(취소)       : 흐린 트럭 + 라바콘 · 회색 X 배지
  * 움직임은 transform · opacity · stroke-dashoffset 만, 움직임 줄이기면 멈춤 (index.css ea-*)
  * kind 에 맞는 장면이 없으면 fallback(기본 빈 트럭 그림)
  */
@@ -12,12 +12,13 @@ const BADGE = {
   REQUESTED: { fill: '#FFFBEB', ring: '#FDE68A', ink: '#D97706', icon: 'clock' },
   ASSIGNED: { fill: '#EEF2FF', ring: '#C7D2FE', ink: '#4F46E5', icon: 'driver' },
   COMPLETED: { fill: '#ECFDF5', ring: '#A7F3D0', ink: '#059669', icon: 'check' },
-  CANCELED: { fill: '#F1F5F9', ring: '#E2E8F0', ink: '#64748B', icon: 'x' },
+  CANCELLED: { fill: '#F1F5F9', ring: '#E2E8F0', ink: '#64748B', icon: 'x' },
 }
 
 export default function EmptyArt({ kind, fallback = null }) {
-  const k = kind === 'ACTIVE' ? 'IN_TRANSIT' : kind
-  if (!['REQUESTED', 'ASSIGNED', 'IN_TRANSIT', 'COMPLETED', 'CANCELED'].includes(k)) return fallback
+  // 같은 장면을 쓰는 상태 코드 (요청 PICKED_UP = 운송 중, DELIVERED = 하차 완료)
+  const k = { ACTIVE: 'IN_TRANSIT', PICKED_UP: 'IN_TRANSIT', DELIVERED: 'COMPLETED' }[kind] ?? kind
+  if (!['REQUESTED', 'ASSIGNED', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED'].includes(k)) return fallback
   const moving = k === 'IN_TRANSIT'
   const b = BADGE[k]
   return (
@@ -46,7 +47,7 @@ export default function EmptyArt({ kind, fallback = null }) {
       )}
 
       {/* 취소: 라바콘 */}
-      {k === 'CANCELED' && (
+      {k === 'CANCELLED' && (
         <g transform="translate(18 67)">
           <path d="M12 0l9 32H3z" fill="#FDBA74" />
           <path d="M8.6 11h6.8M6.4 20h11.2" stroke="#fff" strokeWidth="3.5" />
@@ -55,7 +56,7 @@ export default function EmptyArt({ kind, fallback = null }) {
       )}
 
       {/* 트럭 (정면) */}
-      <g className={moving ? 'ea-bob-g' : ''} opacity={k === 'CANCELED' ? 0.6 : 1}>
+      <g className={moving ? 'ea-bob-g' : ''} opacity={k === 'CANCELLED' ? 0.6 : 1}>
         <g transform="translate(20 0)">
           <rect x="40" y="8" width="80" height="34" rx="4" fill="#E2E8F0" />
           <path d="M58 14v22M73 14v22M87 14v22M102 14v22" stroke="#CBD5E1" strokeWidth="5" strokeLinecap="round" />

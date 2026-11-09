@@ -6,7 +6,8 @@ import { Alert, AppTitle, Button, CargoTag, FOCUS, Loading, Sheet, ShipmentBadge
 import { dateTime, elapsedText, num, shortAddr, toMs, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 
-const ACTIVE = ['REQUESTED', 'ASSIGNED', 'IN_TRANSIT']
+// 자동 새로고침할 상태 (ver18: 운송 중 = PICKED_UP, 하차 완료 = DELIVERED 는 화주 완료 확인 대기)
+const ACTIVE = ['REQUESTED', 'ASSIGNED', 'PICKED_UP', 'DELIVERED']
 // 다음 단계 아래에 쓰는 지금 하는 일 (단계 순서: 요청 등록 → 기사 수락 → 출발 → 상차 → 하차 완료)
 const NEXT_WORD = ['', '기사님 찾는 중', '출발 준비 중', '상차지로 가는 중', '하차지로 가는 중']
 
@@ -60,12 +61,12 @@ export default function RequestDetailPage() {
   }, [id, status])
 
   // ⑥ 요금 구성: 등록 때와 같은 조건으로 요금 미리보기 API를 한 번 불러 항목별로 보여 줌
-  const feeKey = data ? JSON.stringify([data.distanceKm, data.requiredTonnage, data.requiredVehicleType, data.cargoType]) : null
+  const feeKey = data ? JSON.stringify([data.distanceKm, data.requiredTonnage, data.requiredVehicleType, data.cargoTemperature, data.fragile]) : null
   useEffect(() => {
     if (!feeKey) return
     let alive = true
-    const [distanceKm, requiredTonnage, requiredVehicleType, cargoType] = JSON.parse(feeKey)
-    estimateFee({ distanceKm, requiredTonnage, requiredVehicleType, cargoType })
+    const [distanceKm, requiredTonnage, requiredVehicleType, cargoTemperature, fragile] = JSON.parse(feeKey)
+    estimateFee({ distanceKm, requiredTonnage, requiredVehicleType, cargoTemperature, fragile })
       .then((res) => alive && setFeeParts(res.data))
       .catch(() => alive && setFeeParts(null))
     return () => { alive = false }
@@ -83,15 +84,15 @@ export default function RequestDetailPage() {
 
   if (!data) return error ? <Alert>{error}</Alert> : <Loading />
 
-  const d = data.dispatch
+  const d = data.assignment
   const steps = [
     { label: '요청 등록', at: data.requestedAt },
     { label: '기사 수락', at: d?.acceptedAt },
     { label: '출발', at: d?.departedAt },
     { label: '상차', at: d?.pickedUpAt },
-    { label: '하차 완료', at: d?.completedAt },
+    { label: '하차 완료', at: d?.deliveredAt },
   ]
-  const canceled = data.status === 'CANCELED'
+  const canceled = data.status === 'CANCELLED'
   const curIdx = steps.reduce((a, s, i) => (s.at ? i : a), 0)
   // ② 배차 지연: 등록하고 1시간이 넘도록 배차 대기면 안내
   const waitedMs = data.status === 'REQUESTED' && toMs(data.requestedAt) != null ? now - toMs(data.requestedAt) : 0
@@ -156,7 +157,7 @@ export default function RequestDetailPage() {
           <ol className="grid grid-cols-5 px-3 py-5 sm:px-5" aria-label="진행 단계">
             {steps.map((s, i) => {
               const done = !!s.at
-              const finished = data.status === 'COMPLETED'
+              const finished = data.status === 'DELIVERED' || data.status === 'COMPLETED' // 타임라인 끝 = 하차 완료
               const cur = i === curIdx && !finished
               const next = i === curIdx + 1 // 지금 진행 중인 구간의 끝 단계
               return (
@@ -209,16 +210,16 @@ export default function RequestDetailPage() {
             </ol>
             <dl className="mt-4 divide-y divide-slate-100 border-t border-slate-100 text-[15px]">
               <Row label="거리">{num(data.distanceKm, 'km')}</Row>
-              <Row label="받는 분">{data.receiverName ? `${data.receiverName} ${data.receiverPhone ?? ''}` : '-'}</Row>
+              <Row label="받는 분">{data.deliveryContactName ? `${data.deliveryContactName} ${data.deliveryContactPhone ?? ''}` : '-'}</Row>
             </dl>
           </Sheet>
 
           <Sheet title="화물" bodyClassName="px-5 py-2">
             <dl className="divide-y divide-slate-100 text-[15px]">
-              <Row label="화물 종류"><CargoTag type={data.cargoType} size="sm" /></Row>
-              <Row label="무게">{num(data.cargoWeight, 'kg')}</Row>
+              <Row label="품목"><CargoTag type={data.cargoType} temperature={data.cargoTemperature} fragile={data.fragile} size="sm" /></Row>
+              <Row label="무게">{num(data.cargoWeightKg, 'kg')}</Row>
               <Row label="필요 차량"><VehicleTag type={data.requiredVehicleType} label={vehicleLabel(data.requiredVehicleType)} ton={num(data.requiredTonnage, '톤')} /></Row>
-              <Row label="요청 사항">{data.memo}</Row>
+              <Row label="요청 사항">{data.notes}</Row>
             </dl>
           </Sheet>
         </div>
@@ -226,7 +227,7 @@ export default function RequestDetailPage() {
         <div className="space-y-4 lg:sticky lg:top-8 lg:self-start">
           <Sheet bodyClassName="px-5 py-5">
             <p className="text-[14px] font-semibold text-slate-700">운송비</p>
-            <p className="mt-1 text-[30px] font-bold leading-tight tabular-nums text-slate-900">{won(data.estimatedFee)}</p>
+            <p className="mt-1 text-[30px] font-bold leading-tight tabular-nums text-slate-900">{won(data.estimatedFare)}</p>
             <p className="mt-1 text-[13px] text-slate-600">요청할 때 본 금액 그대로예요. 추가 요금 없음.</p>
             {feeRows && (
               <details className="group mt-4 border-t border-slate-100 pt-3">
