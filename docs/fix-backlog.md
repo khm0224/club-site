@@ -47,6 +47,10 @@
 - [ ] 인증 탭 링크(:166)가 Button 클래스를 손으로 복사 → Button과 같은 상수로 만든 링크 스타일
 - [ ] 판 모서리 rounded-lg(:99, :115, :194) — 아래 "판 모서리" 결정 따라
 
+### 화주 인증 `pages/company/VerifyPage.jsx` · `components/verification/VerifyParts.jsx` (11-09 audit)
+- [ ] 승인 화면 "운송 요청하러 가기" 링크(:111)가 PrimaryAction 모양을 클래스로 다시 만듦 → 공통으로
+- [ ] 이름 입력칸(:140) `tabular-nums` 중복(LINE_INPUT에 있음), `useLayoutMe()` 두 번 호출(:20, :29) — 코드 정리
+
 ### design.md 규칙 자체를 다시 정할 것
 - [ ] 판 모서리: 2.4 표(134줄) "앱 카드 12px" vs 11-04 메모(448줄) "판 8px" → 하나로
 - [ ] 줄마다 퍼지는 상태 점 · 반복 움직임: 174줄 "5초 넘게 스스로 움직이는 것" 규칙과 208줄 "운송 중·출발만 점이 은은하게 퍼진다" vs 2.6 "움직임은 상태가 바뀔 때만". 목록 한 화면에 최대 11개가 동시에 움직임 → 표 안에서는 멈출지 결정
@@ -57,6 +61,8 @@
 ## 1-1. 다음 화면 audit 때 같이 볼 것
 
 - [ ] 기사 `VehicleRegisterPage.jsx` 톤수 버튼 8개: 직접 만든 radio라 방향키 없음 → 11-09 요청 등록 harden 때 ui.jsx에 만든 방향키 처리(roving tabindex)를 가져다 쓰기
+
+- [ ] 기사 `driver/VerifyPage.jsx`: 화주 인증과 같은 문제 — 오류 Alert를 aria-live div로 감쌈(:217, 이중 읽힘), `go()`·제출 뒤 `scrollTo smooth`(:66, :121, 움직임 줄이기 무시 · 실패 시 오류가 화면 밖), 불러오기 실패 복구, 제출 disabled → busy. 11-09 화주 인증 harden 방식 그대로 가져오기 (VerifyParts 공통 부분은 그때 이미 고침). 추가로 결과 화면이 열릴 때 · [고쳐서 다시 신청하기] 누를 때 `focusTitle()` 호출 두 줄 (VerifyShell에 있음)
 
 ## 2. 모바일 (adapt)
 
@@ -82,7 +88,8 @@
 
 - [ ] 정보 글자 `slate-400` → `slate-500` (장식 아이콘 제외). 화면마다 harden 때 지우는 중 — ✅ 대시보드, 요청 목록. 남은 곳: `OrderCard.jsx` 등 기사 화면 돌 때
 - [ ] **회색 바탕 위 slate-500 = 4.41:1 (AA 미달, axe 실측)**: 페이지 바탕 `--color-page #F5F6FA` 위의 slate-500 글자. 흰 판 위에선 4.76:1로 통과라 지금까지 놓침. 확인된 곳: 공통 `PageHead` 묶음 이름(ui.jsx :327, 모든 화면 "계정" 등), 개인 화주 내 정보 카드 아래 "이름을 바꿔야 하면…"·"고객센터 번호는 준비 중이에요" 줄. → 바탕 위 글자는 slate-600으로. design.md 2.1 대비 규칙에 "바탕 위/흰 판 위" 구분 추가. axe 전체 실측(0번) 때 다른 화면도 같이 찾기
-- [ ] aria-live로 감싼 Alert 이중 읽힘: VerifyPage 2곳, OpenRequestListPage, VehiclesPage — 그 화면 audit 때 확인 (MyInfoPage는 11-09 harden에 넣음)
+- [ ] 인증 화면 "시연용" 칩: slate-500 글자 + slate-100 바탕 대비 미달(axe) → 위 바탕 대비 항목과 같이
+- [ ] aria-live로 감싼 Alert 이중 읽힘: VerifyPage 2곳(화주는 11-09 harden, 기사 :217 남음), OpenRequestListPage, VehiclesPage — 그 화면 audit 때 확인 (MyInfoPage는 11-09 harden에 넣음)
 
 ---
 
