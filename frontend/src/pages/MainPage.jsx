@@ -44,8 +44,9 @@ export default function MainPage() {
       {/* ① 히어로 + 요금 검색 */}
       <section className="flex flex-1 items-center bg-gradient-to-b from-indigo-50 via-white to-white">
         <div className={`${WRAP} grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
-          {/* 휴대폰: 문구 → 요금 검색 → 그림 / PC: 문구 | 그림, 아래 요금 검색 */}
-          <Reveal className="order-1">
+          {/* 휴대폰: 문구 → 요금 검색 → 그림 / PC: 문구 | 그림, 아래 요금 검색
+              첫 화면은 Reveal 없이 처음부터 보이게 (첫 그림 · LCP가 JS를 기다리지 않게). 등장 연출은 아래 섹션부터 */}
+          <div className="order-1">
             <p className="text-lg font-semibold text-indigo-700">화주와 화물차 기사님을 바로 잇는 운송 서비스</p>
             <h1 className="mt-3 text-[40px] font-bold leading-[1.2] tracking-[-0.02em] sm:text-[52px] xl:text-[60px]">
               화물 요금,
@@ -55,13 +56,13 @@ export default function MainPage() {
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600 sm:text-xl">
               출발지와 도착지, 차종만 넣으면 요금이 바로 나와요. 요청하면 조건이 맞는 기사님이 직접 수락합니다.
             </p>
-          </Reveal>
-          <Reveal delay={120} className="order-3 lg:order-2">
+          </div>
+          <div className="order-3 lg:order-2">
             <HeroArt />
-          </Reveal>
-          <Reveal delay={200} className="order-2 lg:order-3 lg:col-span-2">
+          </div>
+          <div className="order-2 lg:order-3 lg:col-span-2">
             <FareSearch />
-          </Reveal>
+          </div>
         </div>
       </section>
 
@@ -73,11 +74,11 @@ export default function MainPage() {
             { t: '추가 요금 없음', d: '요청할 때 본 금액 그대로예요' },
             { t: '기사 직접 수락', d: '차종과 톤수가 맞는 기사님만 수락해요' },
             { t: '진행 상황 공개', d: '단계는 바로, 위치는 5~10분마다 바뀌어요' },
-          ].map((p, i) => (
-            <Reveal as="li" key={p.t} delay={i * 80} className="border-t-2 border-slate-900 pt-4">
+          ].map((p) => (
+            <li key={p.t} className="border-t-2 border-slate-900 pt-4">
               <span className="block text-lg font-bold">{p.t}</span>
               <span className="mt-1 block text-[15px] text-slate-600">{p.d}</span>
-            </Reveal>
+            </li>
           ))}
         </ul>
       </section>
@@ -623,17 +624,30 @@ function PalletBoxes() {
 }
 
 function HeroArt() {
-  const [paused, setPaused] = useState(false)
+  const ref = useRef(null)
+  const [paused, setPaused] = useState(false) // 사용자가 일시정지 버튼으로 멈춤
+  const [inView, setInView] = useState(true) // 화면에 보이는지 (밖이면 멈춤, design.md 2.6). 첫 화면이라 처음엔 보이는 것으로
   const reduce = useReducedMotion()
-  const qi = useCycle(HERO_QUOTES.length, 3200, paused)
-  const si = useCycle(HERO_STATUS.length, 2000, paused)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || reduce) return
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [reduce])
+
+  // 일시정지와 화면 밖 멈춤은 따로: 사용자가 멈춰 둔 상태면 다시 화면에 들어와도 멈춰 있음
+  const stopped = paused || !inView
+  const qi = useCycle(HERO_QUOTES.length, 3200, stopped)
+  const si = useCycle(HERO_STATUS.length, 2000, stopped)
   const q = HERO_QUOTES[qi]
   const st = HERO_STATUS[si]
   const fee = useCountTo(q.fee)
 
   return (
-    <div className="relative mx-auto w-full max-w-[560px]">
-      <HeroArtScene q={q} qi={qi} st={st} si={si} fee={fee} paused={paused} />
+    <div ref={ref} className="relative mx-auto w-full max-w-[560px]">
+      <HeroArtScene q={q} qi={qi} st={st} si={si} fee={fee} paused={stopped} />
       {/* 계속 움직이는 연출이라 멈춤 버튼 (움직임 줄이기 설정이면 이미 멈춰 있어서 숨김) */}
       {!reduce && <PauseToggle paused={paused} onToggle={() => setPaused((v) => !v)} className="absolute bottom-0 right-0 z-10" />}
     </div>
@@ -761,11 +775,22 @@ const SECTIONS = [
   { id: 'driver', label: '기사님' },
 ]
 
+const WIDE_MQ = '(min-width: 1440px)'
+
 function SideNav() {
   const [active, setActive] = useState('top')
   const [dark, setDark] = useState(false)
+  // 1440px 미만에서는 내비가 숨어 있으므로(hidden) 현재 구간 · 배경 색 계산을 아예 등록하지 않음
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE_MQ).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(WIDE_MQ)
+    const onChange = () => setWide(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
   // 지금 구간을 따로 표시하지 않음 (선 · 이름 모두 마우스를 올린 항목만). 화면 읽기용 aria-current 만 유지
   useEffect(() => {
+    if (!wide) return
     const els = SECTIONS.map((s) => document.getElementById(s.id)).filter(Boolean)
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
@@ -783,7 +808,7 @@ function SideNav() {
     check()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => { io.disconnect(); window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf) }
-  }, [])
+  }, [wide])
 
   return (
     <nav
