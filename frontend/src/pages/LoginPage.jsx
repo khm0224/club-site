@@ -8,6 +8,21 @@ import { homeOf } from '../utils/routes'
 import { Alert, Button, Field, Input, FOCUS } from '../components/common/ui'
 import PublicHeader from '../components/layout/PublicHeader'
 
+/**
+ * 로그인 뒤 돌아갈 곳 (ProtectedRoute 가 넘긴 from).
+ * from 은 { pathname, search, state } 또는 예전 형식인 경로 문자열.
+ * 사이트 안 경로('/'로 시작하고 '//' · '/\'로 시작하지 않음)일 때만 그대로 쓰고, 아니면 '/'.
+ * from 이 아예 없으면 null → 역할별 홈으로.
+ */
+function backTarget(from) {
+  if (from == null) return null
+  const pathname = typeof from === 'string' ? from : from.pathname
+  const safe = typeof pathname === 'string' && pathname.startsWith('/') && !pathname.startsWith('//') && !pathname.startsWith('/\\')
+  if (!safe) return { to: '/', state: undefined }
+  const search = typeof from === 'object' && typeof from.search === 'string' && from.search.startsWith('?') ? from.search : ''
+  return { to: `${pathname}${search}`, state: typeof from === 'object' ? from.state : undefined }
+}
+
 export default function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
@@ -26,7 +41,9 @@ export default function LoginPage() {
     try {
       const res = await login(form.email.trim(), form.password)
       dispatch(loginSuccess(res.data))
-      navigate(location.state?.from ?? homeOf(res.data.userType), { replace: true })
+      const back = backTarget(location.state?.from)
+      if (back) navigate(back.to, { replace: true, state: back.state })
+      else navigate(homeOf(res.data.userType), { replace: true })
     } catch (err) {
       setError(errorMessage(err, '이메일 또는 비밀번호를 확인해 주세요.'))
     } finally {

@@ -9,7 +9,7 @@ import TrackPreview from '../components/landing/TrackPreview'
 import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, won } from '../utils/format'
-import { TONNAGE_OPTIONS, BTN, WRAP, useCountTo } from './main/shared'
+import { TONNAGE_OPTIONS, BTN, WRAP, FEE, calcFee, useCountTo } from './main/shared'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
 import SiteFooter from './main/SiteFooter'
 // 이용 방법(#how)은 왼쪽 섹션 내비가 처음부터 지켜봐야 해서 바로 불러옴
@@ -104,9 +104,9 @@ export default function MainPage() {
             {/* 운송장 요금표: 기본 공식 3줄 + 해당될 때만 더하는 4줄. 단위는 흐리게, 금액은 굵게 오른쪽 정렬 */}
             <dl className="mt-10 border-t-2 border-slate-900">
               {[
-                ['기본 요금', '', '50,000원'],
-                ['거리', '1km당', '1,500원'],
-                ['톤수', '1톤당', '20,000원'],
+                ['기본 요금', '', won(FEE.base)],
+                ['거리', '1km당', won(FEE.perKm)],
+                ['톤수', '1톤당', won(FEE.perTon)],
               ].map(([k, unit, v]) => (
                 <div key={k} className="flex items-baseline justify-between gap-6 border-b border-slate-200 py-4">
                   <dt className="text-[17px] font-medium text-slate-800">{k}</dt>
@@ -120,10 +120,10 @@ export default function MainPage() {
             <p className="mt-7 text-[15px] font-semibold text-slate-700">해당될 때만 더해요</p>
             <dl className="mt-2 border-t border-slate-300">
               {[
-                ['윙바디 차량', '+10,000원'],
-                ['냉동탑차 차량', '+30,000원'],
-                ['냉장·냉동 화물', '+20,000원'],
-                ['파손 주의 화물', '+15,000원'],
+                ['윙바디 차량', `+${won(FEE.vehicle.WING)}`],
+                ['냉동탑차 차량', `+${won(FEE.vehicle.REFRIGERATED)}`],
+                ['냉장·냉동 화물', `+${won(FEE.cargo.COLD)}`],
+                ['파손 주의 화물', `+${won(FEE.cargo.FRAGILE)}`],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-baseline justify-between gap-6 border-b border-slate-200 py-3">
                   <dt className="text-[16px] text-slate-700">{k}</dt>
@@ -214,9 +214,9 @@ export default function MainPage() {
               {/* 요금 줄: 영수증처럼 항목 · 점선 · 금액 */}
               <dl className="mt-9 max-w-md space-y-2.5 border-t border-dashed border-indigo-400/50 pt-5 text-[16px] text-indigo-100">
                 {[
-                  ['기본 요금', '50,000원'],
-                  ['거리 1km당', '1,500원'],
-                  ['톤수 1톤당', '20,000원'],
+                  ['기본 요금', won(FEE.base)],
+                  ['거리 1km당', won(FEE.perKm)],
+                  ['톤수 1톤당', won(FEE.perTon)],
                 ].map(([k, v]) => (
                   <div key={k} className="flex items-baseline gap-3">
                     <dt className="shrink-0">{k}</dt>
@@ -260,11 +260,12 @@ export default function MainPage() {
 
 
 /** 운송장 출력: 위에 프린터 투입구, 판이 위에서부터 한 줄씩 끊기듯 인쇄되어 나옴 (인쇄 헤드 빛이 함께 내려감)
- * 화면에 들어올 때마다 다시 출력. 움직임 줄이기면 처음부터 다 보임. 출력 중엔 프린터 불이 깜빡 */
+ * 화면에 들어올 때마다 다시 출력. 움직임 줄이기면 처음부터 다 보임. 출력 중엔 프린터 불이 깜빡
+ * 안쪽 버튼 · 링크에 키보드 포커스가 들어오면 출력을 기다리지 않고 바로 다 보여 줌 (잘린 채로 포커스되지 않게) */
 function ReceiptPrint({ className = '', children }) {
   const ref = useRef(null)
   const reduce = useReducedMotion()
-  const [phase, setPhase] = useState('wait') // 'wait' | 'print' | 'done'
+  const [phase, setPhase] = useState(() => (reduce ? 'done' : 'wait')) // 'wait' | 'print' | 'done'
 
   useEffect(() => {
     const el = ref.current
@@ -282,7 +283,7 @@ function ReceiptPrint({ className = '', children }) {
 
   const shown = reduce ? 'done' : phase
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative" onFocus={() => setPhase('done')}>
       {/* 프린터 본체: 윗면 하이라이트 · 이름표 · 상태등 · 아래 배출구 */}
       <div className="relative z-20 -mx-2 rounded-2xl bg-gradient-to-b from-slate-700 via-slate-800 to-slate-900 px-5 pb-3 pt-2.5 shadow-[0_10px_24px_-10px_rgba(15,23,42,0.7),inset_0_1px_0_rgba(255,255,255,0.18)] sm:-mx-4 sm:px-7" aria-hidden="true">
         <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.12em] text-slate-400">
@@ -358,6 +359,10 @@ function Reveal({ as: Tag = 'div', delay = 0, className = '', children }) {
 
 /* ───────────── 요금 검색 (항공권 검색창 형태) ───────────── */
 
+// 칸 오류를 안내 줄에 보여 줄 순서와 이름 (화면의 칸 순서와 같음)
+const FIELD_ORDER = ['from', 'to', 'distanceKm']
+const FIELD_LABEL = { from: '출발지', to: '도착지', distanceKm: '거리' }
+
 function FareSearch() {
   const [form, setForm] = useState({ from: '', to: '', distanceKm: '', vehicle: 'CARGO', tonnage: '1' })
   const [errors, setErrors] = useState({})
@@ -404,14 +409,22 @@ function FareSearch() {
   const inp = 'mt-1 w-full min-w-0 bg-transparent text-lg font-medium text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-500'
   const ddBtn = 'mt-1 text-lg font-medium text-slate-900'
 
+  // 오류 때도 칸 이름(라벨)은 그대로, 칸 높이도 그대로. 오류 문장은 검색창 아래 안내 줄에 "거리: …"처럼 첫 번째 것만.
+  // 그 줄에 나온 칸의 입력만 aria-describedby 로 줄과 연결 (다른 오류 칸은 aria-invalid 만)
+  const shownErr = FIELD_ORDER.find((k) => errors[k])
+  const errProps = (k) =>
+    errors[k] ? { 'aria-invalid': 'true', ...(k === shownErr && { 'aria-describedby': id('msg') }) } : {}
   const field = (k, label, input) => (
     <div className={cell(k)}>
       <label htmlFor={id(k)} id={id(`${k}-label`)} className={lab(k)}>
-        {errors[k] ?? label}
+        {label}
       </label>
       {input}
     </div>
   )
+  // 문장에 칸 이름이 이미 있으면("출발지를 입력해 주세요") 그대로, 없으면 "거리: …"처럼 앞에 붙임
+  const withLabel = (k) => (errors[k].includes(FIELD_LABEL[k]) ? errors[k] : `${FIELD_LABEL[k]}: ${errors[k]}`)
+  const msg = shownErr ? withLabel(shownErr) : errors.server
 
   return (
     <div id="top-search" className="mt-10 sm:mt-12">
@@ -420,13 +433,13 @@ function FareSearch() {
         noValidate
         className="grid rounded-2xl border border-slate-300 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.08)] divide-y divide-slate-200 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,0.75fr)_minmax(0,0.85fr)_minmax(0,0.7fr)_auto] lg:divide-x lg:divide-y-0 [&>*:first-child]:rounded-t-2xl lg:[&>*:first-child]:rounded-l-2xl lg:[&>*:first-child]:rounded-tr-none"
       >
-        {field('from', '출발지', <input id={id('from')} aria-invalid={!!errors.from} className={inp} placeholder="어디서 출발하나요?" value={form.from} onChange={(e) => set('from', e.target.value)} />)}
-        {field('to', '도착지', <input id={id('to')} aria-invalid={!!errors.to} className={inp} placeholder="어디로 보내나요?" value={form.to} onChange={(e) => set('to', e.target.value)} />)}
+        {field('from', '출발지', <input id={id('from')} {...errProps('from')} className={inp} placeholder="어디서 출발하나요?" value={form.from} onChange={(e) => set('from', e.target.value)} />)}
+        {field('to', '도착지', <input id={id('to')} {...errProps('to')} className={inp} placeholder="어디로 보내나요?" value={form.to} onChange={(e) => set('to', e.target.value)} />)}
         {field(
           'distanceKm',
           '거리',
           <span className="mt-1 flex items-baseline gap-1.5">
-            <input id={id('distanceKm')} aria-invalid={!!errors.distanceKm} type="number" inputMode="decimal" min="1" max="2000" className={`${inp} mt-0 tabular-nums`} placeholder="35" value={form.distanceKm} onChange={(e) => set('distanceKm', e.target.value)} />
+            <input id={id('distanceKm')} {...errProps('distanceKm')} type="number" inputMode="decimal" min="1" max="2000" className={`${inp} mt-0 tabular-nums`} placeholder="35" value={form.distanceKm} onChange={(e) => set('distanceKm', e.target.value)} />
             <span className="text-base font-medium text-slate-600">km</span>
           </span>,
         )}
@@ -449,11 +462,12 @@ function FareSearch() {
         </div>
       </form>
 
-      <p className={`mt-3 flex items-center gap-2 text-[15px] ${errors.server ? 'font-medium text-rose-700' : 'text-slate-600'}`} role={errors.server ? 'alert' : undefined}>
-        {errors.server ? (
+      {/* 안내 줄: 평소엔 도움말, 칸 오류면 첫 번째 칸 오류, 아니면 서버 오류 */}
+      <p id={id('msg')} className={`mt-3 flex items-center gap-2 text-[15px] ${msg ? 'font-medium text-rose-700' : 'text-slate-600'}`} role={errors.server && !shownErr ? 'alert' : undefined}>
+        {msg ? (
           <>
             <IconAlert />
-            {errors.server}
+            {msg}
           </>
         ) : (
           '지도 연동 전이라 거리는 직접 입력해요. 로그인하지 않아도 확인할 수 있어요.'
@@ -484,7 +498,21 @@ function FareResult({ fee, form }) {
           {form.from} → {form.to}, {vehicleLabel} {form.tonnage}톤
         </p>
         <p className="mt-2 text-[44px] font-bold leading-none tracking-tight tabular-nums">{won(fee.total)}</p>
-        <Link to="/company/requests/new" className={`${BTN} mt-6 h-14 bg-indigo-700 px-7 text-lg text-white hover:bg-indigo-800 active:bg-indigo-900`}>
+        {/* 요청 화면은 state.copy 를 받아 폼을 채움(fromCopy, 상세의 "다시 요청"과 같은 통로). 로그인을 거쳐도 ProtectedRoute → 로그인 → 여기로 state 가 이어짐 */}
+        <Link
+          to="/company/requests/new"
+          state={{
+            copy: {
+              pickupAddress: form.from.trim(),
+              deliveryAddress: form.to.trim(),
+              distanceKm: form.distanceKm,
+              requiredVehicleType: form.vehicle,
+              requiredTonnage: form.tonnage,
+              cargoType: '일반 화물', // 요청 화면 CARGO_TYPES 라벨과 같은 형식 (위 요금 확인도 이 값으로 계산)
+            },
+          }}
+          className={`${BTN} mt-6 h-14 bg-indigo-700 px-7 text-lg text-white hover:bg-indigo-800 active:bg-indigo-900`}
+        >
           이 조건으로 요청하기
         </Link>
       </div>
@@ -531,13 +559,17 @@ function VehicleCard({ v }) {
   )
 }
 
-/* 히어로 카드에서 돌아가며 보여줄 예시 (금액은 FeeCalculator 공식: 50,000 + km×1,500 + 톤×20,000 + 차종 추가) */
+/* 히어로 카드에서 돌아가며 보여줄 예시. 금액은 직접 적지 않고 shared.js 의 calcFee(FeeCalculator 공식)로 계산 */
 const HERO_QUOTES = [
-  { km: 35, vehicle: '카고', ton: '1', fee: 122500 },
-  { km: 50, vehicle: '윙바디', ton: '2.5', fee: 185000 }, // +10,000
-  { km: 80, vehicle: '냉동탑차', ton: '5', fee: 300000 }, // +30,000
-  { km: 12, vehicle: '카고', ton: '1', fee: 88000 },
-]
+  { km: 35, type: 'CARGO', ton: '1' }, // 122,500원
+  { km: 50, type: 'WING', ton: '2.5' }, // 185,000원
+  { km: 80, type: 'REFRIGERATED', ton: '5' }, // 300,000원
+  { km: 12, type: 'CARGO', ton: '1' }, // 88,000원
+].map((q) => ({
+  ...q,
+  vehicle: VEHICLE_TYPES.find((v) => v.value === q.type)?.label ?? q.type,
+  fee: calcFee({ km: q.km, ton: q.ton, vehicle: q.type }).total,
+}))
 const HERO_STATUS = [
   { label: '배차 대기', d: '기사님을 찾고 있어요', dot: 'bg-amber-500', ring: 'bg-amber-50', ping: 'bg-amber-400' },
   { label: '배차 완료', d: '기사님이 수락했어요', dot: 'bg-indigo-600', ring: 'bg-indigo-50', ping: 'bg-indigo-400' },
