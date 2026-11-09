@@ -467,7 +467,8 @@ export function Route({ from, to, compact = false }) {
 // ===== 드롭다운 (브라우저 기본 select 대신 — 목록 모양까지 디자인 통일) =====
 // options: [{ value, label }]. 키보드: ↑↓ 이동, Enter/Space 선택, Esc 닫기
 // Field 밖에서 쓸 때 오류 표시: invalid(aria-invalid) · describedBy(오류 줄 id). Field 안이면 Field 값을 씀
-export function Dropdown({ id: idProp, value, onChange, options, labelledBy, invalid, describedBy, className = '', buttonClassName = '' }) {
+// focusClass: 키보드 포커스 표시 (기본 FOCUS 링). 칸 자체에 포커스 표시가 따로 있는 곳(메인 요금 검색 칸 바탕 · 요청 작성 칸 링)은 ''
+export function Dropdown({ id: idProp, value, onChange, options, labelledBy, invalid, describedBy, className = '', buttonClassName = '', focusClass = FOCUS }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const wrapRef = useRef(null)
@@ -535,7 +536,7 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, inv
         aria-activedescendant={open ? `${id}-opt-${active}` : undefined}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
-        className={`flex w-full items-center justify-between gap-2 text-left outline-none ${buttonClassName}`}
+        className={`flex w-full items-center justify-between gap-2 text-left outline-none ${focusClass} ${buttonClassName}`}
       >
         <span className="truncate">{selected?.label}</span>
         <svg viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>

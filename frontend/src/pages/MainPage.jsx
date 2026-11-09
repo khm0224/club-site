@@ -446,11 +446,11 @@ function FareSearch() {
         )}
         <div className={cell('vehicle')}>
           <span id={id('vehicle-label')} className={lab('vehicle')}>차종</span>
-          <Dropdown id={id('vehicle')} labelledBy={id('vehicle-label')} value={form.vehicle} onChange={(v) => set('vehicle', v)} options={VEHICLE_TYPES} buttonClassName={ddBtn} />
+          <Dropdown id={id('vehicle')} labelledBy={id('vehicle-label')} value={form.vehicle} onChange={(v) => set('vehicle', v)} options={VEHICLE_TYPES} buttonClassName={ddBtn} focusClass="" />
         </div>
         <div className={cell('tonnage')}>
           <span id={id('tonnage-label')} className={lab('tonnage')}>톤수</span>
-          <Dropdown id={id('tonnage')} labelledBy={id('tonnage-label')} value={form.tonnage} onChange={(v) => set('tonnage', v)} options={TONNAGE_OPTIONS} buttonClassName={ddBtn} />
+          <Dropdown id={id('tonnage')} labelledBy={id('tonnage-label')} value={form.tonnage} onChange={(v) => set('tonnage', v)} options={TONNAGE_OPTIONS} buttonClassName={ddBtn} focusClass="" />
         </div>
         <div className="p-3">
           <button

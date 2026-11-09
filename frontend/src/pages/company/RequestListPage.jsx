@@ -201,7 +201,7 @@ export default function RequestListPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="주소 · 요청번호 · 기사 이름"
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-[14px] outline-none placeholder:text-slate-500focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-[14px] outline-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600"
             />
           </label>
           <div role="radiogroup" aria-label="상차 기간" className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">

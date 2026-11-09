@@ -221,7 +221,7 @@ function RequestCreateForm() {
                   <p id="cargo-type-label" className={`mb-1.5 text-sm font-medium ${errs.cargoType ? 'text-rose-700' : 'text-slate-700'}`}>화물 종류 <span className="text-rose-600" aria-hidden="true">*</span></p>
                   <Dropdown id="cargo-type" labelledBy="cargo-type-label" value={form.cargoType} onChange={pick('cargoType')} options={CARGO_TYPES.map((c) => ({ value: c, label: c }))}
                     invalid={!!errs.cargoType} describedBy={errs.cargoType ? 'cargo-type-error' : undefined}
-                    buttonClassName={`h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600 aria-invalid:bg-rose-50`} />
+                    buttonClassName={`h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600 aria-invalid:bg-rose-50`} focusClass="" />
                   {errs.cargoType && <p id="cargo-type-error" className="mt-1 text-xs text-rose-600">{errs.cargoType}</p>}
                 </div>
                 <Field label="화물 무게 (kg)" error={errs.cargoWeight}><Input name="cargoWeight" type="number" min="0.1" max="25000" step="0.1" value={form.cargoWeight} onChange={onChange} placeholder="예) 800" /></Field>

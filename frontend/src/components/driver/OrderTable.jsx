@@ -6,6 +6,7 @@ import { dayLabel, driveTime, elapsedText, num, perKm, toMs, vehicleLabel, won }
  * 기사 공고 목록(표) 보기 — 카드 보기(OrderCard)와 같은 데이터 · 같은 판단을 한 줄에
  * PC(1280px 이상): 칸 7개 표 / 그 아래: 칸이 세로로 쌓임
  * props: rows · fitOf(r) · now · busyId · disabled · onAccept(r, fit)
+ * 버튼 이름은 "경로 + 버튼 글자" (줄마다 같은 "지원하기"가 겹쳐 읽히지 않게, 보이는 글자는 그대로)
  */
 export default function OrderTable({ rows, fitOf, now, busyId = null, disabled = false, onAccept }) {
   return (
@@ -21,6 +22,8 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
           const posted = toMs(r.requestedAt)
           const ago = posted ? elapsedText(Math.max(0, now - posted)) : null
           const fit = fitOf(r)
+          const route = `${shortPlace(r.pickupAddress)} → ${shortPlace(r.deliveryAddress)}`
+          const applyText = busy ? '지원 중…' : fit?.state === 'off' ? '켜고 지원' : '지원하기'
           return (
             <li key={r.shipmentId} className={`px-5 py-4 transition-colors hover:bg-slate-50/70 motion-reduce:transition-none xl:px-6 ${COLS} xl:items-center`}>
               {/* 출발 → 도착 (시 · 구) + 거리 · 운행 시간 */}
@@ -66,7 +69,7 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
               <div className="mt-4 xl:mt-0">
                 <div className="grid grid-cols-2 gap-2">
                   {fit?.state === 'verify' ? (
-                    <Link to="/driver/verify" title="기사 인증하러 가기" className={`${BTN} bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-200 ${FOCUS}`}>인증 후 지원</Link>
+                    <Link to="/driver/verify" title="기사 인증하러 가기" aria-label={`${route} 인증 후 지원`} className={`${BTN} bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-200 ${FOCUS}`}>인증 후 지원</Link>
                   ) : fit?.state === 'vehicle' ? (
                     <span aria-disabled="true" className={`${BTN} cursor-not-allowed bg-slate-100 text-slate-400 ring-1 ring-inset ring-slate-200`}>지원 불가</span>
                   ) : (
@@ -75,12 +78,13 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
                       onClick={() => onAccept?.(r, fit)}
                       disabled={busy || disabled}
                       title={fit?.state === 'off' ? '운행을 켜고 바로 지원해요' : undefined}
+                      aria-label={`${route} ${applyText}`}
                       className={`${BTN} transition-colors disabled:opacity-60 motion-reduce:transition-none ${FOCUS} ${fit?.state === 'off' ? 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600 hover:bg-indigo-50' : 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900'}`}
                     >
-                      {busy ? '지원 중…' : fit?.state === 'off' ? '켜고 지원' : '지원하기'}
+                      {applyText}
                     </button>
                   )}
-                  <Link to={`/driver/open/${r.shipmentId}`} className={`${BTN} bg-white text-indigo-700 ring-1 ring-inset ring-indigo-300 hover:bg-indigo-50 ${FOCUS}`}>상세 보기</Link>
+                  <Link to={`/driver/open/${r.shipmentId}`} aria-label={`${route} 상세 보기`} className={`${BTN} bg-white text-indigo-700 ring-1 ring-inset ring-indigo-300 hover:bg-indigo-50 ${FOCUS}`}>상세 보기</Link>
                 </div>
                 <FitLine fit={fit} />
               </div>
@@ -153,9 +157,9 @@ function Recruit({ need, filled, className = '' }) {
   )
 }
 
-/** 버튼 밑 한 줄: ✓ 내 차 번호 / ! 맞는 차량 없음(차량 등록 링크) / 운행 꺼짐 안내 */
+/** 버튼 밑 한 줄: ✓ 내 차 번호 / ! 맞는 차량 없음(차량 등록 링크) / 차량 목록을 못 불러옴 */
 function FitLine({ fit }) {
-  if (!fit || fit.state === 'verify') return null
+  if (!fit || fit.state === 'verify' || fit.state === 'unknown') return null
   const line = 'mt-1.5 flex items-center justify-center gap-1 text-[13px]'
   if (fit.state === 'vehicle') {
     return (
@@ -165,7 +169,7 @@ function FitLine({ fit }) {
       </Link>
     )
   }
-  if (!fit.car) return null
+  if (!fit.car) return fit.carError ? <p className={`${line} text-slate-500`}>내 차 정보를 못 불러왔어요</p> : null
   return (
     <p className={`${line} font-semibold text-emerald-700`} title={`${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`}>
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10" /></svg>
