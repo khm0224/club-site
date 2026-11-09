@@ -6,19 +6,40 @@ import { Alert, AppTitle, Button, Dropdown, Field, FOCUS, Input, Loading, Segmen
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { CARGO_TYPES, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
-import { loadRecentAddresses, saveRecentAddresses } from '../../utils/recentAddress'
+import { saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
 // 화면: 질문형 3단계(어디서 어디로 / 무엇을 어떤 차로 / 언제) + 오른쪽 고정 예상 운송비 (design.md 4.4)
-// P0: ver18 칸 이름으로만 맞춤. 주소 검색 · 화물 상세 · 결제 방식 · 1-5 확인 등 새 양식은 P2-1 이 다시 만듦
+// P0: ver18 칸 이름으로만 맞춤. 화물 상세 · 결제 방식 · 1-5 확인 등 새 양식은 P2-1 이 다시 만듦
 const EMPTY = {
-  pickupAddress: '', deliveryAddress: '', deliveryContactName: '', deliveryContactPhone: '',
+  pickupAddress: '', pickupDetailAddress: '', pickupZonecode: '', pickupSido: '', pickupSigungu: '',
+  deliveryAddress: '', deliveryDetailAddress: '', deliveryZonecode: '', deliverySido: '', deliverySigungu: '',
+  deliveryContactName: '', deliveryContactPhone: '',
   cargoType: CARGO_TYPES[0].value, cargoWeightKg: '', requiredVehicleType: '', requiredTonnage: '1',
   distanceKm: '', pickupAt: '', deliveryDueAt: '', notes: '',
 }
 // 휴대폰 번호 11자리 (010-0000-0000)
 const PHONE_RE = /^01\d-\d{4}-\d{4}$/
 const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
+
+let postcodeScript
+function loadPostcode() {
+  if (window.kakao?.Postcode) return Promise.resolve()
+  postcodeScript ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js'
+    script.onload = resolve
+    script.onerror = () => {
+      script.remove()
+      reject(new Error('주소 검색을 불러오지 못했습니다.'))
+    }
+    document.head.append(script)
+  }).catch((error) => {
+    postcodeScript = undefined
+    throw error
+  })
+  return postcodeScript
+}
 
 // 사이드바 "운송 요청하기"를 다시 누르거나 "다시 요청"으로 들어올 때마다 폼을 새로 시작 (이전 입력 · 불러온 값이 남지 않게)
 export default function RequestCreatePage() {
@@ -30,11 +51,12 @@ function RequestCreateForm() {
   const location = useLocation()
   const copied = location.state?.copy ?? null // 요청 상세의 "같은 조건으로 다시 요청"에서 넘어온 값
   const [form, setForm] = useState(() => (copied ? fromCopy(copied) : EMPTY))
-  const [recent] = useState(loadRecentAddresses)
   const [fee, setFee] = useState(null)
   const [error, setError] = useState('')
   const [phoneError, setPhoneError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [addressSearchLoading, setAddressSearchLoading] = useState(false)
+  const [addressSearchError, setAddressSearchError] = useState('')
   const navigate = useNavigate()
   const { me } = useLayoutMe()
 
@@ -46,6 +68,30 @@ function RequestCreateForm() {
   }
   // 버튼형 선택(드롭다운·선택 버튼)도 같은 onChange 로 보낸다
   const pick = (name) => (value) => onChange({ target: { name, value } })
+
+  const searchAddress = async (prefix) => {
+    setAddressSearchLoading(true)
+    setAddressSearchError('')
+    try {
+      await loadPostcode()
+      new window.kakao.Postcode({
+        oncomplete: ({ address, zonecode, sido, sigungu }) => {
+          setForm((previous) => ({
+            ...previous,
+            [prefix + 'Address']: address,
+            [prefix + 'Zonecode']: zonecode,
+            [prefix + 'Sido']: sido,
+            [prefix + 'Sigungu']: sigungu,
+            [prefix + 'DetailAddress']: previous[prefix + 'Address'] === address ? previous[prefix + 'DetailAddress'] : '',
+          }))
+        },
+      }).open()
+    } catch {
+      setAddressSearchError('주소 검색을 열지 못했어요. 다시 시도해 주세요.')
+    } finally {
+      setAddressSearchLoading(false)
+    }
+  }
 
   // 요금 미리보기 (입력 멈추고 0.4초 뒤 호출)
   useEffect(() => {
@@ -114,7 +160,7 @@ function RequestCreateForm() {
       <form onSubmit={onSubmit} className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:pb-0">
         <div className="space-y-4">
           <Alert>{error}</Alert>
-          <Alert type="info">새 등록 양식(주소 검색 · 화물 상세 · 결제 방식)으로 바꾸는 중이에요. 지금은 이 화면으로 등록이 되지 않아요. (2차 P2)</Alert>
+          <Alert type="info">새 등록 양식(화물 상세 · 결제 방식)으로 바꾸는 중이에요. 지금은 이 화면으로 등록이 되지 않아요. (2차 P2)</Alert>
           {copied && (
             <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
               요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">상차 희망 시각만 새로 정해 주세요.</b>
@@ -122,10 +168,61 @@ function RequestCreateForm() {
           )}
 
           <Step n="1" title="어디서 어디로 보내나요?">
-            <Field label="상차지 주소" required><Input name="pickupAddress" value={form.pickupAddress} onChange={onChange} placeholder="예) 서울 성동구 성수이로 88" required /></Field>
-            <RecentChips list={recent} current={form.pickupAddress} onPick={pick('pickupAddress')} label="상차지" />
-            <Field label="하차지 주소" required><Input name="deliveryAddress" value={form.deliveryAddress} onChange={onChange} placeholder="예) 경기 평택시 포승읍 평택항로 25" required /></Field>
-            <RecentChips list={recent} current={form.deliveryAddress} onPick={pick('deliveryAddress')} label="하차지" />
+            <div className="space-y-2">
+            {[['pickup', '상차지'], ['delivery', '최종 하차지']].map(([prefix, label]) => (
+              <div key={prefix} className="relative pl-11">
+                {prefix === 'pickup' && <span aria-hidden="true" className="absolute bottom-[-3rem] left-4 top-8 w-0.5 bg-indigo-200" />}
+                <span aria-hidden="true" className="absolute left-0 top-3 grid size-8 place-items-center rounded-full bg-slate-900 text-white">
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                    {prefix === 'pickup'
+                      ? <path d="M3 5h12v12H3zM15 9h3l3 4v4h-6M8 17a2 2 0 1 1-4 0m16 0a2 2 0 1 1-4 0" />
+                      : <path d="M5 21V4m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0" />}
+                  </svg>
+                </span>
+                <details className="group rounded-xl border border-slate-200 bg-white">
+                  <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-slate-900">{label}</span>
+                      <span className="block break-words text-sm text-slate-600">{form[prefix + 'Address'] || '주소를 선택해 주세요'}</span>
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm font-semibold text-slate-700">
+                      <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span>
+                      상세 정보
+                    </span>
+                  </summary>
+                  <div className="space-y-3 border-t border-slate-100 p-4">
+                    <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 gap-y-3">
+                      <div className="min-w-0">
+                    <Field label={`${label} 기본 주소`} required>
+                      <Input name={prefix + 'Address'} value={form[prefix + 'Address']} placeholder="주소 검색으로 선택해 주세요" readOnly />
+                    </Field>
+                  </div>
+                  <Button type="button" disabled={addressSearchLoading} onClick={() => searchAddress(prefix)} aria-label={`${label} 주소 검색`}>주소 검색</Button>
+                      <div className="col-start-1 min-w-0">
+                        <Field label={`${label} 상세 주소`}>
+                  <Input name={prefix + 'DetailAddress'} value={form[prefix + 'DetailAddress']} onChange={onChange} maxLength={255} placeholder="예) 3번 게이트, 지하 1층 하역장" />
+                        </Field>
+                      </div>
+                    </div>
+                    <div className="flex justify-end">
+                      <Button type="button" onClick={(event) => {
+                        const details = event.currentTarget.closest('details')
+                        details.open = false
+                        details.querySelector('summary').focus()
+                      }}>확인</Button>
+                    </div>
+                  </div>
+                </details>
+                {prefix === 'pickup' && (
+                  <div className="relative mt-2 rounded-lg bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-950">
+                    <span aria-hidden="true" className="absolute -left-[34px] top-1/2 size-3 -translate-y-1/2 rounded-full border-2 border-indigo-500 bg-white" />
+                    상차지 → 최종 하차지
+                  </div>
+                )}
+              </div>
+            ))}
+            </div>
+            {addressSearchError && <Alert>{addressSearchError}</Alert>}
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="거리 (km)" hint="지도 연동 전이라 직접 입력"><Input name="distanceKm" type="number" min="0" step="0.1" value={form.distanceKm} onChange={onChange} placeholder="예) 35" /></Field>
               <Field label="받는 분"><Input name="deliveryContactName" value={form.deliveryContactName} onChange={onChange} placeholder="이름" /></Field>
@@ -230,29 +327,9 @@ function fromCopy(c) {
   return {
     ...EMPTY,
     pickupAddress: str(c.pickupAddress), deliveryAddress: str(c.deliveryAddress),
+    pickupDetailAddress: str(c.pickupDetailAddress), deliveryDetailAddress: str(c.deliveryDetailAddress),
     deliveryContactName: str(c.deliveryContactName), deliveryContactPhone: str(c.deliveryContactPhone),
     cargoType: cargo, cargoWeightKg: str(c.cargoWeightKg), requiredVehicleType: str(c.requiredVehicleType),
     requiredTonnage: ton, distanceKm: str(c.distanceKm), notes: str(c.notes).slice(0, 500),
   }
-}
-
-/** 최근 쓴 주소 칩 (이 브라우저에 저장된 것, 지금 칸에 있는 값은 빼고 최대 4개) */
-function RecentChips({ list, current, onPick, label }) {
-  const items = list.filter((a) => a !== current).slice(0, 4)
-  if (items.length === 0) return null
-  return (
-    <div className="-mt-2 flex flex-wrap items-center gap-1.5" aria-label={`최근 쓴 ${label} 주소`}>
-      <span className="mr-1 text-[13px] font-semibold text-slate-500">최근</span>
-      {items.map((a) => (
-        <button
-          key={a}
-          type="button"
-          onClick={() => onPick(a)}
-          className={`max-w-full truncate rounded-full border border-slate-200 bg-white px-3 py-1 text-[13px] text-slate-700 hover:border-slate-400 hover:text-slate-900 ${FOCUS}`}
-        >
-          {a}
-        </button>
-      ))}
-    </div>
-  )
 }
