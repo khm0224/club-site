@@ -72,7 +72,7 @@ export default function MainPage() {
             { t: '요금 공식 공개', d: '거리, 톤수, 차종으로만 계산해요' },
             { t: '추가 요금 없음', d: '요청할 때 본 금액 그대로예요' },
             { t: '기사 직접 수락', d: '차종과 톤수가 맞는 기사님만 수락해요' },
-            { t: '진행 상황 실시간', d: '출발, 상차, 하차와 위치가 바로 보여요' },
+            { t: '진행 상황 공개', d: '단계는 바로, 위치는 5~10분마다 바뀌어요' },
           ].map((p, i) => (
             <Reveal as="li" key={p.t} delay={i * 80} className="border-t-2 border-slate-900 pt-4">
               <span className="block text-lg font-bold">{p.t}</span>
@@ -647,6 +647,9 @@ function HeroArtScene({ q, qi, st, si, fee, paused }) {
       <div className="absolute inset-x-0 bottom-6 top-8 overflow-hidden rounded-[32px] bg-gradient-to-b from-indigo-50 to-white ring-1 ring-slate-200/70">
         <span className="absolute inset-x-0 bottom-[calc(4.5rem-1.5rem)] h-px bg-slate-300 sm:bottom-[calc(5.5rem-1.5rem)]" />
       </div>
+
+      {/* 예시 표시 (design.md 4.1): 그림 전체에 한 번, 배경 판 위 왼쪽 빈자리에 작은 글자만. 떠다니지 않음 */}
+      <p className="absolute left-1 top-1 text-[13px] text-slate-600">예시 화면</p>
 
       {/* 화물차(컨셉 보드 사진)가 땅에 서 있고, 뒤쪽에 상차를 기다리는 팔레트 화물. 정보 카드만 떠 있다 */}
       <div className="absolute bottom-[65px] left-1 w-[290px] sm:bottom-[78px] sm:left-2 sm:w-[380px]">
