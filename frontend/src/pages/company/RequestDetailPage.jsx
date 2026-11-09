@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { cancelRequest, estimateFee, getRequest } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
@@ -28,52 +28,83 @@ const whenMs = (ms) => {
 }
 const when = (s) => whenMs(toMs(s))
 
+const BACK_LINK_CLS = `mb-3 inline-flex items-center gap-1 rounded text-[14px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`
+function BackLink() {
+  return (
+    <Link to="/company/requests" className={BACK_LINK_CLS}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      요청 목록
+    </Link>
+  )
+}
+
+// 요청이 바뀌면(id) 화면 상태를 통째로 새로 시작 → 이전 요청 내용 · 오류 · 요금 구성이 새 주소에 남지 않음
 export default function RequestDetailPage() {
-  const [confirm, confirmDialog] = useConfirm()
   const { id } = useParams()
+  return <RequestDetail key={id} id={id} />
+}
+
+function RequestDetail({ id }) {
+  const [confirm, confirmDialog] = useConfirm()
   const [data, setData] = useState(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState('') // 처음 불러오기 · 직접 누른 새로고침 실패만
+  const [cancelError, setCancelError] = useState('') // 취소 실패 → 취소 칸 안에만
+  const [retrying, setRetrying] = useState(false)
   const [busy, setBusy] = useState(false)
   const [updatedAt, setUpdatedAt] = useState(null) // 마지막으로 불러온 시각
   const [now, setNow] = useState(() => Date.now()) // "n분째" 표시용 시계
   const [feeParts, setFeeParts] = useState(null) // 요금 구성 (기존 요금 미리보기 API로 다시 계산)
   const navigate = useNavigate()
 
-  const load = async () => {
-    try {
-      const res = await getRequest(id)
+  /*
+   * 상세 불러오기는 모두 여기로: 가장 마지막에 보낸 요청의 응답만 반영 (새로고침이 겹치면 앞의 응답은 버림)
+   * loud: 처음 · 직접 누른 새로고침 → 실패하면 오류 표시, 성공하면 오류 지움
+   * 조용히(폴링): 실패해도 화면 · 데이터 · 오류 그대로, 다음 폴링 때 다시
+   */
+  const seq = useRef(0)
+  const pending = useRef(0) // 응답을 기다리는 요청 번호 (0 = 없음)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
+  const settle = useCallback((my, loud, res, err) => {
+    if (pending.current === my) pending.current = 0
+    if (!alive.current || my !== seq.current) return // 더 늦게 보낸 요청이 있음 → 버림
+    if (res) {
       setData(res.data)
       setUpdatedAt(Date.now())
-    } catch (err) {
+      if (loud) { setError(''); setCancelError('') }
+    } else if (loud) {
       setError(errorMessage(err))
     }
-  }
-  // 처음 · 주소 바뀔 때 불러오기 (빠르게 다른 요청으로 넘어가면 늦게 온 이전 응답은 버림)
-  useEffect(() => {
-    let alive = true
-    getRequest(id)
-      .then((res) => {
-        if (!alive) return
-        setData(res.data)
-        setUpdatedAt(Date.now())
-      })
-      .catch((err) => alive && setError(errorMessage(err)))
-    return () => { alive = false }
-  }, [id])
+  }, [])
+  const fetchDetail = useCallback((loud) => {
+    const my = ++seq.current
+    pending.current = my
+    return getRequest(id).then((res) => settle(my, loud, res), (err) => settle(my, loud, null, err))
+  }, [id, settle])
 
-  // 진행 중이면 30초마다 조용히 다시 불러오기 (탭이 안 보일 땐 쉼) + 10초마다 시계 갱신
+  useEffect(() => { fetchDetail(true) }, [fetchDetail])
+
+  const reload = () => fetchDetail(true)
+  const retry = async () => {
+    setRetrying(true)
+    await fetchDetail(true)
+    if (alive.current) setRetrying(false)
+  }
+
+  // 진행 중이면 30초마다 조용히 다시 불러오기 (탭이 안 보이거나 앞 요청이 아직이면 쉼) + 10초마다 시계 갱신
   const status = data?.status
   useEffect(() => {
     if (!ACTIVE.includes(status)) return
     const poll = setInterval(() => {
-      if (document.hidden) return
-      getRequest(id)
-        .then((res) => { setData(res.data); setUpdatedAt(Date.now()) })
-        .catch(() => {}) // 잠깐 끊겨도 화면은 그대로 두고 다음 번에 다시
+      if (document.hidden || pending.current) return
+      fetchDetail(false)
     }, 30000)
     const tick = setInterval(() => setNow(Date.now()), 10000)
     return () => { clearInterval(poll); clearInterval(tick) }
-  }, [id, status])
+  }, [fetchDetail, status])
 
   // 요금 구성: 등록 때와 같은 조건으로 요금 미리보기 API를 한 번 불러 항목별로 보여 줌
   const feeKey = data ? JSON.stringify([data.distanceKm, data.requiredTonnage, data.requiredVehicleType, data.cargoType]) : null
@@ -100,11 +131,32 @@ export default function RequestDetailPage() {
       danger: true,
     })
     if (!ok) return
+    setCancelError('')
     setBusy(true)
-    try { await cancelRequest(id); await load() } catch (err) { setError(errorMessage(err)) } finally { setBusy(false) }
+    try {
+      await cancelRequest(id)
+      await fetchDetail(true)
+    } catch (err) {
+      if (alive.current) setCancelError(errorMessage(err))
+    } finally {
+      if (alive.current) setBusy(false)
+    }
   }
 
-  if (!data) return error ? <Alert>{error}</Alert> : <Loading />
+  if (!data) {
+    if (!error) return <Loading />
+    // 처음 불러오기 실패: 오류 + 다시 불러오기 + 목록으로 (빈 판은 그리지 않음)
+    return (
+      <>
+        <BackLink />
+        <Alert live>{error}</Alert>
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          <Button variant="outline" busy={retrying} onClick={retry}>다시 불러오기</Button>
+          <Link to="/company/requests" className={`rounded text-[14px] font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900 ${FOCUS}`}>요청 목록으로</Link>
+        </div>
+      </>
+    )
+  }
 
   const d = data.dispatch
   const canceled = data.status === 'CANCELED'
@@ -120,12 +172,7 @@ export default function RequestDetailPage() {
     <>
       {confirmDialog}
       <AppTitle
-        back={
-          <Link to="/company/requests" className={`mb-3 inline-flex items-center gap-1 rounded text-[14px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-            요청 목록
-          </Link>
-        }
+        back={<BackLink />}
         title={<span className="flex flex-wrap items-center gap-3">{shortAddr(data.pickupAddress)} → {shortAddr(data.deliveryAddress)} <ShipmentBadge status={data.status} /></span>}
         desc={`요청번호 ${data.shipmentId} · ${dateTime(data.requestedAt)} 등록`}
         right={
@@ -135,11 +182,12 @@ export default function RequestDetailPage() {
           </Button>
         }
       />
-      <Alert>{error}</Alert>
+      {/* 직접 누른 새로고침 실패만 여기 (취소 실패는 취소 칸 안) */}
+      <Alert live className="mb-4">{error}</Alert>
 
       {/* ① 지금 상황 + ② 타임라인 */}
       <Sheet className="mb-4">
-        <NowBar data={data} now={now} arriveMs={arriveMs} dueMs={dueMs} overDue={overDue} updatedAt={updatedAt} onReload={load} />
+        <NowBar data={data} now={now} arriveMs={arriveMs} dueMs={dueMs} overDue={overDue} updatedAt={updatedAt} onReload={reload} />
         {!canceled && <Timeline data={data} arriveMs={arriveMs} />}
       </Sheet>
 
@@ -177,7 +225,7 @@ export default function RequestDetailPage() {
         <FeeCard data={data} parts={feeParts} />
         <div className="space-y-4">
           <DriverCard data={data} now={now} />
-          <CancelCard data={data} busy={busy} onCancel={onCancel} />
+          <CancelCard data={data} busy={busy} error={cancelError} onCancel={onCancel} />
         </div>
       </div>
     </>
@@ -192,6 +240,7 @@ function NowBar({ data, now, arriveMs, dueMs, overDue, updatedAt, onReload }) {
   const pickMs = toMs(data.pickupAt)
 
   let head
+  let extra = '' // 화면에만 붙는 경과 시간 (live 영역 밖 → 1분마다 다시 읽히지 않음)
   let sub
   let tone = 'bg-indigo-50 text-indigo-700'
   if (data.status === 'CANCELED') {
@@ -204,7 +253,8 @@ function NowBar({ data, now, arriveMs, dueMs, overDue, updatedAt, onReload }) {
     sub = at != null && dueMs != null ? (at <= dueMs ? `하차 기한보다 ${elapsedText(dueMs - at)} 먼저 도착했어요.` : `하차 기한보다 ${elapsedText(at - dueMs)} 늦게 도착했어요.`) : '운송이 끝났어요.'
     tone = 'bg-emerald-50 text-emerald-700'
   } else if (data.status === 'REQUESTED') {
-    head = `기사님 찾는 중${waited != null ? ` · ${elapsedText(waited)}째` : ''}`
+    head = '기사님 찾는 중'
+    if (waited != null) extra = ` · ${elapsedText(waited)}째`
     sub = '조건이 맞는 기사님이 수락하면 이 화면에 이름 · 차량번호 · 연락처가 바로 떠요.'
     tone = 'bg-amber-50 text-amber-700'
   } else if (d?.pickedUpAt) {
@@ -235,7 +285,7 @@ function NowBar({ data, now, arriveMs, dueMs, overDue, updatedAt, onReload }) {
             </svg>
           </span>
           <div className="min-w-0">
-            <p className="text-[20px] font-bold leading-tight text-slate-900" role="status">{head}</p>
+            <p className="text-[20px] font-bold leading-tight text-slate-900"><span role="status">{head}</span>{extra}</p>
             <p className="mt-1 text-[15px] text-slate-600">{sub}</p>
           </div>
         </div>
@@ -302,7 +352,8 @@ function Timeline({ data, arriveMs }) {
         const next = i === curIdx + 1 && !finished
         const prev = steps[i - 1]
         // 앞 단계에서 걸린 시간 (둘 다 끝났을 때만)
-        const gap = i > 0 && done && prev.at && toMs(s.at) != null && toMs(prev.at) != null ? elapsedText(Math.max(0, toMs(s.at) - toMs(prev.at))) : null
+        const raw = i > 0 && done && prev.at && toMs(s.at) != null && toMs(prev.at) != null ? elapsedText(Math.max(0, toMs(s.at) - toMs(prev.at))) : null
+        const gap = raw === '방금' ? '1분 안' : raw
         return (
           <li key={s.label} className="relative text-center" aria-current={cur ? 'step' : undefined}>
             {i > 0 && (
@@ -310,7 +361,7 @@ function Timeline({ data, arriveMs }) {
                 <span className={`absolute right-1/2 top-[9px] h-0.5 w-full overflow-hidden ${done ? 'bg-indigo-600' : next ? 'bg-indigo-100' : 'bg-slate-200'}`} aria-hidden="true">
                   {next && <span className="step-flow absolute inset-0" />}
                 </span>
-                {gap && <span className="absolute right-1/2 top-[-14px] w-full text-center text-[12px] tabular-nums text-slate-400">{gap === '방금' ? '1분 안' : gap}</span>}
+                {gap && <span className="absolute right-1/2 top-[-14px] w-full text-center text-[12px] tabular-nums text-slate-500" aria-hidden="true">{gap}</span>}
               </>
             )}
             <span
@@ -325,8 +376,10 @@ function Timeline({ data, arriveMs }) {
             <span className={`block text-[13px] tabular-nums ${next ? 'font-semibold text-indigo-600' : 'text-slate-600'}`}>
               {s.at ? when(s.at) : next ? <>{NEXT_WORD[i]}<span className="step-dots" aria-hidden="true" /></> : (s.plan ?? '대기')}
             </span>
+            {/* 낭독기: 걸린 시간은 단계 이름 · 시각 뒤에 문장으로 ("요청 등록 뒤 12분") */}
+            {gap && <span className="sr-only">{`${prev.label} 뒤 ${gap}`}</span>}
             {/* 지금 진행 중인 다음 단계가 상차 · 하차면 예정 시각을 한 줄 더 (자리는 항상 잡아 둠 → 줄 높이 같게) */}
-            <span className="block h-[18px] text-[12px] tabular-nums text-slate-400">{next && s.plan ? s.plan : ''}</span>
+            <span className="block h-[18px] text-[12px] tabular-nums text-slate-500">{next && s.plan ? s.plan : ''}</span>
           </li>
         )
       })}
@@ -394,6 +447,9 @@ function DriverCard({ data, now }) {
 }
 
 /* ───────────── ④ 운송비 ───────────── */
+const FEE_ROW = 'grid grid-cols-[76px_minmax(0,1fr)_96px] items-baseline gap-2 py-1'
+const FEE_TERM = 'col-span-2 grid grid-cols-[76px_minmax(0,1fr)] items-baseline gap-2'
+
 function FeeCard({ data, parts }) {
   const unit = perKm(data.estimatedFee, data.distanceKm)
   const rows = parts && [
@@ -412,23 +468,27 @@ function FeeCard({ data, parts }) {
       <p className="mt-1 text-[13px] text-slate-600">요청할 때 확정된 금액이에요. 나중에 붙는 추가 요금 없어요.</p>
       {rows && (
         <dl className="mt-4 border-t border-slate-100 pt-3 text-[14px]">
+          {/* 줄마다 dt(항목 + 근거 보조 글자) · dd(금액)만. dt 안을 같은 76px 칸으로 나눠 보이는 자리는 그대로 */}
           {rows.map(([k, v, why]) => (
-            <div key={k} className="grid grid-cols-[76px_minmax(0,1fr)_96px] items-baseline gap-2 py-1">
-              <dt className="text-slate-700">{k}</dt>
-              <span className="truncate text-[13px] text-slate-400">{v ? why : '해당 없음'}</span>
-              <dd className={`text-right tabular-nums ${v ? 'font-semibold text-slate-900' : 'text-slate-400'}`}>{won(v)}</dd>
+            <div key={k} className={FEE_ROW}>
+              <dt className={FEE_TERM}>
+                <span className="text-slate-700">{k}</span>
+                <span className="truncate text-[13px] text-slate-500">{v ? why : '해당 없음'}</span>
+              </dt>
+              <dd className={`text-right tabular-nums ${v ? 'font-semibold text-slate-900' : 'font-normal text-slate-500'}`}>{won(v)}</dd>
             </div>
           ))}
           {round > 0 && (
-            <div className="grid grid-cols-[76px_minmax(0,1fr)_96px] items-baseline gap-2 py-1">
-              <dt className="text-slate-700">끝전</dt>
-              <span className="text-[13px] text-slate-400">100원 단위 올림</span>
+            <div className={FEE_ROW}>
+              <dt className={FEE_TERM}>
+                <span className="text-slate-700">끝전</span>
+                <span className="text-[13px] text-slate-500">100원 단위 올림</span>
+              </dt>
               <dd className="text-right font-semibold tabular-nums text-slate-900">{won(round)}</dd>
             </div>
           )}
-          <div className="mt-2 grid grid-cols-[76px_minmax(0,1fr)_96px] items-baseline gap-2 border-t border-slate-200 pt-2">
-            <dt className="font-semibold text-slate-900">합계</dt>
-            <span />
+          <div className={`${FEE_ROW} mt-2 border-t border-slate-200 pt-2`}>
+            <dt className="col-span-2 font-semibold text-slate-900">합계</dt>
             <dd className="text-right font-bold tabular-nums text-slate-900">{won(parts.total ?? sum)}</dd>
           </div>
         </dl>
@@ -441,13 +501,16 @@ function FeeCard({ data, parts }) {
 }
 
 /* ───────────── ⑤ 취소 안내 ───────────── */
-function CancelCard({ data, busy, onCancel }) {
+// 취소 실패 오류는 이 칸 안에만 (칸은 늘 그려 둠 → 새 오류를 낭독기가 확실히 읽음, 오류 없으면 높이 0)
+// 실패한 사이 폴링으로 배차됨이 되어 카드 모양이 바뀌어도 오류는 남김
+function CancelCard({ data, busy, error, onCancel }) {
   if (data.status === 'COMPLETED' || data.status === 'CANCELED') return null
   const phone = data.dispatch?.driverPhone
   if (data.status === 'REQUESTED') {
     return (
       <Sheet title="취소" bodyClassName="px-5 py-4">
         <p className="text-[14px] leading-relaxed text-slate-700">기사님이 수락하기 전이라 지금은 바로 취소할 수 있어요. 수락된 뒤에는 이 화면에서 취소할 수 없어요.</p>
+        <Alert live className="mt-3">{error}</Alert>
         <button type="button" onClick={onCancel} disabled={busy} className={`mt-3 flex h-11 w-full items-center justify-center rounded-lg bg-white text-[15px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50 disabled:opacity-60 ${FOCUS}`}>
           {busy ? '취소 중…' : '요청 취소하기'}
         </button>
@@ -460,6 +523,7 @@ function CancelCard({ data, busy, onCancel }) {
         기사님이 이미 수락해서 이 화면에서는 취소할 수 없어요. 일정이나 하차지가 바뀌었으면{' '}
         {phone ? <a href={`tel:${phone}`} className={`rounded font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>기사님께 먼저 전화</a> : '기사님께 먼저 연락'}해 주세요.
       </p>
+      <Alert live className="mt-3">{error}</Alert>
     </Sheet>
   )
 }
