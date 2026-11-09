@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { acceptRequest, getOpenRequest } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
@@ -11,68 +11,125 @@ import { useConfirm } from '../../components/common/useConfirm'
  * 위에서 아래로: 요금(+km당) → 경로(길찾기) → 핵심 숫자 → 화물 → 수락 판단
  * 휴대폰에서는 운송비와 수락 버튼이 화면 아래(탭바 위)에 고정되어 스크롤하지 않아도 누를 수 있다.
  * 데이터: getOpenRequest(id) / acceptRequest(id) 그대로
+ * - 수락 실패: 오류 안내(오른쪽 판)로 스크롤 + 포커스 (휴대폰에선 판이 맨 아래라 안 보이므로)
+ * - 수락 못 할 때 버튼 글자가 이유를 말함, 화면 읽기 프로그램은 aria-describedby 로 조건 목록까지 읽음
+ * - 처음 불러오기 실패: 오류 + 다시 불러오기 (+ 위 "요청 찾기" 링크는 늘 보임)
  */
 export default function OpenRequestDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [confirm, confirmDialog] = useConfirm()
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
+  // 불러온 결과를 id 와 같이 둠 → 주소의 id 가 바뀌면 이전 요청을 새 id 아래에 보여 주지 않음
+  const [loaded, setLoaded] = useState({ id: null, data: null, error: '' })
+  const [acceptError, setAcceptError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  const errRef = useRef(null)
+  const titleRef = useRef(null)
+  const data = loaded.id === id ? loaded.data : null
+  const loadError = loaded.id === id ? loaded.error : ''
 
-  const load = async () => {
-    try {
-      const res = await getOpenRequest(id)
-      setData(res.data)
-    } catch (err) {
-      setError(errorMessage(err))
-    }
-  }
   // 처음·주소 바뀔 때 불러오기 (늦게 온 이전 응답은 버림)
   useEffect(() => {
     let alive = true
     getOpenRequest(id)
-      .then((res) => alive && setData(res.data))
-      .catch((err) => alive && setError(errorMessage(err)))
+      .then((res) => alive && setLoaded({ id, data: res.data, error: '' }))
+      .catch((err) => alive && setLoaded({ id, data: null, error: errorMessage(err) }))
     return () => { alive = false }
   }, [id])
 
-  const onAccept = async () => {
+  // 다시 불러오기: 오류를 비웠다가 실패하면 다시 채움 → 화면 읽기 프로그램이 오류를 다시 읽음
+  // 성공하면 누른 버튼이 사라지므로 포커스를 제목(h1)으로
+  const retry = async () => {
+    if (retrying) return
+    setRetrying(true)
+    setLoaded({ id, data: null, error: '' })
+    try {
+      const res = await getOpenRequest(id)
+      setLoaded({ id, data: res.data, error: '' })
+      requestAnimationFrame(() => titleRef.current?.focus())
+    } catch (err) {
+      setLoaded({ id, data: null, error: errorMessage(err) })
+    } finally {
+      setRetrying(false)
+    }
+  }
+
+  const onAccept = async (ev) => {
+    const trigger = ev.currentTarget // 버튼이 둘(휴대폰 아래 바 · PC 판)이라 누른 쪽으로 포커스를 돌려줌
     const ok = await confirm({
       title: '이 요청을 수락할까요?',
       desc: '수락하면 바로 진행 중으로 넘어가요.',
       rows: [['운송비', won(data.estimatedFee)], ['출발', data.pickupAddress], ['도착', data.deliveryAddress], ['상차', dateTime(data.pickupAt)]],
       okLabel: '수락하기',
     })
+    // 확인 판이 닫히며 포커스가 body 로 빠지지 않게. 판이 아직 열려(모달) 있어서 다음 프레임에
+    requestAnimationFrame(() => { if (!errRef.current?.contains(document.activeElement)) trigger.focus({ preventScroll: true }) })
     if (!ok) return
     setBusy(true)
-    setError('')
+    setAcceptError('')
     try {
       await acceptRequest(id)
       navigate('/driver/ongoing', { replace: true })
     } catch (err) {
-      setError(errorMessage(err)) // 409: 다른 기사가 먼저 수락
-      await load() // 최신 상태 다시 보기
-    } finally {
+      setAcceptError(errorMessage(err)) // 409: 다른 기사가 먼저 수락
+      // 최신 상태 다시 보기. 실패해도 수락 오류는 그대로 둠 (네트워크 오류로 덮지 않음)
+      try {
+        const res = await getOpenRequest(id)
+        setLoaded({ id, data: res.data, error: '' })
+      } catch { /* 수락 오류가 더 중요 */ }
       setBusy(false)
+      // 오류 안내로 스크롤 (움직임 줄이기면 바로) + 포커스. 휴대폰에선 안내가 화면 맨 아래에 있음
+      requestAnimationFrame(() => {
+        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        errRef.current?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+        errRef.current?.focus({ preventScroll: true })
+      })
     }
   }
 
-  if (!data) return error ? <Alert>{error}</Alert> : <Loading />
-  const e = data.eligibility ?? {} // 응답에 수락 조건이 빠져도 화면이 깨지지 않게
+  const back = (
+    <Link to="/driver/open" className={`mb-4 inline-flex items-center gap-1 rounded text-[15px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      요청 찾기
+    </Link>
+  )
+
+  if (!data) {
+    if (!loadError && !retrying) return <>{back}<Loading /></>
+    return (
+      <div>
+        <h1 className="sr-only">요청 상세</h1>
+        {back}
+        <Alert live>{loadError}</Alert>
+        <div className="mt-3">
+          <Button variant="outline" busy={retrying} onClick={retry}>다시 불러오기</Button>
+        </div>
+      </div>
+    )
+  }
+
+  const elig = data.eligibility // 응답에 수락 조건이 빠지면 null → "확인하지 못했어요" 한 줄
+  const e = elig ?? {}
   const open = data.status === 'REQUESTED'
-  const label = !open ? '이미 배차된 요청이에요' : busy ? '수락 중…' : '이 요청 수락하기'
-  const disabled = !open || !e.canAccept || busy
+  // 누를 수 없을 때 버튼 글자가 이유를 말함 (오른쪽 판 체크와 같은 순서 · 같은 말)
+  const blocked = !open ? '이미 배차된 요청이에요'
+    : !elig ? '수락 조건을 확인하지 못했어요'
+    : !e.verified ? '기사 인증이 필요해요'
+    : !e.drivable ? '운행이 꺼져 있어요'
+    : !e.hasSuitableVehicle ? '맞는 차량이 없어요'
+    : !e.canAccept ? '지금은 수락할 수 없어요'
+    : ''
+  const label = blocked || (busy ? '수락 중…' : '이 요청 수락하기')
   const unit = perKm(data.estimatedFee, data.distanceKm) // 목록과 같은 기준 (5km 미만은 숨김)
+  const area = (addr) => (addr ?? '-').split(' ').slice(0, 2).join(' ') // RouteLines 와 같은 시 · 구
+  const descId = 'accept-checks'
 
   return (
     <div className="pb-28 lg:pb-0">
       {confirmDialog}
-      <h1 className="sr-only">요청 상세</h1>
-      <Link to="/driver/open" className={`mb-4 inline-flex items-center gap-1 rounded text-[15px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-        요청 찾기
-      </Link>
+      <h1 ref={titleRef} tabIndex={-1} className="sr-only outline-none">{area(data.pickupAddress)} → {area(data.deliveryAddress)} 요청</h1>
+      {back}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
         <div className="space-y-4">
@@ -123,22 +180,31 @@ export default function OpenRequestDetailPage() {
         <aside className="space-y-4 lg:sticky lg:top-8 lg:self-start">
           <section className={`rounded-lg border p-5 sm:p-6 ${e.canAccept && open ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'}`}>
             <h2 className="text-[17px] font-bold text-slate-900">{e.canAccept && open ? '수락할 수 있어요' : '수락 전에 확인해 주세요'}</h2>
-            <ul className="mt-3 space-y-2.5 text-[15px]">
-              <Check ok={e.verified} text={e.verified ? '기사 인증을 마쳤어요' : '기사 인증이 필요해요'} />
-              <Check ok={e.drivable} text={e.drivable ? '운행 가능 상태예요' : '운행이 꺼져 있어요. 요청 찾기 맨 위에서 켤 수 있어요'} />
-              <Check ok={e.hasSuitableVehicle} text={e.hasSuitableVehicle ? `조건에 맞는 차량 ${e.suitablePlateNumber}` : '조건에 맞는 승인된 운행 가능 차량이 없어요'} />
-            </ul>
-            {!e.verified ? (
-              <Link to="/driver/verify" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>기사 인증하러 가기</Link>
-            ) : (!e.hasSuitableVehicle || !e.drivable) && (
-              <Link to={!e.hasSuitableVehicle ? '/driver/vehicles/new' : '/driver/open'} className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>
-                {!e.hasSuitableVehicle ? '맞는 차량 등록하러 가기' : '운행 상태 켜러 가기'}
-              </Link>
+            {!elig ? (
+              <p id={descId} className="mt-3 text-[15px] text-slate-700">수락 조건을 확인하지 못했어요</p>
+            ) : (
+              <>
+                <ul id={descId} className="mt-3 space-y-2.5 text-[15px]">
+                  <Check ok={e.verified} text={e.verified ? '기사 인증을 마쳤어요' : '기사 인증이 필요해요'} />
+                  <Check ok={e.drivable} text={e.drivable ? '운행 가능 상태예요' : '운행이 꺼져 있어요. 요청 찾기 맨 위에서 켤 수 있어요'} />
+                  <Check ok={e.hasSuitableVehicle} text={!e.hasSuitableVehicle ? '조건에 맞는 승인된 운행 가능 차량이 없어요' : e.suitablePlateNumber ? `조건에 맞는 차량 ${e.suitablePlateNumber}` : '조건에 맞는 차량이 있어요'} />
+                </ul>
+                {!e.verified ? (
+                  <Link to="/driver/verify" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>기사 인증하러 가기</Link>
+                ) : (!e.hasSuitableVehicle || !e.drivable) && (
+                  <Link to={!e.hasSuitableVehicle ? '/driver/vehicles/new' : '/driver/open'} className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>
+                    {!e.hasSuitableVehicle ? '맞는 차량 등록하러 가기' : '운행 상태 켜러 가기'}
+                  </Link>
+                )}
+              </>
             )}
-            <div className="mt-4"><Alert>{error}</Alert></div>
+            {/* 수락 실패 안내: 늘 그려 두는 live 칸. 실패하면 여기로 스크롤 + 포커스 */}
+            <div ref={errRef} tabIndex={-1} className="scroll-mt-20 rounded-lg outline-none">
+              <Alert live className="mt-4">{acceptError}</Alert>
+            </div>
 
             {/* PC: 카드 안 버튼 */}
-            <Button size="lg" className="mt-4 hidden h-14 w-full text-[17px] lg:flex" onClick={onAccept} disabled={disabled}>{label}</Button>
+            <Button size="lg" className="mt-4 hidden h-14 w-full text-[17px] lg:flex" onClick={onAccept} busy={busy} disabled={!!blocked} aria-describedby={descId}>{label}</Button>
           </section>
         </aside>
       </div>
@@ -150,7 +216,7 @@ export default function OpenRequestDetailPage() {
             <p className="text-[12px] text-slate-600">운송비</p>
             <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{won(data.estimatedFee)}</p>
           </div>
-          <Button size="lg" className="h-13 flex-1 text-[16px]" onClick={onAccept} disabled={disabled}>{label}</Button>
+          <Button size="lg" className="h-13 flex-1 text-[16px]" onClick={onAccept} busy={busy} disabled={!!blocked} aria-describedby={descId}>{label}</Button>
         </div>
       </div>
     </div>
