@@ -21,6 +21,7 @@ const EMPTY = {
 // 휴대폰 번호 11자리 (010-0000-0000)
 const PHONE_RE = /^01\d-\d{4}-\d{4}$/
 const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
+const MAX_STOPS = 2
 
 let postcodeScript
 function loadPostcode() {
@@ -57,6 +58,7 @@ function RequestCreateForm() {
   const [loading, setLoading] = useState(false)
   const [addressSearchLoading, setAddressSearchLoading] = useState(false)
   const [addressSearchError, setAddressSearchError] = useState('')
+  const [stopCount, setStopCount] = useState(0)
   const navigate = useNavigate()
   const { me } = useLayoutMe()
 
@@ -122,7 +124,7 @@ function RequestCreateForm() {
     }
     setLoading(true)
     try {
-      const body = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, orNull(v)]))
+      const body = Object.fromEntries(Object.keys(EMPTY).map((key) => [key, orNull(form[key])]))
       const res = await createRequest(body)
       saveRecentAddresses(form.pickupAddress, form.deliveryAddress)
       navigate(`/company/requests/${res.data.shipmentId}`, { replace: true })
@@ -169,15 +171,21 @@ function RequestCreateForm() {
 
           <Step n="1" title="어디서 어디로 보내나요?">
             <div className="space-y-2">
-            {[['pickup', '상차지'], ['delivery', '최종 하차지']].map(([prefix, label]) => (
+            {[
+              ['pickup', '상차지'],
+              ...Array.from({ length: stopCount }, (_, index) => [`stop${index + 1}`, `경유지 ${index + 1}`]),
+              ['delivery', '최종 하차지'],
+            ].map(([prefix, label], index, places) => (
               <div key={prefix} className="relative pl-11">
-                {prefix === 'pickup' && <span aria-hidden="true" className="absolute bottom-[-3rem] left-4 top-8 w-0.5 bg-indigo-200" />}
+                {prefix !== 'delivery' && <span aria-hidden="true" className="absolute bottom-[-3rem] left-4 top-8 w-0.5 bg-indigo-200" />}
                 <span aria-hidden="true" className="absolute left-0 top-3 grid size-8 place-items-center rounded-full bg-slate-900 text-white">
+                  {prefix.startsWith('stop') ? index : (
                   <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                     {prefix === 'pickup'
                       ? <path d="M3 5h12v12H3zM15 9h3l3 4v4h-6M8 17a2 2 0 1 1-4 0m16 0a2 2 0 1 1-4 0" />
                       : <path d="M5 21V4m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0" />}
                   </svg>
+                  )}
                 </span>
                 <details className="group rounded-xl border border-slate-200 bg-white">
                   <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
@@ -194,13 +202,13 @@ function RequestCreateForm() {
                     <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 gap-y-3">
                       <div className="min-w-0">
                     <Field label={`${label} 기본 주소`} required>
-                      <Input name={prefix + 'Address'} value={form[prefix + 'Address']} placeholder="주소 검색으로 선택해 주세요" readOnly />
+                      <Input name={prefix + 'Address'} value={form[prefix + 'Address'] ?? ''} placeholder="주소 검색으로 선택해 주세요" readOnly />
                     </Field>
                   </div>
                   <Button type="button" disabled={addressSearchLoading} onClick={() => searchAddress(prefix)} aria-label={`${label} 주소 검색`}>주소 검색</Button>
                       <div className="col-start-1 min-w-0">
                         <Field label={`${label} 상세 주소`}>
-                  <Input name={prefix + 'DetailAddress'} value={form[prefix + 'DetailAddress']} onChange={onChange} maxLength={255} placeholder="예) 3번 게이트, 지하 1층 하역장" />
+                  <Input name={prefix + 'DetailAddress'} value={form[prefix + 'DetailAddress'] ?? ''} onChange={onChange} maxLength={255} placeholder="예) 3번 게이트, 지하 1층 하역장" />
                         </Field>
                       </div>
                     </div>
@@ -213,10 +221,10 @@ function RequestCreateForm() {
                     </div>
                   </div>
                 </details>
-                {prefix === 'pickup' && (
+                {prefix !== 'delivery' && (
                   <div className="relative mt-2 rounded-lg bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-950">
                     <span aria-hidden="true" className="absolute -left-[34px] top-1/2 size-3 -translate-y-1/2 rounded-full border-2 border-indigo-500 bg-white" />
-                    상차지 → 최종 하차지
+                    {label} → {places[index + 1][1]}
                   </div>
                 )}
               </div>
@@ -228,6 +236,10 @@ function RequestCreateForm() {
               <Field label="받는 분"><Input name="deliveryContactName" value={form.deliveryContactName} onChange={onChange} placeholder="이름" /></Field>
               <Field label="받는 분 연락처" error={phoneError}><Input name="deliveryContactPhone" value={form.deliveryContactPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" aria-invalid={!!phoneError} /></Field>
             </div>
+            <Button type="button" variant="outline" className="self-start" disabled={stopCount >= MAX_STOPS}
+              onClick={() => setStopCount((count) => Math.min(count + 1, MAX_STOPS))}>
+              <span aria-hidden="true">+</span> 경유지 추가
+            </Button>
           </Step>
 
           <Step n="2" title="어떤 화물을, 어떤 차로 보내나요?">
