@@ -43,6 +43,10 @@
 ### 화주 요청 등록 `pages/company/RequestCreatePage.jsx` (11-09 audit)
 - [ ] 화물 종류(:135-139) 라벨을 직접 만들고 Dropdown `buttonClassName`에 입력칸 모양을 다시 씀 → `<Field label="화물 종류" required><Dropdown/></Field>`
 
+### 화주 내 정보 `pages/company/MyInfoPage.jsx` (11-09 audit)
+- [ ] 인증 탭 링크(:166)가 Button 클래스를 손으로 복사 → Button과 같은 상수로 만든 링크 스타일
+- [ ] 판 모서리 rounded-lg(:99, :115, :194) — 아래 "판 모서리" 결정 따라
+
 ### design.md 규칙 자체를 다시 정할 것
 - [ ] 판 모서리: 2.4 표(134줄) "앱 카드 12px" vs 11-04 메모(448줄) "판 8px" → 하나로
 - [ ] 줄마다 퍼지는 상태 점 · 반복 움직임: 174줄 "5초 넘게 스스로 움직이는 것" 규칙과 208줄 "운송 중·출발만 점이 은은하게 퍼진다" vs 2.6 "움직임은 상태가 바뀔 때만". 목록 한 화면에 최대 11개가 동시에 움직임 → 표 안에서는 멈출지 결정
@@ -68,6 +72,8 @@
 - [ ] 요청 상세: 시각 세 칸 `w-[176px]` 고정(:274) + `grid-cols-3`(:244) → 360px 가로 스크롤. `xl:w-[176px]`, `grid-cols-1 sm:grid-cols-3`
 - [ ] 요청 등록: 1024px 미만 아래 고정 바에 총액만 있고 항목별 금액(feeRows) 없음 → "항목 보기" 펼침 또는 3단계 판 아래에 같은 dl ("공식도 공개" 원칙)
 - [ ] 요청 등록: 아래 고정 바(:195) 안전 영역 여백 `pb-[env(safe-area-inset-bottom)]`
+- [ ] 내 정보: 휴대폰에서 좌우 여백이 탭 16 / InfoRow 20 / PanelHead·폼 24px로 제각각 → `px-5 sm:px-6`로 통일
+- [ ] 내 정보: 연락처 칸 `type="tel"` · `autoComplete="tel"` · `maxLength={13}` (회원가입과 같이)
 - [ ] 요청 목록: 360px에서 머리 줄(아이콘 56px + 제목 + 건수 + "운송 요청하기") 빠듯, 제목 줄바꿈/말줄임 없음
 
 ---
@@ -75,7 +81,8 @@
 ## 3. design.md 8.1 남은 코드 수정
 
 - [ ] 정보 글자 `slate-400` → `slate-500` (장식 아이콘 제외). 화면마다 harden 때 지우는 중 — ✅ 대시보드, 요청 목록. 남은 곳: `OrderCard.jsx` 등 기사 화면 돌 때
-- [ ] aria-live로 감싼 Alert 이중 읽힘: VerifyPage 2곳, OpenRequestListPage, VehiclesPage, MyInfoPage — 그 화면 audit 때 확인
+- [ ] **회색 바탕 위 slate-500 = 4.41:1 (AA 미달, axe 실측)**: 페이지 바탕 `--color-page #F5F6FA` 위의 slate-500 글자. 흰 판 위에선 4.76:1로 통과라 지금까지 놓침. 확인된 곳: 공통 `PageHead` 묶음 이름(ui.jsx :327, 모든 화면 "계정" 등), 개인 화주 내 정보 카드 아래 "이름을 바꿔야 하면…"·"고객센터 번호는 준비 중이에요" 줄. → 바탕 위 글자는 slate-600으로. design.md 2.1 대비 규칙에 "바탕 위/흰 판 위" 구분 추가. axe 전체 실측(0번) 때 다른 화면도 같이 찾기
+- [ ] aria-live로 감싼 Alert 이중 읽힘: VerifyPage 2곳, OpenRequestListPage, VehiclesPage — 그 화면 audit 때 확인 (MyInfoPage는 11-09 harden에 넣음)
 
 ---
 

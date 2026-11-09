@@ -100,6 +100,11 @@ export const fullDate = (s) => {
   const t = parseTime(s)
   return t ? `${t.y}.${String(t.M).padStart(2, '0')}.${t.d}` : '-'
 }
+// 연도까지 붙은 날짜 + 시각 "2026.11.09 14:02" (해가 바뀌어도 헷갈리지 않게)
+export const fullDateTime = (s) => {
+  const t = parseTime(s)
+  return t ? `${fullDate(s)} ${t.h}:${t.mi}` : '-'
+}
 
 // "서울 강남구 테헤란로 1" → "서울 강남구" (카드에 짧게 보여줄 때)
 export const shortAddr = (a) => (a ? a.split(' ').slice(0, 2).join(' ') : '-')
