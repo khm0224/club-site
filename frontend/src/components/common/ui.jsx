@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
 import EmptyArt from './EmptyArt'
 import { SHIPMENT_STATUS, DISPATCH_STATUS, STATUS_COLOR, VEHICLE_STATUS, VERIFY_STATUS, isCommercialPlate, pickupPassed } from '../../utils/format'
@@ -54,32 +54,72 @@ const SIZE = {
   md: 'h-10 px-4 text-sm', // 앱 화면 기본
   lg: 'h-12 px-5 text-base', // 메인 · 폼 제출
 }
-export function Button({ variant = 'primary', size = 'md', className = '', ...props }) {
+/*
+ * busy: 제출 중. 색 · 포커스는 그대로 두고(disabled 아님) 클릭 · Enter 제출만 막음 + aria-busy
+ * disabled: 진짜로 누를 수 없는 상태 (지원 불가 등). 둘은 따로 씀
+ */
+export function Button({ variant = 'primary', size = 'md', className = '', busy = false, onClick, ...props }) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 active:brightness-95 disabled:cursor-not-allowed ${SIZE[size]} ${BTN[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 active:brightness-95 disabled:cursor-not-allowed aria-busy:cursor-progress ${SIZE[size]} ${BTN[variant]} ${className}`}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
+      // 폼 안에서 Enter 로 제출해도 브라우저가 이 버튼 클릭으로 바꿔 보내므로 여기서 함께 막힘
+      onClick={busy ? (e) => e.preventDefault() : onClick}
       {...props}
     />
   )
 }
 
-export function Field({ label, required, hint, error, children }) {
+/*
+ * 입력 칸 묶음: 라벨 + 입력 + 아래 한 줄(오류 또는 도움말)
+ * 라벨은 htmlFor 로, 아래 줄은 aria-describedby 로 안쪽 Input · Textarea · Dropdown 에 자동 연결 (context)
+ * error(문장) 또는 invalid(문장 없이 표시만)면 라벨 rose-700 · 칸 bg-rose-50 · aria-invalid (design.md 3.5)
+ * 입력에 id · aria-* 를 직접 넘기면 그쪽이 우선. Field 하나에 입력은 하나만 (둘이면 각자 id 를 직접 넘길 것)
+ */
+const FieldCtx = createContext(null)
+
+export function Field({ label, required, hint, error, invalid = false, children }) {
+  const id = useId()
+  // Dropdown 은 버튼이라 label htmlFor 로 이으면 라벨 클릭이 목록을 열고 닫음 → 그때는 aria-labelledby 로만 연결
+  const [labelOnly, setLabelOnly] = useState(false)
+  const bad = !!error || invalid
+  const note = error || hint
+  const ctx = { id, labelId: `${id}-label`, describedBy: note ? `${id}-note` : undefined, invalid: bad, setLabelOnly }
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-slate-700">
-        {label} {required && <span className="text-rose-500">*</span>}
-      </span>
-      {children}
-      {error ? <span className="mt-1 block text-xs text-rose-600">{error}</span> : hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
-    </label>
+    <div>
+      <label id={ctx.labelId} htmlFor={labelOnly ? undefined : id} className={`mb-1.5 block text-sm font-medium ${bad ? 'text-rose-700' : 'text-slate-700'}`}>
+        {label} {required && <span className="text-rose-500" aria-hidden="true">*</span>}
+      </label>
+      <FieldCtx.Provider value={ctx}>{children}</FieldCtx.Provider>
+      {note && <p id={ctx.describedBy} className={`mt-1 text-xs ${error ? 'text-rose-600' : 'text-slate-500'}`}>{note}</p>}
+    </div>
   )
 }
 
-const INPUT_BASE = 'w-full rounded-lg border border-slate-500 bg-white px-3.5 outline-none transition-colors motion-reduce:transition-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 disabled:bg-slate-50'
+/** Field 안이면 id · aria-describedby · aria-invalid 를 채움 (직접 넘긴 값이 우선) */
+function useFieldProps(props) {
+  const f = useContext(FieldCtx)
+  if (!f) return props
+  const describedBy = [props['aria-describedby'], f.describedBy].filter(Boolean).join(' ') || undefined
+  return {
+    ...props,
+    id: props.id ?? f.id,
+    'aria-describedby': describedBy,
+    'aria-invalid': props['aria-invalid'] ?? (f.invalid || undefined),
+  }
+}
+
+// aria-invalid 면 칸 배경만 rose-50 (높이 · 테두리 그대로)
+const INPUT_BASE = 'w-full rounded-lg border border-slate-500 bg-white px-3.5 outline-none transition-colors motion-reduce:transition-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 disabled:bg-slate-50 aria-invalid:bg-rose-50'
 const INPUT = `${INPUT_BASE} h-11 text-sm`
 // big: 휴대폰에서 쓰는 큰 입력칸 (높이 48px · 글자 16px) / className 은 기본 모양 뒤에 덧붙임
-export const Input = ({ big = false, className = '', ...props }) => <input className={`${big ? `${INPUT_BASE} h-12 text-[16px]` : INPUT} ${className}`} {...props} />
-export const Textarea = (props) => <textarea className={`${INPUT} h-auto min-h-24 py-2.5`} {...props} />
+export function Input({ big = false, className = '', ...props }) {
+  return <input className={`${big ? `${INPUT_BASE} h-12 text-[16px]` : INPUT} ${className}`} {...useFieldProps(props)} />
+}
+export function Textarea(props) {
+  return <textarea className={`${INPUT} h-auto min-h-24 py-2.5`} {...useFieldProps(props)} />
+}
 
 /*
  * 상태 아이콘 (직접 그린 24px 선 아이콘) — 글자만으로는 비슷해 보이는 상태를 모양으로도 구분
@@ -342,10 +382,17 @@ export function Plate({ number }) {
   )
 }
 
-export function Alert({ type = 'error', children }) {
-  if (!children) return null
+/*
+ * 오류는 role="alert"(바로 읽음), 안내 · 완료는 role="status"(하던 말 끝나고 읽음)
+ * live: 바깥 칸을 늘 그려 두고 문구만 넣고 뺌 → 화면 읽기 프로그램이 새 문구를 확실히 읽음
+ *       (빈 칸도 요소라 space-y-* 안에 두면 간격이 생김 → 간격 묶음 밖에 두고 className 으로 여백)
+ */
+export function Alert({ type = 'error', live = false, className = '', children }) {
+  const role = type === 'error' ? 'alert' : 'status'
   const cls = type === 'error' ? 'bg-rose-50 text-rose-700 ring-rose-200' : type === 'info' ? 'bg-indigo-50 text-indigo-700 ring-indigo-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-  return <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls}`}>{children}</div>
+  const box = children ? <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls} ${className}`}>{children}</div> : null
+  if (!box && !live) return null
+  return <div role={role}>{box}</div>
 }
 
 export function Empty({ title, desc, action, bare = false, art }) {
@@ -416,7 +463,7 @@ export function Route({ from, to, compact = false }) {
 
 // ===== 드롭다운 (브라우저 기본 select 대신 — 목록 모양까지 디자인 통일) =====
 // options: [{ value, label }]. 키보드: ↑↓ 이동, Enter/Space 선택, Esc 닫기
-export function Dropdown({ id, value, onChange, options, labelledBy, className = '', buttonClassName = '' }) {
+export function Dropdown({ id: idProp, value, onChange, options, labelledBy, className = '', buttonClassName = '' }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const wrapRef = useRef(null)
@@ -436,6 +483,18 @@ export function Dropdown({ id, value, onChange, options, labelledBy, className =
     setActive(Math.max(0, options.findIndex((o) => o.value === value)))
     setOpen(true)
   }
+  // Field 안: 라벨 클릭으로 열리고 닫히지 않게 htmlFor 를 끄고 aria-labelledby 로만 이음 (직접 준 labelledBy 가 우선)
+  const f = useContext(FieldCtx)
+  const autoId = useId()
+  const id = idProp ?? autoId
+  const nameBy = labelledBy ?? f?.labelId
+  const setLabelOnly = f?.setLabelOnly
+  useEffect(() => {
+    if (!setLabelOnly) return
+    setLabelOnly(true)
+    return () => setLabelOnly(false)
+  }, [setLabelOnly])
+
   const choose = (o) => {
     onChange(o.value)
     setOpen(false)
@@ -466,7 +525,9 @@ export function Dropdown({ id, value, onChange, options, labelledBy, className =
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={`${id}-list`}
-        aria-labelledby={labelledBy ? `${labelledBy} ${id}` : undefined}
+        aria-labelledby={nameBy ? `${nameBy} ${id}` : undefined}
+        aria-describedby={f?.describedBy}
+        aria-invalid={f?.invalid || undefined}
         aria-activedescendant={open ? `${id}-opt-${active}` : undefined}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
