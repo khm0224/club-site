@@ -11,7 +11,6 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -25,8 +24,7 @@ import lombok.NoArgsConstructor;
  * 옛 배정 end() 뒤 새 배정을 저장할 때는 사이에 flush() (7단계 5번)
  */
 @Entity
-@Table(name = "vehicle_assignments",
-		indexes = @Index(name = "ix_vehicle_assignments_driver", columnList = "driver_id, ended_at"))
+@Table(name = "vehicle_assignments")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class VehicleAssignment {

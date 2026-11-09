@@ -8,7 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.CompanyMember;
-import com.bootcamp.backend.user.entity.MemberRole;
+import com.bootcamp.backend.user.entity.BusinessType;
+import com.bootcamp.backend.user.entity.CompanyRole;
 import com.bootcamp.backend.user.entity.MemberStatus;
 import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.repository.CompanyMemberRepository;
@@ -83,14 +84,14 @@ public class CompanyVerificationServiceImpl implements CompanyVerificationServic
 		}
 
 		// 8. 통과: 회사명을 registry 이름으로, 인증 못 한 다른 담당자는 내보냄 (기사 소속은 그대로)
-		String verifiedName = businessVerifier.find(company.getBusinessNumber())
-				.map(b -> b.name())
-				.orElse(company.getCompanyName());
-		company.approve(verifiedName);
+		var registered = businessVerifier.find(company.getBusinessNumber());
+		company.approve(registered.map(b -> b.name()).orElse(company.getCompanyName()),
+				registered.map(b -> BusinessType.valueOf(b.type().name())).orElse(null));
 
+		// 화주 담당자 소속 (1차 OWNER · MANAGER = ver18 ADMIN · REQUESTER · DISPATCHER). 기사 소속(DRIVER)은 그대로
 		List<CompanyMember> others = companyMemberRepository
-				.findByCompany_CompanyIdAndStatusAndMemberRoleIn(companyId, MemberStatus.ACTIVE,
-						List.of(MemberRole.OWNER, MemberRole.MANAGER))
+				.findDistinctByCompany_CompanyIdAndStatusAndRolesIn(companyId, MemberStatus.ACTIVE,
+						List.of(CompanyRole.ADMIN, CompanyRole.REQUESTER, CompanyRole.DISPATCHER))
 				.stream()
 				.filter(m -> !m.getCompanyMemberId().equals(me.getCompanyMemberId()))
 				.toList();

@@ -35,4 +35,17 @@ public final class BusinessNumbers {
 		int check = (10 - sum % 10) % 10;
 		return check == n.charAt(9) - '0';
 	}
+
+	/**
+	 * 사업자번호 가운데 2자리(구분코드)로 법인 여부 추정: 81 · 82 · 83 · 84 · 85 · 86 · 87 · 88 = 법인, 그 외 = 개인.
+	 * registry 에 없는 번호로 회사 가입할 때만 씀 (회사 인증을 통과하면 registry 값으로 맞춤).
+	 */
+	public static boolean looksLikeCorporation(String businessNumber) {
+		String n = normalize(businessNumber);
+		if (n == null || n.length() != 10) {
+			return false;
+		}
+		int code = Integer.parseInt(n.substring(3, 5));
+		return code >= 81 && code <= 88;
+	}
 }

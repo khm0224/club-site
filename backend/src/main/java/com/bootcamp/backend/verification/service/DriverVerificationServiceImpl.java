@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bootcamp.backend.common.entity.VerificationStatus;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.util.BusinessNumbers;
+import com.bootcamp.backend.user.entity.BusinessType;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.CompanyMember;
 import com.bootcamp.backend.user.entity.Driver;
@@ -177,15 +178,18 @@ public class DriverVerificationServiceImpl implements DriverVerificationService 
 	}
 
 	/**
-	 * 회사 행이 있으면 그대로 사용 (아무것도 바꾸지 않음 - 종류 · 인증 상태 · 대표자 등),
+	 * 회사 행이 있으면 그대로 사용 (인증 상태 · 대표자 등은 바꾸지 않고, 운송 사업체 표시 is_carrier 만 켬),
 	 * 없으면 registry 값으로 APPROVED 행 생성. 다른 기사와 동시에 만들면 UNIQUE 위반 → 409 (GlobalExceptionHandler)
 	 */
 	private Company findOrCreateVerifiedCompany(String businessNumber) {
-		return companyRepository.findByBusinessNumber(businessNumber).orElseGet(() -> {
+		Company company = companyRepository.findByBusinessNumber(businessNumber).orElseGet(() -> {
 			Business b = businessVerifier.find(businessNumber)
 					.orElseThrow(() -> new IllegalStateException("검증을 통과한 사업자가 registry 에 없음: " + businessNumber));
-			return companyRepository.save(Company.ofVerifiedCarrier(b.name(), businessNumber, b.owner(), b.openDate()));
+			return companyRepository.save(Company.ofVerifiedCarrier(b.name(), businessNumber, b.owner(), b.openDate(),
+					BusinessType.valueOf(b.type().name())));
 		});
+		company.markCarrier();
+		return company;
 	}
 
 	private static String blankToNull(String s) {

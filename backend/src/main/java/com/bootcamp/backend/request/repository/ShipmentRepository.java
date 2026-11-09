@@ -1,5 +1,6 @@
 package com.bootcamp.backend.request.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -30,14 +31,14 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	long countBySenderUser_UserIdAndStatusAndUpdatedAtGreaterThanEqual(Long userId, ShipmentStatus status,
 			LocalDateTime from);
 
-	/** 이번 달 완료(하차 완료)된 운송의 요금 합계 — 대시보드 "이번 달 운송비 (완료 기준)" */
+	/** 이번 달 완료(화주 완료 확인)된 운송의 예상 운임 합계 — 대시보드 "이번 달 운송비 (완료 기준)" */
 	@Query("""
-			select coalesce(sum(s.estimatedFee), 0) from Shipment s
+			select coalesce(sum(s.estimatedFare), 0) from Shipment s
 			where s.senderUser.userId = :userId
 			  and s.status = com.bootcamp.backend.request.entity.ShipmentStatus.COMPLETED
 			  and s.updatedAt >= :from
 			""")
-	long sumFeeSince(@Param("userId") Long userId, @Param("from") LocalDateTime from);
+	BigDecimal sumFareSince(@Param("userId") Long userId, @Param("from") LocalDateTime from);
 
 	// ===== 기사: 공개 요청 =====
 	@EntityGraph(attributePaths = "senderCompany")

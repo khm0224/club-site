@@ -18,7 +18,7 @@ public interface ShipmentService {
 
 	ShipmentDetailResponse getDetail(Long userId, Long shipmentId);
 
-	void cancel(Long userId, Long shipmentId);
+	void cancel(Long userId, Long shipmentId, String reason);
 
 	DashboardSummary getSummary(Long userId);
 }

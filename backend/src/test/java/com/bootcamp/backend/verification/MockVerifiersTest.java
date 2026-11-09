@@ -121,12 +121,12 @@ class MockVerifiersTest {
 
 	@Test
 	void 차량_정상이면_등록_정보를_돌려준다() {
-		VehicleCheck c = v.verify("경기34사5678", VehicleType.WING, new BigDecimal("5"));
+		VehicleCheck c = v.verify("경기34사5678", VehicleType.WING_BODY, new BigDecimal("5"));
 		assertTrue(c.result().passed());
 		assertNotNull(c.registered());
 		assertEquals("김지입", c.registered().consignee());
 
-		assertTrue(v.verify("경기 34사 5678", VehicleType.WING, new BigDecimal("5.00")).result().passed());
+		assertTrue(v.verify("경기 34사 5678", VehicleType.WING_BODY, new BigDecimal("5.00")).result().passed());
 	}
 
 	@Test

@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.bootcamp.backend.user.entity.CompanyMember;
-import com.bootcamp.backend.user.entity.MemberRole;
+import com.bootcamp.backend.user.entity.CompanyRole;
 import com.bootcamp.backend.user.entity.MemberStatus;
 
 public interface CompanyMemberRepository extends JpaRepository<CompanyMember, Long> {
@@ -38,7 +38,7 @@ public interface CompanyMemberRepository extends JpaRepository<CompanyMember, Lo
 	/** 이 회사에 나 말고 다른 사람의 소속(이 상태)이 있는지 (기사 본인 사업자 중복 검사, 5단계 5번) */
 	boolean existsByCompany_CompanyIdAndStatusAndUser_UserIdNot(Long companyId, MemberStatus status, Long userId);
 
-	/** 이 회사의 특정 역할 · 상태 소속 목록 (회사 인증 통과 시 인증 못 한 담당자 내보내기) */
-	List<CompanyMember> findByCompany_CompanyIdAndStatusAndMemberRoleIn(Long companyId, MemberStatus status,
-			Collection<MemberRole> roles);
+	/** 이 회사의 특정 역할(하나라도 가진) · 상태 소속 목록 (회사 인증 통과 시 인증 못 한 담당자 내보내기) */
+	List<CompanyMember> findDistinctByCompany_CompanyIdAndStatusAndRolesIn(Long companyId, MemberStatus status,
+			Collection<CompanyRole> roles);
 }

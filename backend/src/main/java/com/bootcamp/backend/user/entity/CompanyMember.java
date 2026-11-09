@@ -1,11 +1,16 @@
 package com.bootcamp.backend.user.entity;
 
 import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 
 import org.hibernate.annotations.ColumnDefault;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -13,7 +18,6 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -22,12 +26,13 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 회원이 어느 회사 소속인지 - company_members.
- * "진행 중 · 활성 소속은 회사당 1개" 는 부분 UNIQUE(ux_company_member_active)로 막음 → 로드맵 4-3 (2) 에서 직접 생성
+ * 회원이 어느 회사 소속인지 - company_members (ver18).
+ * 회사 내 역할은 칸 하나(member_role)가 아니라 company_member_roles 테이블 (소속 1건에 여러 개).
+ * 1차 값 대응: OWNER → ADMIN + REQUESTER, MANAGER → REQUESTER, DRIVER → DRIVER (2차_내용 P0-3).
+ * "진행 중 소속은 회사당 1개" 는 부분 UNIQUE(ux_company_member_active).
  */
 @Entity
-@Table(name = "company_members",
-		indexes = @Index(name = "ix_company_members_company", columnList = "company_id, status"))
+@Table(name = "company_members")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class CompanyMember {
@@ -44,9 +49,12 @@ public class CompanyMember {
 	@JoinColumn(name = "company_id", nullable = false)
 	private Company company;
 
+	/** company_member_roles (기본키 = 소속 + 역할 → 같은 역할 중복 불가) */
+	@ElementCollection(fetch = FetchType.LAZY)
+	@CollectionTable(name = "company_member_roles", joinColumns = @JoinColumn(name = "company_member_id"))
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 20)
-	private MemberRole memberRole;
+	@Column(name = "role", nullable = false, length = 20)
+	private Set<CompanyRole> roles = new HashSet<>();
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
@@ -61,7 +69,7 @@ public class CompanyMember {
 	@Column(nullable = false)
 	private LocalDateTime requestedAt;
 
-	/** 승인한 회사 담당자. null = 시스템 자동 승인 */
+	/** 승인한 회사 담당자. null = 회사를 만든 사람 · 시스템 자동 승인 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "approved_by_user_id")
 	private User approvedByUser;
@@ -75,24 +83,24 @@ public class CompanyMember {
 
 	private LocalDateTime leftAt;
 
-	/** 회사 화주 가입자 본인 */
+	/** 회사 화주 가입자 본인 (1차 OWNER) */
 	public static CompanyMember owner(User user, Company company) {
-		return activeNow(user, company, MemberRole.OWNER);
+		return activeNow(user, company, EnumSet.of(CompanyRole.ADMIN, CompanyRole.REQUESTER));
 	}
 
 	/** 기사 인증 승인으로 생기는 운송사 소속 (시스템 자동 승인) */
 	public static CompanyMember driverAffiliation(User user, Company company, AffiliationType affiliationType) {
-		CompanyMember m = activeNow(user, company, MemberRole.DRIVER);
+		CompanyMember m = activeNow(user, company, EnumSet.of(CompanyRole.DRIVER));
 		m.affiliationType = Objects.requireNonNull(affiliationType, "기사 소속은 affiliationType 이 필요합니다.");
 		return m;
 	}
 
-	private static CompanyMember activeNow(User user, Company company, MemberRole role) {
+	private static CompanyMember activeNow(User user, Company company, Set<CompanyRole> roles) {
 		LocalDateTime now = LocalDateTime.now();
 		CompanyMember m = new CompanyMember();
 		m.user = user;
 		m.company = company;
-		m.memberRole = role;
+		m.roles.addAll(roles);
 		m.status = MemberStatus.ACTIVE;
 		m.requestedAt = now;
 		m.approvedAt = now;
@@ -100,7 +108,7 @@ public class CompanyMember {
 		return m;
 	}
 
-	/** 퇴사 처리 (회사 인증 때 인증 못 한 다른 담당자 내보내기 - 6단계 8번) */
+	/** 퇴사 처리 (회사 인증 때 인증 못 한 다른 담당자 내보내기). LEFT ⇔ left_at (chk_company_member_left_at) */
 	public void leave() {
 		this.status = MemberStatus.LEFT;
 		this.leftAt = LocalDateTime.now();
@@ -108,5 +116,9 @@ public class CompanyMember {
 
 	public boolean isActive() {
 		return status == MemberStatus.ACTIVE;
+	}
+
+	public boolean hasRole(CompanyRole role) {
+		return roles.contains(role);
 	}
 }

@@ -8,8 +8,8 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.bootcamp.backend.assignment.entity.DispatchStatus;
-import com.bootcamp.backend.assignment.repository.DispatchRepository;
+import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.CompanyMember;
@@ -42,15 +42,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class VehicleServiceImpl implements VehicleService {
 
-	private static final List<DispatchStatus> IN_PROGRESS = List.of(DispatchStatus.ASSIGNED, DispatchStatus.DEPARTED,
-			DispatchStatus.PICKED_UP);
 	private static final String SPEC_MISMATCH = "차종 또는 톤수가 등록 정보와 다릅니다.";
 
 	private final VehicleRepository vehicleRepository;
 	private final VehicleAssignmentRepository vehicleAssignmentRepository;
 	private final DriverRepository driverRepository;
 	private final CompanyMemberRepository companyMemberRepository;
-	private final DispatchRepository dispatchRepository;
+	private final ShipmentAssignmentRepository assignmentRepository;
 	private final VehicleVerifier vehicleVerifier;
 
 	@Override
@@ -73,7 +71,8 @@ public class VehicleServiceImpl implements VehicleService {
 			if (existing.isApproved()) {
 				throw BusinessException.conflict("이미 등록된 차량 번호입니다.");
 			}
-			if (dispatchRepository.existsByVehicle_VehicleIdAndStatusIn(existing.getVehicleId(), IN_PROGRESS)) {
+			if (assignmentRepository.existsByVehicle_VehicleIdAndStatusIn(existing.getVehicleId(),
+					ShipmentAssignment.IN_PROGRESS)) {
 				throw BusinessException.conflict("운행 중인 차량이라 지금은 등록할 수 없습니다.");
 			}
 		}

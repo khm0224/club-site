@@ -6,6 +6,7 @@ import java.time.LocalTime;
 
 import org.hibernate.annotations.ColumnDefault;
 
+import com.bootcamp.backend.common.entity.BaseTimeEntity;
 import com.bootcamp.backend.common.entity.VerificationStatus;
 
 import jakarta.persistence.Column;
@@ -16,7 +17,6 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
@@ -26,13 +26,15 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 기사 추가 정보 - drivers (users 와 1:1). 기사 유형은 칸이 아니라 driver_applications 의 requested_type × 소속 관계로 표현 */
+/**
+ * 기사 추가 정보 - drivers (users 와 1:1, ver18). 기사 유형은 칸이 아니라 driver_applications 의 requested_type × 소속 관계로 표현.
+ * 승인(APPROVED)이면 면허 번호 · 면허 유효기간 · 화물운송 자격번호 · 승인 시각 필수 (chk_driver_approved_license, M2)
+ */
 @Entity
-@Table(name = "drivers",
-		indexes = @Index(name = "ix_drivers_independent_business", columnList = "independent_business_company_id"))
+@Table(name = "drivers")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Driver {
+public class Driver extends BaseTimeEntity {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -104,6 +106,10 @@ public class Driver {
 	 */
 	public void approve(String licenseNumber, LocalDate licenseExpiryDate, String freightCertificateNumber,
 			Company independentBusiness) {
+		if (licenseNumber == null || licenseExpiryDate == null || freightCertificateNumber == null) {
+			// chk_driver_approved_license 와 같은 규칙. 어기면 저장 때 DB 에러 → 그 전에 원인이 보이게 멈춤 (코드 버그)
+			throw new IllegalStateException("기사 승인에는 면허 번호 · 면허 유효기간 · 화물운송 자격번호가 모두 필요합니다.");
+		}
 		this.licenseNumber = licenseNumber;
 		this.licenseExpiryDate = licenseExpiryDate;
 		this.freightCertificateNumber = freightCertificateNumber;

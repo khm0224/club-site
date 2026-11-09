@@ -1,10 +1,13 @@
 package com.bootcamp.backend.user.service;
 
+import java.time.LocalDateTime;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.common.policy.PolicyVersions;
 import com.bootcamp.backend.common.security.JwtProvider;
 import com.bootcamp.backend.common.util.BusinessNumbers;
 import com.bootcamp.backend.user.dto.CompanySignupRequest;
@@ -12,19 +15,25 @@ import com.bootcamp.backend.user.dto.DriverSignupRequest;
 import com.bootcamp.backend.user.dto.LoginRequest;
 import com.bootcamp.backend.user.dto.LoginResponse;
 import com.bootcamp.backend.user.dto.PersonalSignupRequest;
+import com.bootcamp.backend.user.entity.BusinessType;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.CompanyMember;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.entity.User;
-import com.bootcamp.backend.user.entity.UserType;
 import com.bootcamp.backend.user.repository.CompanyMemberRepository;
 import com.bootcamp.backend.user.repository.CompanyRepository;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.user.repository.UserRepository;
+import com.bootcamp.backend.verification.verifier.BusinessVerifier;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * 가입 · 로그인. ver18: 회원 종류 = 역할 플래그 (is_driver · is_requester),
+ * 가입 시 약관 · 개인정보 동의 시각 + 문구 버전 저장 (S4, users NOT NULL).
+ * 로그인 실패 제한(S1) · 토큰 버전(S5) · httpOnly 쿠키(C3) 는 P1.
+ */
 @Slf4j
 @Service
 @Transactional
@@ -37,10 +46,11 @@ public class AuthServiceImpl implements AuthService {
 	private final CompanyMemberRepository companyMemberRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
+	private final BusinessVerifier businessVerifier;
 
 	/**
-	 * users INSERT(COMPANY) → (같은 번호 회사가 없으면) companies INSERT → company_members INSERT(OWNER).
-	 * 인증 전(NOT_APPROVED) 회사 행은 번호를 점유하지 못함: 그 행에 OWNER 소속만 붙이고, 사업자 인증을 통과한 사람이 가져감 (로드맵 6단계).
+	 * users INSERT(화주) → (같은 번호 회사가 없으면) companies INSERT(화주 사업체) → company_members INSERT(ADMIN + REQUESTER).
+	 * 인증 전(NOT_APPROVED) 회사 행은 번호를 점유하지 못함: 그 행에 소속만 붙이고, 사업자 인증을 통과한 사람이 가져감.
 	 */
 	@Override
 	public Long signupCompany(CompanySignupRequest req) {
@@ -56,13 +66,8 @@ public class AuthServiceImpl implements AuthService {
 			throw BusinessException.conflict("이미 등록된 사업자등록번호입니다.");
 		}
 
-		User user = userRepository.save(User.builder()
-				.email(req.getEmail())
-				.passwordHash(passwordEncoder.encode(req.getPassword()))
-				.name(req.getName())
-				.phone(blankToNull(req.getPhone()))
-				.userType(UserType.COMPANY)
-				.build());
+		User user = userRepository.save(newUser(req.getEmail(), req.getPassword(), req.getName(), req.getPhone(),
+				false, true));
 
 		if (company == null) {
 			company = companyRepository.save(Company.builder()
@@ -71,6 +76,7 @@ public class AuthServiceImpl implements AuthService {
 					.representativeName(blankToNull(req.getRepresentativeName()))
 					.phone(blankToNull(req.getCompanyPhone()))
 					.address(blankToNull(req.getAddress()))
+					.businessType(guessBusinessType(businessNumber))
 					.build());
 		}
 		// 이미 있던 인증 전 행이면 아무것도 바꾸지 않고 소속만 추가 (가입 요청의 회사명 · 대표자 · 전화 · 주소는 쓰지 않음)
@@ -79,32 +85,21 @@ public class AuthServiceImpl implements AuthService {
 		return user.getUserId();
 	}
 
-	/** 개인 화주는 기존 화주 권한을 사용하며 회사 소속 없이 가입한다. */
+	/** 개인 화주: 화주 역할만, 회사 소속 없음 */
 	@Override
 	public Long signupPersonal(PersonalSignupRequest req) {
 		checkEmailNotUsed(req.email());
-		User user = userRepository.save(User.builder()
-				.email(req.email())
-				.passwordHash(passwordEncoder.encode(req.password()))
-				.name(req.name())
-				.phone(blankToNull(req.phone()))
-				.userType(UserType.COMPANY)
-				.build());
+		User user = userRepository.save(newUser(req.email(), req.password(), req.name(), req.phone(), false, true));
 		return user.getUserId();
 	}
 
-	/** users INSERT(DRIVER) → drivers INSERT */
+	/** users INSERT(기사 역할) → drivers INSERT */
 	@Override
 	public Long signupDriver(DriverSignupRequest req) {
 		checkEmailNotUsed(req.getEmail());
 
-		User user = userRepository.save(User.builder()
-				.email(req.getEmail())
-				.passwordHash(passwordEncoder.encode(req.getPassword()))
-				.name(req.getName())
-				.phone(blankToNull(req.getPhone()))
-				.userType(UserType.DRIVER)
-				.build());
+		User user = userRepository.save(newUser(req.getEmail(), req.getPassword(), req.getName(), req.getPhone(),
+				true, false));
 
 		driverRepository.save(Driver.builder()
 				.user(user)
@@ -120,13 +115,13 @@ public class AuthServiceImpl implements AuthService {
 	@Override
 	@Transactional(readOnly = true)
 	public LoginResponse login(LoginRequest req) {
-		User user = userRepository.findByEmail(req.getEmail())
+		User user = userRepository.findByEmailIgnoreCase(req.getEmail().trim())
 				.filter(u -> passwordEncoder.matches(req.getPassword(), u.getPasswordHash()))
 				.orElseThrow(() -> new BusinessException(org.springframework.http.HttpStatus.UNAUTHORIZED,
 						"이메일 또는 비밀번호가 올바르지 않습니다."));
 
 		if (!user.isActive()) {
-			throw BusinessException.forbidden("탈퇴한 계정입니다.");
+			throw BusinessException.forbidden("이용할 수 없는 계정입니다.");
 		}
 
 		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType());
@@ -136,11 +131,35 @@ public class AuthServiceImpl implements AuthService {
 	@Override
 	@Transactional(readOnly = true)
 	public boolean existsEmail(String email) {
-		return userRepository.existsByEmail(email);
+		return email != null && userRepository.existsByEmailIgnoreCase(email.trim());
+	}
+
+	/** 가입 DTO 의 @AssertTrue 로 동의 체크는 이미 확인됨 → 지금 시각 + 현재 문구 버전으로 기록 */
+	private User newUser(String email, String rawPassword, String name, String phone, boolean driver,
+			boolean requester) {
+		return User.builder()
+				.email(email.trim())
+				.passwordHash(passwordEncoder.encode(rawPassword))
+				.name(name.trim())
+				.phone(blankToNull(phone))
+				.driver(driver)
+				.requester(requester)
+				.agreedAt(LocalDateTime.now())
+				.termsVersion(PolicyVersions.TERMS)
+				.privacyVersion(PolicyVersions.PRIVACY)
+				.build();
+	}
+
+	/** registry 에 있으면 그 값, 없으면 사업자번호 구분코드로 추정 (회사 인증 통과 때 registry 값으로 맞춤) */
+	private BusinessType guessBusinessType(String businessNumber) {
+		return businessVerifier.find(businessNumber)
+				.map(b -> BusinessType.valueOf(b.type().name()))
+				.orElse(BusinessNumbers.looksLikeCorporation(businessNumber) ? BusinessType.CORPORATION
+						: BusinessType.SOLE_PROPRIETOR);
 	}
 
 	private void checkEmailNotUsed(String email) {
-		if (userRepository.existsByEmail(email)) {
+		if (userRepository.existsByEmailIgnoreCase(email.trim())) {
 			throw BusinessException.conflict("이미 가입된 이메일입니다.");
 		}
 	}

@@ -1,0 +1,81 @@
+package com.bootcamp.backend.assignment.entity;
+
+import java.time.LocalDateTime;
+
+import org.hibernate.annotations.ColumnDefault;
+
+import com.bootcamp.backend.request.entity.Shipment;
+import com.bootcamp.backend.user.entity.Driver;
+import com.bootcamp.backend.user.entity.User;
+import com.bootcamp.backend.vehicle.entity.Vehicle;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 운송 지원서 - shipment_applications (ver18). P0 은 칸 선언만, 지원 · 철회 · 선정 · 거절 로직은 P3.
+ * 다시 지원하면 새 행 (예전 행은 고치지 않음). 진행 중(PENDING · SELECTED)은 요청 · 기사당 1건 (ux_application_one_active).
+ * DB 규칙: SELECTED · CANCELLED 는 차량 필수, CANCELLED ⇔ cancelled_at, WITHDRAWN ⇔ withdrawn_at.
+ */
+@Entity
+@Table(name = "shipment_applications")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class ShipmentApplication {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long shipmentApplicationId;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "shipment_id", nullable = false)
+	private Shipment shipment;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "driver_id", nullable = false)
+	private Driver driver;
+
+	/** 개인 차량으로 지원하면 지정. 회사 차량은 선정 때 지정 가능 */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "vehicle_id")
+	private Vehicle vehicle;
+
+	@Column(columnDefinition = "text")
+	private String message;
+
+	@Enumerated(EnumType.STRING)
+	@ColumnDefault("'PENDING'")
+	@Column(nullable = false, length = 20)
+	private ShipmentApplicationStatus status;
+
+	@Column(nullable = false)
+	private LocalDateTime appliedAt;
+
+	/** 선정 · 거절한 사람 (화주 · 회사 담당자) */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "reviewed_by_user_id")
+	private User reviewedByUser;
+
+	private LocalDateTime reviewedAt;
+
+	@Column(columnDefinition = "text")
+	private String rejectionReason;
+
+	private LocalDateTime withdrawnAt;
+
+	private LocalDateTime cancelledAt;
+
+	private LocalDateTime updatedAt;
+}

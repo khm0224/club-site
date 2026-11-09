@@ -41,7 +41,7 @@
       "owner": { "type": "COMPANY", "businessNumber": "2208162517" }, "consignee": null },
     { "plate": "경기56바7890", "usage": "BUSINESS", "vehicleType": "CARGO", "tonnage": 2.5,
       "owner": { "type": "COMPANY", "businessNumber": "2208162517" }, "consignee": null },
-    { "plate": "경기34사5678", "usage": "BUSINESS", "vehicleType": "WING", "tonnage": 5.0,
+    { "plate": "경기34사5678", "usage": "BUSINESS", "vehicleType": "WING_BODY", "tonnage": 5.0,
       "owner": { "type": "COMPANY", "businessNumber": "2208162517" }, "consignee": "김지입" },
     { "plate": "서울56아7890", "usage": "BUSINESS", "vehicleType": "REFRIGERATED", "tonnage": 1.0,
       "owner": { "type": "PERSON", "name": "박개인" }, "consignee": null },

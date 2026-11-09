@@ -85,25 +85,59 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.fail("다른 기사가 처리 중입니다. 잠시 후 다시 시도해 주세요."));
 	}
 
-	/** UNIQUE 위반(23505)만 "동시 처리" 409. CHECK · NOT NULL · 외래키 위반은 코드 버그라 500 + 로그 */
+	/**
+	 * DB 제약 위반 (2차_내용 P0-7). DB CHECK 는 마지막 방어선이라, 정상 흐름에서 여기 오면 서버 검사가 빠진 버그.
+	 * - UNIQUE 위반(23505) → 409 (두 번 누르기 · 동시 처리)
+	 * - CHECK(23514) · NOT NULL(23502) · 외래키(23503) 위반 → 400
+	 * 서버 로그에 제약 이름(chk_... · ux_...)을 남김 → 어느 서버 검사가 빠졌는지 바로 찾기 (QA 기록 대상, 8번)
+	 */
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException e) {
-		if (isUniqueViolation(e)) {
-			return ResponseEntity.status(HttpStatus.CONFLICT)
-					.body(ApiResponse.fail("동시에 같은 처리가 진행되었습니다. 잠시 후 다시 시도해 주세요."));
+		String sqlState = findSqlState(e);
+		String constraint = findConstraintName(e);
+		if ("23505".equals(sqlState)) {
+			log.warn("DB UNIQUE 위반 [{}] - 동시 처리이거나 서버 중복 검사가 빠짐", constraint);
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.fail("이미 처리된 요청입니다."));
 		}
-		log.error("DB 제약 위반", e);
-		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ApiResponse.fail("서버 오류가 발생했습니다."));
+		log.error("DB 제약 위반 [{}] (SQLState {}) - 서버 검사가 빠졌습니다. 2차_내용 9번 QA 기록 대상", constraint, sqlState, e);
+		return ResponseEntity.badRequest().body(ApiResponse.fail("입력값이 정해진 규칙에 맞지 않습니다."));
 	}
 
-	/** 예외 원인을 따라가며 PostgreSQL UNIQUE 위반(SQLState 23505)인지 확인 */
-	private static boolean isUniqueViolation(Throwable e) {
+	/** 예외 원인을 따라가며 SQLState (PostgreSQL 23xxx) */
+	private static String findSqlState(Throwable e) {
 		for (Throwable t = e; t != null; t = t.getCause()) {
-			if (t instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
-				return true;
+			if (t instanceof SQLException sql && sql.getSQLState() != null) {
+				return sql.getSQLState();
 			}
 		}
-		return false;
+		return null;
+	}
+
+	/**
+	 * 위반한 제약 이름 (chk_shipment_required_tonnage 등). 모르면 "?".
+	 * PostgreSQL 드라이버 오류의 constraint 칸을 먼저 봄 (DB 메시지 언어와 상관없음. PSQLException 은 runtimeOnly 라 리플렉션),
+	 * 없으면 Hibernate 가 영어 메시지에서 뽑은 이름.
+	 */
+	private static String findConstraintName(Throwable e) {
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			if (t instanceof SQLException) {
+				try {
+					Object serverMessage = t.getClass().getMethod("getServerErrorMessage").invoke(t);
+					Object name = serverMessage == null ? null
+							: serverMessage.getClass().getMethod("getConstraint").invoke(serverMessage);
+					if (name != null) {
+						return name.toString();
+					}
+				} catch (ReflectiveOperationException ignored) {
+					// PostgreSQL 이 아닌 드라이버
+				}
+			}
+			if (t instanceof org.hibernate.exception.ConstraintViolationException cve
+					&& cve.getConstraintName() != null) {
+				return cve.getConstraintName();
+			}
+		}
+		return "?";
 	}
 
 	@ExceptionHandler(Exception.class)

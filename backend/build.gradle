@@ -35,6 +35,9 @@ dependencies {
 
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	// 테스트용 내장 PostgreSQL: db/화물_ver18.sql 을 실제로 적용해 보고 ddl-auto=validate 로 서버를 띄워 봄 (Docker 불필요)
+	testImplementation 'io.zonky.test:embedded-postgres:2.2.2'
+	testImplementation enforcedPlatform('io.zonky.test.postgres:embedded-postgres-binaries-bom:16.13.0')
 	testCompileOnly 'org.projectlombok:lombok'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testAnnotationProcessor 'org.projectlombok:lombok'

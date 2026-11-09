@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.bootcamp.backend.common.dto.ReasonRequest;
 import com.bootcamp.backend.common.response.ApiResponse;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.common.security.LoginUser;
@@ -36,7 +37,7 @@ public class ShipmentController {
 
 	private final ShipmentService shipmentService;
 
-	/** 요금 미리 계산 (로그인 없이도 가능) */
+	/** 운임 미리 계산 (로그인 없이도 가능) */
 	@PostMapping("/estimate")
 	public ApiResponse<FeeCalculator.Breakdown> estimate(@RequestBody EstimateRequest request) {
 		return ApiResponse.ok(shipmentService.estimate(request));
@@ -71,10 +72,12 @@ public class ShipmentController {
 		return ApiResponse.ok(shipmentService.getDetail(loginUser.userId(), shipmentId));
 	}
 
+	/** 본문 { "reason": "..." } (사유 필수. 1차 화면처럼 본문이 없으면 기본 문구 → ReasonModal 은 P3) */
 	@PostMapping("/{shipmentId}/cancel")
 	public ApiResponse<Void> cancel(@AuthenticationPrincipal LoginUser loginUser,
-			@PathVariable(name = "shipmentId") Long shipmentId) {
-		shipmentService.cancel(loginUser.userId(), shipmentId);
+			@PathVariable(name = "shipmentId") Long shipmentId,
+			@Valid @RequestBody(required = false) ReasonRequest request) {
+		shipmentService.cancel(loginUser.userId(), shipmentId, ReasonRequest.orDefault(request, "화주가 요청을 취소함"));
 		return ApiResponse.ok(null, "요청이 취소되었습니다.");
 	}
 }

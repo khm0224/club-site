@@ -3,6 +3,7 @@ package com.bootcamp.backend.user.dto;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -39,4 +40,12 @@ public class DriverSignupRequest {
 	private LocalTime preferredStartTime;
 
 	private LocalTime preferredEndTime;
+
+	/** 이용약관 동의 (필수, S4) */
+	@AssertTrue(message = "이용약관과 개인정보 수집 · 이용에 동의해 주세요.")
+	private boolean agreeTerms;
+
+	/** 개인정보 수집 · 이용 동의 (필수, S4) */
+	@AssertTrue(message = "이용약관과 개인정보 수집 · 이용에 동의해 주세요.")
+	private boolean agreePrivacy;
 }

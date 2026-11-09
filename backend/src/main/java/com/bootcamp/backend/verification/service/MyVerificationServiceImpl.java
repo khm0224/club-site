@@ -11,7 +11,6 @@ import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.entity.MemberStatus;
 import com.bootcamp.backend.user.entity.User;
-import com.bootcamp.backend.user.entity.UserType;
 import com.bootcamp.backend.user.repository.CompanyMemberRepository;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.user.repository.UserRepository;
@@ -45,7 +44,7 @@ public class MyVerificationServiceImpl implements MyVerificationService {
 	public MyVerificationResponse getMine(Long userId) {
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
-		if (user.getUserType() == UserType.DRIVER) {
+		if (user.isDriver()) {
 			return forDriver(user);
 		}
 		return companyMemberRepository.findFirstByUser_UserIdAndStatus(userId, MemberStatus.ACTIVE)

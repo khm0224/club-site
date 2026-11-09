@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 import org.hibernate.annotations.ColumnDefault;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import com.bootcamp.backend.common.entity.VerificationStatus;
@@ -26,7 +27,10 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 회사 정보 - companies. 사업자번호 1개 = 1행 (화주 · 운송사 · 기사 본인 사업체가 같은 번호면 같은 행) */
+/**
+ * 회사 정보 - companies (ver18). 사업자번호 1개 = 1행.
+ * 회사 종류는 칸 하나(company_type)가 아니라 is_shipper · is_carrier 두 플래그 (둘 다 가능) + business_type.
+ */
 @Entity
 @Table(name = "companies")
 @EntityListeners(AuditingEntityListener.class)
@@ -56,9 +60,20 @@ public class Company {
 	@Column(length = 255)
 	private String address;
 
+	/** 개인사업자 / 법인 */
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
-	private CompanyType companyType;
+	private BusinessType businessType;
+
+	/** 화주 사업체 여부 */
+	@ColumnDefault("false")
+	@Column(name = "is_shipper", nullable = false)
+	private boolean shipper;
+
+	/** 운송 사업체 여부 (운송사 · 기사 본인 사업체) */
+	@ColumnDefault("false")
+	@Column(name = "is_carrier", nullable = false)
+	private boolean carrier;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
@@ -81,28 +96,38 @@ public class Company {
 	private String verificationRejectionReason;
 
 	@CreatedDate
+	@Column(nullable = false, updatable = false)
 	private LocalDateTime createdAt;
 
+	@LastModifiedDate
+	private LocalDateTime updatedAt;
+
+	/** 회사 화주 가입 (인증 전). businessType 은 registry 값 또는 사업자번호로 추정 (인증 때 registry 값으로 맞춤) */
 	@Builder
-	private Company(String companyName, String businessNumber, String representativeName, String phone, String address) {
+	private Company(String companyName, String businessNumber, String representativeName, String phone, String address,
+			BusinessType businessType) {
 		this.companyName = companyName;
 		this.businessNumber = businessNumber;
 		this.representativeName = representativeName;
 		this.phone = phone;
 		this.address = address;
-		this.companyType = CompanyType.SHIPPER;
+		this.businessType = businessType;
+		this.shipper = true;
+		this.carrier = false;
 		this.status = CompanyStatus.ACTIVE;
 	}
 
 	/** 기사 인증이 registry 로 확인한 사업체(운송사 · 기사 본인 사업체)를 처음 만들 때. 이미 확인됐으므로 바로 APPROVED */
 	public static Company ofVerifiedCarrier(String companyName, String businessNumber, String representativeName,
-			LocalDate openDate) {
+			LocalDate openDate, BusinessType businessType) {
 		Company c = new Company();
 		c.companyName = companyName;
 		c.businessNumber = businessNumber;
 		c.representativeName = representativeName;
 		c.openDate = openDate;
-		c.companyType = CompanyType.CARRIER;
+		c.businessType = businessType;
+		c.shipper = false;
+		c.carrier = true;
 		c.status = CompanyStatus.ACTIVE;
 		c.verificationStatus = VerificationStatus.APPROVED;
 		c.verifiedAt = LocalDateTime.now();
@@ -117,9 +142,12 @@ public class Company {
 		}
 	}
 
-	/** 사업자 인증 통과. 회사명은 registry 이름으로 맞추고 거절 사유는 비움 */
-	public void approve(String verifiedCompanyName) {
+	/** 사업자 인증 통과. 회사명 · 사업자 형태는 registry 값으로 맞추고 거절 사유는 비움 */
+	public void approve(String verifiedCompanyName, BusinessType verifiedBusinessType) {
 		this.companyName = verifiedCompanyName;
+		if (verifiedBusinessType != null) {
+			this.businessType = verifiedBusinessType;
+		}
 		this.verificationStatus = VerificationStatus.APPROVED;
 		this.verifiedAt = LocalDateTime.now();
 		this.verifiedByUser = null;
@@ -132,6 +160,11 @@ public class Company {
 			throw new IllegalStateException("승인된 회사는 거절 처리할 수 없습니다.");
 		}
 		this.verificationRejectionReason = reason;
+	}
+
+	/** 기사 인증에서 운송사 · 기사 본인 사업체로 쓰이게 된 회사 (화주 회사도 운송 사업체일 수 있음) */
+	public void markCarrier() {
+		this.carrier = true;
 	}
 
 	/** 인증 못 한 다른 담당자를 내보냈을 때. 그 사람이 넣은 연락처라 믿을 수 없음 */

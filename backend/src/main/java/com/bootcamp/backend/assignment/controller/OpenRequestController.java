@@ -19,7 +19,7 @@ import com.bootcamp.backend.request.dto.ShipmentListItem;
 
 import lombok.RequiredArgsConstructor;
 
-/** 배차 · 기사 (C): 공개 요청 목록 · 상세 · 수락 (DRIVER 전용) */
+/** 기사: 공개 요청 목록 · 상세 · 수락 (DRIVER 전용). 수락은 P3 가 지원 · 선정으로 대체 */
 @RestController
 @RequestMapping("/api/requests")
 @RequiredArgsConstructor
@@ -27,7 +27,7 @@ public class OpenRequestController {
 
 	private final AcceptService acceptService;
 
-	/** ?sort=latest|fee|pickup&page=1&size=12 */
+	/** ?sort=latest|fare|pickup&page=1&size=12 */
 	@GetMapping("/open")
 	public ApiResponse<PageResponse<ShipmentListItem>> openList(
 			@RequestParam(name = "sort", defaultValue = "latest") String sort,
@@ -45,7 +45,7 @@ public class OpenRequestController {
 	@PostMapping("/{shipmentId}/accept")
 	public ApiResponse<Map<String, Long>> accept(@AuthenticationPrincipal LoginUser loginUser,
 			@PathVariable(name = "shipmentId") Long shipmentId) {
-		return ApiResponse.ok(Map.of("dispatchId", acceptService.accept(loginUser.userId(), shipmentId)),
+		return ApiResponse.ok(Map.of("shipmentAssignmentId", acceptService.accept(loginUser.userId(), shipmentId)),
 				"요청을 수락했습니다.");
 	}
 }
