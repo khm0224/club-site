@@ -144,7 +144,7 @@ git push -u origin feature/p2-shipment-form
 |---|---|---|
 | [format.js](../frontend/src/utils/format.js) (라벨 · 코드 표) | A | 라벨 추가는 각자 해도 되지만 리뷰어 = 주인 |
 | `Shipment` 엔티티 · [RequestCreatePage](../frontend/src/pages/company/RequestCreatePage.jsx) · `FeeCalculator` | B | |
-| [RequestDetailPage](../frontend/src/pages/company/RequestDetailPage.jsx) (화주 요청 상세) | B | 다른 파트는 **하위 컴포넌트 파일을 따로 만들어** 끼우기 (C: 지원자 목록 · 정기 배송 버튼, D: 운행 진행 · 평가) |
+| [RequestDetailPage](../frontend/src/pages/company/RequestDetailPage.jsx) (화주 요청 상세) | B | 다른 파트는 **하위 컴포넌트 파일을 따로 만들어** 끼우기 (C: 지원자 목록, A: 정기 배송 버튼, D: 운행 진행 · 평가) |
 | `ShipmentAssignment` 엔티티 · 배차 서비스 | C | 운행 단계 메서드(출발 · 상차 · 하차 · 완료 확인)는 D |
 | `SecurityConfig` · JWT · `application.properties` | A | 허용 경로 추가는 PR 에 적고 A 리뷰 |
 | `db/` 폴더 · DBML | 5번 규칙 | |
