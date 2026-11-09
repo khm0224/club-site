@@ -3,7 +3,13 @@
 화면별 audit·harden 중에 "지금 말고 나중에"로 미룬 것만 모음. 고치면 줄 앞에 ✅.
 기준 문서는 `docs/design.md`. 위치(줄 번호)는 적은 날 기준이라 조금 밀렸을 수 있음.
 
-순서: 13개 화면 audit·harden 끝 → `/impeccable critique`(고치지 말고 목록만, 아래 1번과 합침) → polish·quieter·layout·typeset·colorize → 모바일 때 adapt
+순서: 13개 화면 audit·harden 끝 → axe-core로 완료 화면 전체 한 번에 실측(아래 0번) → `/impeccable critique`(고치지 말고 목록만, 아래 1번과 합침) → polish·quieter·layout·typeset·colorize → 모바일 때 adapt
+
+---
+
+## 0. 실측 확인 (audit 다 끝난 뒤 한 번)
+
+- [ ] `@axe-core/playwright`(임시 폴더 설치, 프로젝트 의존성 변경 금지)로 완료 화면 전체를 1920·1366에서 검사 → 위반 항목 표. 11-09 회원가입·대시보드·요청 목록·요청 상세는 임페커블 audit을 코드 읽기로만 해서 대비 등은 실측 안 됨. 요청 등록부터는 harden 헤드리스 때 axe 같이 돌림
 
 ---
 
@@ -34,12 +40,19 @@
 - [ ] 끝없이 반복되는 움직임 동시에 6개(:261 ping, :311, :320, :322 pulse, :326 step-flow, :349 step-dots) → 지금 단계 하나만 — quieter (아래 "퍼지는 점" 규칙 결정과 같이)
 - [ ] `stroke="#fff"` 직접 쓴 색 한 곳
 
+### 화주 요청 등록 `pages/company/RequestCreatePage.jsx` (11-09 audit)
+- [ ] 화물 종류(:135-139) 라벨을 직접 만들고 Dropdown `buttonClassName`에 입력칸 모양을 다시 씀 → `<Field label="화물 종류" required><Dropdown/></Field>`
+
 ### design.md 규칙 자체를 다시 정할 것
 - [ ] 판 모서리: 2.4 표(134줄) "앱 카드 12px" vs 11-04 메모(448줄) "판 8px" → 하나로
 - [ ] 줄마다 퍼지는 상태 점 · 반복 움직임: 174줄 "5초 넘게 스스로 움직이는 것" 규칙과 208줄 "운송 중·출발만 점이 은은하게 퍼진다" vs 2.6 "움직임은 상태가 바뀔 때만". 목록 한 화면에 최대 11개가 동시에 움직임 → 표 안에서는 멈출지 결정
 - [ ] 판(`overflow-hidden`) 안 항목은 `FOCUS_IN`(ring-inset) 쓰는 규칙을 design.md에 적기 (11-09 ui.jsx에 추가함)
 
 ---
+
+## 1-1. 다음 화면 audit 때 같이 볼 것
+
+- [ ] 기사 `VehicleRegisterPage.jsx` 톤수 버튼 8개: 직접 만든 radio라 방향키 없음 → 11-09 요청 등록 harden 때 ui.jsx에 만든 방향키 처리(roving tabindex)를 가져다 쓰기
 
 ## 2. 모바일 (adapt)
 
@@ -53,6 +66,8 @@
 - [ ] 요청 목록: 기간 선택 · 보기 전환 · 행 버튼 높이 32~36px
 - [ ] 요청 목록: 1024~1279px 줄 목록 한 줄이 약 400px로 김 → 이 폭에선 카드 보기를 기본으로 할지
 - [ ] 요청 상세: 시각 세 칸 `w-[176px]` 고정(:274) + `grid-cols-3`(:244) → 360px 가로 스크롤. `xl:w-[176px]`, `grid-cols-1 sm:grid-cols-3`
+- [ ] 요청 등록: 1024px 미만 아래 고정 바에 총액만 있고 항목별 금액(feeRows) 없음 → "항목 보기" 펼침 또는 3단계 판 아래에 같은 dl ("공식도 공개" 원칙)
+- [ ] 요청 등록: 아래 고정 바(:195) 안전 영역 여백 `pb-[env(safe-area-inset-bottom)]`
 - [ ] 요청 목록: 360px에서 머리 줄(아이콘 56px + 제목 + 건수 + "운송 요청하기") 빠듯, 제목 줄바꿈/말줄임 없음
 
 ---

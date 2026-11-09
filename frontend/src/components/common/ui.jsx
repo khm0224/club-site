@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
 import EmptyArt from './EmptyArt'
+import { useRadioKeys } from './useRadioKeys'
 import { SHIPMENT_STATUS, DISPATCH_STATUS, STATUS_COLOR, VEHICLE_STATUS, VERIFY_STATUS, isCommercialPlate, pickupPassed } from '../../utils/format'
 
 // 로고: 둥근 사각형 안에 화물차를 비워 낸 심볼(화물잇다 트럭 링크) + 글자. 색은 브랜드 잉크(indigo-700)
@@ -465,7 +466,8 @@ export function Route({ from, to, compact = false }) {
 
 // ===== 드롭다운 (브라우저 기본 select 대신 — 목록 모양까지 디자인 통일) =====
 // options: [{ value, label }]. 키보드: ↑↓ 이동, Enter/Space 선택, Esc 닫기
-export function Dropdown({ id: idProp, value, onChange, options, labelledBy, className = '', buttonClassName = '' }) {
+// Field 밖에서 쓸 때 오류 표시: invalid(aria-invalid) · describedBy(오류 줄 id). Field 안이면 Field 값을 씀
+export function Dropdown({ id: idProp, value, onChange, options, labelledBy, invalid, describedBy, className = '', buttonClassName = '' }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const wrapRef = useRef(null)
@@ -526,10 +528,10 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, cla
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={`${id}-list`}
+        aria-controls={open ? `${id}-list` : undefined} // 닫혀 있으면 목록이 없으므로 가리키지 않음
         aria-labelledby={nameBy ? `${nameBy} ${id}` : undefined}
-        aria-describedby={f?.describedBy}
-        aria-invalid={f?.invalid || undefined}
+        aria-describedby={describedBy ?? f?.describedBy}
+        aria-invalid={(invalid ?? f?.invalid) || undefined}
         aria-activedescendant={open ? `${id}-opt-${active}` : undefined}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
@@ -566,13 +568,15 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, cla
 
 // ===== 선택 버튼 묶음 (라디오) — 차종·톤수·화물처럼 2~4개 중 하나 (design.md 3.3) =====
 // options: [{ value, label }]. label을 주면 위에 보이는 이름, 아니면 labelledBy로 바깥 이름과 연결
-export function Segment({ label, labelledBy, value, onChange, options, className = '' }) {
+// manual: 방향키는 포커스만, Space · Enter 로 고름 (고르는 즉시 저장 요청이 가는 곳)
+export function Segment({ label, labelledBy, value, onChange, options, manual = false, className = '' }) {
   const id = useId()
+  const { groupProps, itemProps } = useRadioKeys({ values: options.map((o) => o.value), value, onChange, manual })
   return (
     <div className={className}>
       {label && <p id={id} className="text-[15px] font-semibold text-slate-700">{label}</p>}
-      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-300`}>
-        {options.map((o) => {
+      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} {...groupProps} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-300`}>
+        {options.map((o, i) => {
           const on = o.value === value
           return (
             <button
@@ -580,6 +584,7 @@ export function Segment({ label, labelledBy, value, onChange, options, className
               type="button"
               role="radio"
               aria-checked={on}
+              {...itemProps(i)}
               onClick={() => onChange(o.value)}
               className={`h-10 whitespace-nowrap rounded-lg px-1 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
                 on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
