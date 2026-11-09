@@ -1,0 +1,70 @@
+# 고칠 점 모음 (audit 끝난 뒤 한꺼번에 수정)
+
+화면별 audit·harden 중에 "지금 말고 나중에"로 미룬 것만 모음. 고치면 줄 앞에 ✅.
+기준 문서는 `docs/design.md`. 위치(줄 번호)는 적은 날 기준이라 조금 밀렸을 수 있음.
+
+순서: 13개 화면 audit·harden 끝 → `/impeccable critique`(고치지 말고 목록만, 아래 1번과 합침) → polish·quieter·layout·typeset·colorize → 모바일 때 adapt
+
+---
+
+## 1. 모양 (critique 이후)
+
+### 공통 (`components/common/ui.jsx`)
+- [ ] 오류 `Alert`의 분홍 둥근 박스 → 박스 없이 경고 아이콘 + `rose-700` 한 줄 (메인 요금 검색창 서버 오류 줄과 같은 모양). 회원가입은 Alert가 제출 버튼 위에 있어서 뜰 때 버튼이 밀림 → 한 줄로 바뀌면 같이 해결
+- [ ] 페이지 번호 `<` `>` 네모 (예전부터 보류)
+- [ ] 현재 쪽 번호가 `bg-indigo-700` 채움 → 먹색으로 (사이드바 "운송 요청하기"와 강조색 겹침) — `Pagination` (11-09 요청 목록 audit)
+
+### 화주 대시보드 `pages/company/DashboardPage.jsx` (11-09 audit)
+- [ ] 로컬 `Card`(:217 근처) → `Sheet` (제목 18px/16px 엇갈림)
+- [ ] 직접 만든 h1 26px(:88) → `AppTitle`(24px)
+- [ ] 클래스로 만든 버튼 3개(:90, :149, :153) → `Button`
+- [ ] 알림 띠가 `Alert type="info"` 모양을 다시 만듦 (닫기 버튼 때문에 남김) → Alert에 닫기 옵션을 넣을지 결정
+
+### 화주 요청 목록 `pages/company/RequestListPage.jsx` · `components/company/ShipmentViews.jsx` (11-09 audit)
+- [ ] 기간 선택(:193)이 금지된 예전 Segment 모양(`rounded-lg border p-0.5`), 방향키 이동 없음 → `Segment`
+- [ ] 머리(:150-173)가 `PageHead`를 거의 그대로 다시 구현 → `PageHead`
+- [ ] 행 버튼(ShipmentViews :99-107), 검색창(:185), 휴대폰용 요청 버튼(:170) → `Button` · `Input`. 검색창 테두리 slate-300은 대비 3:1 미달 (design.md 입력창 테두리 slate-500)
+- [ ] 카드 hover 그림자 새 값(ShipmentViews :187 `0_6px_20px_-10px_rgba(...)`) → design.md 2.5 표의 "올린 카드" 값
+- [ ] 줄마다 잉크색 [다시 요청] 버튼(최대 10개, ShipmentViews :107) → 테두리 버튼 ("도장은 한 번")
+- [ ] 상·하 표시에 rose-600(ShipmentViews :140-141) → "상차 임박" 경고색과 겹침. Route 규칙(출발 채운 점, 도착 테두리 점)으로 — colorize
+- [ ] 표 줄 정렬: "상차 시각이 지났는데 아직 배차 전이에요" 안내가 1280·1366에서 두 줄로 접혀 그 줄만 19px 높고, 가운데 정렬이라 운송비가 약 10px 내려감 → 표 안에서만 짧은 문구(예: "배차 전 · 상차 시각 지남") 또는 칸 위쪽 정렬 중 결정
+
+### design.md 규칙 자체를 다시 정할 것
+- [ ] 판 모서리: 2.4 표(134줄) "앱 카드 12px" vs 11-04 메모(448줄) "판 8px" → 하나로
+- [ ] 줄마다 퍼지는 상태 점: 208줄 "운송 중·출발만 점이 은은하게 퍼진다" vs 2.6 "움직임은 상태가 바뀔 때만". 목록 한 화면에 최대 11개가 동시에 움직임 → 표 안에서는 멈출지 결정
+- [ ] 판(`overflow-hidden`) 안 항목은 `FOCUS_IN`(ring-inset) 쓰는 규칙을 design.md에 적기 (11-09 ui.jsx에 추가함)
+
+---
+
+## 2. 모바일 (adapt)
+
+- [ ] 공통 `INPUT` 글자 14px → 휴대폰 16px (아이폰 확대 방지)
+- [ ] 일시정지 버튼(`PauseToggle`) 36px → 44px
+- [ ] 메인 "카드에 마우스를 올려 보세요" 터치 문구
+- [ ] 로그인 회원가입 링크 · 헤더 로그인 링크 터치 영역, 비밀번호 보기 버튼
+- [ ] 회원가입 autoComplete · `type="tel"`, PublicHeader 넣기
+- [ ] 대시보드: 1024~1200px에서 "이번 달 운송비" 7자리 금액 잘림 (글자 138px > 칸 128px, :113 · :128)
+- [ ] 대시보드: 휴대폰 줄 목록 번호 칸 `w-6` 고정(:200) → 네 자리 넘으면 아랫줄 `pl-9` 들여쓰기와 어긋남
+- [ ] 요청 목록: 기간 선택 · 보기 전환 · 행 버튼 높이 32~36px
+- [ ] 요청 목록: 1024~1279px 줄 목록 한 줄이 약 400px로 김 → 이 폭에선 카드 보기를 기본으로 할지
+- [ ] 요청 목록: 360px에서 머리 줄(아이콘 56px + 제목 + 건수 + "운송 요청하기") 빠듯, 제목 줄바꿈/말줄임 없음
+
+---
+
+## 3. design.md 8.1 남은 코드 수정
+
+- [ ] 정보 글자 `slate-400` → `slate-500` (장식 아이콘 제외). 화면마다 harden 때 지우는 중 — ✅ 대시보드, 요청 목록. 남은 곳: `OrderCard.jsx` 등 기사 화면 돌 때
+- [ ] aria-live로 감싼 Alert 이중 읽힘: VerifyPage 2곳, OpenRequestListPage, VehiclesPage, MyInfoPage — 그 화면 audit 때 확인
+
+---
+
+## 4. 백엔드 필요 (팀과 논의, 프론트에서 안 고침)
+
+- 서버 검증 오류에 칸 이름이 없음 → 프론트가 문구 단어로 칸을 찾는 중(`SignupPage.jsx` `SERVER_FIELD`). 백엔드 문구가 바뀌면 이 목록도 같이 고쳐야 함
+- 공고 제목 · 모집 대수 · 상하차 방법 · 결제 조건 · 혼적/독차 · 하차 기한, 실시간 위치, 인수증 사진, 정산 · 세금계산서
+- `User.changeContact`의 `phoneVerifiedAt`, `application.properties` 비밀값 커밋
+
+## 5. 그 밖 보류
+
+- 차고 윙바디 날개 열림, 메인 차량 카드 사진 위 연출, 운행 중 띠 경로 잘림, `public/story/video/*` 정리, README
+- 색 실험(로열 퍼플 / 커피) 보류 — 지금은 인디고(E안)

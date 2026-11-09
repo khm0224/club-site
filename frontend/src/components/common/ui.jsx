@@ -433,7 +433,7 @@ function EmptyTruck() {
 }
 
 export function Loading() {
-  return <div className="py-16 text-center text-sm text-slate-500">불러오는 중…</div>
+  return <div role="status" className="py-16 text-center text-sm text-slate-500">불러오는 중…</div>
 }
 
 // PageResponse { page(1부터), totalPages, hasNext }
@@ -441,13 +441,13 @@ export function Pagination({ page, totalPages, onChange }) {
   if (!totalPages || totalPages <= 1) return null
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1).slice(Math.max(0, page - 3), Math.max(0, page - 3) + 5)
   return (
-    <div className="mt-6 flex justify-center gap-1">
+    <nav aria-label="쪽 이동" className="mt-6 flex justify-center gap-1">
       <Button variant="ghost" disabled={page <= 1} onClick={() => onChange(page - 1)}>이전</Button>
       {pages.map((p) => (
-        <button key={p} onClick={() => onChange(p)} className={`h-10 w-10 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 ${p === page ? 'bg-indigo-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{p}</button>
+        <button key={p} type="button" aria-label={`${p}쪽`} aria-current={p === page ? 'page' : undefined} onClick={() => onChange(p)} className={`h-10 w-10 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 ${p === page ? 'bg-indigo-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{p}</button>
       ))}
       <Button variant="ghost" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>다음</Button>
-    </div>
+    </nav>
   )
 }
 
@@ -619,7 +619,9 @@ export function PauseToggle({ paused, onToggle, className = '' }) {
 // items: [{ value, label, count? }]
 // inCard: 흰 판 머리로 들어갈 때 (밑줄을 판 끝까지)
 // 키보드: ← → 로 옆 탭, Home · End 로 처음 · 끝 탭 (고르면 바로 바뀜). Tab 키는 고른 탭 하나에만 멈춤
-export function Tabs({ items, value, onChange, label, inCard = false }) {
+// idPrefix · panelId (선택): 넘기면 탭마다 id(`${idPrefix}-${값 || 'all'}`) + aria-controls → 판에 role="tabpanel" aria-labelledby 로 연결
+const tabId = (idPrefix, v) => `${idPrefix}-${v || 'all'}`
+export function Tabs({ items, value, onChange, label, inCard = false, idPrefix, panelId }) {
   const onKey = (e) => {
     const i = items.findIndex((t) => t.value === value)
     const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: items.length - 1 }[e.key]
@@ -640,6 +642,8 @@ export function Tabs({ items, value, onChange, label, inCard = false }) {
               type="button"
               role="tab"
               data-tab={t.value}
+              id={idPrefix ? tabId(idPrefix, t.value) : undefined}
+              aria-controls={panelId}
               aria-selected={on}
               tabIndex={on ? 0 : -1}
               onClick={() => onChange(t.value)}
