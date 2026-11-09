@@ -29,7 +29,7 @@ const GROUPS = [
       { to: '/company/requests', label: '전체 요청', icon: ICON.list },
       { to: '/company/requests?status=REQUESTED', label: '배차 대기', status: 'REQUESTED' },
       { to: '/company/requests?status=ASSIGNED', label: '배차 완료', status: 'ASSIGNED' },
-      { to: '/company/requests?status=PICKED_UP', label: '운송 중', status: 'PICKED_UP', icon: 'IN_TRANSIT' },
+      { to: '/company/requests?status=PICKED_UP', label: '운송 중', status: 'PICKED_UP', statusIcon: 'IN_TRANSIT' },
       { to: '/company/requests?status=DELIVERED', label: '하차 완료', status: 'DELIVERED' },
       { to: '/company/requests?status=COMPLETED', label: '완료 내역', status: 'COMPLETED' },
       { to: '/company/requests?status=CANCELLED', label: '취소 내역', status: 'CANCELLED' },
@@ -37,7 +37,7 @@ const GROUPS = [
   },
   { title: '계정', items: [{ to: '/company/me', label: '내 정보', icon: ICON.me }] },
 ]
-// 상태 아이콘은 평소 회색, 마우스를 올리면 상태색 (Tailwind가 찾을 수 있게 글자 그대로). 키 = 아이콘 키 (메뉴의 icon ?? status)
+// 상태 아이콘은 평소 회색, 마우스를 올리면 상태색 (Tailwind가 찾을 수 있게 글자 그대로).
 const HOVER_COLOR = {
   REQUESTED: 'group-hover:text-amber-600', ASSIGNED: 'group-hover:text-indigo-600', IN_TRANSIT: 'group-hover:text-sky-600',
   DELIVERED: 'group-hover:text-teal-600', COMPLETED: 'group-hover:text-emerald-600', CANCELLED: 'group-hover:text-slate-600',
@@ -94,7 +94,7 @@ export default function CompanyLayout() {
                   >
                     {m.icon
                       ? <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={m.icon} /></svg>
-                      : <StatusIcon status={m.icon ?? m.status} className={`h-5 w-5 transition-colors ${on ? STATUS_COLOR[m.icon ?? m.status] : `text-slate-400 ${HOVER_COLOR[m.icon ?? m.status]}`}`} animate />}
+                      : <StatusIcon status={m.statusIcon ?? m.status} className={`h-5 w-5 transition-colors ${on ? STATUS_COLOR[m.statusIcon ?? m.status] : `text-slate-400 ${HOVER_COLOR[m.statusIcon ?? m.status]}`}`} animate />}
                     {m.label}
                   </Link>
                 </li>

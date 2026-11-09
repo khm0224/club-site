@@ -5,7 +5,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Dropdown, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
-import { CARGO_TYPES, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
+import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
 import { saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
@@ -14,14 +14,29 @@ import { saveRecentAddresses } from '../../utils/recentAddress'
 const EMPTY = {
   pickupAddress: '', pickupDetailAddress: '', pickupZonecode: '', pickupSido: '', pickupSigungu: '',
   deliveryAddress: '', deliveryDetailAddress: '', deliveryZonecode: '', deliverySido: '', deliverySigungu: '',
+  pickupContactName: '', pickupContactPhone: '',
   deliveryContactName: '', deliveryContactPhone: '',
-  cargoType: CARGO_TYPES[0].value, cargoWeightKg: '', requiredVehicleType: '', requiredTonnage: '1',
+  cargoType: CARGO_TYPES[0].value, cargoDescription: '', cargoPackagingType: '', cargoQuantity: '',
+  cargoTemperature: '', cargoWeightKg: '', requiredVehicleType: '', requiredTonnage: '1',
   distanceKm: '', pickupAt: '', deliveryDueAt: '', notes: '',
 }
 // 휴대폰 번호 11자리 (010-0000-0000)
 const PHONE_RE = /^01\d-\d{4}-\d{4}$/
 const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
 const MAX_STOPS = 2
+const PACKAGING_OPTIONS = [{ value: '', label: '포장 형태 선택' }, ...PACKAGING_TYPES]
+const TEMPERATURE_OPTIONS = [{ value: '', label: '운송 온도 선택' }, ...CARGO_TEMPERATURES]
+const CARGO_SELECT_BUTTON = 'h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600'
+
+function revealInvalidField(event) {
+  event.currentTarget.closest('details').open = true
+}
+
+function closeDetails(event) {
+  const details = event.currentTarget.closest('details')
+  details.open = false
+  details.querySelector('summary').focus()
+}
 
 let postcodeScript
 function loadPostcode() {
@@ -54,7 +69,6 @@ function RequestCreateForm() {
   const [form, setForm] = useState(() => (copied ? fromCopy(copied) : EMPTY))
   const [fee, setFee] = useState(null)
   const [error, setError] = useState('')
-  const [phoneError, setPhoneError] = useState('')
   const [loading, setLoading] = useState(false)
   const [addressSearchLoading, setAddressSearchLoading] = useState(false)
   const [addressSearchError, setAddressSearchError] = useState('')
@@ -77,9 +91,8 @@ function RequestCreateForm() {
 
   const onChange = (e) => {
     const { name, value } = e.target
-    // 받는 분 연락처는 010-1111-1111 형식으로 자동 변환
-    if (name === 'deliveryContactPhone') setPhoneError('')
-    setForm({ ...form, [name]: name === 'deliveryContactPhone' ? phoneFormat(value) : value })
+    const isPhone = name.endsWith('ContactPhone')
+    setForm((previous) => ({ ...previous, [name]: isPhone ? phoneFormat(value) : value }))
   }
   // 버튼형 선택(드롭다운·선택 버튼)도 같은 onChange 로 보낸다
   const pick = (name) => (value) => onChange({ target: { name, value } })
@@ -116,7 +129,7 @@ function RequestCreateForm() {
           distanceKm: orNull(form.distanceKm),
           requiredTonnage: orNull(form.requiredTonnage),
           requiredVehicleType: orNull(form.requiredVehicleType),
-          cargoTemperature: 'AMBIENT', // 온도 · 파손 주의 입력은 P2-1
+          cargoTemperature: orNull(form.cargoTemperature),
           fragile: false,
         })
         setFee(res.data)
@@ -125,14 +138,29 @@ function RequestCreateForm() {
       }
     }, 400)
     return () => clearTimeout(t)
-  }, [form.distanceKm, form.requiredTonnage, form.requiredVehicleType])
+  }, [form.distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature])
 
   const onSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    // 연락처는 선택 항목 — 입력했다면 11자리여야 함
-    if (form.deliveryContactPhone && !PHONE_RE.test(form.deliveryContactPhone)) {
-      setPhoneError('연락처 11자리를 모두 입력해 주세요.')
+    if (!form.deliveryContactName.trim() || !PHONE_RE.test(form.deliveryContactPhone)) {
+      setError('최종 하차지 상세 정보에서 하차 담당자 이름과 연락처 11자리를 입력해 주세요.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    if (!form.pickupContactName.trim() || !PHONE_RE.test(form.pickupContactPhone)) {
+      setError('상차지 상세 정보에서 상차 담당자 이름과 연락처 11자리를 입력해 주세요.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    if (!form.cargoPackagingType || !form.cargoTemperature) {
+      setError('구간 상세 정보에서 포장 형태와 운송 온도를 선택해 주세요.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    if (form.cargoType === 'OTHER' && !form.cargoDescription.trim()) {
+      setError('품목이 기타인 경우 화물 설명을 입력해 주세요.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
     setLoading(true)
@@ -231,20 +259,92 @@ function RequestCreateForm() {
                         </Field>
                       </div>
                     </div>
+                    {prefix !== 'delivery' && (
+                      <div className="border-t border-slate-200 pt-4">
+                        <h3 className="font-semibold text-slate-900">상차 담당자{prefix !== 'pickup' && ' (선택)'}</h3>
+                        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                          <Field label="상차 담당자 이름" required={prefix === 'pickup'}>
+                            <Input name={prefix === 'pickup' ? 'pickupContactName' : prefix + 'PickupContactName'}
+                              value={(prefix === 'pickup' ? form.pickupContactName : form[prefix + 'PickupContactName']) ?? ''} onChange={onChange} placeholder="이름" />
+                          </Field>
+                          <Field label="상차 담당자 연락처" required={prefix === 'pickup'}>
+                            <Input name={prefix === 'pickup' ? 'pickupContactPhone' : prefix + 'PickupContactPhone'}
+                              value={(prefix === 'pickup' ? form.pickupContactPhone : form[prefix + 'PickupContactPhone']) ?? ''} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" />
+                          </Field>
+                        </div>
+                      </div>
+                    )}
+                    {prefix !== 'pickup' && (
+                      <div className="border-t border-slate-200 pt-4">
+                        <h3 className="font-semibold text-slate-900">하차 담당자{prefix !== 'delivery' && ' (선택)'}</h3>
+                        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                          <Field label="하차 담당자 이름" required={prefix === 'delivery'}>
+                            <Input name={prefix + 'ContactName'} value={form[prefix + 'ContactName'] ?? ''} onChange={onChange} placeholder="이름" />
+                          </Field>
+                          <Field label="하차 담당자 연락처" required={prefix === 'delivery'}>
+                            <Input name={prefix + 'ContactPhone'} value={form[prefix + 'ContactPhone'] ?? ''} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" />
+                          </Field>
+                        </div>
+                      </div>
+                    )}
                     <div className="flex justify-end">
-                      <Button type="button" onClick={(event) => {
-                        const details = event.currentTarget.closest('details')
-                        details.open = false
-                        details.querySelector('summary').focus()
-                      }}>확인</Button>
+                      <Button type="button" onClick={closeDetails}>확인</Button>
                     </div>
                   </div>
                 </details>
                 {prefix !== 'delivery' && (
-                  <div className="relative mt-2 rounded-lg bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-950">
-                    <span aria-hidden="true" className="absolute -left-[34px] top-1/2 size-3 -translate-y-1/2 rounded-full border-2 border-indigo-500 bg-white" />
-                    {label} → {places[index + 1][1]}
-                  </div>
+                   <details className="group relative mt-2 rounded-xl border border-slate-200 bg-white">
+                     <summary className={`flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-950 group-open:rounded-b-none [&::-webkit-details-marker]:hidden ${FOCUS}`}>
+                       <span aria-hidden="true" className="absolute -left-[34px] top-5 size-3 rounded-full border-2 border-indigo-500 bg-white" />
+                       <span>{label} → {places[index + 1][1]}</span>
+                       <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-indigo-200 bg-white px-3 py-2">
+                         <span aria-hidden="true" className="group-open:rotate-180">⌄</span>
+                         상세 정보
+                       </span>
+                     </summary>
+                     <div className="space-y-4 border-t border-indigo-100 p-4">
+                       {stopIds.length > 0 && <p className="text-sm text-slate-600">화물 정보는 운송 요청 전체에 공통으로 적용됩니다.</p>}
+                       <h3 className="font-semibold text-slate-900">화물 정보</h3>
+                       <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
+                         <div className="min-w-0">
+                           <p id={`cargo-type-label-${prefix}`} className="mb-1.5 text-sm font-medium text-slate-700">품목 <span className="text-rose-600">*</span></p>
+                           <Dropdown id={`cargo-type-${prefix}`} labelledBy={`cargo-type-label-${prefix}`} value={form.cargoType} onChange={pick('cargoType')} options={CARGO_TYPES}
+                             buttonClassName={CARGO_SELECT_BUTTON} />
+                         </div>
+                         <Field label="화물 무게 (kg)" required>
+                           <Input name="cargoWeightKg" type="number" min="0.1" step="0.1" value={form.cargoWeightKg} onChange={onChange}
+                             required onInvalid={revealInvalidField} placeholder="예) 800" />
+                         </Field>
+                         <Field label="화물 수량" required>
+                           <Input name="cargoQuantity" type="number" min="1" step="1" value={form.cargoQuantity} onChange={onChange}
+                             required onInvalid={revealInvalidField} placeholder="예) 4" />
+                         </Field>
+                       </div>
+                         {form.cargoType === 'OTHER' && (
+                           <Field label="화물 설명" required>
+                             <Input name="cargoDescription" value={form.cargoDescription} onChange={onChange}
+                               required onInvalid={revealInvalidField} placeholder="예) 행사 전시 장비" />
+                           </Field>
+                         )}
+                       <div className="grid gap-4 sm:max-w-[86%] sm:grid-cols-2">
+                         <div>
+                           <p id={`cargo-packaging-label-${prefix}`} className="mb-1.5 text-sm font-medium text-slate-700">포장 형태 <span className="text-rose-600">*</span></p>
+                           <Dropdown id={`cargo-packaging-${prefix}`} labelledBy={`cargo-packaging-label-${prefix}`}
+                             value={form.cargoPackagingType} onChange={pick('cargoPackagingType')} options={PACKAGING_OPTIONS}
+                             buttonClassName={CARGO_SELECT_BUTTON} />
+                         </div>
+                         <div>
+                           <p id={`cargo-temperature-label-${prefix}`} className="mb-1.5 text-sm font-medium text-slate-700">운송 온도 <span className="text-rose-600">*</span></p>
+                           <Dropdown id={`cargo-temperature-${prefix}`} labelledBy={`cargo-temperature-label-${prefix}`}
+                             value={form.cargoTemperature} onChange={pick('cargoTemperature')} options={TEMPERATURE_OPTIONS}
+                             buttonClassName={CARGO_SELECT_BUTTON} />
+                         </div>
+                       </div>
+                       <div className="flex justify-end">
+                         <Button type="button" onClick={closeDetails}>확인</Button>
+                       </div>
+                     </div>
+                   </details>
                 )}
               </div>
             ))}
@@ -252,8 +352,6 @@ function RequestCreateForm() {
             {addressSearchError && <Alert>{addressSearchError}</Alert>}
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="거리 (km)" hint="지도 연동 전이라 직접 입력"><Input name="distanceKm" type="number" min="0" step="0.1" value={form.distanceKm} onChange={onChange} placeholder="예) 35" /></Field>
-              <Field label="받는 분"><Input name="deliveryContactName" value={form.deliveryContactName} onChange={onChange} placeholder="이름" /></Field>
-              <Field label="받는 분 연락처" error={phoneError}><Input name="deliveryContactPhone" value={form.deliveryContactPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" aria-invalid={!!phoneError} /></Field>
             </div>
             <Button type="button" variant="outline" className="self-start" disabled={stopIds.length >= MAX_STOPS}
               onClick={addStop}>
@@ -261,15 +359,7 @@ function RequestCreateForm() {
             </Button>
           </Step>
 
-          <Step n="2" title="어떤 화물을, 어떤 차로 보내나요?">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <p id="cargo-type-label" className="mb-1.5 text-sm font-medium text-slate-700">품목 <span className="text-rose-600">*</span></p>
-                <Dropdown id="cargo-type" labelledBy="cargo-type-label" value={form.cargoType} onChange={pick('cargoType')} options={CARGO_TYPES}
-                  buttonClassName={`h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600`} />
-              </div>
-              <Field label="화물 무게 (kg)"><Input name="cargoWeightKg" type="number" min="0.1" step="0.1" value={form.cargoWeightKg} onChange={onChange} placeholder="예) 800" /></Field>
-            </div>
+          <Step n="2" title="어떤 차로 보내나요?">
             <Segment label="필요 차종" value={form.requiredVehicleType} onChange={pick('requiredVehicleType')} options={VEHICLE_OPTIONS} className="[&>p]:text-sm [&>p]:font-medium" />
             <div>
               <p id="tonnage-label" className="text-sm font-medium text-slate-700">필요 톤수</p>
@@ -359,8 +449,11 @@ function fromCopy(c) {
     ...EMPTY,
     pickupAddress: str(c.pickupAddress), deliveryAddress: str(c.deliveryAddress),
     pickupDetailAddress: str(c.pickupDetailAddress), deliveryDetailAddress: str(c.deliveryDetailAddress),
+    pickupContactName: str(c.pickupContactName), pickupContactPhone: str(c.pickupContactPhone),
     deliveryContactName: str(c.deliveryContactName), deliveryContactPhone: str(c.deliveryContactPhone),
-    cargoType: cargo, cargoWeightKg: str(c.cargoWeightKg), requiredVehicleType: str(c.requiredVehicleType),
+    cargoType: cargo, cargoDescription: str(c.cargoDescription), cargoWeightKg: str(c.cargoWeightKg),
+    cargoPackagingType: str(c.cargoPackagingType), cargoQuantity: str(c.cargoQuantity), cargoTemperature: str(c.cargoTemperature),
+    requiredVehicleType: str(c.requiredVehicleType),
     requiredTonnage: ton, distanceKm: str(c.distanceKm), notes: str(c.notes).slice(0, 500),
   }
 }
