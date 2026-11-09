@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createRequest, estimateFee } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
@@ -58,7 +58,20 @@ function RequestCreateForm() {
   const [loading, setLoading] = useState(false)
   const [addressSearchLoading, setAddressSearchLoading] = useState(false)
   const [addressSearchError, setAddressSearchError] = useState('')
-  const [stopCount, setStopCount] = useState(0)
+  const [stopIds, setStopIds] = useState([])
+  const nextStopId = useRef(1)
+
+  const addStop = () => {
+    const id = `stop${nextStopId.current++}`
+    setStopIds((ids) => ids.length < MAX_STOPS ? [...ids, id] : ids)
+  }
+
+  const removeStop = (id) => {
+    setStopIds((ids) => ids.filter((stopId) => stopId !== id))
+    setForm((previous) => Object.fromEntries(
+      Object.entries(previous).filter(([key]) => !key.startsWith(id) || !/^[A-Z]/.test(key.slice(id.length))),
+    ))
+  }
   const navigate = useNavigate()
   const { me } = useLayoutMe()
 
@@ -173,7 +186,7 @@ function RequestCreateForm() {
             <div className="space-y-2">
             {[
               ['pickup', '상차지'],
-              ...Array.from({ length: stopCount }, (_, index) => [`stop${index + 1}`, `경유지 ${index + 1}`]),
+              ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]),
               ['delivery', '최종 하차지'],
             ].map(([prefix, label], index, places) => (
               <div key={prefix} className="relative pl-11">
@@ -187,13 +200,19 @@ function RequestCreateForm() {
                   </svg>
                   )}
                 </span>
+                {prefix.startsWith('stop') && (
+                  <button type="button" aria-label={`${label} 삭제`} onClick={() => removeStop(prefix)}
+                    className="absolute right-[7.25rem] top-3 z-10 h-10 rounded-md px-2 text-sm text-slate-600 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                    삭제
+                  </button>
+                )}
                 <details className="group rounded-xl border border-slate-200 bg-white">
-                  <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-start justify-between gap-2 rounded-xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold text-slate-900">{label}</span>
                       <span className="block break-words text-sm text-slate-600">{form[prefix + 'Address'] || '주소를 선택해 주세요'}</span>
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm font-semibold text-slate-700">
+                    <span className={`inline-flex h-10 w-24 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700 ${prefix.startsWith('stop') ? 'ml-12' : ''}`}>
                       <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span>
                       상세 정보
                     </span>
@@ -236,8 +255,8 @@ function RequestCreateForm() {
               <Field label="받는 분"><Input name="deliveryContactName" value={form.deliveryContactName} onChange={onChange} placeholder="이름" /></Field>
               <Field label="받는 분 연락처" error={phoneError}><Input name="deliveryContactPhone" value={form.deliveryContactPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" aria-invalid={!!phoneError} /></Field>
             </div>
-            <Button type="button" variant="outline" className="self-start" disabled={stopCount >= MAX_STOPS}
-              onClick={() => setStopCount((count) => Math.min(count + 1, MAX_STOPS))}>
+            <Button type="button" variant="outline" className="self-start" disabled={stopIds.length >= MAX_STOPS}
+              onClick={addStop}>
               <span aria-hidden="true">+</span> 경유지 추가
             </Button>
           </Step>
