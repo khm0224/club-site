@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { registerVehicle } from '../../api/vehicleApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, FOCUS, Field, Input, Loading, Plate, Segment } from '../../components/common/ui'
+import { Alert, Button, buttonClass, FOCUS, Field, Input, Loading, Plate, Segment } from '../../components/common/ui'
 import { useRadioKeys } from '../../components/common/useRadioKeys'
 import GarageShowcase from '../../components/trucks/GarageShowcase'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
@@ -125,7 +125,7 @@ export default function VehicleRegisterPage() {
         </div>
 
         <div ref={typeRef}>
-          <Segment label="차종" value={form.vehicleType} onChange={(t) => editForm({ vehicleType: t })} options={VEHICLE_TYPES} className="[&>p]:text-sm [&>p]:font-medium" />
+          <Segment label="차종" value={form.vehicleType} onChange={(t) => editForm({ vehicleType: t })} options={VEHICLE_TYPES} labelClassName="text-sm font-medium text-slate-700" />
         </div>
 
         <div>
@@ -157,7 +157,7 @@ export default function VehicleRegisterPage() {
         <Alert live>{serverErr}</Alert>
 
         <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
-          <Link to="/driver/vehicles" className={`inline-flex h-12 items-center justify-center rounded-lg px-5 text-[15px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>취소</Link>
+          <Link to="/driver/vehicles" className={buttonClass('outline', 'lg')}>취소</Link>
           <Button type="submit" size="lg" className="h-12 px-7 text-[16px]" busy={busy}>{busy ? '등록 중…' : '차량 등록하기'}</Button>
         </div>
       </form>
@@ -176,7 +176,7 @@ function PlatePreview({ value, hintId }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Plate number={plate} />
       {/* 안내 문구는 세 가지 중 하나라 바뀔 때만 읽힘 (번호판은 글자마다 바뀌므로 live 밖) */}
-      <p id={hintId} aria-live="polite" className={`text-[13px] ${complete && !commercial ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
+      <p id={hintId} aria-live="polite" className={`text-[13px] ${complete && !commercial ? 'font-semibold text-amber-700' : 'text-slate-600'}`}>
         {!complete ? '예) 경기12바3456 처럼 끝까지 넣어 주세요.' : commercial ? '영업용 번호판이에요.' : '자가용 번호판이에요. 영업용(바 · 사 · 아 · 자)만 등록돼요.'}
       </p>
     </div>

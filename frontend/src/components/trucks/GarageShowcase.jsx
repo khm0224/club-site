@@ -1,6 +1,6 @@
 import TruckPhoto from './TruckPhoto'
 import { TRUCK_HERO, truckImg } from './truckImages'
-import { TONNAGES } from '../../utils/format'
+import { TONNAGES, isCommercialPlate } from '../../utils/format'
 
 /*
  * 차량 등록 화면 오른쪽 "차고" 미리보기 (게임 차고에서 차를 고르는 느낌)
@@ -32,7 +32,7 @@ export default function GarageShowcase({ type, label, tonnage, plate }) {
   const img = imgOf(type)
   const scale = tonScale(tonnage)
   return (
-    <figure className="relative overflow-hidden rounded-xl bg-[#07090F] text-white shadow-[0_18px_40px_rgba(2,6,23,0.35)]" aria-label={`${label} ${tonnage}톤 미리보기`}>
+    <figure className="relative overflow-hidden rounded-lg bg-[#07090F] text-white shadow-[0_18px_40px_rgba(2,6,23,0.35)]" aria-label={`${label} ${tonnage}톤 미리보기`}>
       <div className="relative aspect-[16/11] w-full overflow-hidden">
         {/* ① 뒷벽: 어두운 금속 골판 (세로 골 + 위쪽이 더 어두움) */}
         <div className="absolute inset-x-0 top-0 h-[60%] bg-[linear-gradient(180deg,#05070C_0%,#111827_55%,#1C2333_100%)]" aria-hidden="true" />
@@ -130,7 +130,7 @@ export default function GarageShowcase({ type, label, tonnage, plate }) {
 
         {/* 머리 글자 */}
         <div className="absolute left-5 top-4 sm:left-6 sm:top-5">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-indigo-300">My Garage</p>
+          <p className="text-[12px] font-semibold text-indigo-300">내 차고</p>
           <p className="mt-1 text-[22px] font-bold leading-tight sm:text-[26px]">
             {label} <span className="tabular-nums text-indigo-200">{tonnage}톤</span>
           </p>
@@ -150,7 +150,10 @@ export default function GarageShowcase({ type, label, tonnage, plate }) {
   )
 }
 
-/** 영업용 번호판 모양 (노란 바탕 · 진한 글씨 · 볼트 두 개 · 살짝 도드라진 테두리) */
+/**
+ * 번호판 모양 (진한 글씨 · 볼트 두 개 · 살짝 도드라진 테두리). 공통 Plate 처럼 isCommercialPlate 로 색을 고름
+ *   영업용(바 · 사 · 아 · 자 · 배) → 노란 판, 그 밖(자가용 · 입력 중) → 흰 판 (원칙 5: 없는 것을 영업용처럼 보이지 않게)
+ */
 function Plate({ value }) {
   if (!value) {
     return (
@@ -159,10 +162,13 @@ function Plate({ value }) {
       </span>
     )
   }
+  const commercial = isCommercialPlate(value)
+  const face = commercial ? 'bg-[linear-gradient(180deg,#FFD84D,#F2B705)]' : 'bg-gradient-to-b from-white to-slate-200'
+  const bolt = commercial ? 'bg-[#8A6A00]' : 'bg-slate-500'
   return (
-    <span className="relative inline-flex h-11 min-w-[150px] items-center justify-center rounded-md bg-[linear-gradient(180deg,#FFD84D,#F2B705)] px-5 text-[19px] font-extrabold tracking-[0.04em] text-[#1A1A1A] shadow-[inset_0_0_0_2px_#1A1A1A,inset_0_2px_0_rgba(255,255,255,0.55),0_4px_12px_rgba(0,0,0,0.45)]">
-      <span className="absolute left-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[#8A6A00] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]" aria-hidden="true" />
-      <span className="absolute right-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[#8A6A00] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]" aria-hidden="true" />
+    <span className={`relative inline-flex h-11 min-w-[150px] items-center justify-center rounded-md ${face} px-5 text-[19px] font-extrabold tracking-[0.04em] text-[#1A1A1A] shadow-[inset_0_0_0_2px_#1A1A1A,inset_0_2px_0_rgba(255,255,255,0.55),0_4px_12px_rgba(0,0,0,0.45)]`}>
+      <span className={`absolute left-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${bolt} shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]`} aria-hidden="true" />
+      <span className={`absolute right-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${bolt} shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]`} aria-hidden="true" />
       <span className="tabular-nums">{value}</span>
     </span>
   )
@@ -171,7 +177,7 @@ function Plate({ value }) {
 function Spec({ label, value }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</p>
+      <p className="text-[11px] font-semibold text-slate-400">{label}</p>
       <p className="mt-0.5 truncate text-[17px] font-bold text-white">{value}</p>
     </div>
   )
@@ -183,9 +189,9 @@ function SizeGauge({ tonnage }) {
   const cur = pos(tonnage)
   return (
     <div className="min-w-0">
-      <div className="flex items-baseline justify-between text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+      <div className="flex items-baseline justify-between text-[11px] font-semibold text-slate-400">
         <span>차 크기</span>
-        <span className="normal-case tracking-normal text-slate-400">1톤 ~ 25톤</span>
+        <span>1톤 ~ 25톤</span>
       </div>
       <div className="relative mt-2.5 h-6">
         <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/10" aria-hidden="true" />
