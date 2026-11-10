@@ -159,7 +159,7 @@ export default function VehiclesPage() {
     const label = VEHICLE_STATUS[status]?.label ?? status
     const running = runs?.byPlate?.[v.plateNumber]?.now
     setRowError(null)
-    if (running || status === 'RETIRED') {
+    if (running || status === 'INACTIVE') {
       savingRef.current = v.vehicleId // 확인 판이 떠 있는 동안 다른 줄 요청 막기
       const ok = await confirm(
         running
