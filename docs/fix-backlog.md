@@ -48,7 +48,8 @@
 - [ ] 판 모서리 rounded-lg(:99, :115, :194) — 아래 "판 모서리" 결정 따라
 
 ### 화주 인증 `pages/company/VerifyPage.jsx` · `components/verification/VerifyParts.jsx` (11-09 audit)
-- [ ] 승인 화면 "운송 요청하러 가기" 링크(:111)가 PrimaryAction 모양을 클래스로 다시 만듦 → 공통으로
+- [ ] 승인 화면 "운송 요청하러 가기" 링크(:111)가 PrimaryAction 모양을 클래스로 다시 만듦 → 공통으로. 기사 인증 승인 화면 "차량 등록하러 가기"(driver/VerifyPage :184 근처)도 같음 (11-10 audit)
+- [ ] 지난 거절 안내 `Alert`(role="alert")가 들어올 때마다 급한 알림처럼 바로 읽힘 — 화주 · 기사 인증 둘 다(기사 :201 근처) → `type="info"` 또는 상태 표시로, 두 화면 같이 (11-10 audit)
 - [ ] 이름 입력칸(:140) `tabular-nums` 중복(LINE_INPUT에 있음), `useLayoutMe()` 두 번 호출(:20, :29) — 코드 정리
 
 ### 기사 운송 공고 `pages/driver/OpenRequestListPage.jsx` · `OrderCard.jsx` · `OrderTable.jsx` (11-09 audit)
@@ -100,7 +101,7 @@
 
 - [x] 기사 `VehicleRegisterPage.jsx` 톤수 버튼 8개 방향키 → 11-10 harden에서 `useRadioKeys` 적용
 
-- [ ] 기사 `driver/VerifyPage.jsx`: 화주 인증과 같은 문제 — 오류 Alert를 aria-live div로 감쌈(:217, 이중 읽힘), `go()`·제출 뒤 `scrollTo smooth`(:66, :121, 움직임 줄이기 무시 · 실패 시 오류가 화면 밖), 불러오기 실패 복구, 제출 disabled → busy. 11-09 화주 인증 harden 방식 그대로 가져오기 (VerifyParts 공통 부분은 그때 이미 고침). 추가로 결과 화면이 열릴 때 · [고쳐서 다시 신청하기] 누를 때 `focusTitle()` 호출 두 줄 (VerifyShell에 있음)
+- [x] 기사 `driver/VerifyPage.jsx` (11-10 harden 완료): 화주 인증과 같은 문제 — 오류 Alert를 aria-live div로 감쌈(:217, 이중 읽힘), `go()`·제출 뒤 `scrollTo smooth`(:66, :121, 움직임 줄이기 무시 · 실패 시 오류가 화면 밖), 불러오기 실패 복구, 제출 disabled → busy. 11-09 화주 인증 harden 방식 그대로 가져오기 (VerifyParts 공통 부분은 그때 이미 고침). 추가로 결과 화면이 열릴 때 · [고쳐서 다시 신청하기] 누를 때 `focusTitle()` 호출 두 줄 (VerifyShell에 있음)
 
 ## 2. 모바일 (adapt)
 
@@ -116,6 +117,7 @@
 - [ ] 기사 차량: "인증 정보 / 인증하기" 링크 h-10(:328), "검증하기" h-9(:298) → 44px
 - [ ] 기사 차량: 휴대폰에서 운행 기록 칸 · "지금 운행 중" 링크가 안 보임(`hidden md:block`, :309 근처) → 줄 아래 한 줄 요약("11월 3건 · ₩…") + 진행 중 링크
 - [ ] 기사 차량 등록: 휴대폰에서 차고 미리보기(약 225px) + 정보줄(약 195px)이 폼 위에 있어 번호 입력칸이 첫 화면 밖 + autoFocus로 키보드까지 올라옴 → 미리보기를 폼 아래로 / 작게, 휴대폰에선 autoFocus 빼기
+- [ ] 기사 인증(공통 VerifyParts): [이전] 버튼 h-10(40px, VerifyShell), PhoneVerify [번호 바꾸기] · [다시 받기] · [채우기] 글자 버튼 약 20px, DemoFill 예시 버튼 약 36px → 누르는 영역 44px (보이는 크기는 그대로 둬도 됨)
 - [ ] 기사 운송 공고: 360px 머리 줄 — 640px 미만에서도 운행 띠가 제목 오른쪽(:162), 아이콘·제목·띠·스위치가 한 줄
 
 - [ ] 공통 `INPUT` 글자 14px → 휴대폰 16px (아이폰 확대 방지)
@@ -140,15 +142,15 @@
 
 - [ ] 정보 글자 `slate-400` → `slate-500` (장식 아이콘 제외). 화면마다 harden 때 지우는 중 — ✅ 대시보드, 요청 목록, 기사 차량(11-10). 남은 곳: `OrderCard.jsx` 등 기사 화면 돌 때
 - [ ] **회색 바탕 위 slate-500 = 4.41:1 (AA 미달, axe 실측)**: 페이지 바탕 `--color-page #F5F6FA` 위의 slate-500 글자. 흰 판 위에선 4.76:1로 통과라 지금까지 놓침. 확인된 곳: 공통 `PageHead` 묶음 이름(ui.jsx :327, 모든 화면 "계정" 등), 개인 화주 내 정보 카드 아래 "이름을 바꿔야 하면…"·"고객센터 번호는 준비 중이에요" 줄. → 바탕 위 글자는 slate-600으로. design.md 2.1 대비 규칙에 "바탕 위/흰 판 위" 구분 추가. axe 전체 실측(0번) 때 다른 화면도 같이 찾기
-- [ ] slate-500 글자 + slate-100 바탕 대비 미달(axe): 인증 화면 "시연용" 칩, ViewSwitch 안 고른 버튼(공통) → 위 바탕 대비 항목과 같이
+- [ ] slate-500 글자 + slate-100 바탕 대비 미달(axe): 인증 화면 "시연용" 칩(VerifyParts `DemoFill` · 인증번호 예시 줄, 4.34:1 → slate-600, 11-10 기사 인증 axe에서 다시 잡힘), ViewSwitch 안 고른 버튼(공통) → 위 바탕 대비 항목과 같이
 - [ ] axe landmark-unique(1920·1366, 기사 레이아웃): `DriverLayout.jsx` nav 두 개가 둘 다 aria-label "기사 메뉴"(:69 사이드바, :124 아래 탭바) → 이름 구분. 어느 랜드마크가 겹치는지 axe 전체 실측 때 확인
-- [ ] aria-live로 감싼 Alert 이중 읽힘: VerifyPage 2곳(화주는 11-09 harden, 기사 :217 남음), OpenRequestListPage(11-09 harden), ✅ VehiclesPage(11-10 harden) — 그 화면 audit 때 확인 (MyInfoPage는 11-09 harden에 넣음)
+- [ ] aria-live로 감싼 Alert 이중 읽힘: ✅ VerifyPage 2곳(화주 11-09, 기사 11-10 harden), OpenRequestListPage(11-09 harden), ✅ VehiclesPage(11-10 harden) — 그 화면 audit 때 확인 (MyInfoPage는 11-09 harden에 넣음)
 
 ---
 
 ## 4. 백엔드 필요 (팀과 논의, 프론트에서 안 고침)
 
-- 서버 검증 오류에 칸 이름이 없음 → 프론트가 문구 단어로 칸을 찾는 중(`SignupPage.jsx` `SERVER_FIELD`). 백엔드 문구가 바뀌면 이 목록도 같이 고쳐야 함
+- 서버 검증 오류에 칸 이름이 없음 → 프론트가 문구 단어로 칸을 찾는 중(`SignupPage.jsx` `SERVER_FIELD`). 백엔드 문구가 바뀌면 이 목록도 같이 고쳐야 함. 기사 인증 신청(③) 서버 오류는 아직 맨 아래 Alert 하나 — 칸 이름이 오거나 `LineField`에 오류 옵션을 만들 때 칸에 연결 (11-10 audit)
 - 공고 제목 · 모집 대수 · 상하차 방법 · 결제 조건 · 혼적/독차 · 하차 기한, 실시간 위치, 인수증 사진, 정산 · 세금계산서
 - `User.changeContact`의 `phoneVerifiedAt`, `application.properties` 비밀값 커밋
 
