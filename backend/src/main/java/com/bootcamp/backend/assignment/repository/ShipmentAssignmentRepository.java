@@ -50,6 +50,10 @@ public interface ShipmentAssignmentRepository extends JpaRepository<ShipmentAssi
 	/** 이 차로 진행 중인 배차가 있는지 (미승인 차 인수 전 확인) */
 	boolean existsByVehicle_VehicleIdAndStatusIn(Long vehicleId, Collection<AssignmentStatus> statuses);
 
+	/** P3-1 M5: 이 요청에 이 기사의 배차가 있는지 (REJECTED · CANCELLED 는 빼고 부름 → 공개 상세 열람 권한) */
+	boolean existsByShipment_ShipmentIdAndDriver_DriverIdAndStatusNotIn(Long shipmentId, Long driverId,
+			Collection<AssignmentStatus> statuses);
+
 	/** 이 회원(기사)에게 이 상태의 배차가 있는지 (탈퇴 S6 차단) */
 	boolean existsByDriver_User_UserIdAndStatusIn(Long userId, Collection<AssignmentStatus> statuses);
 

@@ -15,7 +15,7 @@ import com.bootcamp.backend.assignment.service.AcceptService;
 import com.bootcamp.backend.common.response.ApiResponse;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.common.security.LoginUser;
-import com.bootcamp.backend.request.dto.ShipmentListItem;
+import com.bootcamp.backend.assignment.dto.OpenShipmentListItem;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,7 +29,7 @@ public class OpenRequestController {
 
 	/** ?sort=latest|fare|pickup&page=1&size=12 */
 	@GetMapping("/open")
-	public ApiResponse<PageResponse<ShipmentListItem>> openList(
+	public ApiResponse<PageResponse<OpenShipmentListItem>> openList(
 			@RequestParam(name = "sort", defaultValue = "latest") String sort,
 			@RequestParam(name = "page", defaultValue = "1") int page,
 			@RequestParam(name = "size", defaultValue = "12") int size) {

@@ -36,7 +36,9 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
               <div className="mt-3 min-w-0 xl:mt-0">
                 <Link to={`/driver/open/${r.shipmentId}`} className={`block truncate rounded text-[18px] font-bold tracking-[-0.01em] text-slate-900 hover:text-indigo-700 ${FOCUS}`}>{titleOf(r)}</Link>
                 <p className="mt-1 flex items-center gap-2">
-                  <span className="inline-flex h-6 items-center rounded-md bg-slate-100 px-2 text-[13px] font-semibold text-slate-600">단건</span>
+                  {groupText(r)
+                    ? <span className="text-[13px] tabular-nums text-slate-600">{groupText(r)}</span>
+                    : <span className="inline-flex h-6 items-center rounded-md bg-slate-100 px-2 text-[13px] font-semibold text-slate-600">단건</span>}
                   {ago && <span className="text-[13px] text-slate-500">{ago}{ago === '방금' ? '' : ' 전'} 등록</span>}
                 </p>
                 <p className="mt-1 truncate text-[15px] font-semibold text-indigo-700">{r.companyName ?? '화주'}</p>
@@ -62,8 +64,8 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
               {/* 상차 일시 */}
               <When at={r.pickupAt} className="mt-3 xl:mt-0" />
 
-              {/* 모집 현황 (지금은 공고 1건 = 차량 1대) */}
-              <Recruit need={1} filled={0} className="mt-3 xl:mt-0" />
+              {/* 모집 현황: 묶음이면 전체 대수 / 확정 = 전체 - 남은, 단독이면 0 / 1 (예전과 같음) */}
+              <Recruit need={r.groupTotal ?? 1} filled={r.groupTotal != null ? r.groupTotal - (r.groupRemaining ?? 0) : 0} className="mt-3 xl:mt-0" />
 
               {/* 지원 + 상세, 밑에 내 차 판단 */}
               <div className="mt-4 xl:mt-0">
@@ -95,6 +97,12 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
     </section>
   )
 }
+
+/**
+ * 묶음(group_id) 공고 메타: "3대 모집 · 남은 1대" (P3-1, 서버 groupTotal · groupRemaining).
+ * 단독(null) · 1대 묶음이면 null → 기존 "단건" 표시. 카드(OrderCard)에도 같은 한 줄이 있음 (컴포넌트 파일이라 공유 export 불가)
+ */
+const groupText = (r) => (r.groupTotal > 1 ? `${r.groupTotal}대 모집 · 남은 ${r.groupRemaining ?? 0}대` : null)
 
 /** 공고 제목: 서버에 제목 칸이 없어서 화물 종류로 만듦 (예: "냉장 식품 운송 기사 모집") */
 const titleOf = (r) => r.title ?? `${r.cargoType ? cargoTypeLabel(r.cargoType) : '화물'} 운송 기사 모집`

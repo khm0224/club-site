@@ -9,7 +9,7 @@ import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, per
  *      오른쪽에 운송비(크게) + km당
  *   2) 조건 한 줄: 당상/내상 · 당착/내착 코드 + 상차 시각 · 거리 · 운행 시간
  *   3) 차량 · 화물 한 줄: 차종 톤수 · 화물 종류 · 무게
- *   4) 단건 · 업체 · 등록 시간
+ *   4) 단건(묶음이면 "3대 모집 · 남은 1대" 작은 글자) · 업체 · 등록 시간
  *   5) 내 차 판단 한 줄 + [지원하기] [상세 보기]
  * 화면 크기와 상관없이 카드 하나로 완결 → 나중에 모바일 웹 · 앱에서도 그대로 씀 (데이터 · 콜백만 넘기면 됨)
  * props: r(공개 목록 한 줄) · fit({ state: ok|off|vehicle|verify|unknown, car?, carError? } | null) · now(ms) · busy · disabled · onAccept(r, fit)
@@ -28,6 +28,7 @@ export default function OrderCard({ r, fit, now, busy = false, disabled = false,
   const left = t == null ? null : t - now
   const soon = left != null && left > 0 && left < 3 * 3600000
   const uid = useId()
+  const group = groupText(r)
   const route = `${placeText(r.pickupAddress)} → ${placeText(r.deliveryAddress)}`
   const applyText = busy ? '지원 중…' : fit?.state === 'off' ? '운행 켜고 지원' : '지원하기'
 
@@ -74,7 +75,9 @@ export default function OrderCard({ r, fit, now, busy = false, disabled = false,
 
         {/* 4) 단건 · 업체 · 등록 */}
         <div className="mt-2 flex min-w-0 items-center gap-2 text-[13px] text-slate-500">
-          <span className="inline-flex h-5 shrink-0 items-center rounded bg-slate-100 px-1.5 font-semibold text-slate-600">단건</span>
+          {group
+            ? <span className="shrink-0 tabular-nums text-slate-600">{group}</span>
+            : <span className="inline-flex h-5 shrink-0 items-center rounded bg-slate-100 px-1.5 font-semibold text-slate-600">단건</span>}
           <Link to={detail} className={`truncate rounded font-semibold text-indigo-700 hover:underline ${FOCUS}`}>{r.companyName ?? '화주'}</Link>
           {ago && <span className="ml-auto shrink-0">{ago}{ago === '방금' ? '' : ' 전'} 등록</span>}
         </div>
@@ -172,3 +175,6 @@ function Mark({ bad = false }) {
     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0"><path d="M5 12l4 4 10-10" /></svg>
   )
 }
+
+/** 묶음(group_id) 공고 메타 "3대 모집 · 남은 1대" — OrderTable 의 groupText 와 같은 한 줄. 단독 · 1대면 null */
+const groupText = (r) => (r.groupTotal > 1 ? `${r.groupTotal}대 모집 · 남은 ${r.groupRemaining ?? 0}대` : null)

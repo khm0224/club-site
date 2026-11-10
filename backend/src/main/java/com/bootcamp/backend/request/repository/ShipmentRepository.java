@@ -3,7 +3,9 @@ package com.bootcamp.backend.request.repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -47,6 +49,50 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	// ===== 기사: 공개 요청 =====
 	@EntityGraph(attributePaths = "senderCompany")
 	Page<Shipment> findByStatus(ShipmentStatus status, Pageable pageable);
+
+	/**
+	 * P3-1 기사 공개 목록 (M1): REQUESTED 이고 상차 시각이 지금 이후. 묶음(group_id)은 남은 행 중 번호가 가장 작은 1행만
+	 * → 묶음 1줄 = 지원 가능한 행 하나 (상세도 그 행으로 열림). 정렬 · 쪽 나누기는 이 대표 행 기준.
+	 * TODO(P6 차단 B5): 여기 where 와 아래 countQuery 의 where 에 같이
+	 *   "and not exists (select 1 from <차단 테이블> b where <기사 ↔ s.senderUser 차단 관계>)" 를 추가 (기사 userId 파라미터 함께).
+	 *   Java 에서 결과를 걸러 내면 쪽 크기 · 전체 건수가 틀어지므로 반드시 쿼리 안에서 거름.
+	 */
+	@EntityGraph(attributePaths = "senderCompany")
+	@Query(value = """
+			select s from Shipment s
+			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
+			  and (s.groupId is null or s.shipmentId = (
+			    select min(g.shipmentId) from Shipment g
+			    where g.groupId = s.groupId
+			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now))
+			""", countQuery = """
+			select count(s) from Shipment s
+			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
+			  and (s.groupId is null or s.shipmentId = (
+			    select min(g.shipmentId) from Shipment g
+			    where g.groupId = s.groupId
+			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now))
+			""")
+	Page<Shipment> findOpenRepresentatives(@Param("now") LocalDateTime now, Pageable pageable);
+
+	/** P3-1 묶음 대수 (목록 한 쪽의 묶음들을 쿼리 1번으로). total = 취소 아닌 행, remaining = 공개 조건(M1)인 행 */
+	@Query("""
+			select s.groupId as groupId, count(s) as total,
+			       sum(case when s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED
+			                 and s.pickupAt > :now then 1 else 0 end) as remaining
+			from Shipment s
+			where s.groupId in :groupIds and s.status <> com.bootcamp.backend.request.entity.ShipmentStatus.CANCELLED
+			group by s.groupId
+			""")
+	List<GroupCount> countGroups(@Param("groupIds") Collection<UUID> groupIds, @Param("now") LocalDateTime now);
+
+	interface GroupCount {
+		UUID getGroupId();
+
+		long getTotal();
+
+		long getRemaining();
+	}
 
 	/** 수락할 때 같은 요청을 두 기사가 동시에 잡지 못하도록 행 잠금 (SELECT ... FOR UPDATE, 최대 3초 대기) */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

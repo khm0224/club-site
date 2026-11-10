@@ -1,11 +1,23 @@
 package com.bootcamp.backend.assignment.service;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bootcamp.backend.assignment.dto.OpenShipmentDetail;
+import com.bootcamp.backend.assignment.dto.OpenShipmentListItem;
+import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
@@ -15,6 +27,7 @@ import com.bootcamp.backend.request.dto.ShipmentListItem;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
+import com.bootcamp.backend.request.repository.ShipmentRepository.GroupCount;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.vehicle.entity.OwnerType;
@@ -26,7 +39,8 @@ import lombok.RequiredArgsConstructor;
  * 공개 요청 목록 · 상세 · 1차 "바로 수락".
  * P0: 1차 흐름을 ver18 배차(shipment_assignments, 바로 ACCEPTED) 위에서 그대로 동작하게만 옮김.
  * P3-2: 상세 · 수락이 EligibilityService 로 M1(상차 시각) · M2(면허) · M4(건수 · 일정 충돌 · 차량 이중 배차) · 차종 대체 · 리프트를 검사.
- * 남은 것: P3-3~5 가 지원 → 선정 → 배차로 바꾸고, M5(상세 404) · 목록에서 상차 시각 지난 요청 숨김.
+ * P3-1: 목록은 M1(상차 전) + 묶음(group_id) 1줄, 상세는 M5(공개 또는 내 배차만, 아니면 404).
+ * 남은 것: P3-3~5 가 지원 → 선정 → 배차로 바꿈. P6 차단 필터 (findOpenRepresentatives · hiddenByBlock 의 TODO).
  */
 @Service
 @Transactional
@@ -35,38 +49,67 @@ public class AcceptServiceImpl implements AcceptService {
 
 	private static final String ALREADY_TAKEN = "이미 다른 기사가 수락한 요청입니다.";
 	private static final String DRIVER_ONLY = "기사 회원만 이용할 수 있습니다.";
+	private static final String NOT_FOUND = "요청을 찾을 수 없습니다.";
+	/** 상세: 내가 배차받아 REQUESTED 가 아닌 운송 (accept() 의 409 는 ALREADY_TAKEN 그대로) */
+	private static final String MY_ASSIGNMENT = "내가 배차받은 운송입니다.";
+	/** 이 상태의 내 배차는 상세 열람 권한이 아님 (M5) */
+	private static final List<AssignmentStatus> NO_ACCESS_ASSIGNMENT = List.of(AssignmentStatus.REJECTED,
+			AssignmentStatus.CANCELLED);
 
 	private final ShipmentRepository shipmentRepository;
 	private final ShipmentAssignmentRepository assignmentRepository;
 	private final DriverRepository driverRepository;
 	private final EligibilityService eligibilityService;
 	private final StatusHistoryService statusHistoryService;
+	private final Clock clock;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순) */
 	@Override
 	@Transactional(readOnly = true)
-	public PageResponse<ShipmentListItem> getOpenList(String sort, int page, int size) {
+	public PageResponse<OpenShipmentListItem> getOpenList(String sort, int page, int size) {
 		Sort order = switch (sort == null ? "latest" : sort) {
 			case "fare", "fee" -> Sort.by("estimatedFare").descending();
 			case "pickup" -> Sort.by("pickupAt").ascending();
 			default -> Sort.by("shipmentId").descending();
 		};
-		var result = shipmentRepository.findByStatus(ShipmentStatus.REQUESTED,
+		LocalDateTime now = LocalDateTime.now(clock);
+		// M1 + 묶음 1줄. P6 차단 필터는 이 쿼리 안에 들어감 (findOpenRepresentatives 의 TODO)
+		var result = shipmentRepository.findOpenRepresentatives(now,
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
-		return PageResponse.of(result, s -> ShipmentListItem.of(s, null));
+
+		Set<UUID> groupIds = result.getContent().stream().map(Shipment::getGroupId).filter(Objects::nonNull)
+				.collect(Collectors.toSet());
+		Map<UUID, GroupCount> groups = groupIds.isEmpty() ? Map.of()
+				: shipmentRepository.countGroups(groupIds, now).stream()
+						.collect(Collectors.toMap(GroupCount::getGroupId, Function.identity()));
+
+		return PageResponse.of(result, s -> {
+			GroupCount g = s.getGroupId() == null ? null : groups.get(s.getGroupId());
+			return new OpenShipmentListItem(ShipmentListItem.of(s, null),
+					g == null ? null : Math.toIntExact(g.getTotal()),
+					g == null ? null : Math.toIntExact(g.getRemaining()));
+		});
 	}
 
+	/**
+	 * M5: 공개 조건(REQUESTED + 상차 전, 차단 아님) 이거나 내 배차(REJECTED · CANCELLED 제외)가 있는 요청만.
+	 * 그 밖에는 없는 번호와 같은 404 (요청이 있는지조차 알려 주지 않음). 기사 아님은 그 전에 403
+	 */
 	@Override
 	@Transactional(readOnly = true)
 	public OpenShipmentDetail getOpenDetail(Long userId, Long shipmentId) {
-		Shipment shipment = shipmentRepository.findById(shipmentId)
-				.orElseThrow(() -> BusinessException.notFound("요청을 찾을 수 없습니다."));
 		Driver driver = getDriver(userId);
+		Shipment shipment = shipmentRepository.findById(shipmentId)
+				.orElseThrow(() -> BusinessException.notFound(NOT_FOUND));
+		Access access = access(driver, shipment, LocalDateTime.now(clock));
+		if (access == Access.NONE) {
+			throw BusinessException.notFound(NOT_FOUND);
+		}
 		EligibilityResult r = eligibilityService.evaluate(driver, shipment, null);
 
 		boolean open = shipment.getStatus() == ShipmentStatus.REQUESTED;
 		boolean canAccept = open && r.eligible();
-		String blockedReason = open ? r.blockedReason() : ALREADY_TAKEN;
+		String blockedReason = open ? r.blockedReason() : access == Access.MINE ? MY_ASSIGNMENT : ALREADY_TAKEN;
 		var eligibility = new OpenShipmentDetail.Eligibility(r.verified(), r.drivable(), r.vehicle().isPresent(),
 				r.vehicle().map(Vehicle::getPlateNumber).orElse(null), canAccept, r.licenseValid(),
 				r.scheduleConflict(), r.pickupPassed(), blockedReason, canAccept);
@@ -103,6 +146,29 @@ public class AcceptServiceImpl implements AcceptService {
 		statusHistoryService.recordShipment(shipment, before, userId, null);
 		statusHistoryService.recordAssignment(assignment, null, userId, null);
 		return assignment.getShipmentAssignmentId();
+	}
+
+	/** 상세를 볼 수 있는 이유: OPEN = 공개 조건, MINE = 내 배차, NONE = 404 */
+	private enum Access {
+		OPEN, MINE, NONE
+	}
+
+	/** 공개면 배차 조회 없이 OPEN. 아니면 내 배차(REJECTED · CANCELLED 제외)를 한 번만 조회 */
+	private Access access(Driver driver, Shipment shipment, LocalDateTime now) {
+		if (shipment.isOpenAt(now) && !hiddenByBlock(driver, shipment)) {
+			return Access.OPEN;
+		}
+		return assignmentRepository.existsByShipment_ShipmentIdAndDriver_DriverIdAndStatusNotIn(
+				shipment.getShipmentId(), driver.getDriverId(), NO_ACCESS_ASSIGNMENT) ? Access.MINE : Access.NONE;
+	}
+
+	/**
+	 * TODO(P6 차단 B5): 이 기사와 요청 화주 사이에 차단 관계가 있으면 true → 공개 요청이라도 상세 404.
+	 * 내가 이미 배차받은 운송은 차단과 상관없이 계속 보임 (canView 의 두 번째 조건).
+	 * 목록 쪽 차단은 여기가 아니라 ShipmentRepository.findOpenRepresentatives 쿼리 안에서 거름.
+	 */
+	private boolean hiddenByBlock(Driver driver, Shipment shipment) {
+		return false;
 	}
 
 	private Driver getDriver(Long userId) {

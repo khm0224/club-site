@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { acceptRequest, getOpenRequest } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, CargoTag, FOCUS, InfoRow, Loading, MapLink, RouteLines, ShipmentBadge, SoonTag, VehicleTag } from '../../components/common/ui'
+import { Alert, Button, CargoTag, Empty, FOCUS, InfoRow, Loading, MapLink, RouteLines, ShipmentBadge, SoonTag, VehicleTag, buttonClass } from '../../components/common/ui'
 import { dateTime, driveTime, num, perKm, pickupSoon, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 
@@ -14,13 +14,15 @@ import { useConfirm } from '../../components/common/useConfirm'
  * - 수락 실패: 오류 안내(오른쪽 판)로 스크롤 + 포커스 (휴대폰에선 판이 맨 아래라 안 보이므로)
  * - 수락 못 할 때 버튼 글자가 이유를 말함, 화면 읽기 프로그램은 aria-describedby 로 조건 목록까지 읽음
  * - 처음 불러오기 실패: 오류 + 다시 불러오기 (+ 위 "요청 찾기" 링크는 늘 보임)
+ * - 404 (M5: 마감 · 남의 배차 · 없는 번호를 서버가 구분하지 않음): "이미 마감되었거나 볼 수 없는 요청" + 요청 찾기 링크 (다시 불러오기 없음)
  */
 export default function OpenRequestDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [confirm, confirmDialog] = useConfirm()
   // 불러온 결과를 id 와 같이 둠 → 주소의 id 가 바뀌면 이전 요청을 새 id 아래에 보여 주지 않음
-  const [loaded, setLoaded] = useState({ id: null, data: null, error: '' })
+  // gone = 서버 404 (마감 · 볼 수 없음)
+  const [loaded, setLoaded] = useState({ id: null, data: null, error: '', gone: false })
   const [acceptError, setAcceptError] = useState('')
   const [busy, setBusy] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -28,13 +30,14 @@ export default function OpenRequestDetailPage() {
   const titleRef = useRef(null)
   const data = loaded.id === id ? loaded.data : null
   const loadError = loaded.id === id ? loaded.error : ''
+  const gone = loaded.id === id && loaded.gone
 
   // 처음·주소 바뀔 때 불러오기 (늦게 온 이전 응답은 버림)
   useEffect(() => {
     let alive = true
     getOpenRequest(id)
       .then((res) => alive && setLoaded({ id, data: res.data, error: '' }))
-      .catch((err) => alive && setLoaded({ id, data: null, error: errorMessage(err) }))
+      .catch((err) => alive && setLoaded(failed(id, err)))
     return () => { alive = false }
   }, [id])
 
@@ -49,7 +52,7 @@ export default function OpenRequestDetailPage() {
       setLoaded({ id, data: res.data, error: '' })
       requestAnimationFrame(() => titleRef.current?.focus())
     } catch (err) {
-      setLoaded({ id, data: null, error: errorMessage(err) })
+      setLoaded(failed(id, err))
     } finally {
       setRetrying(false)
     }
@@ -77,7 +80,10 @@ export default function OpenRequestDetailPage() {
       try {
         const res = await getOpenRequest(id)
         setLoaded({ id, data: res.data, error: '' })
-      } catch { /* 수락 오류가 더 중요 */ }
+      } catch (e2) {
+        // 다른 기사가 가져가 이제 볼 수 없으면(404) 마감 안내로. 그 밖의 오류는 수락 오류가 더 중요
+        if (isGone(e2)) { setBusy(false); setLoaded(failed(id, e2)); return }
+      }
       setBusy(false)
       // 오류 안내로 스크롤 (움직임 줄이기면 바로) + 포커스. 휴대폰에선 안내가 화면 맨 아래에 있음
       requestAnimationFrame(() => {
@@ -94,6 +100,17 @@ export default function OpenRequestDetailPage() {
       요청 찾기
     </Link>
   )
+
+  if (!data && gone) {
+    return (
+      <div>
+        <h1 className="sr-only">요청 상세</h1>
+        {back}
+        <Empty title="이미 마감되었거나 볼 수 없는 요청이에요" desc="다른 공고를 찾아보세요."
+          action={<Link to="/driver/open" className={buttonClass('outline')}>요청 찾기</Link>} />
+      </div>
+    )
+  }
 
   if (!data) {
     if (!loadError && !retrying) return <>{back}<Loading /></>
@@ -269,3 +286,7 @@ function Check({ ok, text }) {
     </li>
   )
 }
+
+const isGone = (err) => err?.response?.status === 404
+/** 불러오기 실패 → 404 면 마감 안내, 그 밖은 오류 + 다시 불러오기 */
+const failed = (id, err) => ({ id, data: null, error: isGone(err) ? '' : errorMessage(err), gone: isGone(err) })
