@@ -2,8 +2,27 @@ import { useEffect, useRef, useState } from 'react'
 import { FOCUS } from '../../components/common/ui'
 
 // 메인 여러 구간이 같이 쓰는 값 · 훅 (MainPage 에서 나눠 옴)
-// 백엔드 FeeCalculator.java 상수와 같은 값. 바뀌면 같이 고칩니다.
-export const FEE = { base: 50000, perKm: 1500, perTon: 20000 }
+// FeeCalculator.java와 동기화 필요. 표시용 — 실제 요금은 estimate API(POST /api/requests/estimate)가 정한다.
+// vehicle 키 = 백엔드 VehicleType enum 코드 (ver18: CARGO · BOX · WING_BODY · REFRIGERATED · FREEZER, BOX 할증은 P2-3 에서 정함).
+// cargo 키는 화면용 묶음: COLD = 온도 CHILLED · FROZEN, FRAGILE = 취급 주의 파손 (백엔드 FeeCalculator 의 온도 · 파손 할증).
+export const FEE = {
+  base: 50000,
+  perKm: 1500,
+  perTon: 20000,
+  vehicle: { CARGO: 0, BOX: 0, WING_BODY: 10000, REFRIGERATED: 30000, FREEZER: 30000 },
+  cargo: { NORMAL: 0, COLD: 20000, FRAGILE: 15000 },
+}
+
+/** FeeCalculator.java와 같은 공식 (표시용 예시 계산). 합계는 100원 단위 올림 */
+export function calcFee({ km, ton, vehicle = 'CARGO', cargo = 'NORMAL' }) {
+  const base = FEE.base
+  const distance = Math.round(km * FEE.perKm)
+  const tonnage = Math.round(Number(ton) * FEE.perTon)
+  const vehicleFee = FEE.vehicle[vehicle] ?? 0
+  const cargoFee = FEE.cargo[cargo] ?? 0
+  const sum = base + distance + tonnage + vehicleFee + cargoFee
+  return { base, distance, tonnage, vehicleFee, cargoFee, total: Math.ceil(sum / 100) * 100 }
+}
 
 export const TONNAGE_OPTIONS = ['1', '2.5', '5'].map((t) => ({ value: t, label: `${t}톤` }))
 

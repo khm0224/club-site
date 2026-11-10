@@ -2,20 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FOCUS, Segment } from '../../components/common/ui'
 import { VEHICLE_TYPES, won } from '../../utils/format'
-import { FEE, TONNAGE_OPTIONS, BTN, useCountTo } from './shared'
+import { TONNAGE_OPTIONS, BTN, calcFee, useCountTo } from './shared'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 
-// 메인 페이지 구간 (MainPage.jsx 에서 나눔)
-// 백엔드 FeeCalculator.java 와 같은 공식 (바뀌면 같이 고칩니다)
-function calcFee({ km, ton, vehicle, cargo }) {
-  const base = FEE.base
-  const distance = Math.round(km * FEE.perKm)
-  const tonnage = Math.round(Number(ton) * FEE.perTon)
-  const vehicleFee = vehicle === 'WING_BODY' ? 10000 : vehicle === 'REFRIGERATED' || vehicle === 'FREEZER' ? 30000 : 0
-  const cargoFee = cargo === 'COLD' ? 20000 : cargo === 'FRAGILE' ? 15000 : 0
-  const sum = base + distance + tonnage + vehicleFee + cargoFee
-  return { base, distance, tonnage, vehicleFee, cargoFee, total: Math.ceil(sum / 100) * 100 }
-}
+// 메인 페이지 구간 (MainPage.jsx 에서 나눔). 요금 공식은 shared.js 의 calcFee (FeeCalculator.java 와 같은 공식)
 
 const CARGO_OPTIONS = [
   { value: 'NORMAL', label: '일반' },

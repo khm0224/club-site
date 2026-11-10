@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { cancelRequest, getMyRequests, getSummary } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Empty, FOCUS, Loading, Pagination, StatusIcon, Tabs } from '../../components/common/ui'
+import { Alert, Button, Empty, FOCUS, Loading, Pagination, StatusIcon, Tabs } from '../../components/common/ui'
 import { ShipmentCard, ShipmentTable } from '../../components/company/ShipmentViews'
 import { useConfirm } from '../../components/common/useConfirm'
 import ViewSwitch from '../../components/common/ViewSwitch'
@@ -62,7 +62,9 @@ export default function RequestListPage() {
   const status = params.get('status') ?? ''
   const page = Number(params.get('page') ?? 1)
   const [data, setData] = useState(null)
-  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true) // 처음엔 Loading, 그 뒤엔 이전 목록을 흐리게 둔 채 불러옴
+  const [listError, setListError] = useState('') // 목록 불러오기 실패 → 판 안 안내 + 다시 불러오기
+  const [cancelError, setCancelError] = useState('') // 취소 실패 → 판 위 안내만 (목록은 그대로)
   const navigate = useNavigate()
   const [q, setQ] = useState('')
   const [period, setPeriod] = useState('')
@@ -83,15 +85,19 @@ export default function RequestListPage() {
   }, [reload])
 
   useEffect(() => {
-    let alive = true // 탭 · 쪽을 빨리 바꾸면 늦게 온 이전 응답은 버림
+    // 탭 · 쪽을 빨리 바꾸면 늦게 온 이전 응답은 버림. 흐림도 마지막 요청이 끝날 때만 풂
+    // (버려진 요청은 loading 을 건드리지 않으니 중간에 깜빡이지 않음)
+    let alive = true
     const fetchList = async () => {
-      setData(null)
-      setError('')
+      setLoading(true)
       try {
         const res = await getMyRequests({ status: status || undefined, page, size: 10 })
-        if (alive) setData(asPage(res.data))
+        // forStatus · forPage: 이 목록이 어느 탭 · 쪽 것인지 (다시 불러오는 동안 빈 화면 문구가 새 탭 것으로 바뀌지 않게)
+        if (alive) { setData({ ...asPage(res.data), forStatus: status, forPage: page }); setListError('') }
       } catch (err) {
-        if (alive) setError(errorMessage(err))
+        if (alive) setListError(errorMessage(err))
+      } finally {
+        if (alive) setLoading(false)
       }
     }
     fetchList()
@@ -112,8 +118,14 @@ export default function RequestListPage() {
   })
   const filtering = !!words || !!period
   const clearFilter = () => { setQ(''); setPeriod('') }
+  // 다른 탭 · 쪽을 불러오다 실패하면 이전 탭 목록은 숨김 (새 탭 이름 아래 다른 탭 줄이 보이지 않게)
+  const fresh = !!data && data.forStatus === status && data.forPage === page
+  const showList = !!data && (fresh || !listError)
 
-  const go = (next) => setParams(Object.fromEntries(Object.entries({ status, page, view: view === 'card' ? 'card' : '', ...next }).filter(([, v]) => v !== '' && v !== 1)))
+  const go = (next) => {
+    setCancelError('')
+    setParams(Object.fromEntries(Object.entries({ status, page, view: view === 'card' ? 'card' : '', ...next }).filter(([, v]) => v !== '' && v !== 1)))
+  }
   const changeView = (v) => {
     try { localStorage.setItem(VIEW_KEY, v) } catch { /* 저장 못 해도 주소로 기억 */ }
     go({ view: v === 'card' ? 'card' : '' })
@@ -131,12 +143,12 @@ export default function RequestListPage() {
     })
     if (!ok) return
     setBusyId(r.shipmentId)
-    setError('')
+    setCancelError('')
     try {
       await cancelRequest(r.shipmentId)
       setReload((n) => n + 1)
     } catch (err) {
-      setError(errorMessage(err))
+      setCancelError(errorMessage(err))
     } finally {
       setBusyId(null)
     }
@@ -172,12 +184,14 @@ export default function RequestListPage() {
           운송 요청하기
         </Link>
       </div>
-      <Alert>{error}</Alert>
+      <Alert className="mb-4">{cancelError}</Alert>
 
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         {/* 판 머리: 상태 탭 */}
-        <Tabs label="상태" items={tabs} value={status} onChange={(v) => go({ status: v, page: 1 })} inCard />
+        <Tabs label="상태" items={tabs} value={status} onChange={(v) => go({ status: v, page: 1 })} inCard idPrefix="req-tab" panelId="req-panel" />
 
+        {/* 탭 아래 전부가 지금 탭의 판 (탭 줄은 판 밖) */}
+        <div id="req-panel" role="tabpanel" aria-labelledby={`req-tab-${status || 'all'}`} aria-busy={loading}>
         {/* 검색 · 상차 기간 */}
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-3 sm:px-6">
           <label className="relative min-w-[220px] flex-1 sm:max-w-[360px]">
@@ -188,7 +202,7 @@ export default function RequestListPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="주소 · 요청번호 · 기사 이름"
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-[14px] outline-none placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-[14px] outline-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600"
             />
           </label>
           <div role="radiogroup" aria-label="상차 기간" className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
@@ -203,21 +217,37 @@ export default function RequestListPage() {
             })}
           </div>
           <span className="ml-auto"><ViewSwitch value={view} onChange={changeView} order={['list', 'card']} /></span>
-          {filtering && data && (
+          {filtering && showList && (
             <p className="text-[13px] text-slate-500">
               이 쪽 <b className="font-semibold tabular-nums text-slate-800">{all.length}</b>건 중 <b className="font-semibold tabular-nums text-slate-800">{rows.length}</b>건
               <button type="button" onClick={clearFilter} className={`ml-2 rounded font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950 ${FOCUS}`}>지우기</button>
             </p>
           )}
+          {/* 낭독기용: 늘 그려 두는 칸 (sr-only 는 absolute 라 줄 배치 간격에 끼지 않음) */}
+          <p className="sr-only" aria-live="polite">{filtering && showList ? `이 쪽 ${all.length}건 중 ${rows.length}건` : ''}</p>
         </div>
 
-        {!data && !error && <Loading />}
-        {data && all.length === 0 && <Empty bare art={status} title={EMPTY_TEXT[status]?.[0] ?? '해당하는 요청이 없어요'} desc={EMPTY_TEXT[status]?.[1]} />}
-        {data && all.length > 0 && rows.length === 0 && (
+        {listError && (
+          <div className="border-b border-slate-100 px-4 py-3 sm:px-6">
+            <Alert>
+              <span className="flex flex-wrap items-center justify-between gap-3">
+                <span>{listError}</span>
+                <Button variant="outline" busy={loading} onClick={() => setReload((n) => n + 1)}>{loading ? '불러오는 중…' : '다시 불러오기'}</Button>
+              </span>
+            </Alert>
+          </div>
+        )}
+
+        {!data && !listError && <Loading />}
+        {/* 다시 불러오는 동안: 이전 목록을 그대로 두고 흐리게만 */}
+        {showList && (
+        <div className={`transition-opacity motion-reduce:transition-none ${loading ? 'opacity-60' : ''}`}>
+        {all.length === 0 && <Empty bare art={data.forStatus} title={EMPTY_TEXT[data.forStatus]?.[0] ?? '해당하는 요청이 없어요'} desc={EMPTY_TEXT[data.forStatus]?.[1]} />}
+        {all.length > 0 && rows.length === 0 && (
           <Empty bare title="조건에 맞는 요청이 없어요" desc="검색어나 기간을 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요."
             action={<button type="button" onClick={clearFilter} className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>검색 조건 지우기</button>} />
         )}
-        {data && rows.length > 0 && (view === 'card' ? (
+        {rows.length > 0 && (view === 'card' ? (
           <ul className="grid gap-4 bg-slate-50/60 p-4 md:grid-cols-2 sm:p-5 2xl:grid-cols-3">
             {rows.map((r) => (
               <li key={r.shipmentId}><ShipmentCard r={r} now={now} onCopy={onCopy} onCancel={onCancel} busy={busyId === r.shipmentId} /></li>
@@ -226,6 +256,9 @@ export default function RequestListPage() {
         ) : (
           <ShipmentTable rows={rows} now={now} onCopy={onCopy} onCancel={onCancel} busyId={busyId} onOpen={(r) => navigate(`/company/requests/${r.shipmentId}`)} />
         ))}
+        </div>
+        )}
+        </div>
       </section>
       {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={(p) => go({ page: p })} />}
     </>

@@ -1,0 +1,139 @@
+# 고칠 점 모음 (audit 끝난 뒤 한꺼번에 수정)
+
+화면별 audit·harden 중에 "지금 말고 나중에"로 미룬 것만 모음. 고치면 줄 앞에 ✅.
+기준 문서는 `docs/design.md`. 위치(줄 번호)는 적은 날 기준이라 조금 밀렸을 수 있음.
+
+순서: 13개 화면 audit·harden 끝 → axe-core로 완료 화면 전체 한 번에 실측(아래 0번) → `/impeccable critique`(고치지 말고 목록만, 아래 1번과 합침) → polish·quieter·layout·typeset·colorize → 모바일 때 adapt
+
+---
+
+## 0. 실측 확인 (audit 다 끝난 뒤 한 번)
+
+- [ ] `@axe-core/playwright`(임시 폴더 설치, 프로젝트 의존성 변경 금지)로 완료 화면 전체를 1920·1366에서 검사 → 위반 항목 표. 11-09 회원가입·대시보드·요청 목록·요청 상세는 임페커블 audit을 코드 읽기로만 해서 대비 등은 실측 안 됨. 요청 등록부터는 harden 헤드리스 때 axe 같이 돌림
+
+---
+
+## 1. 모양 (critique 이후)
+
+### 공통 (`components/common/ui.jsx`)
+- [ ] 오류 `Alert`의 분홍 둥근 박스 → 박스 없이 경고 아이콘 + `rose-700` 한 줄 (메인 요금 검색창 서버 오류 줄과 같은 모양). 회원가입은 Alert가 제출 버튼 위에 있어서 뜰 때 버튼이 밀림 → 한 줄로 바뀌면 같이 해결. 요청 상세 취소 칸도 실패 시 오류 박스로 +56px 늘어남(박스 44 + 간격 12)
+- [ ] 페이지 번호 `<` `>` 네모 (예전부터 보류)
+- [ ] 현재 쪽 번호가 `bg-indigo-700` 채움 → 먹색으로 (사이드바 "운송 요청하기"와 강조색 겹침) — `Pagination` (11-09 요청 목록 audit)
+
+### 화주 대시보드 `pages/company/DashboardPage.jsx` (11-09 audit)
+- [ ] 로컬 `Card`(:217 근처) → `Sheet` (제목 18px/16px 엇갈림)
+- [ ] 직접 만든 h1 26px(:88) → `AppTitle`(24px)
+- [ ] 클래스로 만든 버튼 3개(:90, :149, :153) → `Button`
+- [ ] 알림 띠가 `Alert type="info"` 모양을 다시 만듦 (닫기 버튼 때문에 남김) → Alert에 닫기 옵션을 넣을지 결정
+
+### 화주 요청 목록 `pages/company/RequestListPage.jsx` · `components/company/ShipmentViews.jsx` (11-09 audit)
+- [ ] 기간 선택(:193)이 금지된 예전 Segment 모양(`rounded-lg border p-0.5`), 방향키 이동 없음 → `Segment`
+- [ ] 머리(:150-173)가 `PageHead`를 거의 그대로 다시 구현 → `PageHead`
+- [ ] 행 버튼(ShipmentViews :99-107), 검색창(:185), 휴대폰용 요청 버튼(:170) → `Button` · `Input`. 검색창 테두리 slate-300은 대비 3:1 미달 (design.md 입력창 테두리 slate-500)
+- [ ] 카드 hover 그림자 새 값(ShipmentViews :187 `0_6px_20px_-10px_rgba(...)`) → design.md 2.5 표의 "올린 카드" 값
+- [ ] 줄마다 잉크색 [다시 요청] 버튼(최대 10개, ShipmentViews :107) → 테두리 버튼 ("도장은 한 번")
+- [ ] 상·하 표시에 rose-600(ShipmentViews :140-141) → "상차 임박" 경고색과 겹침. Route 규칙(출발 채운 점, 도착 테두리 점)으로 — colorize
+- [ ] 표 줄 정렬: "상차 시각이 지났는데 아직 배차 전이에요" 안내가 1280·1366에서 두 줄로 접혀 그 줄만 19px 높고, 가운데 정렬이라 운송비가 약 10px 내려감 → 표 안에서만 짧은 문구(예: "배차 전 · 상차 시각 지남") 또는 칸 위쪽 정렬 중 결정
+
+### 화주 요청 상세 `pages/company/RequestDetailPage.jsx` (11-09 audit)
+- [ ] 취소 버튼(:451), 전화·문자 버튼(:362-388)을 직접 만듦 → `Button` (disabled+opacity-60 대신 busy, 빨간색 값도 공통과 다름)
+- [ ] 끝없이 반복되는 움직임 동시에 6개(:261 ping, :311, :320, :322 pulse, :326 step-flow, :349 step-dots) → 지금 단계 하나만 — quieter (아래 "퍼지는 점" 규칙 결정과 같이)
+- [ ] `stroke="#fff"` 직접 쓴 색 한 곳
+
+### 화주 요청 등록 `pages/company/RequestCreatePage.jsx` (11-09 audit)
+- [ ] 화물 종류(:135-139) 라벨을 직접 만들고 Dropdown `buttonClassName`에 입력칸 모양을 다시 씀 → `<Field label="화물 종류" required><Dropdown/></Field>`
+
+### 화주 내 정보 `pages/company/MyInfoPage.jsx` (11-09 audit)
+- [ ] 인증 탭 링크(:166)가 Button 클래스를 손으로 복사 → Button과 같은 상수로 만든 링크 스타일
+- [ ] 판 모서리 rounded-lg(:99, :115, :194) — 아래 "판 모서리" 결정 따라
+
+### 화주 인증 `pages/company/VerifyPage.jsx` · `components/verification/VerifyParts.jsx` (11-09 audit)
+- [ ] 승인 화면 "운송 요청하러 가기" 링크(:111)가 PrimaryAction 모양을 클래스로 다시 만듦 → 공통으로
+- [ ] 이름 입력칸(:140) `tabular-nums` 중복(LINE_INPUT에 있음), `useLayoutMe()` 두 번 호출(:20, :29) — 코드 정리
+
+### 기사 운송 공고 `pages/driver/OpenRequestListPage.jsx` · `OrderCard.jsx` · `OrderTable.jsx` (11-09 audit)
+- [ ] 운행 꺼짐 스위치 트랙 slate-300 = 흰 바탕 대비 약 1.5:1(:273, WCAG 1.4.11)
+- [ ] 카드 보기 ↔ 목록 보기 표기 통일: 경로 표시(카드 상·하 네모 vs 목록 점, design.md Route는 점), "운행 켜고 지원" vs "켜고 지원", 상세 버튼 스타일, 카드 요금 22px(design.md 4.6은 26px)
+- [ ] 직접 만든 부품: 알약 모양 칩(:176, 앱 화면 금지 → Segment나 밑줄 Tabs), 검색창(:187), 빈 화면 "전체 보기"(:216), 카드·목록 BTN 상수
+- [ ] 그림자: 카드 hover(OrderCard :29) 새 값, ViewSwitch 쉬는 상태 shadow-sm
+- [ ] "도장은 한 번": 잉크색이 운행 띠 · 카드마다 지원 버튼 · 건수 · 업체명 링크 · 현재 쪽 번호에 동시에
+- [ ] 운행 상태 아이콘 animate-ping(:259) 끝없이 → 아래 움직임 규칙 결정 따라 (보일 때만 + 일시정지)
+
+### 기사 요청 상세 `pages/driver/OpenRequestDetailPage.jsx` (11-09 audit)
+- [ ] 아래 바 수락 버튼 비활성 모양: 흰 글자 + indigo-300 = 약 2:1 → "이미 배차된 요청이에요" 같은 이유 문구가 안 읽힘. 읽히는 비활성 색(예: slate 바탕 + slate-700 글자)으로
+- [ ] km당 요금(:87) indigo-700 → slate-700 ("도장은 한 번", 잉크는 수락 버튼만)
+
+### 기사 진행 중 `pages/driver/OngoingPage.jsx` (11-09 audit)
+- [ ] 카드마다 단계 표시에 animate-ping · pulse · step-flow · step-dots + 머리 "실시간" 점 ping → 카드 3개면 동시에 약 13개. 지금 단계 하나만 움직이게 — 아래 움직임 규칙 결정과 같이 (quieter)
+
+### 기사 운송 내역 `pages/driver/MyAssignmentsPage.jsx` (11-09 audit)
+- [ ] "진행 중 화면에서 처리하기"(:200) 버튼을 클래스로 직접 만듦 → `Button`
+
+### 팀과 정할 것 (팀원 시안 양식 · 백엔드 데이터 없음)
+- [ ] 목록 보기 모집 현황 "0 / 1대 확정" + 막대(OrderTable :63, :143) — 백엔드에 모집 대수 없음 → 늘 같은 값
+- [ ] "회사 차량 제공" 칩은 늘 빈 결과, "차량 지참" 칩은 "전체"와 같음(:150, :245) → 데이터 생길 때까지 숨길지
+- [ ] 공고 제목 "○○ 운송 기사 모집"은 화물 종류로 만든 문장인데 가장 큰 링크 · 검색창 이름 "제목 · 업체명" — 백엔드에 공고 제목 없음 (아래 4번 백엔드 목록과 같은 건)
+
+### design.md 규칙 자체를 다시 정할 것
+- [ ] 판 모서리: 2.4 표(134줄) "앱 카드 12px" vs 11-04 메모(448줄) "판 8px" → 하나로
+- [ ] 줄마다 퍼지는 상태 점 · 반복 움직임: 174줄 "5초 넘게 스스로 움직이는 것" 규칙과 208줄 "운송 중·출발만 점이 은은하게 퍼진다" vs 2.6 "움직임은 상태가 바뀔 때만". 목록 한 화면에 최대 11개가 동시에 움직임 → 표 안에서는 멈출지 결정
+- [ ] 판(`overflow-hidden`) 안 항목은 `FOCUS_IN`(ring-inset) 쓰는 규칙을 design.md에 적기 (11-09 ui.jsx에 추가함)
+
+---
+
+## 1-1. 다음 화면 audit 때 같이 볼 것
+
+- [ ] 기사 `VehicleRegisterPage.jsx` 톤수 버튼 8개: 직접 만든 radio라 방향키 없음 → 11-09 요청 등록 harden 때 ui.jsx에 만든 방향키 처리(roving tabindex)를 가져다 쓰기
+
+- [ ] 기사 `driver/VerifyPage.jsx`: 화주 인증과 같은 문제 — 오류 Alert를 aria-live div로 감쌈(:217, 이중 읽힘), `go()`·제출 뒤 `scrollTo smooth`(:66, :121, 움직임 줄이기 무시 · 실패 시 오류가 화면 밖), 불러오기 실패 복구, 제출 disabled → busy. 11-09 화주 인증 harden 방식 그대로 가져오기 (VerifyParts 공통 부분은 그때 이미 고침). 추가로 결과 화면이 열릴 때 · [고쳐서 다시 신청하기] 누를 때 `focusTitle()` 호출 두 줄 (VerifyShell에 있음)
+
+## 2. 모바일 (adapt)
+
+- [ ] **기사 화면 누르는 영역 44px 미달**(제품 규칙): 카드·목록 전환 ViewSwitch 32px(공통), 운행 상태 스위치 32px(:273), 정렬 Dropdown 36px, 목록 보기 버튼 36px(OrderTable :98), "내 차로 지원 가능한 것만" 줄 약 22px(:203, WCAG 2.5.8 24px도 미달 가능)
+- [ ] 기사 요청 상세: 뒤로 가기 링크(:72) 약 22px, 조건 해결 링크(:132, :134) 약 22px → `min-h-11 inline-flex items-center`. 공통 `MapLink`(ui.jsx) 36px → h-11 (운행 중 화면도 같이 고쳐짐)
+- [ ] 기사 요청 상세: 아래 바 `bottom-16`(:147)이 안전 영역 무시 → `bottom-[calc(4rem+env(safe-area-inset-bottom))]` (지금은 viewport-fit=cover가 없어 안 보임)
+- [ ] 기사 진행 중: 길찾기(MapLink) · 전화(:215) 36px, 새로고침(:111) · 배차 취소(:187) 글자 버튼 약 20px → 44px. 배차 취소는 보조 버튼으로
+- [ ] 기사 진행 중: 360px 요약 띠(:266) 칸 약 124px라 "다음 일정"이 말줄임으로 잘림 → 줄바꿈 허용 또는 다음 일정만 한 줄 전체
+- [ ] 기사 운송 내역: 휴대폰에서 줄을 펼칠 수 있다는 표시 없음(화살표 :159 `hidden sm:block`, PageHead 설명도 휴대폰에서 숨김 ui.jsx :337)
+- [ ] 기사 운송 내역: 640~1023px에서 경로 칸 약 90px(:142 고정 폭 합 약 518px), 펼친 상세 `sm:pl-[256px]`(:181) 값 칸 약 70px → 줄 짜임새를 lg부터
+- [ ] 기사 운송 내역: "진행 중 화면에서 처리하기" h-10(:200), 공통 Pagination 버튼 40px → 44px
+- [ ] 기사 운송 공고: 360px 머리 줄 — 640px 미만에서도 운행 띠가 제목 오른쪽(:162), 아이콘·제목·띠·스위치가 한 줄
+
+- [ ] 공통 `INPUT` 글자 14px → 휴대폰 16px (아이폰 확대 방지)
+- [ ] 일시정지 버튼(`PauseToggle`) 36px → 44px
+- [ ] 메인 "카드에 마우스를 올려 보세요" 터치 문구
+- [ ] 로그인 회원가입 링크 · 헤더 로그인 링크 터치 영역, 비밀번호 보기 버튼
+- [ ] 회원가입 autoComplete · `type="tel"`, PublicHeader 넣기
+- [ ] 대시보드: 1024~1200px에서 "이번 달 운송비" 7자리 금액 잘림 (글자 138px > 칸 128px, :113 · :128)
+- [ ] 대시보드: 휴대폰 줄 목록 번호 칸 `w-6` 고정(:200) → 네 자리 넘으면 아랫줄 `pl-9` 들여쓰기와 어긋남
+- [ ] 요청 목록: 기간 선택 · 보기 전환 · 행 버튼 높이 32~36px
+- [ ] 요청 목록: 1024~1279px 줄 목록 한 줄이 약 400px로 김 → 이 폭에선 카드 보기를 기본으로 할지
+- [ ] 요청 상세: 시각 세 칸 `w-[176px]` 고정(:274) + `grid-cols-3`(:244) → 360px 가로 스크롤. `xl:w-[176px]`, `grid-cols-1 sm:grid-cols-3`
+- [ ] 요청 등록: 1024px 미만 아래 고정 바에 총액만 있고 항목별 금액(feeRows) 없음 → "항목 보기" 펼침 또는 3단계 판 아래에 같은 dl ("공식도 공개" 원칙)
+- [ ] 요청 등록: 아래 고정 바(:195) 안전 영역 여백 `pb-[env(safe-area-inset-bottom)]`
+- [ ] 내 정보: 휴대폰에서 좌우 여백이 탭 16 / InfoRow 20 / PanelHead·폼 24px로 제각각 → `px-5 sm:px-6`로 통일
+- [ ] 내 정보: 연락처 칸 `type="tel"` · `autoComplete="tel"` · `maxLength={13}` (회원가입과 같이)
+- [ ] 요청 목록: 360px에서 머리 줄(아이콘 56px + 제목 + 건수 + "운송 요청하기") 빠듯, 제목 줄바꿈/말줄임 없음
+
+---
+
+## 3. design.md 8.1 남은 코드 수정
+
+- [ ] 정보 글자 `slate-400` → `slate-500` (장식 아이콘 제외). 화면마다 harden 때 지우는 중 — ✅ 대시보드, 요청 목록. 남은 곳: `OrderCard.jsx` 등 기사 화면 돌 때
+- [ ] **회색 바탕 위 slate-500 = 4.41:1 (AA 미달, axe 실측)**: 페이지 바탕 `--color-page #F5F6FA` 위의 slate-500 글자. 흰 판 위에선 4.76:1로 통과라 지금까지 놓침. 확인된 곳: 공통 `PageHead` 묶음 이름(ui.jsx :327, 모든 화면 "계정" 등), 개인 화주 내 정보 카드 아래 "이름을 바꿔야 하면…"·"고객센터 번호는 준비 중이에요" 줄. → 바탕 위 글자는 slate-600으로. design.md 2.1 대비 규칙에 "바탕 위/흰 판 위" 구분 추가. axe 전체 실측(0번) 때 다른 화면도 같이 찾기
+- [ ] slate-500 글자 + slate-100 바탕 대비 미달(axe): 인증 화면 "시연용" 칩, ViewSwitch 안 고른 버튼(공통) → 위 바탕 대비 항목과 같이
+- [ ] axe landmark-unique(1920·1366, 기사 레이아웃): `DriverLayout.jsx` nav 두 개가 둘 다 aria-label "기사 메뉴"(:69 사이드바, :124 아래 탭바) → 이름 구분. 어느 랜드마크가 겹치는지 axe 전체 실측 때 확인
+- [ ] aria-live로 감싼 Alert 이중 읽힘: VerifyPage 2곳(화주는 11-09 harden, 기사 :217 남음), OpenRequestListPage(11-09 harden), VehiclesPage — 그 화면 audit 때 확인 (MyInfoPage는 11-09 harden에 넣음)
+
+---
+
+## 4. 백엔드 필요 (팀과 논의, 프론트에서 안 고침)
+
+- 서버 검증 오류에 칸 이름이 없음 → 프론트가 문구 단어로 칸을 찾는 중(`SignupPage.jsx` `SERVER_FIELD`). 백엔드 문구가 바뀌면 이 목록도 같이 고쳐야 함
+- 공고 제목 · 모집 대수 · 상하차 방법 · 결제 조건 · 혼적/독차 · 하차 기한, 실시간 위치, 인수증 사진, 정산 · 세금계산서
+- `User.changeContact`의 `phoneVerifiedAt`, `application.properties` 비밀값 커밋
+
+## 5. 그 밖 보류
+
+- 차고 윙바디 날개 열림, 메인 차량 카드 사진 위 연출, 운행 중 띠 경로 잘림, `public/story/video/*` 정리, README
+- 색 실험(로열 퍼플 / 커피) 보류 — 지금은 인디고(E안)
