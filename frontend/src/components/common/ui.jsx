@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
 import EmptyArt from './EmptyArt'
+import { useRadioKeys } from './useRadioKeys'
 import { SHIPMENT_STATUS, ASSIGNMENT_STATUS, APPLICATION_STATUS, SETTLEMENT_STATUS, STATUS_COLOR, VEHICLE_STATUS, VERIFY_STATUS, cargoTypeLabel, isCommercialPlate, pickupPassed } from '../../utils/format'
 
 // 로고: 둥근 사각형 안에 화물차를 비워 낸 심볼(화물잇다 트럭 링크) + 글자. 색은 브랜드 잉크(indigo-700)
@@ -50,36 +51,78 @@ const BTN = {
 }
 // 키보드 포커스 표시 (버튼 · 링크 · 입력 공통)
 export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2'
+// overflow-hidden 판 안쪽 항목용: 링을 안쪽에 그려 판 가장자리에서 잘리지 않게
+export const FOCUS_IN = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600'
 const SIZE = {
   md: 'h-10 px-4 text-sm', // 앱 화면 기본
   lg: 'h-12 px-5 text-base', // 메인 · 폼 제출
 }
-export function Button({ variant = 'primary', size = 'md', className = '', ...props }) {
+/*
+ * busy: 제출 중. 색 · 포커스는 그대로 두고(disabled 아님) 클릭 · Enter 제출만 막음 + aria-busy
+ * disabled: 진짜로 누를 수 없는 상태 (지원 불가 등). 둘은 따로 씀
+ */
+export function Button({ variant = 'primary', size = 'md', className = '', busy = false, onClick, ...props }) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 active:brightness-95 disabled:cursor-not-allowed ${SIZE[size]} ${BTN[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 active:brightness-95 disabled:cursor-not-allowed aria-busy:cursor-progress ${SIZE[size]} ${BTN[variant]} ${className}`}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
+      // 폼 안에서 Enter 로 제출해도 브라우저가 이 버튼 클릭으로 바꿔 보내므로 여기서 함께 막힘
+      onClick={busy ? (e) => e.preventDefault() : onClick}
       {...props}
     />
   )
 }
 
-export function Field({ label, required, hint, error, children }) {
+/*
+ * 입력 칸 묶음: 라벨 + 입력 + 아래 한 줄(오류 또는 도움말)
+ * 라벨은 htmlFor 로, 아래 줄은 aria-describedby 로 안쪽 Input · Textarea · Dropdown 에 자동 연결 (context)
+ * error(문장) 또는 invalid(문장 없이 표시만)면 라벨 rose-700 · 칸 bg-rose-50 · aria-invalid (design.md 3.5)
+ * 입력에 id · aria-* 를 직접 넘기면 그쪽이 우선. Field 하나에 입력은 하나만 (둘이면 각자 id 를 직접 넘길 것)
+ */
+const FieldCtx = createContext(null)
+
+export function Field({ label, required, hint, error, invalid = false, children }) {
+  const id = useId()
+  // Dropdown 은 버튼이라 label htmlFor 로 이으면 라벨 클릭이 목록을 열고 닫음 → 그때는 aria-labelledby 로만 연결
+  const [labelOnly, setLabelOnly] = useState(false)
+  const bad = !!error || invalid
+  const note = error || hint
+  const ctx = { id, labelId: `${id}-label`, describedBy: note ? `${id}-note` : undefined, invalid: bad, setLabelOnly }
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-slate-700">
-        {label} {required && <span className="text-rose-500">*</span>}
-      </span>
-      {children}
-      {error ? <span className="mt-1 block text-xs text-rose-600">{error}</span> : hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
-    </label>
+    <div>
+      <label id={ctx.labelId} htmlFor={labelOnly ? undefined : id} className={`mb-1.5 block text-sm font-medium ${bad ? 'text-rose-700' : 'text-slate-700'}`}>
+        {label} {required && <span className="text-rose-500" aria-hidden="true">*</span>}
+      </label>
+      <FieldCtx.Provider value={ctx}>{children}</FieldCtx.Provider>
+      {note && <p id={ctx.describedBy} className={`mt-1 text-xs ${error ? 'text-rose-600' : 'text-slate-500'}`}>{note}</p>}
+    </div>
   )
 }
 
-const INPUT_BASE = 'w-full rounded-lg border border-slate-500 bg-white px-3.5 outline-none transition-colors motion-reduce:transition-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 disabled:bg-slate-50'
+/** Field 안이면 id · aria-describedby · aria-invalid 를 채움 (직접 넘긴 값이 우선) */
+function useFieldProps(props) {
+  const f = useContext(FieldCtx)
+  if (!f) return props
+  const describedBy = [props['aria-describedby'], f.describedBy].filter(Boolean).join(' ') || undefined
+  return {
+    ...props,
+    id: props.id ?? f.id,
+    'aria-describedby': describedBy,
+    'aria-invalid': props['aria-invalid'] ?? (f.invalid || undefined),
+  }
+}
+
+// aria-invalid 면 칸 배경만 rose-50 (높이 · 테두리 그대로)
+const INPUT_BASE = 'w-full rounded-lg border border-slate-500 bg-white px-3.5 outline-none transition-colors motion-reduce:transition-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 disabled:bg-slate-50 aria-invalid:bg-rose-50'
 const INPUT = `${INPUT_BASE} h-11 text-sm`
 // big: 휴대폰에서 쓰는 큰 입력칸 (높이 48px · 글자 16px) / className 은 기본 모양 뒤에 덧붙임
-export const Input = ({ big = false, className = '', ...props }) => <input className={`${big ? `${INPUT_BASE} h-12 text-[16px]` : INPUT} ${className}`} {...props} />
-export const Textarea = (props) => <textarea className={`${INPUT} h-auto min-h-24 py-2.5`} {...props} />
+export function Input({ big = false, className = '', ...props }) {
+  return <input className={`${big ? `${INPUT_BASE} h-12 text-[16px]` : INPUT} ${className}`} {...useFieldProps(props)} />
+}
+export function Textarea(props) {
+  return <textarea className={`${INPUT} h-auto min-h-24 py-2.5`} {...useFieldProps(props)} />
+}
 
 /*
  * 상태 아이콘 (직접 그린 24px 선 아이콘) — 글자만으로는 비슷해 보이는 상태를 모양으로도 구분
@@ -288,14 +331,15 @@ export function MapLink({ addr }) {
 }
 
 /** 페이지 머리: 아이콘 타일 + 작은 위치 글 + 제목(건수 알약) + 한 줄 설명 (화주 · 기사 공통) */
-export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title, count, desc, right }) {
+// headingRef: 제목으로 포커스를 옮겨야 할 때만 넘김 (그때만 tabIndex=-1 + 포커스 표시)
+export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title, count, desc, right, headingRef }) {
   return (
     <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6">
       <div className="flex min-w-0 items-center gap-3 sm:gap-4">
         <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl sm:h-14 sm:w-14 ${tile}`} aria-hidden="true">{icon}</span>
         <div className="min-w-0">
           {group && <p className="text-[13px] font-semibold text-slate-500">{group}</p>}
-          <h1 className="mt-0.5 flex items-center gap-2.5 text-[23px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[26px]">
+          <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`mt-0.5 flex items-center gap-2.5 text-[23px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[26px] ${headingRef ? `rounded ${FOCUS}` : ''}`}>
             {title}
             {count != null && (
               <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-white px-2 text-[15px] font-bold leading-none tabular-nums text-slate-700 ring-1 ring-slate-200">
@@ -359,10 +403,17 @@ export function Plate({ number }) {
   )
 }
 
-export function Alert({ type = 'error', children }) {
-  if (!children) return null
+/*
+ * 오류는 role="alert"(바로 읽음), 안내 · 완료는 role="status"(하던 말 끝나고 읽음)
+ * live: 바깥 칸을 늘 그려 두고 문구만 넣고 뺌 → 화면 읽기 프로그램이 새 문구를 확실히 읽음
+ *       (빈 칸도 요소라 space-y-* 안에 두면 간격이 생김 → 간격 묶음 밖에 두고 className 으로 여백)
+ */
+export function Alert({ type = 'error', live = false, className = '', children }) {
+  const role = type === 'error' ? 'alert' : 'status'
   const cls = type === 'error' ? 'bg-rose-50 text-rose-700 ring-rose-200' : type === 'info' ? 'bg-indigo-50 text-indigo-700 ring-indigo-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-  return <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls}`}>{children}</div>
+  const box = children ? <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls} ${className}`}>{children}</div> : null
+  if (!box && !live) return null
+  return <div role={role}>{box}</div>
 }
 
 export function Empty({ title, desc, action, bare = false, art }) {
@@ -401,7 +452,7 @@ function EmptyTruck() {
 }
 
 export function Loading() {
-  return <div className="py-16 text-center text-sm text-slate-500">불러오는 중…</div>
+  return <div role="status" className="py-16 text-center text-sm text-slate-500">불러오는 중…</div>
 }
 
 // PageResponse { page(1부터), totalPages, hasNext }
@@ -409,13 +460,13 @@ export function Pagination({ page, totalPages, onChange }) {
   if (!totalPages || totalPages <= 1) return null
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1).slice(Math.max(0, page - 3), Math.max(0, page - 3) + 5)
   return (
-    <div className="mt-6 flex justify-center gap-1">
+    <nav aria-label="쪽 이동" className="mt-6 flex justify-center gap-1">
       <Button variant="ghost" disabled={page <= 1} onClick={() => onChange(page - 1)}>이전</Button>
       {pages.map((p) => (
-        <button key={p} onClick={() => onChange(p)} className={`h-10 w-10 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 ${p === page ? 'bg-indigo-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{p}</button>
+        <button key={p} type="button" aria-label={`${p}쪽`} aria-current={p === page ? 'page' : undefined} onClick={() => onChange(p)} className={`h-10 w-10 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 ${p === page ? 'bg-indigo-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{p}</button>
       ))}
       <Button variant="ghost" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>다음</Button>
-    </div>
+    </nav>
   )
 }
 
@@ -433,7 +484,9 @@ export function Route({ from, to, compact = false }) {
 
 // ===== 드롭다운 (브라우저 기본 select 대신 — 목록 모양까지 디자인 통일) =====
 // options: [{ value, label }]. 키보드: ↑↓ 이동, Enter/Space 선택, Esc 닫기
-export function Dropdown({ id, value, onChange, options, labelledBy, className = '', buttonClassName = '' }) {
+// Field 밖에서 쓸 때 오류 표시: invalid(aria-invalid) · describedBy(오류 줄 id). Field 안이면 Field 값을 씀
+// focusClass: 키보드 포커스 표시 (기본 FOCUS 링). 칸 자체에 포커스 표시가 따로 있는 곳(메인 요금 검색 칸 바탕 · 요청 작성 칸 링)은 ''
+export function Dropdown({ id: idProp, value, onChange, options, labelledBy, invalid, describedBy, className = '', buttonClassName = '', focusClass = FOCUS }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const wrapRef = useRef(null)
@@ -453,6 +506,18 @@ export function Dropdown({ id, value, onChange, options, labelledBy, className =
     setActive(Math.max(0, options.findIndex((o) => o.value === value)))
     setOpen(true)
   }
+  // Field 안: 라벨 클릭으로 열리고 닫히지 않게 htmlFor 를 끄고 aria-labelledby 로만 이음 (직접 준 labelledBy 가 우선)
+  const f = useContext(FieldCtx)
+  const autoId = useId()
+  const id = idProp ?? autoId
+  const nameBy = labelledBy ?? f?.labelId
+  const setLabelOnly = f?.setLabelOnly
+  useEffect(() => {
+    if (!setLabelOnly) return
+    setLabelOnly(true)
+    return () => setLabelOnly(false)
+  }, [setLabelOnly])
+
   const choose = (o) => {
     onChange(o.value)
     setOpen(false)
@@ -482,12 +547,14 @@ export function Dropdown({ id, value, onChange, options, labelledBy, className =
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={`${id}-list`}
-        aria-labelledby={labelledBy ? `${labelledBy} ${id}` : undefined}
+        aria-controls={open ? `${id}-list` : undefined} // 닫혀 있으면 목록이 없으므로 가리키지 않음
+        aria-labelledby={nameBy ? `${nameBy} ${id}` : undefined}
+        aria-describedby={describedBy ?? f?.describedBy}
+        aria-invalid={(invalid ?? f?.invalid) || undefined}
         aria-activedescendant={open ? `${id}-opt-${active}` : undefined}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
-        className={`flex w-full items-center justify-between gap-2 text-left outline-none ${buttonClassName}`}
+        className={`flex w-full items-center justify-between gap-2 text-left outline-none ${focusClass} ${buttonClassName}`}
       >
         <span className="truncate">{selected?.label}</span>
         <svg viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -520,13 +587,15 @@ export function Dropdown({ id, value, onChange, options, labelledBy, className =
 
 // ===== 선택 버튼 묶음 (라디오) — 차종·톤수·화물처럼 2~4개 중 하나 (design.md 3.3) =====
 // options: [{ value, label }]. label을 주면 위에 보이는 이름, 아니면 labelledBy로 바깥 이름과 연결
-export function Segment({ label, labelledBy, value, onChange, options, className = '' }) {
+// manual: 방향키는 포커스만, Space · Enter 로 고름 (고르는 즉시 저장 요청이 가는 곳)
+export function Segment({ label, labelledBy, value, onChange, options, manual = false, className = '' }) {
   const id = useId()
+  const { groupProps, itemProps } = useRadioKeys({ values: options.map((o) => o.value), value, onChange, manual })
   return (
     <div className={className}>
       {label && <p id={id} className="text-[15px] font-semibold text-slate-700">{label}</p>}
-      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-300`}>
-        {options.map((o) => {
+      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} {...groupProps} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-300`}>
+        {options.map((o, i) => {
           const on = o.value === value
           return (
             <button
@@ -534,6 +603,7 @@ export function Segment({ label, labelledBy, value, onChange, options, className
               type="button"
               role="radio"
               aria-checked={on}
+              {...itemProps(i)}
               onClick={() => onChange(o.value)}
               className={`h-10 whitespace-nowrap rounded-lg px-1 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
                 on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
@@ -573,7 +643,9 @@ export function PauseToggle({ paused, onToggle, className = '' }) {
 // items: [{ value, label, count? }]
 // inCard: 흰 판 머리로 들어갈 때 (밑줄을 판 끝까지)
 // 키보드: ← → 로 옆 탭, Home · End 로 처음 · 끝 탭 (고르면 바로 바뀜). Tab 키는 고른 탭 하나에만 멈춤
-export function Tabs({ items, value, onChange, label, inCard = false }) {
+// idPrefix · panelId (선택): 넘기면 탭마다 id(`${idPrefix}-${값 || 'all'}`) + aria-controls → 판에 role="tabpanel" aria-labelledby 로 연결
+const tabId = (idPrefix, v) => `${idPrefix}-${v || 'all'}`
+export function Tabs({ items, value, onChange, label, inCard = false, idPrefix, panelId }) {
   const onKey = (e) => {
     const i = items.findIndex((t) => t.value === value)
     const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: items.length - 1 }[e.key]
@@ -594,6 +666,8 @@ export function Tabs({ items, value, onChange, label, inCard = false }) {
               type="button"
               role="tab"
               data-tab={t.value}
+              id={idPrefix ? tabId(idPrefix, t.value) : undefined}
+              aria-controls={panelId}
               aria-selected={on}
               tabIndex={on ? 0 : -1}
               onClick={() => onChange(t.value)}

@@ -13,7 +13,9 @@ import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, toM
 // ver18 요청 상태: 요청 → 배차 → 운송(PICKED_UP) → 하차(DELIVERED, 화주 완료 확인 대기) → 완료
 const STEPS = ['요청', '배차', '운송', '하차', '완료']
 const STEP_OF = { REQUESTED: 0, ASSIGNED: 1, PICKED_UP: 2, DELIVERED: 3, COMPLETED: 4 }
-const COLS = 'lg:grid lg:grid-cols-[96px_minmax(0,1.25fr)_minmax(0,1fr)_150px_140px_120px_160px] lg:items-center lg:gap-5'
+// 표 칸 나눔은 1280px부터 (그보다 좁으면 줄 목록). 1280~1535px은 기사 칸을 운송비 칸 아래로 합쳐 경로 칸을 160px 이상 확보
+//   1280: 경로 166 · 1366: 213 (안쪽 폭 = 화면 − 사이드바 240 − 여백 80 − 테두리 2 − 줄 여백 48), 2xl부터는 7칸 그대로
+const COLS = 'xl:grid xl:grid-cols-[96px_minmax(0,1.2fr)_minmax(0,1fr)_150px_120px_160px] xl:items-center xl:gap-4 2xl:grid-cols-[96px_minmax(0,1.25fr)_minmax(0,1fr)_150px_140px_120px_160px] 2xl:gap-5'
 
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 const whenText = (ms) => {
@@ -40,7 +42,7 @@ const attention = (r, now) => {
 
 /** 진행 막대: 요청 → 배차 → 운송 → 하차 → 완료 (취소면 회색 한 줄) */
 function Progress({ status, compact = false }) {
-  if (status === 'CANCELLED') return <p className="text-[13px] font-semibold text-slate-400">취소된 요청</p>
+  if (status === 'CANCELLED') return <p className="text-[13px] font-semibold text-slate-500">취소된 요청</p>
   const at = STEP_OF[status] ?? 0
   return (
     <ol className="flex items-center gap-1" aria-label={`진행 단계: ${STEPS[at]}`}>
@@ -52,7 +54,7 @@ function Progress({ status, compact = false }) {
             <span className={`relative grid h-2.5 w-2.5 place-items-center rounded-full ${done ? 'bg-indigo-600' : now ? 'bg-indigo-600' : 'bg-slate-200'}`}>
               {now && <span className="absolute inset-0 animate-ping rounded-full bg-indigo-400 opacity-60 motion-reduce:hidden" />}
             </span>
-            {!compact && <span className={`text-[12px] font-semibold ${done || now ? 'text-slate-800' : 'text-slate-400'}`}>{s}</span>}
+            {!compact && <span className={`text-[12px] font-semibold ${done || now ? 'text-slate-800' : 'text-slate-500'}`}>{s}</span>}
             {i < STEPS.length - 1 && <span className={`h-[2px] ${compact ? 'w-4' : 'w-3'} rounded-full ${i < at ? 'bg-indigo-600' : 'bg-slate-200'}`} />}
           </li>
         )
@@ -86,7 +88,7 @@ function Driver({ r, now }) {
       </span>
     )
   }
-  if (r.status === 'CANCELLED') return <span className="text-slate-400">-</span>
+  if (r.status === 'CANCELLED') return <span className="text-slate-500">-</span>
   const t = toMs(r.requestedAt)
   return (
     <span className="text-[14px] leading-tight text-slate-500">
@@ -115,8 +117,11 @@ function Actions({ r, onCopy, onCancel, busy, wide = false }) {
 export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
   return (
     <div>
-      <div className={`hidden ${COLS} border-b border-slate-200 bg-slate-50 px-6 py-3 text-[14px] font-semibold text-slate-600 lg:grid`}>
-        <span>상태</span><span>경로</span><span>화물 · 차량</span><span>상차 → 도착 예상</span><span>기사</span><span className="text-right">운송비</span><span />
+      <div className={`hidden ${COLS} border-b border-slate-200 bg-slate-50 px-6 py-3 text-[14px] font-semibold text-slate-600 xl:grid`}>
+        <span>상태</span><span>경로</span><span>화물 · 차량</span><span>상차 → 도착 예상</span>
+        <span className="hidden 2xl:block">기사</span>
+        <span className="text-right"><span className="2xl:hidden">운송비 · 기사</span><span className="hidden 2xl:inline">운송비</span></span>
+        <span />
       </div>
       <ul className="divide-y divide-slate-100">
         {rows.map((r) => {
@@ -127,21 +132,22 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
             <li
               key={r.shipmentId}
               onClick={() => onOpen?.(r)}
-              className={`cursor-pointer px-5 py-4 transition-colors hover:bg-slate-50 motion-reduce:transition-none lg:px-6 ${COLS} ${warn ? 'bg-rose-50/40' : ''}`}
+              className={`cursor-pointer px-5 py-4 transition-colors hover:bg-slate-50 motion-reduce:transition-none xl:px-6 ${COLS} ${warn ? 'bg-rose-50/40' : ''}`}
             >
               {/* 상태 + 번호 */}
-              <div className="flex items-center gap-3 lg:block">
+              <div className="flex items-center gap-3 xl:block">
                 <ShipmentBadge status={r.status} />
-                <p className="mt-1.5 text-[13px] tabular-nums text-slate-400">#{r.shipmentId}</p>
+                <p className="mt-1.5 text-[13px] tabular-nums text-slate-500">#{r.shipmentId}</p>
               </div>
 
               {/* 경로 + 진행 막대 / 확인 필요 */}
-              <div className="mt-3 min-w-0 lg:mt-0">
+              <div className="mt-3 min-w-0 xl:mt-0">
                 <ol className="space-y-1">
                   <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" />
                   <Addr addr={r.deliveryAddress} mark="하" tone="bg-rose-600" label="하차지" />
                 </ol>
-                <div className="mt-2">
+                {/* 진행 막대 · 취소 · 안내 어느 것이든 같은 높이 (줄마다 높이가 같게) */}
+                <div className="mt-2 flex min-h-5 items-center">
                   {warn
                     ? <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-rose-700"><Warn />{warn}</p>
                     : <Progress status={r.status} />}
@@ -149,7 +155,7 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
               </div>
 
               {/* 화물 · 차량 */}
-              <div className="mt-3 min-w-0 space-y-1.5 text-[15px] lg:mt-0">
+              <div className="mt-3 min-w-0 space-y-1.5 text-[15px] xl:mt-0">
                 <p className="flex min-w-0 items-center gap-2"><CargoTag type={r.cargoType} temperature={r.cargoTemperature} fragile={r.fragile} size="sm" />{r.cargoWeightKg ? <span className="shrink-0 text-[13px] text-slate-500">{num(r.cargoWeightKg, 'kg')}</span> : null}</p>
                 <p className="flex min-w-0 items-center gap-2 text-slate-700">
                   <VehicleTile type={r.requiredVehicleType} />
@@ -158,19 +164,22 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
               </div>
 
               {/* 상차 → 도착 예상 */}
-              <div className="mt-3 tabular-nums lg:mt-0">
+              <div className="mt-3 tabular-nums xl:mt-0">
                 <p className="text-[15px] font-bold text-slate-900">{whenText(toMs(r.pickupAt))}</p>
-                <p className="mt-0.5 text-[13px] text-slate-500">{off ? '-' : arr ? `도착 약 ${hhmm(new Date(arr))}` : '도착 -'}{r.distanceKm != null && !off && <span className="text-slate-400"> · {num(r.distanceKm, 'km')}</span>}</p>
+                <p className="mt-0.5 text-[13px] text-slate-500">{off ? '-' : arr ? `도착 약 ${hhmm(new Date(arr))}` : '도착 -'}{r.distanceKm != null && !off && <span className="text-slate-500"> · {num(r.distanceKm, 'km')}</span>}</p>
               </div>
 
-              {/* 기사 */}
-              <div className="mt-3 min-w-0 lg:mt-0"><Driver r={r} now={now} /></div>
+              {/* 기사 (1280~1535px은 운송비 아래로) */}
+              <div className="mt-3 min-w-0 xl:mt-0 xl:hidden 2xl:block"><Driver r={r} now={now} /></div>
 
-              {/* 운송비 */}
-              <p className={`mt-3 text-[18px] font-bold tabular-nums tracking-tight lg:mt-0 lg:text-right ${off ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</p>
+              {/* 운송비 (+ 1280~1535px은 기사: 배정 전 · 취소도 같은 높이 칸이라 줄마다 운송비 자리가 같음) */}
+              <div className="mt-3 min-w-0 xl:mt-0">
+                <p className={`text-[18px] font-bold tabular-nums tracking-tight xl:text-right ${off ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</p>
+                <div className="mt-1 hidden h-9 min-w-0 items-center justify-end text-right xl:flex 2xl:hidden"><Driver r={r} now={now} /></div>
+              </div>
 
               {/* 바로 하기 */}
-              <div className="mt-3 lg:mt-0 lg:flex lg:justify-end"><Actions r={r} onCopy={onCopy} onCancel={onCancel} busy={busyId === r.shipmentId} /></div>
+              <div className="mt-3 xl:mt-0 xl:flex xl:justify-end"><Actions r={r} onCopy={onCopy} onCancel={onCancel} busy={busyId === r.shipmentId} /></div>
             </li>
           )
         })}
@@ -188,7 +197,7 @@ export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
     <article className={`flex h-full flex-col overflow-hidden rounded-xl border bg-white transition-shadow hover:shadow-[0_6px_20px_-10px_rgba(15,23,42,0.25)] motion-reduce:transition-none ${warn ? 'border-rose-200' : 'border-slate-200'}`}>
       <div className="px-4 pb-3 pt-3.5">
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2"><ShipmentBadge status={r.status} /><span className="text-[13px] tabular-nums text-slate-400">#{r.shipmentId}</span></span>
+          <span className="flex items-center gap-2"><ShipmentBadge status={r.status} /><span className="text-[13px] tabular-nums text-slate-500">#{r.shipmentId}</span></span>
           <Progress status={r.status} compact />
         </div>
         <div className="mt-3 flex items-start justify-between gap-3">
@@ -196,7 +205,7 @@ export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
             <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" />
             <Addr addr={r.deliveryAddress} mark="하" tone="bg-rose-600" label="하차지" />
           </ol>
-          <p className={`shrink-0 text-[21px] font-extrabold leading-none tracking-tight tabular-nums ${off ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</p>
+          <p className={`shrink-0 text-[21px] font-extrabold leading-none tracking-tight tabular-nums ${off ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</p>
         </div>
         {warn && <p className="mt-2.5 flex items-center gap-1.5 rounded-md bg-rose-50 px-2.5 py-1.5 text-[13px] font-bold text-rose-700"><Warn />{warn}</p>}
       </div>

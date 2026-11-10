@@ -2,6 +2,7 @@ package com.bootcamp.backend.user.service;
 
 import java.time.LocalDateTime;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,7 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * 가입 · 로그인. ver18: 회원 종류 = 역할 플래그 (is_driver · is_requester),
  * 가입 시 약관 · 개인정보 동의 시각 + 문구 버전 저장 (S4, users NOT NULL).
- * 로그인 실패 제한(S1) · 토큰 버전(S5) · httpOnly 쿠키(C3) 는 P1.
+ * 토큰에 users.token_version 을 ver 로 넣음 (S5). 로그인 실패 제한(S1)은 LoginAttemptLimiter. httpOnly 쿠키(C3) 는 P1.
  */
 @Slf4j
 @Service
@@ -47,6 +48,7 @@ public class AuthServiceImpl implements AuthService {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
 	private final BusinessVerifier businessVerifier;
+	private final LoginAttemptLimiter loginAttemptLimiter;
 
 	/**
 	 * users INSERT(화주) → (같은 번호 회사가 없으면) companies INSERT(화주 사업체) → company_members INSERT(ADMIN + REQUESTER).
@@ -115,16 +117,30 @@ public class AuthServiceImpl implements AuthService {
 	@Override
 	@Transactional(readOnly = true)
 	public LoginResponse login(LoginRequest req) {
-		User user = userRepository.findByEmailIgnoreCase(req.getEmail().trim())
+		String email = req.getEmail().trim();
+		// S1: 잠금 중이면 비밀번호가 맞아도 거절 (비밀번호 비교 전에 확인)
+		if (loginAttemptLimiter.isLocked(email)) {
+			throw tooManyAttempts();
+		}
+
+		User user = userRepository.findByEmailIgnoreCase(email)
 				.filter(u -> passwordEncoder.matches(req.getPassword(), u.getPasswordHash()))
-				.orElseThrow(() -> new BusinessException(org.springframework.http.HttpStatus.UNAUTHORIZED,
-						"이메일 또는 비밀번호가 올바르지 않습니다."));
+				.orElse(null);
+		if (user == null) {
+			// 가입 안 된 이메일도 같은 방식으로 셈 → 5번째 실패부터 잠금 문구
+			if (loginAttemptLimiter.recordFailure(email)) {
+				throw tooManyAttempts();
+			}
+			throw new BusinessException(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다.");
+		}
 
 		if (!user.isActive()) {
 			throw BusinessException.forbidden("이용할 수 없는 계정입니다.");
 		}
+		loginAttemptLimiter.reset(email);
 
-		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType());
+		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType(),
+				user.getTokenVersion());
 		return new LoginResponse(token, user.getUserId(), user.getEmail(), user.getName(), user.getUserType());
 	}
 
@@ -156,6 +172,10 @@ public class AuthServiceImpl implements AuthService {
 				.map(b -> BusinessType.valueOf(b.type().name()))
 				.orElse(BusinessNumbers.looksLikeCorporation(businessNumber) ? BusinessType.CORPORATION
 						: BusinessType.SOLE_PROPRIETOR);
+	}
+
+	private static BusinessException tooManyAttempts() {
+		return new BusinessException(HttpStatus.TOO_MANY_REQUESTS, "로그인 시도가 너무 많습니다. 15분 후 다시 시도해 주세요.");
 	}
 
 	private void checkEmailNotUsed(String email) {

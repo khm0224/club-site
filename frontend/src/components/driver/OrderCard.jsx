@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { CargoTag, FOCUS, VehicleIcon } from '../common/ui'
 import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, perKm, toMs, vehicleLabel, won } from '../../utils/format'
@@ -11,7 +12,9 @@ import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, per
  *   4) 단건 · 업체 · 등록 시간
  *   5) 내 차 판단 한 줄 + [지원하기] [상세 보기]
  * 화면 크기와 상관없이 카드 하나로 완결 → 나중에 모바일 웹 · 앱에서도 그대로 씀 (데이터 · 콜백만 넘기면 됨)
- * props: r(공개 목록 한 줄) · fit({ state: ok|off|vehicle|verify, car? } | null) · now(ms) · busy · disabled · onAccept(r, fit)
+ * props: r(공개 목록 한 줄) · fit({ state: ok|off|vehicle|verify|unknown, car?, carError? } | null) · now(ms) · busy · disabled · onAccept(r, fit)
+ *   unknown = 내 정보를 못 불러옴(판단 없이 서버에 맡김) · carError = 차량 목록을 못 불러옴
+ * 이름: 카드(article)는 상차지 · 하차지로, 버튼은 "경로 + 버튼 글자"로 읽힘 (카드가 여러 장이라 같은 이름이 겹치지 않게)
  * 도착(당착/내착 · 시각)은 서버 값이 아니라 상차 시각 + 거리로 계산한 대략값
  */
 export default function OrderCard({ r, fit, now, busy = false, disabled = false, onAccept }) {
@@ -24,15 +27,18 @@ export default function OrderCard({ r, fit, now, busy = false, disabled = false,
   const t = toMs(r.pickupAt)
   const left = t == null ? null : t - now
   const soon = left != null && left > 0 && left < 3 * 3600000
+  const uid = useId()
+  const route = `${placeText(r.pickupAddress)} → ${placeText(r.deliveryAddress)}`
+  const applyText = busy ? '지원 중…' : fit?.state === 'off' ? '운행 켜고 지원' : '지원하기'
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-shadow hover:shadow-[0_6px_20px_-10px_rgba(15,23,42,0.25)] motion-reduce:transition-none">
+    <article aria-labelledby={`${uid}-from ${uid}-to`} className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-shadow hover:shadow-[0_6px_20px_-10px_rgba(15,23,42,0.25)] motion-reduce:transition-none">
       <div className="px-4 pb-3 pt-3.5">
         {/* 1) 상 · 하 + 운송비 */}
         <div className="flex items-start justify-between gap-3">
           <ol className="min-w-0 space-y-1" aria-label="상차지 → 하차지">
-            <Place mark="상" tone="bg-blue-600" full={r.pickupAddress} label="상차지" />
-            <Place mark="하" tone="bg-rose-600" full={r.deliveryAddress} label="하차지" />
+            <Place id={`${uid}-from`} mark="상" tone="bg-blue-600" full={r.pickupAddress} label="상차지" />
+            <Place id={`${uid}-to`} mark="하" tone="bg-rose-600" full={r.deliveryAddress} label="하차지" />
           </ol>
           <div className="shrink-0 text-right">
             <p className="text-[22px] font-extrabold leading-none tracking-tight tabular-nums text-slate-900">{won(r.estimatedFare)}</p>
@@ -45,10 +51,10 @@ export default function OrderCard({ r, fit, now, busy = false, disabled = false,
           {code && (
             <span className="inline-flex h-7 items-center overflow-hidden rounded-md text-[14px] font-bold ring-1 ring-inset ring-slate-300" title="당상 = 오늘 상차 · 내상 = 내일 상차 / 당착 = 그날 도착 · 내착 = 다음 날 도착 (도착은 거리로 계산한 대략)">
               <span className={`flex h-full items-center px-2 ${code.up === '당상' ? 'bg-rose-50 text-rose-700' : code.up === '내상' ? 'bg-indigo-50 text-indigo-800' : 'bg-slate-50 text-slate-700'}`}>{code.up}</span>
-              <span className="flex h-full items-center border-l border-slate-300 px-2 text-slate-700">{code.down}</span>
+              <span className="flex h-full items-center border-l border-slate-300 px-2 text-slate-700">{code.down === '도착 -' ? code.down : `${code.down} 예상`}</span>
             </span>
           )}
-          <span className={`font-bold tabular-nums ${soon ? 'text-rose-700' : left != null && left <= 0 ? 'text-slate-400 line-through' : 'text-slate-900'}`} title={left == null ? undefined : left <= 0 ? '상차 시각이 지났어요' : `${leftText(left)} 뒤 상차`}>
+          <span className={`font-bold tabular-nums ${soon ? 'text-rose-700' : left != null && left <= 0 ? 'text-slate-500 line-through' : 'text-slate-900'}`} title={left == null ? undefined : left <= 0 ? '상차 시각이 지났어요' : `${leftText(left)} 뒤 상차`}>
             {pickupText(r.pickupAt)} 상차
           </span>
           <span className="text-slate-300" aria-hidden="true">|</span>
@@ -79,7 +85,7 @@ export default function OrderCard({ r, fit, now, busy = false, disabled = false,
         <MyCar fit={fit} />
         <div className="mt-2 grid grid-cols-2 gap-2">
           {fit?.state === 'verify' ? (
-            <Link to="/driver/verify" className={`${BTN} bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-100 ${FOCUS}`}>인증 후 지원</Link>
+            <Link to="/driver/verify" aria-label={`${route} 인증 후 지원`} className={`${BTN} bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-100 ${FOCUS}`}>인증 후 지원</Link>
           ) : blocked ? (
             <span aria-disabled="true" className={`${BTN} cursor-not-allowed bg-slate-200/70 text-slate-400`}>지원 불가</span>
           ) : (
@@ -87,12 +93,13 @@ export default function OrderCard({ r, fit, now, busy = false, disabled = false,
               type="button"
               onClick={() => onAccept?.(r, fit)}
               disabled={busy || disabled}
+              aria-label={`${route} ${applyText}`}
               className={`${BTN} transition-colors disabled:opacity-60 motion-reduce:transition-none ${FOCUS} ${fit?.state === 'off' ? 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600 hover:bg-indigo-50' : 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900'}`}
             >
-              {busy ? '지원 중…' : fit?.state === 'off' ? '운행 켜고 지원' : '지원하기'}
+              {applyText}
             </button>
           )}
-          <Link to={detail} className={`${BTN} bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-100 ${FOCUS}`}>상세 보기</Link>
+          <Link to={detail} aria-label={`${route} 상세 보기`} className={`${BTN} bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-100 ${FOCUS}`}>상세 보기</Link>
         </div>
       </div>
     </article>
@@ -126,19 +133,20 @@ const dayCodes = (at, km) => {
   return { up, down: sameDay ? '당착' : '내착' }
 }
 
-function Place({ mark, tone, full, label }) {
+function Place({ id, mark, tone, full, label }) {
   return (
     <li className="flex min-w-0 items-center gap-2" title={full}>
       <span className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded text-[13px] font-bold text-white ${tone}`} aria-hidden="true">{mark}</span>
-      <span className="truncate text-[17px] font-bold leading-tight text-slate-900"><span className="sr-only">{label} </span>{placeText(full)}</span>
+      <span id={id} className="truncate text-[17px] font-bold leading-tight text-slate-900"><span className="sr-only">{label} </span>{placeText(full)}</span>
     </li>
   )
 }
 
-/** 내 차 한 줄: ✓ 맞는 내 차 / ! 맞는 차량 없음(차량 등록) / 인증 필요 */
+/** 내 차 한 줄: ✓ 맞는 내 차 / ! 맞는 차량 없음(차량 등록) / 인증 필요 / 못 불러옴 */
 function MyCar({ fit }) {
   const line = 'flex h-6 min-w-0 items-center gap-1.5 text-[14px]'
-  if (!fit) return <p className={`${line} text-slate-400`}>내 차 확인 중…</p>
+  if (!fit) return <p className={`${line} text-slate-500`}>내 차 확인 중…</p>
+  if (fit.state === 'unknown') return <p className={`${line} text-slate-500`}>-</p>
   if (fit.state === 'verify') return <p className={`${line} text-slate-600`}>기사 인증을 마치면 내 차로 갈 수 있는지 보여요</p>
   if (fit.state === 'vehicle') {
     return (
@@ -148,7 +156,7 @@ function MyCar({ fit }) {
       </p>
     )
   }
-  if (!fit.car) return <p className={`${line} text-slate-400`}>-</p>
+  if (!fit.car) return <p className={`${line} text-slate-500`}>{fit.carError ? '내 차 정보를 못 불러왔어요' : '-'}</p>
   return (
     <p className={`${line} font-semibold text-emerald-800`} title={`${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`}>
       <Mark /><span className="truncate">내 차 <b className="font-bold tabular-nums">{fit.car.plateNumber}</b> 가능</span>

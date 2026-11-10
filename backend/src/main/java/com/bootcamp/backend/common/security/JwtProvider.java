@@ -33,26 +33,32 @@ public class JwtProvider {
 		this.accessTokenMinutes = accessTokenMinutes;
 	}
 
-	public String createAccessToken(Long userId, String email, UserType userType) {
+	/** tokenVersion = 발급 시점의 users.token_version (S5). 필터가 요청마다 DB 값과 비교 → 다르면 401 */
+	public String createAccessToken(Long userId, String email, UserType userType, int tokenVersion) {
 		Instant now = Instant.now();
 		return Jwts.builder()
 				.subject(String.valueOf(userId))
 				.claim("email", email)
 				.claim("userType", userType.name())
+				.claim("ver", tokenVersion)
 				.issuedAt(Date.from(now))
 				.expiration(Date.from(now.plus(accessTokenMinutes, ChronoUnit.MINUTES)))
 				.signWith(key)
 				.compact();
 	}
 
-	/** 토큰이 유효하면 LoginUser, 아니면 JwtException(만료·위조 등) */
+	/** 토큰이 유효하면 LoginUser, 아니면 JwtException(만료·위조 · ver 없는 옛 토큰 등) */
 	public LoginUser parse(String token) {
 		try {
 			Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+			if (!(claims.get("ver") instanceof Number ver)) {
+				throw new JwtException("토큰 버전이 없습니다.");
+			}
 			return new LoginUser(
 					Long.valueOf(claims.getSubject()),
 					claims.get("email", String.class),
-					UserType.valueOf(claims.get("userType", String.class)));
+					UserType.valueOf(claims.get("userType", String.class)),
+					ver.intValue());
 		} catch (IllegalArgumentException e) {
 			throw new JwtException("잘못된 토큰입니다.", e);
 		}

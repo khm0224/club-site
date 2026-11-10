@@ -112,6 +112,11 @@ public class User extends BaseTimeEntity {
 		this.tokenVersion = 0;
 	}
 
+	/** S5: 지금까지 발급한 토큰을 모두 무효로 (로그아웃 · 비밀번호 변경 · 재설정 · 탈퇴) */
+	public void invalidateTokens() {
+		this.tokenVersion++;
+	}
+
 	public boolean isActive() {
 		return status == UserStatus.ACTIVE;
 	}

@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { logout } from '../../store/userSlice'
-import { getMe } from '../../api/userApi'
+import { getMe, logoutMe } from '../../api/userApi'
 import { FOCUS, Loading, Logo, StatusIcon } from '../common/ui'
 import { STATUS_COLOR } from '../../utils/format'
 import { VerifyBanner } from '../verification/VerifyParts'
@@ -72,7 +72,7 @@ export default function CompanyLayout() {
     getMe().then((res) => setMe(res.data)).catch(() => setMe(null))
   }, [])
 
-  const onLogout = () => { dispatch(logout()); navigate('/') }
+  const onLogout = () => logoutMe().catch(() => {}).finally(() => { dispatch(logout()); navigate('/') })
 
   const nav = (
     <nav aria-label="화주 메뉴" className="flex flex-col gap-5">

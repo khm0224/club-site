@@ -21,6 +21,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import com.bootcamp.backend.common.response.ApiResponse;
 import com.bootcamp.backend.common.security.JwtAuthFilter;
 import com.bootcamp.backend.common.security.JwtProvider;
+import com.bootcamp.backend.user.repository.UserRepository;
 
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 public class SecurityConfig {
 
 	private final JwtProvider jwtProvider;
+	private final UserRepository userRepository;
 
 	@Value("${app.cors.allowed-origins}")
 	private String allowedOrigins;
@@ -73,7 +75,7 @@ public class SecurityConfig {
 				.authenticationEntryPoint((req, res, e) -> writeJson(res, HttpServletResponse.SC_UNAUTHORIZED, "로그인이 필요합니다."))
 				.accessDeniedHandler((req, res, e) -> writeJson(res, HttpServletResponse.SC_FORBIDDEN, "권한이 없습니다.")));
 
-		http.addFilterBefore(new JwtAuthFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class);
+		http.addFilterBefore(new JwtAuthFilter(jwtProvider, userRepository), UsernamePasswordAuthenticationFilter.class);
 		return http.build();
 	}
 

@@ -1,6 +1,6 @@
 # Postman 테스트 (인증 A 단계)
 
-`ver2` 브랜치에서 인증 A 단계(로드맵 [VERIFICATION_ROADMAP.md](VERIFICATION_ROADMAP.md))를 만들면서 Postman으로 확인한 테스트를 정리한 문서예요.
+`ver2` 브랜치에서 인증 A 단계(로드맵 `VERIFICATION_ROADMAP.md`, 1차 문서 정리 때 삭제 → git 기록에 있음)를 만들면서 Postman으로 확인한 테스트를 정리한 문서예요.
 - 단계 번호는 로드맵 단계 번호예요.
 - 실제로 돌린 순서는 **0 → 2 → 4 → 6 → 5 → 7 → 8**이에요. 뒤 단계가 앞 단계에서 만든 계정을 쓰니까 이 순서대로 해야 해요.
 - 2026-11-04에 모든 단계를 통과했어요(✅).
@@ -34,7 +34,7 @@
 ## 0. 시작 전에 꼭 할 것 (1차 기록)
 
 1. **DB에 적용 SQL 실행**
-   - Supabase SQL Editor에 [`db/ver08_A단계_적용.sql`](db/ver08_A단계_적용.sql)을 통째로 붙여 넣고 Run 해요. DB마다 한 번이면 돼요.
+   - Supabase SQL Editor에 `db/ver08_A단계_적용.sql`(2차 정리 때 삭제 → git 기록에 있음)을 통째로 붙여 넣고 Run 해요. DB마다 한 번이면 돼요.
    - `화물_ver08.sql`(전체 설계 파일)은 실행하면 **안 돼요.** 붙여 넣었을 때 "creates tables" / RLS 경고가 뜨면 잘못된 파일이니 Cancel 하세요.
    - "destructive operation" 경고는 정상이에요(`DROP COLUMN driver_type` 때문). 그대로 진행하면 돼요.
 2. **서버 켜기**: Eclipse 콘솔에 `Started BackendApplication`이 나오면 시작해요. 코드를 바꿨으면 다시 켜요.
@@ -279,7 +279,7 @@ SELECT v.plate_number, u.name, a.company_member_id, a.ended_at
 | `403` 권한이 없습니다. | 다른 역할 토큰 (예: 회사 토큰으로 기사 인증) | 그 단계 계정으로 다시 로그인해서 토큰 교체 |
 | 기대와 다른 사유 (예: 최직영 테스트에 "지입 기사는…") | 앞 단계의 다른 기사 토큰이 남아 있음 | 토큰 교체 |
 | `409` 이미 가입된 이메일입니다. | Send를 두 번 누름 | 첫 번째가 성공한 거라 정상. 다음 단계로 |
-| `500` + 콘솔에 `null value in column "driver_type"` | 적용 SQL을 안 돌렸거나 다른 Supabase 프로젝트에서 돌림 | 서버가 쓰는 DB(`ver2`)에서 `db/ver08_A단계_적용.sql` 실행 |
+| `500` + 콘솔에 `null value in column "driver_type"` | 적용 SQL을 안 돌렸거나 다른 Supabase 프로젝트에서 돌림 | 서버가 쓰는 DB(`ver2`)에서 `db/ver08_A단계_적용.sql` 실행 (1차 기록, 파일은 삭제됨) |
 
 ---
 

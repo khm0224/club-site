@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { acceptRequest, getOpenRequests } from '../../api/assignmentApi'
 import { getMyVehicles } from '../../api/vehicleApi'
 import { changeDrivable } from '../../api/userApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Dropdown, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination } from '../../components/common/ui'
+import { Alert, Button, Dropdown, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination } from '../../components/common/ui'
+import { useRadioKeys } from '../../components/common/useRadioKeys'
 import OrderCard from '../../components/driver/OrderCard'
 import OrderTable from '../../components/driver/OrderTable'
 import ViewSwitch from '../../components/common/ViewSwitch'
@@ -48,8 +49,14 @@ export default function OpenRequestListPage() {
     setParams(next, { replace: true })
   }
   const page = Number(params.get('page') ?? 1)
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
+  const [data, setData] = useState(null) // forKey: 이 목록이 어느 정렬 · 쪽 것인지 (불러오는 동안 이전 목록을 흐리게 둠)
+  const [loading, setLoading] = useState(true)
+  const [listError, setListError] = useState('') // 목록 불러오기 실패 → 안내 + 다시 불러오기
+  const [error, setError] = useState('') // 지원 · 운행 켜기 실패
+  const errRef = useRef(null)
+  const listRef = useRef(null)
+  const retryRef = useRef(null)
+  const pendingFocus = useRef(false) // 쪽 이동을 눌렀으면 새 쪽이 왔을 때 목록 머리로 포커스 · 스크롤
   const [busyId, setBusyId] = useState(null)
   const [reload, setReload] = useState(0)
   const navigate = useNavigate()
@@ -59,23 +66,26 @@ export default function OpenRequestListPage() {
   const { me, reloadMe } = useLayoutMe()
   const locked = me != null && me.verificationStatus !== 'APPROVED'
   const [vehicles, setVehicles] = useState(null) // null = 불러오는 중 · 실패 → 차량 판단은 하지 않음
+  const [vehiclesFailed, setVehiclesFailed] = useState(false) // 실패는 페이지 오류 대신 카드의 "내 차" 줄에 한 줄로
   const [drivableNow, setDrivableNow] = useState(null) // 스위치를 누른 직후 값 (레이아웃 me 가 다시 올 때까지)
   const drivable = drivableNow ?? me?.driver?.drivable
   const [toggling, setToggling] = useState(false)
   const [onlyMine, setOnlyMine] = useState(false) // 내 차로 지원 가능한 것만
   useEffect(() => {
     let alive = true
-    getMyVehicles().then((res) => alive && setVehicles(Array.isArray(res.data) ? res.data : [])).catch(() => {})
+    getMyVehicles().then((res) => alive && setVehicles(Array.isArray(res.data) ? res.data : [])).catch(() => alive && setVehiclesFailed(true))
     return () => { alive = false }
   }, [])
   const usableCars = (vehicles ?? []).filter((v) => v.verificationStatus === 'APPROVED' && v.status === 'AVAILABLE')
-  // 이 공고에 내가 지원할 수 있는지: ok | off(운행만 꺼짐) | vehicle(맞는 차 없음) | verify(인증 전) | null(아직 모름)
+  // 이 공고에 내가 지원할 수 있는지: ok | off(운행만 꺼짐) | vehicle(맞는 차 없음) | verify(인증 전) | unknown(내 정보 실패) | null(불러오는 중)
+  // carError: 차량 목록을 못 불러옴 → 차량 판단 없이 지원은 열어 두고 서버에 맡김
   const fitOf = (r) => {
-    if (me == null) return null
+    if (me === undefined) return null
+    if (me === null) return { state: 'unknown' }
     if (locked) return { state: 'verify' }
     const car = vehicles ? usableCars.find((v) => (!r.requiredVehicleType || v.vehicleType === r.requiredVehicleType) && (r.requiredTonnage == null || Number(v.tonnage) >= Number(r.requiredTonnage))) : undefined
     if (vehicles && !car) return { state: 'vehicle' }
-    return { state: drivable === false ? 'off' : 'ok', car }
+    return { state: drivable === false ? 'off' : 'ok', car, carError: vehiclesFailed }
   }
 
   const setDrive = async (next) => {
@@ -102,19 +112,32 @@ export default function OpenRequestListPage() {
   }, [])
 
   useEffect(() => {
-    let alive = true // 탭 · 쪽을 빨리 바꾸면 늦게 온 이전 응답은 버림
+    // 탭 · 쪽을 빨리 바꾸면 늦게 온 이전 응답은 버림. 불러오는 동안 이전 목록 · 쪽 이동은 그대로 (누른 쪽 버튼이 사라지지 않게)
+    let alive = true
     const fetchList = async () => {
-      setData(null)
+      setLoading(true)
       try {
         const res = await getOpenRequests({ sort: apiSort, page, size: PAGE_SIZE })
-        if (alive) setData(asPage(res.data))
+        if (alive) { setData({ ...asPage(res.data), forKey: `${apiSort}|${page}` }); setListError('') }
       } catch (err) {
-        if (alive) setError(errorMessage(err))
+        if (alive) setListError(errorMessage(err))
+      } finally {
+        if (alive) setLoading(false)
       }
     }
     fetchList()
     return () => { alive = false }
   }, [apiSort, page, reload])
+
+  // 쪽 이동 뒤 새 쪽이 오면: 목록 머리로 스크롤(움직임 줄이기면 바로) + 포커스. 실패하면 다시 불러오기 버튼으로
+  useEffect(() => {
+    if (!pendingFocus.current || loading) return
+    pendingFocus.current = false
+    if (listError) { retryRef.current?.focus(); return }
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    listRef.current?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    listRef.current?.focus({ preventScroll: true })
+  }, [loading, listError])
 
   // 목록에서 바로 수락: 핵심 내용을 한 번 더 보여 주고 확인
   const onAccept = async (r, fit) => {
@@ -134,7 +157,9 @@ export default function OpenRequestListPage() {
       navigate('/driver/ongoing')
     } catch (err) {
       setError(errorMessage(err)) // 이미 다른 기사가 수락 · 운행 불가 · 맞는 차량 없음 등
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      // 오류 안내로 스크롤 (움직임 줄이기면 바로). 맨 위가 아니라 안내 칸 자체로
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      errRef.current?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
       setReload((n) => n + 1) // 최신 목록 다시
     } finally {
       setBusyId(null)
@@ -150,6 +175,10 @@ export default function OpenRequestListPage() {
   const shown = sorted.filter((r) => (kind !== 'company') && (!onlyMine || ['ok', 'off'].includes(fitOf(r)?.state)) && (!words || [titleOf(r), r.pickupAddress, r.deliveryAddress, r.companyName].join(' ').toLowerCase().includes(words)))
   const filtering = !!kind || !!words || onlyMine
   const fitCount = rows.filter((r) => ['ok', 'off'].includes(fitOf(r)?.state)).length
+  // 다른 정렬 · 쪽을 불러오다 실패하면 이전 목록은 숨김 (새 쪽 번호 아래 이전 쪽 줄이 보이지 않게)
+  const fresh = !!data && data.forKey === `${apiSort}|${page}`
+  const showList = !!data && (fresh || !listError)
+  const kindKeys = useRadioKeys({ values: KINDS.map((o) => o.value), value: kind, onChange: setKind })
 
   return (
     <>
@@ -161,18 +190,18 @@ export default function OpenRequestListPage() {
         desc="조건에 맞는 운송을 찾고 지원하세요."
         right={me && <div className="2xl:hidden"><DriveBar on={drivable !== false} busy={toggling} cars={vehicles ? usableCars.length : null} fit={data && vehicles && !locked ? fitCount : null} total={rows.length} onToggle={() => setDrive(drivable === false)} /></div>}
       />
-      <div className="mb-4" aria-live="polite"><Alert>{error}</Alert></div>
+      <div ref={errRef} className="mb-4 scroll-mt-20"><Alert live>{error}</Alert></div>
 
 
       {/* 위 도구줄: 공고 종류 칩 · 검색
           넓은 PC(카드 3열)에서는 카드 3칸과 같은 3칸 격자로: 칩 | 운행 상태 | 검색 → 아래 카드 줄과 세로선이 맞음
           (그보다 좁으면 운행 상태는 제목 오른쪽) */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3 2xl:grid 2xl:grid-cols-3 2xl:gap-4">
-        <div role="radiogroup" aria-label="공고 종류" className="flex flex-wrap gap-2">
-          {KINDS.map((o) => {
+        <div role="radiogroup" aria-label="공고 종류" className="flex flex-wrap gap-2" {...kindKeys.groupProps}>
+          {KINDS.map((o, i) => {
             const on = o.value === kind
             return (
-              <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => setKind(o.value)}
+              <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => setKind(o.value)} {...kindKeys.itemProps(i)}
                 className={`inline-flex h-10 items-center rounded-full border px-5 text-[15px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'border-indigo-100 bg-indigo-50 text-indigo-700' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
                 {o.label}
               </button>
@@ -184,16 +213,19 @@ export default function OpenRequestListPage() {
           <span className="sr-only">제목 · 업체명 검색</span>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true"><path d="M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3" /></svg>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="제목 · 업체명 검색"
-            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-[15px] outline-none 2xl:h-[52px] placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600" />
+            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-[15px] outline-none 2xl:h-[52px] placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600" />
         </label>
       </div>
 
-      {/* 건수 · 정렬 */}
+      {/* 건수 · 정렬 + 목록: 쪽을 넘기면 이 판 머리로 스크롤 · 포커스 (이름 = 건수 줄) */}
+      <section ref={listRef} tabIndex={-1} aria-labelledby="open-count" className="scroll-mt-20 outline-none">
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="text-[17px] font-bold text-slate-800">
+        <p id="open-count" className="text-[17px] font-bold text-slate-800">
           전체 <b className="tabular-nums text-indigo-700">{data ? num(data.totalElements) : '-'}건</b>
-          {filtering && data && <span className="ml-2 text-[13px] font-medium text-slate-500">이 쪽 {rows.length}건 중 {shown.length}건</span>}
+          {filtering && showList && <span className="ml-2 text-[13px] font-medium text-slate-500" aria-hidden="true">이 쪽 {rows.length}건 중 {shown.length}건</span>}
         </p>
+        {/* 낭독기용: 늘 그려 두는 칸 (sr-only 는 absolute 라 줄 배치 간격에 끼지 않음) */}
+        <p className="sr-only" aria-live="polite">{filtering && showList ? `이 쪽 ${rows.length}건 중 ${shown.length}건` : ''}</p>
         <span className="h-4 w-px bg-slate-300" aria-hidden="true" />
         <span id="open-sort-label" className="sr-only">정렬</span>
         <Dropdown id="open-sort" labelledBy="open-sort-label" value={sort} onChange={(v) => { setError(''); setParams({ sort: v, ...viewParam }) }} options={SORTS} buttonClassName="h-9 border-0 bg-transparent px-1 text-[16px] font-semibold shadow-none" />
@@ -209,9 +241,21 @@ export default function OpenRequestListPage() {
         </div>
       </div>
 
-      {!data && !error && <Loading />}
-      {data && rows.length === 0 && <Empty title="지금은 올라온 공고가 없어요" desc="잠시 후 다시 확인해 주세요." />}
-      {data && rows.length > 0 && shown.length === 0 && (
+      <Alert live className="mb-4">
+        {listError && (
+          <span className="flex flex-wrap items-center justify-between gap-3">
+            <span>{listError}</span>
+            <Button ref={retryRef} variant="outline" busy={loading} onClick={() => setReload((n) => n + 1)}>{loading ? '불러오는 중…' : '다시 불러오기'}</Button>
+          </span>
+        )}
+      </Alert>
+
+      {!data && !listError && <Loading />}
+      {/* 다시 불러오는 동안: 이전 목록을 그대로 두고 흐리게만 */}
+      {showList && (
+      <div aria-busy={loading} className={`transition-opacity motion-reduce:transition-none ${loading ? 'opacity-60' : ''}`}>
+      {rows.length === 0 && <Empty title="지금은 올라온 공고가 없어요" desc="잠시 후 다시 확인해 주세요." />}
+      {rows.length > 0 && shown.length === 0 && (
         <Empty title={kind === 'company' ? '회사 차량 제공 공고는 아직 없어요' : onlyMine && !words ? '이 쪽에는 내 차로 갈 수 있는 공고가 없어요' : '조건에 맞는 공고가 없어요'} desc={kind === 'company' ? '지금은 기사님 차량으로 운송하는 공고만 있어요.' : onlyMine && !words ? '다음 쪽을 보거나, 다른 차종 · 톤수 차량을 등록해 보세요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
           action={<button type="button" onClick={() => { setKind(''); setQ(''); setOnlyMine(false) }} className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>전체 보기</button>} />
       )}
@@ -229,7 +273,10 @@ export default function OpenRequestListPage() {
           ))}
         </ul>
       ))}
-      {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={(p) => { setError(''); setParams({ sort, page: p, ...viewParam }) }} />}
+      </div>
+      )}
+      </section>
+      {showList && <Pagination page={data.page} totalPages={data.totalPages} onChange={(p) => { setError(''); pendingFocus.current = true; setParams({ sort, page: p, ...viewParam }) }} />}
     </>
   )
 }

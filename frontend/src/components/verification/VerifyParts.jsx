@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { cloneElement, createContext, useCallback, useContext, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { confirmPhoneCode, requestPhoneCode } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
@@ -63,32 +63,72 @@ export function VerifyRequired({ title, desc, to }) {
 
 /* ===================== 인증 진행 화면 (본인확인 앱처럼) =====================
  * 가운데 좁은 판 하나 + 한 화면에 질문 하나 + 큰 입력칸 + 아래 큰 버튼
- * 판 머리: [‹ 이전] 묶음 이름 ······ 2 / 3   + 얇은 진행 막대
+ * 판 머리: [‹ 이전] 묶음 이름(h1) ······ 2 / 3   + 얇은 진행 막대
+ * 포커스: 단계(step)가 바뀌면 새 화면 제목(h2)으로. 처음 열릴 때는 그대로
+ *   - 판 안 입력칸이 autoFocus 로 이미 포커스를 가져갔으면 뺏지 않음
+ *   - step 은 그대로인데 누른 버튼이 사라지는 동작(결과 열림 · 고쳐서 다시 신청 · 번호 바꾸기)은 focusTitle() 을 직접 부름
+ *     판 안 부품은 useVerifyFocus(), 판 밖(페이지)은 ref.current.focusTitle()
+ *   - focusOnMount: 페이지에서 무언가 한 뒤 판이 통째로 바뀔 때(승인 화면) 제목으로
  */
-export function VerifyShell({ group, step, total, onBack, children }) {
+const VerifyFocusContext = createContext(() => {})
+const useVerifyFocus = () => useContext(VerifyFocusContext)
+
+const focusFirstTitle = (body) => {
+  if (!body) return
+  const a = document.activeElement
+  if (a && a !== document.body && body.contains(a)) return
+  body.querySelector('h2')?.focus({ preventScroll: true })
+}
+
+export function VerifyShell({ group, step, total, onBack, focusOnMount = false, ref, children }) {
   const pct = total > 1 ? Math.round(((step + 1) / total) * 100) : 100
+  const bodyRef = useRef(null)
+  const prevStep = useRef(step)
+  const [focusReq, setFocusReq] = useState(focusOnMount ? 1 : 0)
+  const focusTitle = useCallback(() => setFocusReq((n) => n + 1), [])
+  useImperativeHandle(ref, () => ({ focusTitle }), [focusTitle])
+
+  useEffect(() => {
+    if (prevStep.current === step) return
+    prevStep.current = step
+    focusFirstTitle(bodyRef.current)
+  }, [step])
+  useEffect(() => {
+    if (focusReq > 0) focusFirstTitle(bodyRef.current)
+  }, [focusReq])
+
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
       <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
         {onBack ? (
-          <button type="button" onClick={onBack} className={`inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 ${FOCUS}`}>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-            이전
-          </button>
+          <>
+            <h1 className="sr-only">{group}</h1>
+            <button type="button" onClick={onBack} className={`inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 ${FOCUS}`}>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+              이전
+            </button>
+          </>
         ) : (
-          <span className="inline-flex items-center gap-2 px-2 text-[14px] font-semibold text-slate-500">
+          <h1 className="inline-flex items-center gap-2 px-2 text-[14px] font-semibold text-slate-500">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={VERIFY_ICON} /></svg>
             {group}
+          </h1>
+        )}
+        {total > 1 && (
+          <span className="px-2 text-[14px] font-semibold tabular-nums text-slate-500">
+            <span className="sr-only">{`${total}단계 중 ${step + 1}단계`}</span>
+            <span aria-hidden="true"><b className="text-indigo-700">{step + 1}</b> / {total}</span>
           </span>
         )}
-        {total > 1 && <span className="px-2 text-[14px] font-semibold tabular-nums text-slate-500" aria-label={`${total}단계 중 ${step + 1}단계`}><b className="text-indigo-700">{step + 1}</b> / {total}</span>}
       </div>
       {total > 1 && (
         <div className="h-1 bg-slate-100" aria-hidden="true">
           <div className="h-full rounded-r-full bg-indigo-600 transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
         </div>
       )}
-      <div key={step} className="wizard-in px-6 pb-7 pt-8 sm:px-10 sm:pb-9 sm:pt-10">{children}</div>
+      <VerifyFocusContext.Provider value={focusTitle}>
+        <div ref={bodyRef} key={step} className="wizard-in px-6 pb-7 pt-8 sm:px-10 sm:pb-9 sm:pt-10">{children}</div>
+      </VerifyFocusContext.Provider>
     </section>
   )
 }
@@ -97,7 +137,7 @@ export function VerifyShell({ group, step, total, onBack, children }) {
 export function Headline({ title, desc }) {
   return (
     <div className="mb-8">
-      <h2 className="whitespace-pre-line text-[24px] font-bold leading-[1.35] tracking-[-0.02em] text-slate-900 sm:text-[26px]">{title}</h2>
+      <h2 tabIndex={-1} className="whitespace-pre-line text-[24px] font-bold leading-[1.35] tracking-[-0.02em] text-slate-900 outline-none sm:text-[26px]">{title}</h2>
       {desc && <p className="mt-2.5 text-[15px] leading-relaxed text-slate-600">{desc}</p>}
     </div>
   )
@@ -108,14 +148,23 @@ export function PrimaryAction({ children, className = '', ...props }) {
   return <Button size="lg" className={`mt-8 h-14 w-full text-[17px] font-bold ${className}`} {...props}>{children}</Button>
 }
 
-/** 밑줄형 큰 입력칸 (본인확인 앱 모양) */
-export function LineField({ label, hint, children }) {
+/**
+ * 밑줄형 큰 입력칸 (본인확인 앱 모양)
+ * 라벨은 htmlFor, 도움말은 aria-describedby 로 안쪽 입력칸(LineInput 하나)에 자동 연결. 입력칸에 id 가 있으면 그대로 씀
+ * required: 라벨 뒤 별표(보이기만). "꼭 넣어야 함"은 입력칸의 required 속성이 전달
+ */
+export function LineField({ label, hint, required = false, children }) {
+  const uid = useId()
+  const id = children.props.id ?? `line-${uid}`
+  const hintId = hint ? `${id}-hint` : undefined
   return (
-    <label className="block">
-      <span className="block text-[14px] font-semibold text-slate-500">{label}</span>
-      {children}
-      {hint && <span className="mt-1.5 block text-[13px] text-slate-500">{hint}</span>}
-    </label>
+    <div>
+      <label htmlFor={id} className="block text-[14px] font-semibold text-slate-500">
+        {label}{required && <> <span className="text-rose-500" aria-hidden="true">*</span></>}
+      </label>
+      {cloneElement(children, { id, 'aria-describedby': hintId })}
+      {hint && <span id={hintId} className="mt-1.5 block text-[13px] text-slate-500">{hint}</span>}
+    </div>
   )
 }
 const LINE_INPUT = 'mt-1 block h-14 w-full border-0 border-b-2 border-slate-300 bg-transparent px-0.5 text-[20px] font-semibold tabular-nums text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-indigo-600 disabled:text-slate-500 motion-reduce:transition-none'
@@ -164,10 +213,19 @@ const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0
  */
 export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, onNext, nextLabel = '다음' }) {
   const [code, setCode] = useState('')
-  const [sent, setSent] = useState(null) // { demoCode, expiresInSeconds }
+  const [sent, setSent] = useState(null) // { demoCode, expiresInSeconds, to: 보낸 번호 }
   const [left, setLeft] = useState(0) // 남은 초
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const focusTitle = useVerifyFocus()
+
+  // 보낸 뒤 번호가 바뀌면(시연용 예시 채우기 등) 보냄 상태 · 입력한 코드를 비우고 ① 번호 입력으로
+  // 그대로 두면 새 번호 + 옛 번호로 받은 코드로 확인해서 항상 실패함
+  if (sent && sent.to !== phone) {
+    setSent(null)
+    setCode('')
+    setError('')
+  }
 
   // 남은 시간 1초씩 줄이기
   useEffect(() => {
@@ -194,7 +252,7 @@ export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, 
     setBusy(true)
     try {
       const res = await requestPhoneCode(phone)
-      setSent(res.data)
+      setSent({ ...res.data, to: phone })
       setLeft(res.data?.expiresInSeconds ?? 180)
       setCode('')
     } catch (err) {
@@ -230,7 +288,7 @@ export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, 
             {expired ? '시간이 지났어요. 다시 받아 주세요.' : <>남은 시간 <b className="font-semibold text-indigo-700">{mmss(left)}</b></>}
           </span>
           <span className="flex items-center gap-3">
-            <button type="button" onClick={() => { setSent(null); setError('') }} className={`rounded font-semibold text-slate-500 hover:text-slate-900 ${FOCUS}`}>번호 바꾸기</button>
+            <button type="button" onClick={() => { setSent(null); setError(''); focusTitle() }} className={`rounded font-semibold text-slate-500 hover:text-slate-900 ${FOCUS}`}>번호 바꾸기</button>
             <button type="button" onClick={onRequest} disabled={busy} className={`rounded font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 ${FOCUS}`}>다시 받기</button>
           </span>
         </div>
@@ -270,7 +328,7 @@ export function ResultView({ result, children }) {
         <span className={`grid h-16 w-16 place-items-center rounded-full ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-600'}`} aria-hidden="true">
           {ok ? <CheckIcon size={30} /> : <XIcon size={28} />}
         </span>
-        <h2 className="mt-5 text-[24px] font-bold tracking-[-0.02em] text-slate-900">{ok ? '인증이 승인됐어요' : '인증이 거절됐어요'}</h2>
+        <h2 tabIndex={-1} className="mt-5 text-[24px] font-bold tracking-[-0.02em] text-slate-900 outline-none">{ok ? '인증이 승인됐어요' : '인증이 거절됐어요'}</h2>
         <p className="mt-2 text-[15px] text-slate-600">{ok ? '이제 모든 기능을 쓸 수 있어요.' : '아래 빨간 항목을 확인해 주세요.'}</p>
       </div>
       <ul className="mt-7 divide-y divide-slate-100 rounded-lg border border-slate-200">
@@ -298,7 +356,7 @@ export function ApprovedView({ title, rows, action }) {
     <div>
       <div className="flex flex-col items-center text-center">
         <span className="grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-700" aria-hidden="true"><CheckIcon size={30} /></span>
-        <h2 className="mt-5 text-[24px] font-bold tracking-[-0.02em] text-slate-900">{title}</h2>
+        <h2 tabIndex={-1} className="mt-5 text-[24px] font-bold tracking-[-0.02em] text-slate-900 outline-none">{title}</h2>
       </div>
       <dl className="mt-7 divide-y divide-slate-100 rounded-lg border border-slate-200">
         {rows.filter(([, v]) => v != null).map(([k, v]) => (
