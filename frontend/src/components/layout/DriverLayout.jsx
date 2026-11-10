@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { logout } from '../../store/userSlice'
-import { getMe } from '../../api/userApi'
+import { getMe, logoutMe } from '../../api/userApi'
 import { Loading, Logo, FOCUS, StatusIcon } from '../common/ui'
 import { STATUS_COLOR } from '../../utils/format'
 import { DRIVER_ICON } from '../../utils/driverIcons'
@@ -39,7 +39,7 @@ export default function DriverLayout() {
   const user = useSelector((s) => s.user)
   const dispatch = useDispatch()
   const navigate = useNavigate()
-  const onLogout = () => { dispatch(logout()); navigate('/') }
+  const onLogout = () => logoutMe().catch(() => {}).finally(() => { dispatch(logout()); navigate('/') })
   const { pathname, search } = useLocation()
   const filter = pathname === '/driver/history' ? new URLSearchParams(search).get('filter') : null
   const historyFilter = HISTORY.some((h) => h.filter === filter) ? filter : null

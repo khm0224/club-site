@@ -3,6 +3,7 @@ package com.bootcamp.backend.user.controller;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,5 +35,12 @@ public class UserController {
 	public ApiResponse<UserResponse> updateMe(@AuthenticationPrincipal LoginUser loginUser,
 			@Valid @RequestBody MyInfoUpdateRequest request) {
 		return ApiResponse.ok(userService.updateMe(loginUser.userId(), request), "내 정보가 수정되었습니다.");
+	}
+
+	/** 로그아웃 (S5): 서버에서 토큰 버전을 올려 지금까지 받은 토큰을 모두 무효로 */
+	@PostMapping("/me/logout")
+	public ApiResponse<Void> logout(@AuthenticationPrincipal LoginUser loginUser) {
+		userService.logout(loginUser.userId());
+		return ApiResponse.ok(null, "로그아웃되었습니다.");
 	}
 }

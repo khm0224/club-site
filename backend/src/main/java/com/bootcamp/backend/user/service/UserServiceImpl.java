@@ -71,4 +71,11 @@ public class UserServiceImpl implements UserService {
 				.orElseThrow(() -> BusinessException.notFound("기사 정보를 찾을 수 없습니다."));
 		driver.changeDrivable(drivable);
 	}
+
+	@Override
+	public void logout(Long userId) {
+		User user = userRepository.findById(userId)
+				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
+		user.invalidateTokens();
+	}
 }

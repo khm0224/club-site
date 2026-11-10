@@ -32,7 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * 가입 · 로그인. ver18: 회원 종류 = 역할 플래그 (is_driver · is_requester),
  * 가입 시 약관 · 개인정보 동의 시각 + 문구 버전 저장 (S4, users NOT NULL).
- * 로그인 실패 제한(S1) · 토큰 버전(S5) · httpOnly 쿠키(C3) 는 P1.
+ * 토큰에 users.token_version 을 ver 로 넣음 (S5). 로그인 실패 제한(S1) · httpOnly 쿠키(C3) 는 P1.
  */
 @Slf4j
 @Service
@@ -124,7 +124,8 @@ public class AuthServiceImpl implements AuthService {
 			throw BusinessException.forbidden("이용할 수 없는 계정입니다.");
 		}
 
-		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType());
+		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType(),
+				user.getTokenVersion());
 		return new LoginResponse(token, user.getUserId(), user.getEmail(), user.getName(), user.getUserType());
 	}
 

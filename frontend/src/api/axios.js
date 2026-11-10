@@ -24,8 +24,10 @@ api.interceptors.response.use(
   (res) => res.data,
   (err) => {
     const status = err.response?.status
-    const isLoginCall = err.config?.url?.includes('/api/auth/')
-    if (status === 401 && !isLoginCall) {
+    const url = err.config?.url ?? ''
+    // 로그아웃 요청의 401(이미 만료된 토큰)은 화면이 알아서 정리 → 로그인 화면으로 보내지 않음
+    const skipRedirect = url.includes('/api/auth/') || url.endsWith('/api/users/me/logout')
+    if (status === 401 && !skipRedirect) {
       cookies.remove('accessToken', { path: '/' })
       cookies.remove('user', { path: '/' })
       if (window.location.pathname !== '/login') window.location.href = '/login?expired=1'
