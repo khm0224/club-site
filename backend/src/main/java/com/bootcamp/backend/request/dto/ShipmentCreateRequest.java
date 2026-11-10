@@ -103,20 +103,21 @@ public class ShipmentCreateRequest {
 	@Size(max = 2, message = "경유지는 최대 2곳까지 등록할 수 있습니다.")
 	private List<@NotNull @Valid ShipmentStopRequest> stops = List.of();
 	
+	// 화물별 상차 지점과 경유지별 하차 계획
+	@NotNull
+	private List<@NotNull @Valid ShipmentCargoItemRequest> cargoItems = List.of();
+	
 	// ===== 화물 =====
 	@NotNull(message = "품목을 선택해 주세요.")
 	private CargoType cargoType;
 
 	private String cargoDescription;
 
-	@NotNull(message = "포장 형태와 수량을 입력해 주세요.")
 	private PackagingType cargoPackagingType;
 
-	@NotNull(message = "포장 형태와 수량을 입력해 주세요.")
 	@Positive(message = "포장 형태와 수량을 입력해 주세요.")
 	private Integer cargoQuantity;
 
-	@NotNull(message = "화물 무게를 입력해 주세요.")
 	@DecimalMin(value = "0.01", message = "화물 무게를 확인해 주세요.")
 	private BigDecimal cargoWeightKg;
 

@@ -12,7 +12,7 @@ import jakarta.validation.constraints.Size;
 
 public record ShipmentStopRequest(
 		// 경유지 작업 유형. 상차만(PICKUP), 하차만(DROPOFF), 둘 다(BOTH)
-        @NotNull StopType stopType,
+        StopType stopType,
 
         // 주소 검색에서 선택한 경유지 기본 주소. 필수, 최대 255자
         @NotBlank @Size(max = 255) String address,

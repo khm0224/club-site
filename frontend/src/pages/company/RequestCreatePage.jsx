@@ -15,8 +15,8 @@ const EMPTY = {
   deliveryAddress: '', deliveryDetailAddress: '', deliveryZonecode: '', deliverySido: '', deliverySigungu: '',
   pickupContactName: '', pickupContactPhone: '',
   deliveryContactName: '', deliveryContactPhone: '',
-  cargoType: CARGO_TYPES[0].value, cargoDescription: '', cargoPackagingType: '', cargoQuantity: '',
-  cargoTemperature: '', cargoWeightKg: '', requiredVehicleType: '', requiredTonnage: '1',
+  cargoType: CARGO_TYPES[0].value, cargoDescription: '', cargoTemperature: '',
+  requiredVehicleType: '', requiredTonnage: '1',
   distanceKm: '', pickupAt: '', deliveryDueAt: '', notes: '',
   paymentMethod: '', excludedCargoConfirmed: false,
 }
@@ -293,12 +293,6 @@ function RequestCreateForm() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    // 경유지 주소는 저장할 수 있지만, 화물별 상·하차 계획은 아직 저장할 수 없습니다.
-    if (cargoItems.length > 1 || cargoItems[0].from !== 'pickup' || Object.keys(cargoItems[0].unloads ?? {}).length > 0) {
-      setError('여러 화물 또는 경유지 화물 계획은 화물 저장 기능 연결 후 등록할 수 있어요.')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      return
-    }
     if (roundTrip) {
       setError('왕복 운송은 등록 API 연동 후 등록할 수 있어요.')
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -313,11 +307,7 @@ function RequestCreateForm() {
     const stops = stopIds.map((id) => {
       const address = form[id + 'Address']
       const point = coordinates[address]
-      // 경유지 작업 유형은 해당 지점의 상차 품목과 하차 수량으로 결정합니다.
-      const loads = cargoItems.some((item) => item.from === id && item.name.trim() && Number(item.quantity) > 0)
-      const unloads = plannedUnloads.some((visit) => visit.id === id && visit.quantity > 0)
       return {
-        stopType: loads ? (unloads ? 'BOTH' : 'PICKUP') : (unloads ? 'DROPOFF' : null),
         address,
         detailAddress: orNull(form[id + 'DetailAddress']),
         zonecode: form[id + 'Zonecode'],
@@ -330,7 +320,10 @@ function RequestCreateForm() {
         scheduledAt: form[id + 'ScheduledAt'],
       }
     })
-    const stopWithoutWork = stops.findIndex((stop) => !stop.stopType)
+    const stopWithoutWork = stopIds.findIndex((id) =>
+      !cargoItems.some((item) => item.from === id) &&
+      !plannedUnloads.some((visit) => visit.id === id && visit.quantity > 0),
+    )
     if (stopWithoutWork !== -1) {
       setError(`경유지 ${stopWithoutWork + 1}에서 싣거나 내릴 화물을 지정해 주세요.`)
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -348,9 +341,18 @@ function RequestCreateForm() {
     try {
       const body = Object.fromEntries(Object.keys(EMPTY).map((key) => [key, orNull(form[key])]))
       body.stops = stops
-      body.cargoPackagingType = cargoItems[0].packaging
-      body.cargoQuantity = cargoItems[0].quantity
-      body.cargoWeightKg = cargoItems[0].weight
+      // 최초 상차지는 0, 경유지는 전송 배열의 1부터 시작하는 순번을 사용합니다.
+      // 최종 하차 수량과 경유지 작업 유형은 서버가 화물 계획에서 계산합니다.
+      body.cargoItems = cargoItems.map((item) => ({
+        name: item.name.trim(),
+        quantityUnit: item.packaging,
+        quantity: Number(item.quantity),
+        weightKg: Number(item.weight),
+        pickupSeq: stopIds.indexOf(item.from) + 1,
+        unloads: unloadPlan(item, stopIds)
+          .filter((visit) => visit.id !== 'delivery' && visit.quantity > 0)
+          .map((visit) => ({ stopSeq: stopIds.indexOf(visit.id) + 1, quantity: visit.quantity })),
+      }))
       body.loadType = sharedLoad ? 'SHARED_ALLOWED' : 'EXCLUSIVE'
       body.distanceKm = distanceKm
       for (const prefix of ['pickup', 'delivery']) {
@@ -754,8 +756,7 @@ function fromCopy(c) {
     pickupDetailAddress: str(c.pickupDetailAddress), deliveryDetailAddress: str(c.deliveryDetailAddress),
     pickupContactName: str(c.pickupContactName), pickupContactPhone: str(c.pickupContactPhone),
     deliveryContactName: str(c.deliveryContactName), deliveryContactPhone: str(c.deliveryContactPhone),
-    cargoType: cargo, cargoDescription: str(c.cargoDescription), cargoWeightKg: str(c.cargoWeightKg),
-    cargoPackagingType: str(c.cargoPackagingType), cargoQuantity: str(c.cargoQuantity), cargoTemperature: str(c.cargoTemperature),
+    cargoType: cargo, cargoDescription: str(c.cargoDescription), cargoTemperature: str(c.cargoTemperature),
     requiredVehicleType: str(c.requiredVehicleType),
     requiredTonnage: ton, distanceKm: str(c.distanceKm), notes: str(c.notes).slice(0, 500),
   }
