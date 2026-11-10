@@ -93,9 +93,10 @@ export default function CompanyLayout() {
                       on ? 'bg-slate-100 text-slate-900 before:absolute before:inset-y-2.5 before:-left-3 before:w-[3px] before:rounded-full before:bg-indigo-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                     }`}
                   >
-                    {m.icon
-                      ? <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={m.icon} /></svg>
-                      : <StatusIcon status={m.icon ?? m.status} className={`h-5 w-5 transition-colors ${on ? STATUS_COLOR[m.icon ?? m.status] : `text-slate-400 ${HOVER_COLOR[m.icon ?? m.status]}`}`} animate />}
+                    {/* status 가 있으면 상태 아이콘(icon 은 그 아이콘 키, 예: IN_TRANSIT), 없으면 icon 이 그림 경로 */}
+                    {m.status
+                      ? <StatusIcon status={m.icon ?? m.status} className={`h-5 w-5 transition-colors ${on ? STATUS_COLOR[m.icon ?? m.status] : `text-slate-400 ${HOVER_COLOR[m.icon ?? m.status]}`}`} animate />
+                      : <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={m.icon} /></svg>}
                     {m.label}
                   </Link>
                 </li>
