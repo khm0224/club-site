@@ -24,6 +24,18 @@ const EMPTY = {
 const PHONE_RE = /^01\d-\d{4}-\d{4}$/
 const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
 const MAX_STOPS = 2
+
+function CountStepper({ label, value, min, max, onChange, unit, prefix = '' }) {
+  return (
+    <div role="group" aria-label={label} className="flex h-11 items-center justify-between rounded-lg border border-slate-300 px-2">
+      <button type="button" aria-label={label + ' 줄이기'} disabled={value <= min} onClick={() => onChange(value - 1)}
+        className={`size-8 rounded-md bg-indigo-50 text-indigo-700 disabled:opacity-40 ${FOCUS}`}>−</button>
+      <output className="font-semibold tabular-nums">{prefix}{value}{unit}</output>
+      <button type="button" aria-label={label + ' 늘리기'} disabled={value >= max} onClick={() => onChange(value + 1)}
+        className={`size-8 rounded-md bg-indigo-50 text-indigo-700 disabled:opacity-40 ${FOCUS}`}>+</button>
+    </div>
+  )
+}
 const PACKAGING_OPTIONS = [{ value: '', label: '포장 형태 선택' }, ...PACKAGING_TYPES]
 const TEMPERATURE_OPTIONS = [{ value: '', label: '운송 온도 선택' }, ...CARGO_TEMPERATURES]
 const CARGO_SELECT_BUTTON = 'h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600'
@@ -39,6 +51,41 @@ function closeDetails(event) {
 }
 
 let postcodeScript
+let mapsScript
+
+async function findCoordinates(address) {
+  const key = import.meta.env.VITE_KAKAO_MAP_APP_KEY
+  if (!window.kakao?.maps?.services && !key) return null
+  if (!window.kakao?.maps?.services) {
+    mapsScript ??= new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false&libraries=services`
+      script.onload = () => {
+        if (window.kakao?.maps?.load) window.kakao.maps.load(resolve)
+        else reject(new Error('Kakao Maps unavailable'))
+      }
+      script.onerror = reject
+      document.head.append(script)
+    })
+    await mapsScript
+  }
+  const { Geocoder, Status } = window.kakao.maps.services
+  return new Promise((resolve) => {
+    new Geocoder().addressSearch(address, (results, status) => {
+      const result = results?.[0]
+      resolve(status === Status.OK && result ? { lat: Number(result.y), lng: Number(result.x) } : null)
+    })
+  })
+}
+
+function estimateSegmentKm(from, to) {
+  if (!from || !to) return null
+  const rad = (degrees) => degrees * Math.PI / 180
+  const a = Math.sin(rad(to.lat - from.lat) / 2) ** 2
+    + Math.cos(rad(from.lat)) * Math.cos(rad(to.lat)) * Math.sin(rad(to.lng - from.lng) / 2) ** 2
+  return 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, a))) * 1.3
+}
+
 function loadPostcode() {
   if (window.kakao?.Postcode) return Promise.resolve()
   postcodeScript ??= new Promise((resolve, reject) => {
@@ -73,6 +120,22 @@ function RequestCreateForm() {
   const [addressSearchLoading, setAddressSearchLoading] = useState(false)
   const [addressSearchError, setAddressSearchError] = useState('')
   const [stopIds, setStopIds] = useState([])
+  const [coordinates, setCoordinates] = useState({})
+  const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 하차지']]
+  const segmentDistances = places.slice(0, -1).map(([prefix], index) => estimateSegmentKm(
+    coordinates[form[prefix + 'Address']], coordinates[form[places[index + 1][0] + 'Address']],
+  ))
+  const autoDistance = segmentDistances.every((km) => km !== null)
+    ? Math.round(segmentDistances.reduce((sum, km) => sum + km, 0) * 10) / 10
+    : null
+  const distanceKm = autoDistance > 0 ? autoDistance : orNull(form.distanceKm)
+  const [vehicleCount, setVehicleCount] = useState(1)
+  const [providedCount, setProvidedCount] = useState(() => copied?.vehicleProvisionType === 'COMPANY_PROVIDED' ? 1 : 0)
+
+  const changeVehicleCount = (count) => {
+    setVehicleCount(count)
+    setProvidedCount((previous) => Math.min(previous, count))
+  }
   const nextStopId = useRef(1)
 
   const addStop = () => {
@@ -112,6 +175,9 @@ function RequestCreateForm() {
             [prefix + 'Sigungu']: sigungu,
             [prefix + 'DetailAddress']: previous[prefix + 'Address'] === address ? previous[prefix + 'DetailAddress'] : '',
           }))
+          findCoordinates(address).then((point) => {
+            if (point) setCoordinates((previous) => ({ ...previous, [address]: point }))
+          }).catch(() => {})
         },
       }).open()
     } catch {
@@ -126,7 +192,7 @@ function RequestCreateForm() {
     const t = setTimeout(async () => {
       try {
         const res = await estimateFee({
-          distanceKm: orNull(form.distanceKm),
+          distanceKm,
           requiredTonnage: orNull(form.requiredTonnage),
           requiredVehicleType: orNull(form.requiredVehicleType),
           cargoTemperature: orNull(form.cargoTemperature),
@@ -138,7 +204,7 @@ function RequestCreateForm() {
       }
     }, 400)
     return () => clearTimeout(t)
-  }, [form.distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature])
+  }, [distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature])
 
   const onSubmit = async (e) => {
     e.preventDefault()
@@ -163,9 +229,23 @@ function RequestCreateForm() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
+    if (vehicleCount > 1) {
+      setError('여러 대 요청은 등록 API 연동 후 등록할 수 있어요.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     setLoading(true)
     try {
       const body = Object.fromEntries(Object.keys(EMPTY).map((key) => [key, orNull(form[key])]))
+      body.distanceKm = distanceKm
+      for (const prefix of ['pickup', 'delivery']) {
+        const point = coordinates[form[prefix + 'Address']]
+        if (point) {
+          body[prefix + 'Lat'] = point.lat
+          body[prefix + 'Lng'] = point.lng
+        }
+      }
+      body.vehicleProvisionType = providedCount === 1 ? 'COMPANY_PROVIDED' : 'DRIVER_PROVIDED'
       const res = await createRequest(body)
       saveRecentAddresses(form.pickupAddress, form.deliveryAddress)
       navigate(`/company/requests/${res.data.shipmentId}`, { replace: true })
@@ -212,11 +292,7 @@ function RequestCreateForm() {
 
           <Step n="1" title="어디서 어디로 보내나요?">
             <div className="space-y-2">
-            {[
-              ['pickup', '상차지'],
-              ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]),
-              ['delivery', '최종 하차지'],
-            ].map(([prefix, label], index, places) => (
+            {places.map(([prefix, label], index) => (
               <div key={prefix} className="relative pl-11">
                 {prefix !== 'delivery' && <span aria-hidden="true" className="absolute bottom-[-3rem] left-4 top-8 w-0.5 bg-indigo-200" />}
                 <span aria-hidden="true" className="absolute left-0 top-3 grid size-8 place-items-center rounded-full bg-slate-900 text-white">
@@ -296,6 +372,9 @@ function RequestCreateForm() {
                    <details className="group relative mt-2 rounded-xl border border-slate-200 bg-white">
                      <summary className={`flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-950 group-open:rounded-b-none [&::-webkit-details-marker]:hidden ${FOCUS}`}>
                        <span aria-hidden="true" className="absolute -left-[34px] top-5 size-3 rounded-full border-2 border-indigo-500 bg-white" />
+                       <span className="absolute -left-11 top-9 w-10 text-center text-[10px] leading-tight text-indigo-800 tabular-nums">
+                         {segmentDistances[index] === null ? '—' : <>약<br />{segmentDistances[index].toFixed(1)} km</>}
+                       </span>
                        <span>{label} → {places[index + 1][1]}</span>
                        <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-indigo-200 bg-white px-3 py-2">
                          <span aria-hidden="true" className="group-open:rotate-180">⌄</span>
@@ -351,7 +430,11 @@ function RequestCreateForm() {
             </div>
             {addressSearchError && <Alert>{addressSearchError}</Alert>}
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="거리 (km)" hint="지도 연동 전이라 직접 입력"><Input name="distanceKm" type="number" min="0" step="0.1" value={form.distanceKm} onChange={onChange} placeholder="예) 35" /></Field>
+              {!(autoDistance > 0) && (
+                <Field label="전체 거리 (km)" hint="구간 거리를 계산할 수 없으면 직접 입력해 주세요.">
+                  <Input name="distanceKm" type="number" min="0.1" step="0.1" value={form.distanceKm} onChange={onChange} placeholder="예) 35" />
+                </Field>
+              )}
             </div>
             <Button type="button" variant="outline" className="self-start" disabled={stopIds.length >= MAX_STOPS}
               onClick={addStop}>
@@ -360,6 +443,18 @@ function RequestCreateForm() {
           </Step>
 
           <Step n="2" title="어떤 차로 보내나요?">
+            <div className="grid gap-4 border-b border-slate-200 pb-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <p className="text-sm font-semibold">모집 기사 수</p>
+                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} onChange={changeVehicleCount} unit="명" />
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm font-semibold">회사 제공 가능 차량</p>
+                <CountStepper label="회사 제공 가능 차량" value={providedCount} min={0} max={vehicleCount}
+                  onChange={setProvidedCount} unit="대" prefix="최대 " />
+                <p className="text-xs text-slate-500">회사에서 제공할 수 있는 최대 대수예요. 고정 할당이 아닙니다.</p>
+              </div>
+            </div>
             <Segment label="필요 차종" value={form.requiredVehicleType} onChange={pick('requiredVehicleType')} options={VEHICLE_OPTIONS} className="[&>p]:text-sm [&>p]:font-medium" />
             <div>
               <p id="tonnage-label" className="text-sm font-medium text-slate-700">필요 톤수</p>
