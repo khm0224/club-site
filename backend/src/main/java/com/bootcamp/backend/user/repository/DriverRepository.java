@@ -5,12 +5,14 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 import com.bootcamp.backend.common.entity.VerificationStatus;
 import com.bootcamp.backend.user.entity.Driver;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 
 public interface DriverRepository extends JpaRepository<Driver, Long> {
 
@@ -20,6 +22,15 @@ public interface DriverRepository extends JpaRepository<Driver, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select d from Driver d where d.user.userId = :userId")
 	Optional<Driver> findByUserIdForUpdate(@Param("userId") Long userId);
+
+	/**
+	 * P3-2 수락 · 지원 · 선정: 기사 행 잠금 (M4 동시 요청 대비, 3초 대기).
+	 * 순서는 항상 요청(shipments) 행 먼저 → 기사 행
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+	@Query("select d from Driver d where d.user.userId = :userId")
+	Optional<Driver> findByUserIdForUpdateTimeout(@Param("userId") Long userId);
 
 	/** 같은 면허번호를 쓰는 다른 승인 기사가 있는지 */
 	boolean existsByLicenseNumberAndVerificationStatusAndDriverIdNot(String licenseNumber, VerificationStatus status,

@@ -66,6 +66,7 @@
 ### 기사 요청 상세 `pages/driver/OpenRequestDetailPage.jsx` (11-09 audit)
 - [ ] 아래 바 수락 버튼 비활성 모양: 흰 글자 + indigo-300 = 약 2:1 → "이미 배차된 요청이에요" 같은 이유 문구가 안 읽힘. 읽히는 비활성 색(예: slate 바탕 + slate-700 글자)으로
 - [ ] km당 요금(:87) indigo-700 → slate-700 ("도장은 한 번", 잉크는 수락 버튼만)
+- [ ] (11-10 P3-2 뒤) `eligibility`에 `licenseValid` · `scheduleConflict` · `pickupPassed` · `blockedReason` · `canApply` 추가됨. 지금 화면은 면허 만료 · 일정 겹침 · 상차 지남 · 3건 초과일 때 "지금은 수락할 수 없어요"(:121)만 보임 → `blockedReason`을 버튼 밖 한 줄로 (기사 공고 상세 다시 만들 때)
 
 ### 기사 진행 중 `pages/driver/OngoingPage.jsx` (11-09 audit)
 - [ ] 카드마다 단계 표시에 animate-ping · pulse · step-flow · step-dots + 머리 "실시간" 점 ping → 카드 3개면 동시에 약 13개. 지금 단계 하나만 움직이게 — 아래 움직임 규칙 결정과 같이 (quieter)
@@ -170,6 +171,7 @@
 - 서버 검증 오류에 칸 이름이 없음 → 프론트가 문구 단어로 칸을 찾는 중(`SignupPage.jsx` `SERVER_FIELD`). 백엔드 문구가 바뀌면 이 목록도 같이 고쳐야 함. 기사 인증 신청(③) 서버 오류는 아직 맨 아래 Alert 하나 — 칸 이름이 오거나 `LineField`에 오류 옵션을 만들 때 칸에 연결 (11-10 audit)
 - 공고 제목 · 모집 대수 · 상하차 방법 · 결제 조건 · 혼적/독차 · 하차 기한, 실시간 위치, 인수증 사진, 정산 · 세금계산서
 - `User.changeContact`의 `phoneVerifiedAt`, `application.properties` 비밀값 커밋
+- (P3 T5에서) 회사 차 하나를 기사 여럿이 쓸 때 동시 수락 · 선정 → 지금은 기사 행만 잠가서 같은 트럭이 둘 다 통과할 수 있음. 고른 차량 행도 잠그고(요청 → 기사 → 차량 순) 이중 배차 다시 확인 (`EligibilityService.pickVehicle`)
 
 ## 5. 그 밖 보류
 

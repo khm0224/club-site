@@ -1,0 +1,91 @@
+package com.bootcamp.backend.vehicle;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.bootcamp.backend.vehicle.entity.Vehicle;
+import com.bootcamp.backend.vehicle.entity.VehicleStatus;
+import com.bootcamp.backend.vehicle.entity.VehicleType;
+
+/** P3-2 ②③ 차종 대체 표 · 톤수 · 리프트 (스프링 없이) */
+class VehicleCanCarryTest {
+
+	private static final BigDecimal FIVE = new BigDecimal("5.00");
+
+	/** 요청 차종(null = 무관) → 갈 수 있는 차 (2차_내용 P3-2 표) */
+	private static final Map<VehicleType, Set<VehicleType>> TABLE = Map.of(
+			VehicleType.CARGO, EnumSet.of(VehicleType.CARGO),
+			VehicleType.BOX, EnumSet.of(VehicleType.BOX, VehicleType.WING_BODY),
+			VehicleType.WING_BODY, EnumSet.of(VehicleType.WING_BODY),
+			VehicleType.REFRIGERATED, EnumSet.of(VehicleType.REFRIGERATED, VehicleType.FREEZER),
+			VehicleType.FREEZER, EnumSet.of(VehicleType.FREEZER));
+
+	static Stream<Arguments> matrix() {
+		Stream.Builder<Arguments> b = Stream.builder();
+		for (VehicleType vehicle : VehicleType.values()) {
+			b.add(Arguments.of(null, vehicle, true));
+			for (VehicleType required : VehicleType.values()) {
+				b.add(Arguments.of(required, vehicle, TABLE.get(required).contains(vehicle)));
+			}
+		}
+		return b.build();
+	}
+
+	@ParameterizedTest(name = "요청 {0} · 차량 {1} → {2}")
+	@MethodSource("matrix")
+	void 차종_대체_표(VehicleType required, VehicleType vehicleType, boolean expected) {
+		assertEquals(expected, vehicle(vehicleType, FIVE, false).canCarry(required, FIVE, false));
+	}
+
+	@Test
+	void 리프트가_필요한데_없으면_불가() {
+		assertFalse(vehicle(VehicleType.BOX, FIVE, false).canCarry(VehicleType.BOX, FIVE, true));
+	}
+
+	@Test
+	void 리프트가_필요하고_있으면_가능() {
+		assertTrue(vehicle(VehicleType.BOX, FIVE, true).canCarry(VehicleType.BOX, FIVE, true));
+	}
+
+	@Test
+	void 리프트가_필요_없으면_있어도_가능() {
+		assertTrue(vehicle(VehicleType.BOX, FIVE, true).canCarry(VehicleType.BOX, FIVE, false));
+	}
+
+	@Test
+	void 톤수가_모자라면_불가() {
+		assertFalse(vehicle(VehicleType.CARGO, new BigDecimal("4.99"), false).canCarry(VehicleType.CARGO, FIVE, false));
+	}
+
+	@Test
+	void 톤수가_같으면_가능() {
+		assertTrue(vehicle(VehicleType.CARGO, new BigDecimal("5"), false).canCarry(VehicleType.CARGO, FIVE, false));
+	}
+
+	@Test
+	void 운행_가능_상태가_아니면_불가() {
+		Vehicle v = vehicle(VehicleType.CARGO, FIVE, false);
+		v.changeStatus(VehicleStatus.MAINTENANCE);
+		assertFalse(v.canCarry(VehicleType.CARGO, FIVE, false));
+	}
+
+	private static Vehicle vehicle(VehicleType type, BigDecimal tonnage, boolean lift) {
+		Vehicle v = Vehicle.ofDriver(null, "테스트00가0000", type, tonnage);
+		// 리프트 입력은 P3-7(차량 등록 보강) 담당 → 여기서는 필드만 채움
+		ReflectionTestUtils.setField(v, "lift", lift);
+		return v;
+	}
+}

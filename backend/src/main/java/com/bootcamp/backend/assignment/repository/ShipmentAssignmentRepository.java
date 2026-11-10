@@ -1,5 +1,6 @@
 package com.bootcamp.backend.assignment.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -8,6 +9,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
@@ -24,6 +27,25 @@ public interface ShipmentAssignmentRepository extends JpaRepository<ShipmentAssi
 	@EntityGraph(attributePaths = { "driver", "driver.user" })
 	List<ShipmentAssignment> findByShipment_ShipmentIdInAndStatusNotIn(Collection<Long> shipmentIds,
 			Collection<AssignmentStatus> statuses);
+
+	/** P3-2 M4: 기사의 진행 중 배차들의 상차 시각 (건수 + 일정 충돌을 쿼리 1번으로). 검사 중인 요청 자신은 뺌 */
+	@Query("""
+			select s.pickupAt from ShipmentAssignment a join a.shipment s
+			where a.driver.driverId = :driverId and a.status in :statuses and s.shipmentId <> :excludeShipmentId
+			order by s.pickupAt
+			""")
+	List<LocalDateTime> findActivePickupTimesOfDriver(@Param("driverId") Long driverId,
+			@Param("statuses") Collection<AssignmentStatus> statuses, @Param("excludeShipmentId") Long excludeShipmentId);
+
+	/** P3-2 M4 차량 이중 배차: 후보 차들 중 [from, to] 상차 시각의 진행 중 배차가 있는 차 (기사 무관). 검사 중인 요청 자신은 뺌 */
+	@Query("""
+			select distinct a.vehicle.vehicleId from ShipmentAssignment a join a.shipment s
+			where a.vehicle.vehicleId in :vehicleIds and a.status in :statuses and s.shipmentId <> :excludeShipmentId
+			  and s.pickupAt between :from and :to
+			""")
+	List<Long> findVehicleIdsBookedBetween(@Param("vehicleIds") Collection<Long> vehicleIds,
+			@Param("statuses") Collection<AssignmentStatus> statuses, @Param("excludeShipmentId") Long excludeShipmentId,
+			@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
 	/** 이 차로 진행 중인 배차가 있는지 (미승인 차 인수 전 확인) */
 	boolean existsByVehicle_VehicleIdAndStatusIn(Long vehicleId, Collection<AssignmentStatus> statuses);

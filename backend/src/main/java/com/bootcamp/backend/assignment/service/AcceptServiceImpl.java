@@ -1,7 +1,5 @@
 package com.bootcamp.backend.assignment.service;
 
-import java.util.Optional;
-
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -21,24 +19,27 @@ import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.vehicle.entity.OwnerType;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
-import com.bootcamp.backend.vehicle.repository.VehicleRepository;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * 공개 요청 목록 · 상세 · 1차 "바로 수락".
  * P0: 1차 흐름을 ver18 배차(shipment_assignments, 바로 ACCEPTED) 위에서 그대로 동작하게만 옮김.
- * P3 가 지원 → 선정 → 배차로 바꾸고, M1(상차 시각) · M2(면허) · M4(일정 충돌) · M5(상세 404) · 차종 대체 · 리프트 검사를 붙임.
+ * P3-2: 상세 · 수락이 EligibilityService 로 M1(상차 시각) · M2(면허) · M4(건수 · 일정 충돌 · 차량 이중 배차) · 차종 대체 · 리프트를 검사.
+ * 남은 것: P3-3~5 가 지원 → 선정 → 배차로 바꾸고, M5(상세 404) · 목록에서 상차 시각 지난 요청 숨김.
  */
 @Service
 @Transactional
 @RequiredArgsConstructor
 public class AcceptServiceImpl implements AcceptService {
 
+	private static final String ALREADY_TAKEN = "이미 다른 기사가 수락한 요청입니다.";
+	private static final String DRIVER_ONLY = "기사 회원만 이용할 수 있습니다.";
+
 	private final ShipmentRepository shipmentRepository;
 	private final ShipmentAssignmentRepository assignmentRepository;
 	private final DriverRepository driverRepository;
-	private final VehicleRepository vehicleRepository;
+	private final EligibilityService eligibilityService;
 	private final StatusHistoryService statusHistoryService;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순) */
@@ -61,20 +62,21 @@ public class AcceptServiceImpl implements AcceptService {
 		Shipment shipment = shipmentRepository.findById(shipmentId)
 				.orElseThrow(() -> BusinessException.notFound("요청을 찾을 수 없습니다."));
 		Driver driver = getDriver(userId);
-		Optional<Vehicle> vehicle = findSuitableVehicle(userId, shipment);
+		EligibilityResult r = eligibilityService.evaluate(driver, shipment, null);
 
-		boolean canAccept = shipment.getStatus() == ShipmentStatus.REQUESTED && driver.isApproved()
-				&& driver.isDrivable() && vehicle.isPresent();
-		var eligibility = new OpenShipmentDetail.Eligibility(driver.isApproved(), driver.isDrivable(),
-				vehicle.isPresent(), vehicle.map(Vehicle::getPlateNumber).orElse(null), canAccept);
+		boolean open = shipment.getStatus() == ShipmentStatus.REQUESTED;
+		boolean canAccept = open && r.eligible();
+		String blockedReason = open ? r.blockedReason() : ALREADY_TAKEN;
+		var eligibility = new OpenShipmentDetail.Eligibility(r.verified(), r.drivable(), r.vehicle().isPresent(),
+				r.vehicle().map(Vehicle::getPlateNumber).orElse(null), canAccept, r.licenseValid(),
+				r.scheduleConflict(), r.pickupPassed(), blockedReason, canAccept);
 		return OpenShipmentDetail.of(shipment, eligibility);
 	}
 
 	/**
 	 * 1차 "바로 수락" (P3 가 지원 · 선정으로 대체할 때까지 임시)
-	 * 1. shipments 행 잠금  2. REQUESTED 인지 (아니면 409)
-	 * 3. 기사 인증 승인인지 (아니면 403) · 배차 가능 상태인지 (아니면 400)
-	 * 4. 조건에 맞는 승인된 운행 가능 차량이 있는지 (없으면 400)
+	 * 1. shipments 행 잠금  2. REQUESTED 인지 (아니면 409)  3. drivers 행 잠금 (순서: 요청 → 기사)
+	 * 4. P3-2 수락 조건 검사 (EligibilityService, 첫 실패를 400 / 403 으로) → 쓸 차량
 	 * 5. shipment_assignments INSERT(ACCEPTED) + shipments UPDATE(ASSIGNED) + 이력 2행
 	 */
 	@Override
@@ -83,19 +85,12 @@ public class AcceptServiceImpl implements AcceptService {
 				.orElseThrow(() -> BusinessException.notFound("요청을 찾을 수 없습니다."));
 
 		if (shipment.getStatus() != ShipmentStatus.REQUESTED) {
-			throw BusinessException.conflict("이미 다른 기사가 수락한 요청입니다.");
+			throw BusinessException.conflict(ALREADY_TAKEN);
 		}
 
-		Driver driver = getDriver(userId);
-		if (!driver.isApproved()) {
-			throw BusinessException.forbidden("기사 인증을 완료해야 요청을 수락할 수 있습니다.");
-		}
-		if (!driver.isDrivable()) {
-			throw BusinessException.badRequest("배차 가능 상태를 켜야 수락할 수 있습니다.");
-		}
-
-		Vehicle vehicle = findSuitableVehicle(userId, shipment)
-				.orElseThrow(() -> BusinessException.badRequest("요청 조건에 맞는 승인된 운행 가능 차량이 없습니다."));
+		Driver driver = driverRepository.findByUserIdForUpdateTimeout(userId)
+				.orElseThrow(() -> BusinessException.forbidden(DRIVER_ONLY));
+		Vehicle vehicle = eligibilityService.assertEligible(driver, shipment, null);
 
 		// 운송 수행 사업체: 회사 명의 차면 그 회사, 본인 차면 기사 본인 사업체(없으면 NULL = 개인). 소속 연결은 P3
 		var carrier = vehicle.getOwnerType() == OwnerType.COMPANY ? vehicle.getOwnerCompany()
@@ -112,14 +107,6 @@ public class AcceptServiceImpl implements AcceptService {
 
 	private Driver getDriver(Long userId) {
 		return driverRepository.findByUser_UserId(userId)
-				.orElseThrow(() -> BusinessException.forbidden("기사 회원만 이용할 수 있습니다."));
-	}
-
-	/** 내 명의 차 + 나에게 배정된 회사 차 중 승인된(APPROVED) 차만 */
-	private Optional<Vehicle> findSuitableVehicle(Long userId, Shipment shipment) {
-		return vehicleRepository.findUsableByUserId(userId).stream()
-				.filter(Vehicle::isApproved)
-				.filter(v -> v.canCarry(shipment.getRequiredVehicleType(), shipment.getRequiredTonnage()))
-				.findFirst();
+				.orElseThrow(() -> BusinessException.forbidden(DRIVER_ONLY));
 	}
 }

@@ -6,19 +6,23 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
 /**
  * 기사용 공개 요청 상세. 상 · 하차지 담당자 연락처는 배차 후(내 운송)에만 보여줍니다.
- * eligibility 는 "지금 내가 수락할 수 있는지" 화면에 미리 보여주기 위한 값입니다.
- * licenseValid(M2) · scheduleConflict(M4) 는 P3 가 추가합니다.
+ * eligibility 는 "지금 내가 수락할 수 있는지" 화면에 미리 보여주기 위한 값입니다 (P3-2 EligibilityService.evaluate).
  */
 public record OpenShipmentDetail(
 		@JsonUnwrapped ShipmentSummary shipment,
 		Eligibility eligibility) {
 
 	/**
-	 * verified = 기사 인증 승인, hasSuitableVehicle = 조건에 맞는 승인된 차 있음.
-	 * canAccept = 공개 상태 + verified + drivable + hasSuitableVehicle
+	 * verified = 기사 인증 승인, drivable = 배차 가능 상태 켜짐,
+	 * hasSuitableVehicle = 승인 · 운행 가능 · 톤수 · 차종 대체 · 리프트 · 차량 이중 배차(±3시간) 검사를 통과한 차 있음 (suitablePlateNumber = 그 차).
+	 * licenseValid = 면허 유효기간 ≥ 오늘 (M2), scheduleConflict = 내 진행 중 배차와 상차 시각 ±3시간 (M4),
+	 * pickupPassed = 상차 시각이 지남 (M1).
+	 * blockedReason = 검사 순서상 첫 실패 메시지 (진행 중 3건 초과도 여기로만 알림), 통과면 null.
+	 * canAccept = 공개 상태(REQUESTED) + 모든 검사 통과. canApply = 지원(P3-3)용, 지금은 canAccept 와 같음.
 	 */
 	public record Eligibility(boolean verified, boolean drivable, boolean hasSuitableVehicle,
-			String suitablePlateNumber, boolean canAccept) {
+			String suitablePlateNumber, boolean canAccept, boolean licenseValid, boolean scheduleConflict,
+			boolean pickupPassed, String blockedReason, boolean canApply) {
 	}
 
 	public static OpenShipmentDetail of(Shipment s, Eligibility eligibility) {

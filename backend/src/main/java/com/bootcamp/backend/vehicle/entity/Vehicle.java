@@ -158,14 +158,32 @@ public class Vehicle {
 		this.status = status;
 	}
 
-	/** 요청 조건(차종 · 최소 톤수)을 만족하는 운행 가능 차량인지. 차종 대체 표 · 리프트 검사는 P3-2 에서 보강 */
-	public boolean canCarry(VehicleType requiredType, BigDecimal requiredTonnage) {
+	/**
+	 * 요청 조건을 만족하는 운행 가능(AVAILABLE) 차량인지 (P3-2 ①②③). 저장소 조회 없는 순수 검사.
+	 * 차종 대체: 무관(null) → 전부 / BOX → BOX · WING_BODY / REFRIGERATED → REFRIGERATED · FREEZER / 나머지는 같은 차종만.
+	 * 톤수 ≥ 요청 톤수, 리프트 필요 → has_lift. 승인 여부는 호출하는 쪽(EligibilityService)이 봅니다.
+	 */
+	public boolean canCarry(VehicleType requiredType, BigDecimal requiredTonnage, boolean requiresLift) {
 		if (status != VehicleStatus.AVAILABLE) {
 			return false;
 		}
-		if (requiredType != null && requiredType != vehicleType) {
+		if (!substitutes(requiredType)) {
+			return false;
+		}
+		if (requiresLift && !lift) {
 			return false;
 		}
 		return requiredTonnage == null || tonnage.compareTo(requiredTonnage) >= 0;
+	}
+
+	private boolean substitutes(VehicleType requiredType) {
+		if (requiredType == null || requiredType == vehicleType) {
+			return true;
+		}
+		return switch (requiredType) {
+			case BOX -> vehicleType == VehicleType.WING_BODY;
+			case REFRIGERATED -> vehicleType == VehicleType.FREEZER;
+			default -> false;
+		};
 	}
 }
