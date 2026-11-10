@@ -279,6 +279,8 @@ export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, 
   // ② 인증번호 입력
   if (sent) {
     const expired = left <= 0
+    // 서버가 60초 안 재요청을 막음 (S2) → 그동안 버튼을 잠그고 남은 초 표시
+    const resendLeft = Math.max(0, (sent.resendAfterSeconds ?? 0) - ((sent.expiresInSeconds ?? 180) - left))
     return (
       <form onSubmit={onConfirm}>
         <Headline title={'문자로 받은\n인증번호 6자리를 입력해 주세요'} desc={<><b className="font-semibold tabular-nums text-slate-800">{phone}</b> 번호로 보냈어요.</>} />
@@ -289,7 +291,7 @@ export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, 
           </span>
           <span className="flex items-center gap-3">
             <button type="button" onClick={() => { setSent(null); setError(''); focusTitle() }} className={`rounded font-semibold text-slate-500 hover:text-slate-900 ${FOCUS}`}>번호 바꾸기</button>
-            <button type="button" onClick={onRequest} disabled={busy} className={`rounded font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 ${FOCUS}`}>다시 받기</button>
+            <button type="button" onClick={onRequest} disabled={busy || resendLeft > 0} className={`rounded font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 disabled:text-slate-400 disabled:no-underline ${FOCUS}`}>{resendLeft > 0 ? <>다시 받기 <span className="tabular-nums">({resendLeft}초)</span></> : '다시 받기'}</button>
           </span>
         </div>
         {/* 시연용: 실제 문자 대신 화면에 표시 */}

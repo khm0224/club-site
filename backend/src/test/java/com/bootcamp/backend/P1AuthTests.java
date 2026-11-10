@@ -16,7 +16,8 @@ import io.jsonwebtoken.security.Keys;
 
 /**
  * P1 계정 · 보안 (2차_내용 3장).
- * P1-1 S5 로그아웃 · 토큰 무효화, 4-4 T2 (토큰 없음 · 만료 · 위조 → 401), P1-2 S1 로그인 실패 제한.
+ * P1-1 S5 로그아웃 · 토큰 무효화, 4-4 T2 (토큰 없음 · 만료 · 위조 → 401), P1-2 S1 로그인 실패 제한,
+ * P1-3 S2 휴대폰 인증 재요청 제한.
  * 시드 계정을 건드리지 않도록 테스트마다 새로 가입한 계정을 씀.
  */
 class P1AuthTests extends Ver18SpringTest {
@@ -115,6 +116,50 @@ class P1AuthTests extends Ver18SpringTest {
 		for (int i = 1; i <= 4; i++) {
 			assertEquals(401, loginWith(email, "wrong-password").status(), "초기화됐으니 " + i + "번째 실패");
 		}
+	}
+
+	/** 시연용 명의 조회에 등록된 번호 (최직영) */
+	private static final String REGISTERED_PHONE = "010-1111-1111";
+
+	@Test
+	void S2_인증번호_바로_다시_요청하면_429() throws Exception {
+		String token = login(signup("p1-resend"));
+		Res first = requestPhoneCode(token);
+		assertEquals(200, first.status(), first.body());
+		assertEquals("60", field(first.body(), "resendAfterSeconds"));
+
+		Res again = requestPhoneCode(token);
+		assertEquals(429, again.status(), again.body());
+		assertEquals("60초 후에 다시 요청할 수 있습니다.", field(again.body(), "message"));
+	}
+
+	@Test
+	void S2_인증번호_다섯번_틀리면_요청도_확인도_429() throws Exception {
+		String token = login(signup("p1-wrong"));
+		String code = field(requestPhoneCode(token).body(), "demoCode");
+		String wrong = code.equals("000000") ? "111111" : "000000";
+		for (int i = 1; i <= 4; i++) {
+			Res r = confirmPhone(token, wrong);
+			assertEquals(400, r.status(), i + "번째: " + r.body());
+		}
+		String locked = "인증번호를 5번 틀렸습니다. 1시간 후 다시 시도해 주세요.";
+		Res fifth = confirmPhone(token, wrong);
+		assertEquals(429, fifth.status(), fifth.body());
+		assertEquals(locked, field(fifth.body(), "message"));
+
+		Res request = requestPhoneCode(token);
+		assertEquals(429, request.status(), "잠금 중에는 다시 요청도 막힘: " + request.body());
+		assertEquals(locked, field(request.body(), "message"));
+		assertEquals(429, confirmPhone(token, code).status(), "잠금 중에는 맞는 번호도 거절");
+	}
+
+	private Res requestPhoneCode(String token) throws Exception {
+		return post("/api/verifications/phone/request", "{\"phone\":\"" + REGISTERED_PHONE + "\"}", token);
+	}
+
+	private Res confirmPhone(String token, String code) throws Exception {
+		return post("/api/verifications/phone/confirm",
+				"{\"phone\":\"" + REGISTERED_PHONE + "\",\"code\":\"" + code + "\"}", token);
 	}
 
 	private Res loginWith(String email, String password) throws Exception {
