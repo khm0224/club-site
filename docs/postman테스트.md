@@ -237,6 +237,20 @@ API가 없는 단계라 JUnit으로 확인해요. DB 없이 돌아가요.
 
 (선택) 인증 안 한 기사로 1번 Body를 보내면 `403` 기사 인증을 완료해야 차량을 등록할 수 있습니다.
 
+### 리프트 · 적재함 크기 (P3-7, 2026-11-10)
+
+등록 Body에 `"hasLift":true,"cargoLengthCm":420,"cargoWidthCm":210,"cargoHeightCm":200`을 더 붙일 수 있어요 (모두 선택, 안 보내면 리프트 없음 · 크기 없음). 응답과 `GET /api/vehicles/me`에도 같은 4칸이 내려와요. 고칠 때는 `PATCH /api/vehicles/{vehicleId}/details` (최직영 토큰, 쿠키 로그인이면 `X-XSRF-TOKEN` 헤더도). **보낸 값으로 통째로 바꿔요** — 빼면 삭제.
+
+| # | Body | 기대 결과 |
+|---|---|---|
+| 10 | `{"hasLift":true,"cargoLengthCm":420.5,"cargoWidthCm":210,"cargoHeightCm":200}` | `200`, 네 칸이 바뀐 차 |
+| 11 | `{"hasLift":false,"cargoLengthCm":400}` | `200`, 리프트 `false`, 길이만 400, 폭 · 높이 `null` |
+| 12 | `{}` | `200`, 시드 상태로 (리프트 없음 · 크기 `null`) |
+| 13 | `{"cargoHeightCm":401}` | `400` 적재함 높이는 400cm 이하여야 합니다. (길이 1~2000, 폭 1~300, 높이 1~400) |
+| 14 | 김지입 토큰으로 최직영의 `vehicleId` | `403` 내 차량만 수정할 수 있습니다. |
+
+차종 · 톤수 · 번호는 기관 확인을 거친 값이라 이 API로 못 바꿔요.
+
 ---
 
 ## 8단계: 승인 전 기능 잠금 ✅

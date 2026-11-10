@@ -4,19 +4,21 @@ import { registerVehicle } from '../../api/vehicleApi'
 import { errorMessage } from '../../api/axios'
 import { Button, FOCUS, Field, Input, Loading, Plate, Segment } from '../../components/common/ui'
 import GarageShowcase from '../../components/trucks/GarageShowcase'
+import VehicleDetailFields from '../../components/driver/VehicleDetailFields'
+import { EMPTY_DETAILS, detailsBody } from '../../components/driver/vehicleDetails'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { TONNAGES, VEHICLE_TYPES, isCommercialPlate } from '../../utils/format'
 
 /*
  * 기사: 차량 등록 (/driver/vehicles/new) — 차량 · 내 정보 화면에서 [+ 차량 등록]으로 들어옴
- * 번호(입력하는 대로 번호판 미리보기) → 차종 → 톤수 → [차량 등록하기]
+ * 번호(입력하는 대로 번호판 미리보기) → 차종 → 톤수 → 리프트 · 적재함 크기(선택, P3-7) → [차량 등록하기]
  * 성공하면 차량 목록으로 돌아가 그 차량에 "방금 등록" 표시, 실패하면 이 화면에 사유 (서버 문구 그대로)
  * 기사 인증 전이면 폼 대신 인증 안내 (서버도 403)
  * 오른쪽(휴대폰은 위): 고른 차종 · 톤수대로 바뀌는 차고 미리보기 (GarageShowcase, 꾸밈용 — 보내는 값과 무관)
- * 데이터: registerVehicle({ plateNumber, vehicleType, tonnage }) 그대로
+ * 데이터: registerVehicle({ plateNumber, vehicleType, tonnage, hasLift, cargoLengthCm, cargoWidthCm, cargoHeightCm })
  */
-const EMPTY = { plateNumber: '', vehicleType: 'CARGO', tonnage: '1' }
+const EMPTY = { plateNumber: '', vehicleType: 'CARGO', tonnage: '1', ...EMPTY_DETAILS }
 // 번호판 모양이 다 갖춰졌는지 (경기12바3456 · 12바3456 · 123바4567). 다 입력하기 전엔 경고를 띄우지 않으려고
 const PLATE_RE = /^(?:[가-힣]{2})?\d{2,3}[가-힣]\d{4}$/
 
@@ -34,7 +36,7 @@ export default function VehicleRegisterPage() {
     setBusy(true)
     const plate = form.plateNumber.trim()
     try {
-      const res = await registerVehicle({ ...form, plateNumber: plate })
+      const res = await registerVehicle({ ...form, plateNumber: plate, ...detailsBody(form) })
       const v = res.data
       const message = v?.ownerType === 'COMPANY' ? `${v.ownerCompanyName ?? '운송사'} 명의로 등록되고 나에게 배정됐어요.` : '내 명의 차량으로 등록됐어요.'
       navigate('/driver/vehicles', { state: { added: { plate: v?.plateNumber ?? plate, message } } })
@@ -107,6 +109,9 @@ export default function VehicleRegisterPage() {
             })}
           </div>
         </div>
+
+        {/* P3-7: 리프트 · 적재함 크기 (선택) */}
+        <VehicleDetailFields value={form} onChange={(d) => editForm(d)} />
 
         <div aria-live="polite">
           {fail && (

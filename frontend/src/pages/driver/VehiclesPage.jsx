@@ -11,6 +11,7 @@ import PasswordChangeSection from '../../components/account/PasswordChangeSectio
 import ProfileEditSection from '../../components/account/ProfileEditSection'
 import WithdrawSection from '../../components/account/WithdrawSection'
 import { useVehicleRuns } from '../../components/driver/useVehicleRuns'
+import VehicleDetailsRow from '../../components/driver/VehicleDetailsRow'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num, shortAddr, won } from '../../utils/format'
 
@@ -20,6 +21,7 @@ import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num, shortAddr, won 
  * 탭 [내 차량 | 기사 정보] (주소 ?tab=info 로 기억 → 새로고침 · 뒤로가기에도 유지)
  * 차량 등록은 따로 화면(/driver/vehicles/new) — 머리 오른쪽 · 내 차량 탭의 [+ 차량 등록]
  * 등록하고 돌아오면 그 차량 줄에 "방금 등록" 표시 (location.state.added)
+ * 차량마다 리프트 · 적재함 크기 한 줄 + [수정] (VehicleDetailsRow, P3-7)
  * 데이터: getMe() · getMyVehicles() · getMyVerification() / changeDrivable · verifyVehicle · changeVehicleStatus 그대로
  */
 const WORK_TYPE_LABEL = { DIRECT: '직영', JIIP: '지입', INDIVIDUAL: '개인', MIXED: '혼합' }
@@ -195,6 +197,9 @@ export default function VehiclesPage() {
                   </div>
                   </div>
                   {v.verificationStatus !== 'APPROVED' && <p className="mt-1 text-[13px] text-slate-600">승인 전 차량으로는 요청을 수락할 수 없어요.</p>}
+                  {/* 리프트 · 적재함 크기 (P3-7) — 승인 여부와 상관없이 고칠 수 있음 */}
+                  <VehicleDetailsRow vehicle={v} onSaved={load} />
+
                   <Segment label="상태 바꾸기" manual value={v.status} onChange={(s) => s !== v.status && onStatus(v, s)} options={STATUS_OPTIONS} className="mt-3 [&>p]:text-[13px] [&>p]:font-medium [&>p]:text-slate-500" />
                 </li>
               ))}
