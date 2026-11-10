@@ -3,8 +3,9 @@ import TruckPhoto from './TruckPhoto'
 
 /*
  * 차량 상태 그림 (내 차량 목록 가운데) — 컨셉 보드 화물차 사진 + 상태마다 짧은 연출
+ *   연출은 처음 그릴 때 · 상태가 바뀔 때 한 번만(2초 안), 그 뒤엔 끝 모양으로 멈춤 (design.md 2.6, 앱 화면 끝없는 반복 없음)
  *   AVAILABLE  : 시동 걸린 채 대기 — 차체 미세 떨림 · 뒤쪽 배기 연기
- *   MAINTENANCE: 정비소 2주식 리프트 — 기둥 두 개 사이에서 차가 천천히 올라갔다 내려옴 · 기둥 위 경광등
+ *   MAINTENANCE: 정비소 2주식 리프트 — 기둥 두 개 사이에서 차가 올라가 멈춤 · 기둥 위 경광등 두 번 깜빡
  *   INACTIVE   : 흑백으로 주차, 라바콘 — 움직임 없음
  *   승인 전 차량: 흐리게 + 점선 테두리 — 움직임 없음
  * 아래 한 줄 설명은 상태색 점 + 굵은 글씨로 강조 (그림과 같은 가운데 축)
@@ -13,7 +14,7 @@ import TruckPhoto from './TruckPhoto'
  * type: CARGO | BOX | WING_BODY | REFRIGERATED | FREEZER (vehicleType)
  */
 const TEXT = {
-  idle: { dot: 'bg-emerald-500', ping: true, title: '시동 대기 중', sub: '맞는 공고에 바로 지원할 수 있어요', tone: 'text-emerald-700' },
+  idle: { dot: 'bg-emerald-500', title: '시동 대기 중', sub: '맞는 공고에 바로 지원할 수 있어요', tone: 'text-emerald-700' },
   fix: { dot: 'bg-amber-500', title: '정비 중', sub: '공고 매칭에서 잠시 빠져요', tone: 'text-amber-700' },
   off: { dot: 'bg-slate-400', title: '운행 중지', sub: '공고 매칭에서 빠져요', tone: 'text-slate-700' },
   pending: { dot: 'bg-slate-300', title: '승인 전', sub: '검증을 마치면 쓸 수 있어요', tone: 'text-slate-700' },
@@ -42,7 +43,8 @@ export default function VehicleScene({ status, type, approved = true, className 
   return (
     <div ref={ref} data-paused={visible ? undefined : ''} className={`vs flex flex-col items-center ${className}`}>
       {/* 그림 칸: 높이 고정 + 바닥 맞춤 → 차종마다 사진 비율이 달라도 글 줄이 같은 자리 */}
-      <div className={`flex h-[92px] w-[240px] items-end justify-center ${mode === 'pending' ? 'rounded-lg border-2 border-dashed border-slate-300' : ''}`} aria-hidden="true">
+      {/* key=mode: 상태(승인 포함)가 바뀌면 그림 칸을 새로 그려 연출을 한 번 다시 재생 */}
+      <div key={mode} className={`flex h-[92px] w-[240px] items-end justify-center ${mode === 'pending' ? 'rounded-lg border-2 border-dashed border-slate-300' : ''}`} aria-hidden="true">
         {/* 연출 위치는 사진 기준 (사진 폭에 맞춘 상자 안) */}
         <div className="relative h-[86px] w-fit">
           {mode === 'fix' ? (
@@ -89,10 +91,7 @@ export default function VehicleScene({ status, type, approved = true, className 
 
       {/* 상태 한 줄 (강조) */}
       <p className="mt-2 flex items-center gap-2 whitespace-nowrap text-[14px]">
-        <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-          {txt.ping && <span className={`absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:hidden ${txt.dot}`} />}
-          <span className={`relative h-2.5 w-2.5 rounded-full ${txt.dot}`} />
-        </span>
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${txt.dot}`} aria-hidden="true" />
         <b className={`font-bold ${txt.tone}`}>{txt.title}</b>
         <span className="font-medium text-slate-600">{txt.sub}</span>
       </p>

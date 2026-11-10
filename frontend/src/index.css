@@ -288,15 +288,17 @@ body {
   .van-drive, .van-idle, .van-speed, .van-dust, .van-smoke, .van-hazard { animation: none; }
 }
 
-/* 내 차량 상태 그림 (VehicleScene): transform · opacity 만 움직임 */
-.vs-idle { animation: vs-idle 0.22s linear infinite alternate; }
+/* 내 차량 상태 그림 (VehicleScene): transform · opacity 만 움직임
+ * 처음 그릴 때 · 상태가 바뀔 때 한 번만 (전부 2초 안에 끝) → 끝 모양에서 멈춤. 끝없는 반복 없음 (design.md 2.6 · 8.2 #2)
+ * 다시 재생은 VehicleScene 의 key 로 그림 칸을 새로 그려서 */
+.vs-idle { animation: vs-idle 0.22s linear 6 alternate; } /* 짝수 번 → 제자리에서 멈춤, 1.32초에 끝 */
 @keyframes vs-idle { from { transform: translateY(0); } to { transform: translateY(-0.7px); } }
-.vs-puff { transform-box: fill-box; transform-origin: center; animation: vs-puff 1.8s ease-out infinite; opacity: 0; }
-.vs-puff-2 { animation-delay: 0.6s; }
-.vs-puff-3 { animation-delay: 1.2s; }
+.vs-puff { transform-box: fill-box; transform-origin: center; animation: vs-puff 1.2s ease-out 1; opacity: 0; } /* 끝나면 opacity 0 그대로 */
+.vs-puff-2 { animation-delay: 0.3s; }
+.vs-puff-3 { animation-delay: 0.6s; } /* 마지막 연기 1.8초에 끝 */
 @keyframes vs-puff { 0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(14px, -12px) scale(2); } }
 
-.vs-blink { animation: vs-blink 0.8s steps(1) infinite; }
+.vs-blink { animation: vs-blink 0.8s steps(1) 2; } /* 두 번 깜빡, 1.6초에 끝 → 켜진 채 멈춤 */
 @keyframes vs-blink { 50% { opacity: 0.25; } }
 .vs[data-paused] * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
@@ -347,9 +349,9 @@ body {
   .ea-float, .ea-hand, .ea-bob-g, .ea-road, .ea-lamp, .ea-beam, .ea-speed-l, .ea-dot { animation: none; }
   .ea-draw { animation: none; stroke-dashoffset: 0; }
 }
-/* 정비 중: 리프트가 천천히 올라갔다 잠깐 멈췄다 내려옴 */
-.vs-lift { animation: vs-lift 5s ease-in-out infinite; }
-@keyframes vs-lift { 0%, 8% { transform: translateY(0); } 40%, 80% { transform: translateY(-16%); } 100% { transform: translateY(0); } }
+/* 정비 중: 리프트가 한 번 올라가서 올라간 채 멈춤 (1.5초에 끝). 쉬는 모양 = 움직임 줄이기 모양 */
+.vs-lift { transform: translateY(-16%); animation: vs-lift 1.4s cubic-bezier(0.22, 0.7, 0.3, 1) 0.1s 1 backwards; }
+@keyframes vs-lift { from { transform: translateY(0); } to { transform: translateY(-16%); } }
 @media (prefers-reduced-motion: reduce) { .vs-lift { animation: none; transform: translateY(-16%); } }
 
 /* 목록 줄 펼친 상세: 살짝 내려오며 나타남 (펼친 순간 한 번, design.md 2.6). 움직임 줄이기면 바로 */

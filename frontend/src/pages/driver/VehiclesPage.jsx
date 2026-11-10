@@ -4,7 +4,7 @@ import { changeVehicleStatus, getMyVehicles, verifyVehicle } from '../../api/veh
 import { getMe } from '../../api/userApi'
 import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, FOCUS, InfoRow, LineIcon, Loading, PageHead, Plate, Segment, Tabs, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
+import { Alert, Button, buttonClass, FOCUS, InfoRow, LineIcon, Loading, PageHead, Plate, Segment, Tabs, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
 import { useConfirm } from '../../components/common/useConfirm'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import VehicleScene from '../../components/trucks/VehicleScene'
@@ -28,23 +28,26 @@ const STATUS_OPTIONS = Object.entries(VEHICLE_STATUS).map(([value, s]) => ({ val
 const TYPE_BY_LABEL = Object.fromEntries(VEHICLE_TYPES.map((t) => [t.label, t.value]))
 const toList = (data) => (Array.isArray(data) ? data : [])
 
-/** 이 차 운행 기록: 지금 운행 중(있으면) · 이번 달 건수 · 운송비 · 마지막 운행 */
-function VehicleRuns({ runs, plate }) {
-  if (!runs) return <p className="text-right text-[13px] text-slate-500">운행 기록 불러오는 중…</p>
-  if (runs.failed) return <p className="text-right text-[13px] text-slate-500">운행 기록을 불러오지 못했어요</p>
+/**
+ * 이 차 운행 기록: 지금 운행 중(있으면) · 이번 달 건수 · 운송비 · 마지막 운행
+ * live: "지금 운행 중" 점을 깜빡이게 할지. 화면에 하나만 (design.md 2.6 예외) → 운행 중인 첫 차량만 true
+ */
+function VehicleRuns({ runs, plate, live = false }) {
+  if (!runs) return <p className="text-right text-[13px] text-slate-600">운행 기록 불러오는 중…</p>
+  if (runs.failed) return <p className="text-right text-[13px] text-slate-600">운행 기록을 불러오지 못했어요</p>
   const r = runs.byPlate[plate]
   const month = r?.month ?? { n: 0, fee: 0 }
   return (
     <div className="w-[260px] rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
       {r?.now && (
         <Link to="/driver/ongoing" className={`-mx-1 mb-2.5 flex items-center gap-2 rounded-md bg-indigo-700 px-2.5 py-1.5 text-[13px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
-          <span className="relative flex h-2 w-2"><span className="absolute inset-0 animate-ping rounded-full bg-white/70 motion-reduce:hidden" /><span className="relative h-2 w-2 rounded-full bg-white" /></span>
+          <span className="relative flex h-2 w-2">{live && <span className="absolute inset-0 animate-ping rounded-full bg-white/70 motion-reduce:hidden" />}<span className="relative h-2 w-2 rounded-full bg-white" /></span>
           <span className="truncate">지금 운행 중 · {shortAddr(r.now.pickupAddress)} → {shortAddr(r.now.deliveryAddress)}</span>
         </Link>
       )}
-      <p className="text-[12.5px] font-semibold text-slate-500">{runs.m}월 이 차로 완료</p>
+      <p className="text-[13px] font-semibold text-slate-600">{runs.m}월 이 차로 완료</p>
       <p className="mt-0.5 flex items-baseline justify-between gap-3">
-        <b className="text-[20px] font-bold tabular-nums text-slate-900">{month.n}<span className="ml-0.5 text-[14px] font-semibold text-slate-500">건</span></b>
+        <b className="text-[20px] font-bold tabular-nums text-slate-900">{month.n}<span className="ml-0.5 text-[14px] font-semibold text-slate-600">건</span></b>
         <b className="text-[18px] font-bold tabular-nums tracking-tight text-slate-900">{won(month.fee)}</b>
       </p>
       <p className="mt-2 border-t border-slate-200 pt-2 text-[13px] text-slate-600">
@@ -228,8 +231,11 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
   const usable = vehicles?.filter((v) => v.status === 'AVAILABLE' && v.verificationStatus === 'APPROVED').length ?? 0
   const approved = me.verificationStatus === 'APPROVED'
   const ap = verification?.approved
+  // "지금 운행 중" 깜빡임은 화면에 하나만: 목록 순서로 운행 중인 첫 차량
+  const livePlate = vehicles?.find((v) => runs?.byPlate?.[v.plateNumber]?.now)?.plateNumber
+  // 기사 터치 영역 44px 이상 → lg(48px)
   const registerBtn = approved && (
-    <Link to="/driver/vehicles/new" className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-indigo-700 px-4 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
+    <Link to="/driver/vehicles/new" className={`${buttonClass('primary', 'lg')} shrink-0`}>
       {PLUS} 차량 등록
     </Link>
   )
@@ -237,8 +243,6 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
   return (
     <>
       <PageHead icon={<LineIcon d={DRIVER_ICON.me} />} group="내 정보" title="차량 · 내 정보" desc="승인된 운행 가능 차량이 있어야 공고에 지원할 수 있어요. 운행 상태는 요청 찾기에서 켜요." right={<span className="hidden sm:block">{registerBtn}</span>} headingRef={headRef} />
-      {/* 맨 위 오류 자리 (불러오기 실패만, 높이 그대로 두려고 바깥 칸 유지) */}
-      <div className="mb-4"><Alert live /></div>
 
       {/* 탭: 내 차량 | 기사 정보 (운행 상태 스위치는 요청 찾기 맨 위로 옮김) */}
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
@@ -255,14 +259,14 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
         {tab === 'vehicles' ? (
           <div id="vtab-panel" role="tabpanel" aria-labelledby="vtab-vehicles">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 sm:px-6">
-              <p className="text-[14px] text-slate-500">승인된 운행 가능 차량만 요청 조건에 맞춰 봐요. 운행 가능 <b className="font-semibold text-slate-800">{usable}대</b></p>
+              <p className="text-[14px] text-slate-600">승인된 운행 가능 차량만 요청 조건에 맞춰 봐요. 운행 가능 <b className="font-semibold text-slate-800">{usable}대</b></p>
               {vehicles?.length > 0 && <span className="sm:hidden">{registerBtn}</span>}
             </div>
             {vehicles?.length === 0 && (
               <div className="px-6 py-12 text-center">
                 <p className="text-[16px] font-semibold text-slate-700">등록된 차량이 없어요</p>
-                <p className="mt-1 text-[14px] text-slate-500">{approved ? '영업용(노란 번호판) 차량을 등록해 주세요.' : '기사 인증을 마친 뒤 등록할 수 있어요.'}</p>
-                {approved && <Link to="/driver/vehicles/new" className={`mt-5 inline-flex h-11 items-center gap-1.5 rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>{PLUS} 차량 등록</Link>}
+                <p className="mt-1 text-[14px] text-slate-600">{approved ? '영업용(노란 번호판) 차량을 등록해 주세요.' : '기사 인증을 마친 뒤 등록할 수 있어요.'}</p>
+                {approved && <Link to="/driver/vehicles/new" className={`${buttonClass('primary', 'lg')} mt-5`}>{PLUS} 차량 등록</Link>}
               </div>
             )}
             <ul className="divide-y divide-slate-100">
@@ -279,7 +283,7 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
                             <VehicleTag type={TYPE_BY_LABEL[v.vehicleTypeLabel]} label={v.vehicleTypeLabel} ton={num(v.tonnage, '톤')} />
                           </div>
                           <span className="flex items-center gap-2 md:hidden">
-                            {added?.plate === v.plateNumber && <span className="inline-flex h-6 items-center rounded-md bg-slate-900 px-2 text-[12.5px] font-semibold leading-none text-white">방금 등록</span>}
+                            {added?.plate === v.plateNumber && <span className="inline-flex h-6 items-center rounded-md bg-slate-900 px-2 text-[13px] font-semibold leading-none text-white">방금 등록</span>}
                             <VehicleBadge status={v.status} />
                           </span>
                         </div>
@@ -308,12 +312,12 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
                       </div>
                       {/* 오른쪽: 이 차 운행 기록 (상태 배지는 가운데 그림 설명과 겹쳐서 PC에서는 뺌, 휴대폰은 위 줄에 그대로) */}
                       <div className="hidden min-w-0 justify-self-end md:block">
-                        {added?.plate === v.plateNumber && <p className="mb-2 text-right"><span className="inline-flex h-6 items-center rounded-md bg-slate-900 px-2 text-[12.5px] font-semibold leading-none text-white">방금 등록</span></p>}
-                        <VehicleRuns runs={runs} plate={v.plateNumber} />
+                        {added?.plate === v.plateNumber && <p className="mb-2 text-right"><span className="inline-flex h-6 items-center rounded-md bg-slate-900 px-2 text-[13px] font-semibold leading-none text-white">방금 등록</span></p>}
+                        <VehicleRuns runs={runs} plate={v.plateNumber} live={v.plateNumber === livePlate} />
                       </div>
                     </div>
                     {v.verificationStatus !== 'APPROVED' && <p className="mt-1 text-[13px] text-slate-600">승인 전 차량으로는 요청을 수락할 수 없어요.</p>}
-                    <Segment label="상태 바꾸기" manual disabled={saving} value={v.status} onChange={(s) => onStatus(v, s)} options={STATUS_OPTIONS} className="mt-3 [&>p]:text-[13px] [&>p]:font-medium [&>p]:text-slate-500" />
+                    <Segment label="상태 바꾸기" manual disabled={saving} value={v.status} onChange={(s) => onStatus(v, s)} options={STATUS_OPTIONS} className="mt-3" labelClassName="text-[13px] font-medium text-slate-600" />
                     {/* 검증 · 상태 바꾸기 실패는 이 줄 안에 */}
                     <Alert live className="mt-2">{rowError?.id === v.vehicleId && rowError.msg}</Alert>
                   </li>
@@ -324,8 +328,8 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
         ) : (
           <div id="vtab-panel" role="tabpanel" aria-labelledby="vtab-info">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 sm:px-6">
-              <p className="text-[14px] text-slate-500">바꿔야 하면 고객센터로 문의해 주세요.</p>
-              <Link to="/driver/verify" className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold ${approved ? 'text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50' : 'bg-indigo-700 text-white hover:bg-indigo-800'} ${FOCUS}`}>
+              <p className="text-[14px] text-slate-600">바꿔야 하면 고객센터로 문의해 주세요.</p>
+              <Link to="/driver/verify" className={buttonClass(approved ? 'outline' : 'primary')}>
                 {approved ? '인증 정보' : '인증하기'}
               </Link>
             </div>

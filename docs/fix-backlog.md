@@ -74,11 +74,11 @@
 - [ ] "진행 중 화면에서 처리하기"(:200) 버튼을 클래스로 직접 만듦 → `Button`
 
 ### 기사 차량 · 내 정보 `pages/driver/VehiclesPage.jsx` (11-10 audit)
-- [ ] 링크를 클래스로 직접 만듦: "차량 등록"(:232 근처 `registerBtn`, 빈 화면 :265), "인증 정보 / 인증하기"(:328) → `Button` 링크형 공통 스타일
-- [ ] 상태 Segment 이름을 `[&>p]:text-[13px]…` 선택자로 덮어씀(:316) → Segment에 작은 이름 옵션
-- [ ] 임의 글자 크기 12.5 · 13 · 13.5px 섞임 → 단계 정리 (typeset)
-- [ ] "지금 운행 중" 링크 점 animate-ping(:41) → 아래 움직임 규칙 결정 따라
-- [ ] 코드 정리: 불러온 뒤 맨 위 `<Alert live />`(Content 안)는 늘 비어 있음(불러오기 오류는 Content 전에만 뜸) → 빈 `mb-4` 칸만 남기거나 지우기
+- [x] (11-10 A-3, `buttonClass` · 차량 등록은 lg 48px) 링크를 클래스로 직접 만듦: "차량 등록"(:232 근처 `registerBtn`, 빈 화면 :265), "인증 정보 / 인증하기"(:328) → `Button` 링크형 공통 스타일
+- [x] (11-10 A-3, Segment `labelClassName`) 상태 Segment 이름을 `[&>p]:text-[13px]…` 선택자로 덮어씀(:316) → Segment에 작은 이름 옵션
+- [x] (11-10 A-3) 임의 글자 크기 12.5 → 13px (13px 줄은 2.3 라벨 단계라 그대로)
+- [x] (11-10 A-3) "지금 운행 중" 점은 규칙의 예외로 첫 차 하나만 퍼짐, 나머지는 정지
+- [x] (11-10 A-3, 간격 24px 그대로) 코드 정리: 불러온 뒤 맨 위 `<Alert live />`(Content 안)는 늘 비어 있음(불러오기 오류는 Content 전에만 뜸) → 빈 `mb-4` 칸만 남기거나 지우기
 
 ### 기사 차량 등록 `pages/driver/VehicleRegisterPage.jsx` · `components/trucks/GarageShowcase.jsx` (11-10 audit)
 - [ ] 차고 번호판(GarageShowcase `Plate` :153)이 늘 영업용 노란색 → 폼 미리보기는 "자가용 번호판이에요"라고 하는데 차고는 노란 판. 자가용이면 흰 판으로 할지 · 미완성/자가용이면 번호판을 안 보일지 결정 (원칙 5)
@@ -95,7 +95,7 @@
 ### 11-10 A-2 (공통 부품) 뒤 남은 것
 - 참고: 11-10 `ui.jsx`에 `buttonClass(variant, size)` 추가 → "링크를 버튼 클래스로 손으로 복사함" 항목(화주 내 정보, 인증 승인 화면, 차량 화면, 차량 등록 취소, 운송 내역 "진행 중 화면에서 처리하기")은 `<Link className={buttonClass(...)}>`로 정리
 - [ ] 끝없는 반복 움직임이 남은 곳 (design.md 2.6 · 8.2 #2, 헤드리스 3초 뒤 측정):
-  - `components/trucks/VehicleScene.jsx` 8개 (차량 화면) → **A-3 차량 화면 때**. "지금 운행 중" 하나만 남기는 예외 적용
+  - ✅ (11-10 A-3) `components/trucks/VehicleScene.jsx` → 처음 · 상태 바뀔 때 한 번(2초 안)만. 차량 화면 무한 반복 9 → 1("지금 운행 중")
   - `components/company/ShipmentViews.jsx` :55 ping ×3, :95 pulse → B (요청 목록 다시 만들 때)
   - `RequestDetailPage.jsx` ping ×2 · pulse · step-flow · step-dots, `OngoingPage.jsx`, `OpenRequestListPage.jsx:306` ping → B
   - 그대로 둠: `VerifyParts.jsx:186` 인증번호 칸 깜박이는 커서(입력 중 글자 커서 역할), 메인(공개 화면 규칙)
