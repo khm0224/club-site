@@ -9,7 +9,8 @@ import { TONNAGES } from '../../utils/format'
  * - 2D지만 실제 쇼룸처럼: 금속 골판 벽 · 천장 LED 바 + 번짐 · 부드러운 빛 웅덩이 · 광택 콘크리트 바닥(잡티 질감 · 원근 줄눈)
  *   · 금속 턴테이블 · 바퀴 밑 접지 그림자 · 바닥 반사 · 가장자리 어둡게(비네트)
  * - 연출 (차종을 바꿀 때마다 다시): 오른쪽에서 달려 들어옴 — 휠이 빠르게 돌다 감속하며 멈춤 · 멈출 때 살짝 앞으로 쏠림
- *   → 전조등 켜짐 + 바닥에 빛 · 배기 연기 한 번 크게 → 공회전(미세 떨림 · 작은 연기 계속) · 차체 위로 빛줄기가 가끔 지나감
+ *   → 전조등 켜짐 + 바닥에 빛 · 배기 연기 한 번 크게 → 공회전(미세 떨림 · 작은 연기 세 번) · 차체 위로 빛줄기 한 번
+ *   모든 움직임은 등장(또는 차종 변경) 후 5초 안에 끝남 (무한 반복 없음)
  *   휠은 사진에서 따로 잘라 둔 원형 휠(public/trucks/*-rim*.webp)을 제자리에서 돌림
  *   모두 CSS transform · opacity (index.css gw-*), 움직임 줄이기면 멈춘 그림
  * - 숫자(제원)는 지어내지 않고 고른 값만 보여 줌
@@ -170,7 +171,7 @@ function Plate({ value }) {
 function Spec({ label, value }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</p>
       <p className="mt-0.5 truncate text-[17px] font-bold text-white">{value}</p>
     </div>
   )
@@ -182,7 +183,7 @@ function SizeGauge({ tonnage }) {
   const cur = pos(tonnage)
   return (
     <div className="min-w-0">
-      <div className="flex items-baseline justify-between text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+      <div className="flex items-baseline justify-between text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
         <span>차 크기</span>
         <span className="normal-case tracking-normal text-slate-400">1톤 ~ 25톤</span>
       </div>
