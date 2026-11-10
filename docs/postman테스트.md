@@ -251,6 +251,34 @@ API가 없는 단계라 JUnit으로 확인해요. DB 없이 돌아가요.
 
 차종 · 톤수 · 번호는 기관 확인을 거친 값이라 이 API로 못 바꿔요.
 
+### 소속 기사 승인 · 거절 (P3-8, 2026-11-10)
+
+운송사(회사) ADMIN이 쓰는 API예요. 시드의 `hwaju@test.com`(이화주물산, 인증 완료, ADMIN)으로 로그인해요. 기사 인증이 승인되면 소속이 바로 `ACTIVE`가 되므로 앱 안에서는 `PENDING`이 안 생겨요 → **먼저 Supabase SQL Editor에서 신청 한 건을 만들어요.** 시드 기사(choi · kim)는 쓰지 말고, 새로 가입한 기사 이메일을 넣어요.
+
+```sql
+WITH m AS (
+  INSERT INTO company_members (user_id, company_id, affiliation_type, status, requested_at)
+  SELECT u.user_id, c.company_id, 'DIRECT', 'PENDING', now()
+  FROM users u, companies c
+  WHERE u.email = '새기사@test.com' AND c.business_number = '4567890121'
+  RETURNING company_member_id)
+INSERT INTO company_member_roles (company_member_id, role)
+SELECT company_member_id, 'DRIVER' FROM m;
+```
+
+| # | 요청 (hwaju 토큰) | 기대 결과 |
+|---|---|---|
+| 15 | `GET /api/companies/me/members` | `200`, 방금 넣은 기사가 `PENDING`으로 (`?status=ACTIVE` · `REJECTED` · `LEFT`도 가능, 잘못된 값은 `400`) |
+| 16 | `POST /api/companies/me/members/{companyMemberId}/approve` (Body none) | `200`, `ACTIVE`. DB에 `approved_at` · `joined_at` · `approved_by_user_id`(hwaju) |
+| 17 | 16번을 한 번 더 | `409` 이미 처리된 신청입니다. |
+| 18 | `POST .../{id}/reject` Body `{"reason":""}` | `400` 거절 사유를 입력해 주세요. |
+| 19 | `POST .../{id}/reject` Body `{"reason":"소속 확인이 안 됩니다"}` (다른 `PENDING` 건) | `200`, `REJECTED` + 사유 |
+| 20 | 기사 토큰(최직영 등)으로 `GET /api/companies/me/members` | `403` 권한이 없습니다. |
+| 21 | 인증 전 회사 화주 토큰으로 같은 요청 | `403` 회사 인증이 끝난 뒤에 이용할 수 있습니다. |
+| 22 | 다른 회사 ADMIN 토큰으로 이 회사의 `{id}` approve | `404` 소속 신청을 찾을 수 없습니다. |
+
+쿠키 로그인이면 POST에는 `X-XSRF-TOKEN` 헤더도 필요해요. 화면은 hwaju로 로그인 → 사이드바 **소속 기사**(`/company/members`).
+
 ---
 
 ## 8단계: 승인 전 기능 잠금 ✅

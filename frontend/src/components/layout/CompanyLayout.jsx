@@ -21,6 +21,7 @@ const ICON = {
   home: 'M3 11l9-7 9 7M5 10v10h14V10',
   list: 'M9 6h11M9 12h11M9 18h11M5 6h.01M5 12h.01M5 18h.01',
   me: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
+  members: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 11a3.5 3.5 0 100-7M19 14.5A7 7 0 0122 21',
 }
 const GROUPS = [
   { title: null, items: [{ to: '/company', label: '홈', icon: ICON.home }] },
@@ -36,7 +37,13 @@ const GROUPS = [
       { to: '/company/requests?status=CANCELLED', label: '취소 내역', status: 'CANCELLED' },
     ],
   },
-  { title: '계정', items: [{ to: '/company/me', label: '내 정보', icon: ICON.me }] },
+  {
+    title: '계정',
+    items: [
+      { to: '/company/members', label: '소속 기사', icon: ICON.members },
+      { to: '/company/me', label: '내 정보', icon: ICON.me },
+    ],
+  },
 ]
 // 상태 아이콘은 평소 회색, 마우스를 올리면 상태색 (Tailwind가 찾을 수 있게 글자 그대로). 키 = 아이콘 키 (메뉴의 icon ?? status)
 const HOVER_COLOR = {

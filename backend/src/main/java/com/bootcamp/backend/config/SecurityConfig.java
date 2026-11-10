@@ -82,6 +82,8 @@ public class SecurityConfig {
 				.requestMatchers("/api/assignments/**").hasRole("DRIVER")
 				// 운송 요청 · 회사 (B)
 				.requestMatchers("/api/requests/**").hasRole("COMPANY")
+				// 운송사 ADMIN 의 소속 기사 승인 · 거절 (P3-8). 회사 ADMIN 역할은 서비스에서 확인
+				.requestMatchers("/api/companies/**").hasRole("COMPANY")
 				.anyRequest().authenticated());
 
 		http.exceptionHandling(ex -> ex
