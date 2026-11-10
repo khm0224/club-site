@@ -66,10 +66,16 @@ const SIZE = {
  * busy: 제출 중. 색 · 포커스는 그대로 두고(disabled 아님) 클릭 · Enter 제출만 막음 + aria-busy
  * disabled: 진짜로 누를 수 없는 상태 (지원 불가 등). 둘은 따로 씀
  */
+const BTN_BASE = 'inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 active:brightness-95 disabled:cursor-not-allowed disabled:active:brightness-100 aria-busy:cursor-progress'
+// Button 과 똑같은 클래스. 버튼처럼 보여야 하는 <Link> 에 씀: <Link className={buttonClass('outline')}>
+// eslint-disable-next-line react-refresh/only-export-components
+export function buttonClass(variant = 'primary', size = 'md') {
+  return `${BTN_BASE} ${SIZE[size]} ${BTN[variant]}`
+}
 export function Button({ variant = 'primary', size = 'md', className = '', busy = false, onClick, ...props }) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 active:brightness-95 disabled:cursor-not-allowed disabled:active:brightness-100 aria-busy:cursor-progress ${SIZE[size]} ${BTN[variant]} ${className}`}
+      className={`${buttonClass(variant, size)} ${className}`}
       aria-busy={busy || undefined}
       aria-disabled={busy || undefined}
       // 폼 안에서 Enter 로 제출해도 브라우저가 이 버튼 클릭으로 바꿔 보내므로 여기서 함께 막힘
@@ -420,7 +426,7 @@ export function Plate({ number }) {
  * live: 바깥 칸을 늘 그려 두고 문구만 넣고 뺌 → 화면 읽기 프로그램이 새 문구를 확실히 읽음
  *       (빈 칸도 요소라 space-y-* 안에 두면 간격이 생김 → 간격 묶음 밖에 두고 className 으로 여백)
  */
-export function Alert({ type = 'error', live = false, className = '', children }) {
+export function Alert({ type = 'error', live = false, className = '', onClose, children }) {
   const role = type === 'error' ? 'alert' : 'status'
   let box = null
   if (children && type === 'error') {
@@ -433,7 +439,22 @@ export function Alert({ type = 'error', live = false, className = '', children }
     )
   } else if (children) {
     const cls = type === 'info' ? 'bg-indigo-50 text-indigo-700 ring-indigo-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-    box = <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls} ${className}`}>{children}</div>
+    // onClose: 오른쪽에 작은 "닫기" (info · success 만). 음수 여백으로 상자 높이는 그대로
+    box = onClose ? (
+      <div className={`flex items-start justify-between gap-3 rounded-lg px-4 py-3 text-sm ring-1 ${cls} ${className}`}>
+        <span className="min-w-0">{children}</span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="알림 닫기"
+          className={`-my-1 -mr-1.5 h-7 shrink-0 rounded-md px-1.5 text-sm font-semibold ${type === 'info' ? 'hover:text-indigo-900' : 'hover:text-emerald-900'} ${FOCUS}`}
+        >
+          닫기
+        </button>
+      </div>
+    ) : (
+      <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls} ${className}`}>{children}</div>
+    )
   }
   if (!box && !live) return null
   return <div role={role}>{box}</div>
@@ -728,13 +749,14 @@ export function Sheet({ as: Tag = 'section', title, right, className = '', bodyC
 }
 
 // 앱 화면 제목 (24px, 설명 한 줄, 오른쪽 버튼)
-export function AppTitle({ title, desc, right, back }) {
+// headingRef: 넘기면 h1 이 tabIndex -1 → 스크립트로 포커스를 옮길 수 있음 (PageHead 와 같음)
+export function AppTitle({ title, desc, right, back, headingRef }) {
   return (
     <div className="mb-6">
       {back}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[24px] font-bold tracking-[-0.01em] text-slate-900">{title}</h1>
+          <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`text-[24px] font-bold tracking-[-0.01em] text-slate-900 ${headingRef ? `rounded-md ${FOCUS}` : ''}`}>{title}</h1>
           {desc && <p className="mt-1 text-[15px] text-slate-600">{desc}</p>}
         </div>
         {right}

@@ -24,10 +24,10 @@
 - [x] (11-10 A-2) 현재 쪽 번호가 `bg-indigo-700` 채움 → 먹색으로 (사이드바 "운송 요청하기"와 강조색 겹침) — `Pagination` (11-09 요청 목록 audit)
 
 ### 화주 대시보드 `pages/company/DashboardPage.jsx` (11-09 audit)
-- [ ] 로컬 `Card`(:217 근처) → `Sheet` (제목 18px/16px 엇갈림)
-- [ ] 직접 만든 h1 26px(:88) → `AppTitle`(24px)
-- [ ] 클래스로 만든 버튼 3개(:90, :149, :153) → `Button`
-- [ ] 알림 띠가 `Alert type="info"` 모양을 다시 만듦 (닫기 버튼 때문에 남김) → Alert에 닫기 옵션을 넣을지 결정
+- [x] (11-10 A-3) 로컬 `Card`(:217 근처) → `Sheet` (제목 18px/16px 엇갈림) + 표 첫 · 끝 칸 px-5로 제목과 맞춤
+- [x] (11-10 A-3) 직접 만든 h1 26px(:88) → `AppTitle`(24px)
+- [x] (11-10 A-3) 클래스로 만든 버튼 3개(:90, :149, :153) → `Button` · `buttonClass()`
+- [x] (11-10 A-3) 알림 띠 → `Alert type="info" onClose` (Alert에 닫기 옵션 추가, 닫으면 "배차 대기" 칸으로 포커스)
 
 ### 화주 요청 목록 `pages/company/RequestListPage.jsx` · `components/company/ShipmentViews.jsx` (11-09 audit)
 - [ ] 기간 선택(:193)이 금지된 예전 Segment 모양(`rounded-lg border p-0.5`), 방향키 이동 없음 → `Segment`
@@ -93,6 +93,7 @@
 - [ ] 공고 제목 "○○ 운송 기사 모집"은 화물 종류로 만든 문장인데 가장 큰 링크 · 검색창 이름 "제목 · 업체명" — 백엔드에 공고 제목 없음 (아래 4번 백엔드 목록과 같은 건)
 
 ### 11-10 A-2 (공통 부품) 뒤 남은 것
+- 참고: 11-10 `ui.jsx`에 `buttonClass(variant, size)` 추가 → "링크를 버튼 클래스로 손으로 복사함" 항목(화주 내 정보, 인증 승인 화면, 차량 화면, 차량 등록 취소, 운송 내역 "진행 중 화면에서 처리하기")은 `<Link className={buttonClass(...)}>`로 정리
 - [ ] 끝없는 반복 움직임이 남은 곳 (design.md 2.6 · 8.2 #2, 헤드리스 3초 뒤 측정):
   - `components/trucks/VehicleScene.jsx` 8개 (차량 화면) → **A-3 차량 화면 때**. "지금 운행 중" 하나만 남기는 예외 적용
   - `components/company/ShipmentViews.jsx` :55 ping ×3, :95 pulse → B (요청 목록 다시 만들 때)

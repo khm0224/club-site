@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getMyRequests, getSummary } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Empty, FOCUS, FOCUS_IN, Loading, ShipmentBadge, SoonTag, StatusIcon, VehicleTag } from '../../components/common/ui'
+import { Alert, AppTitle, Button, Empty, FOCUS, FOCUS_IN, Loading, Sheet, ShipmentBadge, SoonTag, StatusIcon, VehicleTag, buttonClass } from '../../components/common/ui'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { STATUS_COLOR, dateTime, num, pickupSoon, shortAddr, vehicleLabel, won } from '../../utils/format'
 
@@ -39,6 +39,9 @@ export default function DashboardPage() {
   const [perm, setPerm] = useState(() => (CAN_NOTIFY ? Notification.permission : 'denied'))
   const prev = useRef(null) // 직전 숫자 (바뀜 비교용). null = 아직 한 번도 못 불러옴
   const busy = useRef(false) // 불러오기 · 확인이 겹치지 않게
+  const noticeRef = useRef(null) // 알림 띠 (닫기 버튼에 포커스가 있었는지 확인용)
+  const kpiRef = useRef(null) // 한눈에 보기 판
+  const headingRef = useRef(null) // 제목 (첫 칸으로 못 갈 때 포커스 받을 곳)
 
   // 현황 숫자 + 최근 요청 5건을 함께 (다시 불러오기 · 처음 실패 뒤의 확인)
   const load = useCallback(async () => {
@@ -118,6 +121,16 @@ export default function DashboardPage() {
     busy.current = false
   }
 
+  // 알림 띠 닫기: 닫기 버튼이 사라지며 포커스가 body 로 튀지 않게
+  // 키보드로 닫았으면 다음 읽을 곳인 첫 칸 "배차 대기"로, 그 칸이 링크 · 버튼이 아니면 제목으로
+  const closeNotice = () => {
+    const hadFocus = noticeRef.current?.contains(document.activeElement)
+    setNotice('')
+    if (!hadFocus) return
+    const first = kpiRef.current?.querySelector('a[href], button:not([disabled])')
+    ;(first ?? headingRef.current)?.focus()
+  }
+
   const askPermission = async () => {
     try { setPerm(await Notification.requestPermission()) } catch { setPerm('denied') }
   }
@@ -131,29 +144,29 @@ export default function DashboardPage() {
 
   return (
     <>
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] font-bold tracking-[-0.02em] text-slate-900">운송 현황</h1>
-        {CAN_NOTIFY && perm === 'default' && (
-          <button type="button" onClick={askPermission} className={`inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-[14px] font-semibold text-slate-800 hover:bg-slate-50 ${FOCUS}`}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0" /></svg>
-            상태 바뀌면 알림 받기
-          </button>
-        )}
-        {CAN_NOTIFY && perm === 'granted' && (
-          <span className="inline-flex items-center gap-1.5 text-[14px] text-slate-500">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-            이 창을 열어 두면 상태가 바뀔 때 알려 드려요
-          </span>
-        )}
-      </header>
-      {/* 알림 띠: 바깥 칸은 늘 그려 두고 안의 띠만 넣고 뺌 → 새 문구를 화면 읽기 프로그램이 확실히 읽음 */}
-      <div role="status">
-        {notice && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[15px] font-semibold text-indigo-900">
-            {notice}
-            <button type="button" onClick={() => setNotice('')} className={`rounded px-2 text-[14px] font-semibold text-indigo-700 hover:text-indigo-900 ${FOCUS}`} aria-label="알림 닫기">닫기</button>
-          </div>
-        )}
+      <AppTitle
+        title="운송 현황"
+        headingRef={headingRef}
+        right={
+          <>
+            {CAN_NOTIFY && perm === 'default' && (
+              <Button variant="outline" onClick={askPermission}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0" /></svg>
+                상태 바뀌면 알림 받기
+              </Button>
+            )}
+            {CAN_NOTIFY && perm === 'granted' && (
+              <span className="inline-flex items-center gap-1.5 text-[14px] text-slate-600">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                이 창을 열어 두면 상태가 바뀔 때 알려 드려요
+              </span>
+            )}
+          </>
+        }
+      />
+      {/* 알림 띠: Alert 가 바깥 칸(role=status)을 늘 그려 두고 안의 띠만 넣고 뺌 → 새 문구를 화면 읽기 프로그램이 확실히 읽음 */}
+      <div ref={noticeRef}>
+        <Alert type="info" live onClose={closeNotice} className="mb-4">{notice}</Alert>
       </div>
       <Alert live>{error}</Alert>
       {!summary && (error || retrying) && (
@@ -164,7 +177,7 @@ export default function DashboardPage() {
 
       {/* 1. 한눈에 보기 (처음 불러오기가 실패했으면 빈 판을 그리지 않음) */}
       {(summary || !error) && (
-        <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <section ref={kpiRef} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
           {!summary ? <Loading /> : (
             <div className="grid grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.3fr)]">
               {cells.map((c, i) => (
@@ -183,7 +196,7 @@ export default function DashboardPage() {
               <div className="col-span-2 border-t border-slate-100 px-6 py-5 lg:col-span-1 lg:border-t-0">
                 <p className="text-[15px] font-medium text-slate-600">이번 달 운송비</p>
                 <p className="mt-2 whitespace-nowrap text-[28px] font-bold leading-none tabular-nums tracking-tight text-slate-900">{won(summary.fareThisMonth)}</p>
-                <p className="mt-2 text-[13px] text-slate-500">하차 완료된 운송 기준</p>
+                <p className="mt-2 text-[13px] text-slate-600">하차 완료된 운송 기준</p>
               </div>
             </div>
           )}
@@ -192,10 +205,10 @@ export default function DashboardPage() {
 
       {/* 2. 최근에 신청한 운송 */}
       {(recent || !error) && (
-        <Card
+        <Sheet
           title="최근에 신청한 운송"
-          className="mt-5"
-          right={<Link to="/company/requests" className={`inline-flex items-center gap-1 rounded text-[15px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>전체보기<Chevron /></Link>}
+          className="mt-5 overflow-hidden"
+          right={<Link to="/company/requests" className={`inline-flex items-center gap-1 rounded-md text-[15px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>전체보기<Chevron /></Link>}
         >
           {!recent && <Loading />}
           {recent && recent.length === 0 && (
@@ -205,11 +218,11 @@ export default function DashboardPage() {
               desc={locked ? (me.company ? '본인인증과 사업자 인증을 마치면 바로 운송을 요청할 수 있어요.' : '본인인증만 마치면 바로 운송을 요청할 수 있어요.') : '주소와 차종만 넣으면 요금이 바로 나와요.'}
               action={
                 locked ? (
-                  <Link to="/company/verify" className={`inline-flex h-11 items-center gap-1.5 rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
+                  <Link to="/company/verify" className={buttonClass('primary')}>
                     인증하고 요청하기
                   </Link>
                 ) : (
-                  <Link to="/company/requests/new" className={`inline-flex h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-5 text-[15px] font-semibold text-slate-800 hover:bg-slate-50 ${FOCUS}`}>
+                  <Link to="/company/requests/new" className={buttonClass('outline')}>
                     운송 요청하기 <span aria-hidden="true">+</span>
                   </Link>
                 )
@@ -230,23 +243,23 @@ export default function DashboardPage() {
                   <col className="w-28" />
                   <col className="w-36" />
                 </colgroup>
-                <thead className="border-b border-slate-200 bg-slate-50 text-left text-[14px] text-slate-500">
+                <thead className="border-b border-slate-200 bg-slate-50 text-left text-[14px] text-slate-600">
                   <tr>
-                    <th className="px-6 py-3 font-medium">번호</th>
+                    <th className="px-5 py-3 font-medium">번호</th>
                     <th className="px-4 py-3 font-medium">상태</th>
                     <th className="px-4 py-3 font-medium">상차 일시</th>
                     <th className="hidden px-4 py-3 font-medium 2xl:table-cell">차량</th>
                     <th className="px-4 py-3 font-medium">상차지</th>
                     <th className="px-4 py-3 font-medium">하차지</th>
                     <th className="px-4 py-3 font-medium">기사</th>
-                    <th className="px-6 py-3 font-medium">운송비</th>
+                    <th className="px-5 py-3 font-medium">운송비</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {recent.map((r) => (
                     <tr key={r.shipmentId} onClick={() => navigate(`/company/requests/${r.shipmentId}`)} className="cursor-pointer transition-colors hover:bg-slate-50 motion-reduce:transition-none">
-                      <td className="px-6 py-4 text-[14px] tabular-nums text-slate-500">
-                        <Link to={`/company/requests/${r.shipmentId}`} onClick={(e) => e.stopPropagation()} className={`rounded hover:text-slate-900 ${FOCUS}`} aria-label={`${r.shipmentId}번 요청 보기`}>{r.shipmentId}</Link>
+                      <td className="px-5 py-4 text-[14px] tabular-nums text-slate-500">
+                        <Link to={`/company/requests/${r.shipmentId}`} onClick={(e) => e.stopPropagation()} className={`rounded-md hover:text-slate-900 ${FOCUS}`} aria-label={`${r.shipmentId}번 요청 보기`}>{r.shipmentId}</Link>
                       </td>
                       <td className="px-4 py-4"><ShipmentBadge status={r.status} />{pickupSoon(r.status, r.pickupAt) && <div className="mt-1.5"><SoonTag at={r.pickupAt} /></div>}</td>
                       <td className="whitespace-nowrap px-4 py-4 tabular-nums"><span className="font-semibold text-slate-900">{dateTime(r.pickupAt).split(' ')[0]}</span><span className="ml-1.5 text-slate-500">{dateTime(r.pickupAt).split(' ')[1]}</span></td>
@@ -254,7 +267,7 @@ export default function DashboardPage() {
                       <td className="truncate px-4 py-4 font-semibold text-slate-900">{shortAddr(r.pickupAddress)}</td>
                       <td className="truncate px-4 py-4 font-semibold text-slate-900">{shortAddr(r.deliveryAddress)}</td>
                       <td className="whitespace-nowrap px-4 py-4">{r.driverName ? <span className="font-semibold text-slate-900">{r.driverName}</span> : <span className="text-slate-500">배정 전</span>}</td>
-                      <td className={`whitespace-nowrap px-6 py-4 text-[17px] font-bold tabular-nums tracking-tight ${r.status === 'CANCELLED' ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</td>
+                      <td className={`whitespace-nowrap px-5 py-4 text-[17px] font-bold tabular-nums tracking-tight ${r.status === 'CANCELLED' ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -277,24 +290,12 @@ export default function DashboardPage() {
               </ul>
             </>
           )}
-        </Card>
+        </Sheet>
       )}
     </>
   )
 }
 
-/** 흰 판: 위에 제목 줄, 아래 내용 */
-function Card({ title, right, className = '', children }) {
-  return (
-    <section className={`overflow-hidden rounded-lg border border-slate-200 bg-white ${className}`}>
-      <div className="flex items-center justify-between gap-4 px-6 py-5">
-        <h2 className="text-[18px] font-bold text-slate-900">{title}</h2>
-        {right}
-      </div>
-      <div className="border-t border-slate-200">{children}</div>
-    </section>
-  )
-}
 
 function Chevron() {
   return <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
