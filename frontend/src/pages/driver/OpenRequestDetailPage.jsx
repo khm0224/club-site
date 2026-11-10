@@ -113,13 +113,25 @@ export default function OpenRequestDetailPage() {
   const e = elig ?? {}
   const open = data.status === 'REQUESTED'
   // 누를 수 없을 때 버튼 글자가 이유를 말함 (오른쪽 판 체크와 같은 순서 · 같은 말)
+  // 순서는 서버 검사(EligibilityService.evaluate)와 같음: 상차 지남 → 인증 → 운행 → 면허 → 진행 중 3건 → 시간 겹침 → 차량
+  // 새 칸(licenseValid · scheduleConflict · pickupPassed)은 예전 서버엔 없을 수 있어서 === 로만 봄
+  const tooMany = !e.canAccept && (e.blockedReason ?? '').startsWith('진행 중인 운송이')
   const blocked = !open ? '이미 배차된 요청이에요'
     : !elig ? '수락 조건을 확인하지 못했어요'
+    : e.pickupPassed === true ? '상차 시각이 지났어요'
     : !e.verified ? '기사 인증이 필요해요'
     : !e.drivable ? '운행이 꺼져 있어요'
+    : e.licenseValid === false ? '면허 갱신이 필요해요'
+    : tooMany ? '진행 중인 운송이 꽉 찼어요'
+    : e.scheduleConflict === true ? '다른 운송과 시간이 겹쳐요'
     : !e.hasSuitableVehicle ? '맞는 차량이 없어요'
-    : !e.canAccept ? '지금은 수락할 수 없어요'
+    : !e.canAccept ? (e.blockedReason || '지금은 수락할 수 없어요')
     : ''
+  // 일정 줄: 서버 첫 실패 사유가 일정 문제면 그 문장(날짜 · 시각 포함)을 그대로
+  const scheduleBad = tooMany || e.scheduleConflict === true
+  const scheduleText = !scheduleBad ? '겹치는 운송이 없어요'
+    : tooMany || (e.blockedReason ?? '').includes('시간이 겹칩니다') ? e.blockedReason
+    : '다른 운송과 3시간 안으로 시간이 겹쳐요'
   const label = blocked || (busy ? '수락 중…' : '이 요청 수락하기')
   const unit = perKm(data.estimatedFare, data.distanceKm) // 목록과 같은 기준 (5km 미만은 숨김)
   const area = (addr) => (addr ?? '-').split(' ').slice(0, 2).join(' ') // RouteLines 와 같은 시 · 구
@@ -185,12 +197,17 @@ export default function OpenRequestDetailPage() {
             ) : (
               <>
                 <ul id={descId} className="mt-3 space-y-2.5 text-[15px]">
+                  {e.pickupPassed === true && <Check ok={false} text="상차 시각이 지난 요청이에요" />}
                   <Check ok={e.verified} text={e.verified ? '기사 인증을 마쳤어요' : '기사 인증이 필요해요'} />
                   <Check ok={e.drivable} text={e.drivable ? '운행 가능 상태예요' : '운행이 꺼져 있어요. 요청 찾기 맨 위에서 켤 수 있어요'} />
+                  {e.licenseValid !== undefined && (
+                    <Check ok={e.licenseValid} text={e.licenseValid ? '면허 유효기간이 남아 있어요' : '면허 유효기간이 지났어요. 기사 인증에서 면허를 갱신해 주세요'} />
+                  )}
+                  {e.scheduleConflict !== undefined && <Check ok={!scheduleBad} text={scheduleText} />}
                   <Check ok={e.hasSuitableVehicle} text={!e.hasSuitableVehicle ? '조건에 맞는 승인된 운행 가능 차량이 없어요' : e.suitablePlateNumber ? `조건에 맞는 차량 ${e.suitablePlateNumber}` : '조건에 맞는 차량이 있어요'} />
                 </ul>
-                {!e.verified ? (
-                  <Link to="/driver/verify" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>기사 인증하러 가기</Link>
+                {!e.verified || e.licenseValid === false ? (
+                  <Link to="/driver/verify" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>{!e.verified ? '기사 인증하러 가기' : '면허 갱신하러 가기'}</Link>
                 ) : (!e.hasSuitableVehicle || !e.drivable) && (
                   <Link to={!e.hasSuitableVehicle ? '/driver/vehicles/new' : '/driver/open'} className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>
                     {!e.hasSuitableVehicle ? '맞는 차량 등록하러 가기' : '운행 상태 켜러 가기'}
