@@ -1,6 +1,7 @@
 package com.bootcamp.backend.request.entity;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -78,4 +79,24 @@ public class ShipmentStop {
 	/** 이 경유지에 도착할 예정 시각 */
 	@Column(nullable = false)
 	private LocalDateTime scheduledAt;
+
+	/** 정기 배송(P5-2): 원본 요청의 경유지를 새 요청으로 복사. 도착 예정 시각은 원본과 같은 간격으로 밀어서(shift) */
+	public static ShipmentStop copyOf(Shipment shipment, ShipmentStop src, Duration shift) {
+		ShipmentStop s = new ShipmentStop();
+		s.shipment = shipment;
+		s.seq = src.seq;
+		s.stopType = src.stopType;
+		s.address = src.address;
+		s.detailAddress = src.detailAddress;
+		s.zonecode = src.zonecode;
+		s.sido = src.sido;
+		s.sigungu = src.sigungu;
+		s.lat = src.lat;
+		s.lng = src.lng;
+		s.contactName = src.contactName;
+		s.contactPhone = src.contactPhone;
+		s.memo = src.memo;
+		s.scheduledAt = src.scheduledAt.plus(shift);
+		return s;
+	}
 }

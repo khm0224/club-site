@@ -67,4 +67,23 @@ public class ShipmentCargoItem {
 
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime createdAt;
+
+	/**
+	 * 정기 배송(P5-2): 원본 요청의 화물 항목을 새 요청으로 복사. 지점은 새 요청의 복사된 경유지로 바꿔 연결
+	 * (원본 칸이 NULL 이면 NULL 그대로 = 최초 상차지 · 최종 하차지)
+	 */
+	public static ShipmentCargoItem copyOf(Shipment shipment, ShipmentCargoItem src, ShipmentStop pickupStop,
+			ShipmentStop deliveryStop) {
+		ShipmentCargoItem i = new ShipmentCargoItem();
+		i.shipment = shipment;
+		i.name = src.name;
+		i.description = src.description;
+		i.weightKg = src.weightKg;
+		i.quantity = src.quantity;
+		i.quantityUnit = src.quantityUnit;
+		i.pickupStop = pickupStop;
+		i.deliveryStop = deliveryStop;
+		i.createdAt = LocalDateTime.now();
+		return i;
+	}
 }

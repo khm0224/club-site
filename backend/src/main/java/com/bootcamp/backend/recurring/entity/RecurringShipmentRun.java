@@ -57,4 +57,18 @@ public class RecurringShipmentRun {
 
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime createdAt;
+
+	/** 회차 만들기 (P5-2). 묶음 번호는 서버가 새로 정함. 시각 · 대수는 기본 규칙 + 날짜 예외를 적용한 확정값 */
+	public static RecurringShipmentRun create(RecurringShipment recurring, LocalDate serviceDate,
+			RecurringShipmentException sourceException, LocalTime plannedPickupTime, int plannedVehicleCount) {
+		RecurringShipmentRun r = new RecurringShipmentRun();
+		r.recurring = recurring;
+		r.serviceDate = serviceDate;
+		r.groupId = UUID.randomUUID();
+		r.sourceException = sourceException;
+		r.plannedPickupTime = plannedPickupTime;
+		r.plannedVehicleCount = plannedVehicleCount;
+		r.createdAt = LocalDateTime.now();
+		return r;
+	}
 }

@@ -1,13 +1,13 @@
 package com.bootcamp.backend.recurring.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.bootcamp.backend.recurring.entity.RecurringShipment;
 
@@ -23,6 +23,21 @@ public interface RecurringShipmentRepository extends JpaRepository<RecurringShip
 			order by r.recurringId desc
 			""")
 	List<RecurringShipment> findMine(@Param("userId") Long userId);
+
+	/**
+	 * 이 날짜에 회차를 만들 수 있는 규칙 번호 (P5-2): 운행 중(ACTIVE)이고 기간 안이거나, 그 날짜에 추가 운행(EXTRA) 예외가 있는 것.
+	 * 요일 · 날짜 예외 적용은 RecurringPlanner 가 규칙마다 판단
+	 */
+	@Query("""
+			select r.recurringId from RecurringShipment r
+			where r.status = com.bootcamp.backend.recurring.entity.RecurringStatus.ACTIVE
+			  and ((r.startDate <= :date and r.endDate >= :date)
+			       or exists (select 1 from RecurringShipmentException e
+			                  where e.recurring = r and e.serviceDate = :date
+			                    and e.exceptionType = com.bootcamp.backend.recurring.entity.RecurringExceptionType.EXTRA))
+			order by r.recurringId
+			""")
+	List<Long> findGeneratableIds(@Param("date") LocalDate date);
 
 	/** 상태를 바꾸거나 수정할 때 행 잠금 (스케줄러 · 다른 요청과 겹치지 않게) */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

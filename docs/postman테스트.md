@@ -296,6 +296,19 @@ hwaju 토큰으로 해요 (POST · PATCH는 `X-XSRF-TOKEN` 또는 Bearer). 원�
 
 화면은 hwaju로 로그인 → 요청 상세의 **[정기 배송으로 설정]** → 저장하면 `/company/recurring`.
 
+### 정기 배송 자동 생성 (P5-2, 2026-11-10)
+
+요청은 새벽 3시 10분(한국 시간)에 서버가 알아서 만들어요. 기다리지 않고 보려면 **관리자(`admin@test.com`, 비밀번호 `password123`)로 로그인**해서 직접 돌려요 (화주 · 기사는 `403`).
+
+| # | 요청 (admin 토큰) | 기대 결과 |
+|---|---|---|
+| 31 | `POST /api/admin/recurring/generate?date=<YYYY-MM-DD>` (Body none) | `200` `{"created":N,"skipped":M,"failed":0}` — 그 날짜의 회차를 만듦 |
+| 32 | `POST /api/admin/recurring/generate` (날짜 없이) | 내일 · 모레 · 3일 뒤를 모두 확인. 이미 만든 날은 건너뜀 (`skipped`) |
+| 33 | 31번을 한 번 더 | `created: 0` — 중복으로 안 만들어짐 |
+
+확인 순서: ① hwaju로 규칙을 만들어요 (요일은 **내일이나 모레가 되는 요일**, 시작일 = 내일). ② admin으로 로그인해 32번. ③ hwaju로 다시 로그인해 `GET /api/requests`(또는 화면 **전체 요청**)에 상차일이 그 날짜인 새 요청이 생겼는지 봐요. 대수를 3으로 했으면 3건이 같은 `group_id`로 만들어져요. 날짜가 요일에 안 맞거나 상차까지 1시간이 안 남으면 안 만들어져요.
+- 이 Postman 요청은 **쿠키 로그인이면 `X-XSRF-TOKEN` 헤더가 필요**해요 (또는 Bearer). admin으로 로그인하면 쿠키가 admin 것으로 바뀌니 화면은 다시 로그인하세요.
+
 ---
 
 ## 8단계: 승인 전 기능 잠금 ✅
