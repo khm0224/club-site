@@ -47,8 +47,8 @@
 - [ ] 화물 종류(:135-139) 라벨을 직접 만들고 Dropdown `buttonClassName`에 입력칸 모양을 다시 씀 → `<Field label="화물 종류" required><Dropdown/></Field>`
 
 ### 화주 내 정보 `pages/company/MyInfoPage.jsx` (11-09 audit)
-- [ ] 인증 탭 링크(:166)가 Button 클래스를 손으로 복사 → Button과 같은 상수로 만든 링크 스타일
-- [ ] 판 모서리 rounded-lg(:99, :115, :194) — 아래 "판 모서리" 결정 따라
+- [x] (11-10 A-3) 인증 탭 링크(:166)가 Button 클래스를 손으로 복사 → `buttonClass()`
+- [x] (11-10) 판 모서리 rounded-lg(:99, :115, :194) — 8px 결정과 같아서 그대로. 보조 글자 3곳 slate-600 (개인 화주 안내 줄 axe 위반 해결)
 
 ### 화주 인증 `pages/company/VerifyPage.jsx` · `components/verification/VerifyParts.jsx` (11-09 audit)
 - [ ] 승인 화면 "운송 요청하러 가기" 링크(:111)가 PrimaryAction 모양을 클래스로 다시 만듦 → 공통으로. 기사 인증 승인 화면 "차량 등록하러 가기"(driver/VerifyPage :184 근처)도 같음 (11-10 audit)

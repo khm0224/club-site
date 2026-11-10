@@ -6,7 +6,7 @@ import { getMe, updateMe } from '../../api/userApi'
 import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
 import { updateUser } from '../../store/userSlice'
-import { Alert, Button, Field, FOCUS, InfoRow, Input, LineIcon, Loading, PageHead, Tabs, VerifyBadge } from '../../components/common/ui'
+import { Alert, Button, buttonClass, Field, FOCUS, InfoRow, Input, LineIcon, Loading, PageHead, Tabs, VerifyBadge } from '../../components/common/ui'
 import { bizFormat, fullDate, fullDateTime, phoneFormat } from '../../utils/format'
 
 // 고객센터 번호. 아직 없어서 null → "준비 중" 글자로 보여 줌 (번호를 넣으면 전화 링크로 바뀜)
@@ -276,7 +276,7 @@ export default function MyInfoPage() {
               <InfoRow w={180} label="전화번호"><Num>{c.phone}</Num></InfoRow>
               <InfoRow w={180} label="주소">{c.address}</InfoRow>
             </dl>
-            <p className="flex flex-wrap items-center gap-x-2 border-t border-slate-100 px-6 py-4 text-[14px] text-slate-500">
+            <p className="flex flex-wrap items-center gap-x-2 border-t border-slate-100 px-6 py-4 text-[14px] text-slate-600">
               회사 정보를 바꿔야 하면 고객센터로 연락해 주세요.
               {support('hover:text-slate-950')}
             </p>
@@ -288,7 +288,7 @@ export default function MyInfoPage() {
             <PanelHead
               desc={approved ? '인증을 마쳐서 운송 요청을 등록할 수 있어요.' : '인증을 마쳐야 운송 요청을 등록할 수 있어요.'}
               action={
-                <Link to="/company/verify" className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold ${approved ? 'text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50' : 'bg-indigo-700 text-white hover:bg-indigo-800'} ${FOCUS}`}>
+                <Link to="/company/verify" className={buttonClass(approved ? 'outline' : 'primary')}>
                   {approved ? '인증 정보' : '인증하기'}
                 </Link>
               }
@@ -314,7 +314,7 @@ export default function MyInfoPage() {
       </section>
 
       {!c && (
-        <p className="mt-4 text-[14px] text-slate-500">
+        <p className="mt-4 text-[14px] text-slate-600">
           이름을 바꿔야 하면 고객센터로 연락해 주세요. {support('')}
         </p>
       )}
@@ -326,7 +326,7 @@ export default function MyInfoPage() {
 function PanelHead({ desc, action }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-3.5">
-      <p className="text-[14px] text-slate-500">{desc}</p>
+      <p className="text-[14px] text-slate-600">{desc}</p>
       {action && <div className="shrink-0">{action}</div>}
     </div>
   )
