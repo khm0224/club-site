@@ -84,6 +84,8 @@ public class SecurityConfig {
 				.requestMatchers("/api/requests/**").hasRole("COMPANY")
 				// 운송사 ADMIN 의 소속 기사 승인 · 거절 (P3-8). 회사 ADMIN 역할은 서비스에서 확인
 				.requestMatchers("/api/companies/**").hasRole("COMPANY")
+				// 정기 배송 규칙 (P5, 화주)
+				.requestMatchers("/api/recurring/**").hasRole("COMPANY")
 				.anyRequest().authenticated());
 
 		http.exceptionHandling(ex -> ex

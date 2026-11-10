@@ -279,6 +279,23 @@ SELECT company_member_id, 'DRIVER' FROM m;
 
 쿠키 로그인이면 POST에는 `X-XSRF-TOKEN` 헤더도 필요해요. 화면은 hwaju로 로그인 → 사이드바 **소속 기사**(`/company/members`).
 
+### 정기 배송 규칙 (P5-1, 2026-11-10)
+
+hwaju 토큰으로 해요 (POST · PATCH는 `X-XSRF-TOKEN` 또는 Bearer). 원본 요청 번호는 `GET /api/requests`로 본 `shipmentId`예요.
+
+| # | 요청 | 기대 결과 |
+|---|---|---|
+| 23 | `POST /api/recurring` `{"templateShipmentId":<번호>,"repeatDays":["fri","TUE"],"pickupTime":"09:00","startDate":"<내일>","endDate":"<두 달 뒤>","excludedCargoConfirmed":true}` | **`201`**, `repeatDays: ["TUE","FRI"]`, `repeatDaysLabel: "화 · 금"`, `ACTIVE`, `vehicleCount: 1` |
+| 24 | 같은 Body에서 `"excludedCargoConfirmed":false` | `400` 위험물 · 정밀 장비 · 해외 운송 화물이 아닌지 확인해 주세요. |
+| 25 | `"repeatDays":[]` / `["FUNDAY"]` | `400` 반복 요일을 한 개 이상… / 요일 값이 올바르지 않습니다. |
+| 26 | `startDate`가 어제 / `endDate`가 시작일보다 앞 / 기간 367일 초과 / `vehicleCount` 0 · 11 | `400` (각각 서버 문구) |
+| 27 | `GET /api/recurring` | 내 규칙 목록 |
+| 28 | `PATCH /api/recurring/{id}` `{"repeatDays":["MON","SAT"],"pickupTime":"10:00","startDate":"<처음과 같게>","endDate":"…","vehicleCount":3}` | `200`, 통째로 바뀜 (`preferredDriverId`를 빼면 `null`) |
+| 29 | `POST /api/recurring/{id}/pause` → `/resume` → `/end` (Body none) | 각각 `200` (`PAUSED` → `ACTIVE` → `ENDED`). 같은 요청을 한 번 더 / 종료 뒤 resume · pause · PATCH는 `409` |
+| 30 | 다른 화주 토큰으로 이 규칙 pause · 이 요청으로 만들기 | `403` / 기사 토큰은 `403`, 토큰 없음 `401`, 없는 번호 `404` |
+
+화면은 hwaju로 로그인 → 요청 상세의 **[정기 배송으로 설정]** → 저장하면 `/company/recurring`.
+
 ---
 
 ## 8단계: 승인 전 기능 잠금 ✅

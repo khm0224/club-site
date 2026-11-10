@@ -177,10 +177,19 @@ function RequestDetail({ id }) {
         title={<span className="flex flex-wrap items-center gap-3">{shortAddr(data.pickupAddress)} → {shortAddr(data.deliveryAddress)} <ShipmentBadge status={data.status} /></span>}
         desc={`요청번호 ${data.shipmentId} · ${dateTime(data.requestedAt)} 등록`}
         right={
-          <Button variant="outline" onClick={onCopy}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 8h11v11H8zM5 16V5h11" /></svg>
-            같은 조건으로 다시 요청
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {/* P5-1: 이 요청을 틀로 정기 배송 규칙 만들기 (취소된 요청은 틀로 쓰지 않음) */}
+            {!canceled && (
+              <Link to={`/company/requests/${data.shipmentId}/recurring`} className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3" /></svg>
+                정기 배송으로 설정
+              </Link>
+            )}
+            <Button variant="outline" onClick={onCopy}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 8h11v11H8zM5 16V5h11" /></svg>
+              같은 조건으로 다시 요청
+            </Button>
+          </div>
         }
       />
       {/* 직접 누른 새로고침 실패만 여기 (취소 실패는 취소 칸 안) */}

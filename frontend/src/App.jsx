@@ -20,6 +20,8 @@ const RequestDetailPage = lazy(() => import('./pages/company/RequestDetailPage')
 const CompanyMyInfoPage = lazy(() => import('./pages/company/MyInfoPage'))
 const CompanyVerifyPage = lazy(() => import('./pages/company/VerifyPage'))
 const CompanyMembersPage = lazy(() => import('./pages/company/MembersPage'))
+const RecurringCreatePage = lazy(() => import('./pages/company/RecurringCreatePage'))
+const RecurringListPage = lazy(() => import('./pages/company/RecurringListPage'))
 
 const DriverLayout = lazy(() => import('./components/layout/DriverLayout'))
 const OpenRequestListPage = lazy(() => import('./pages/driver/OpenRequestListPage'))
@@ -49,6 +51,8 @@ export default function App() {
           <Route path="requests/new" element={<RequestCreatePage />} />
           <Route path="requests" element={<RequestListPage />} />
           <Route path="requests/:id" element={<RequestDetailPage />} />
+          <Route path="requests/:id/recurring" element={<RecurringCreatePage />} />
+          <Route path="recurring" element={<RecurringListPage />} />
           <Route path="members" element={<CompanyMembersPage />} />
           <Route path="me" element={<CompanyMyInfoPage />} />
           <Route path="verify" element={<CompanyVerifyPage />} />
