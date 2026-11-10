@@ -10,7 +10,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.bootcamp.backend.common.response.ApiResponse;
 import com.bootcamp.backend.common.security.LoginUser;
+import com.bootcamp.backend.user.dto.LoginResponse;
 import com.bootcamp.backend.user.dto.MyInfoUpdateRequest;
+import com.bootcamp.backend.user.dto.PasswordChangeRequest;
 import com.bootcamp.backend.user.dto.UserResponse;
 import com.bootcamp.backend.user.service.UserService;
 
@@ -42,5 +44,13 @@ public class UserController {
 	public ApiResponse<Void> logout(@AuthenticationPrincipal LoginUser loginUser) {
 		userService.logout(loginUser.userId());
 		return ApiResponse.ok(null, "로그아웃되었습니다.");
+	}
+
+	/** 비밀번호 변경 (S3): 다른 기기는 모두 로그아웃, 응답의 새 토큰으로 지금 화면은 로그인 유지 */
+	@PatchMapping("/me/password")
+	public ApiResponse<LoginResponse> changePassword(@AuthenticationPrincipal LoginUser loginUser,
+			@Valid @RequestBody PasswordChangeRequest request) {
+		return ApiResponse.ok(userService.changePassword(loginUser.userId(), request),
+				"비밀번호가 변경되었습니다. 다른 기기에서는 다시 로그인해야 합니다.");
 	}
 }

@@ -6,6 +6,7 @@ import { getMe, updateMe } from '../../api/userApi'
 import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
 import { updateUser } from '../../store/userSlice'
+import PasswordChangeSection from '../../components/account/PasswordChangeSection'
 import { Alert, Button, Field, FOCUS, InfoRow, Input, LineIcon, Loading, PageHead, Tabs, VerifyBadge } from '../../components/common/ui'
 import { bizFormat, fullDate, fullDateTime, phoneFormat } from '../../utils/format'
 
@@ -169,7 +170,7 @@ export default function MyInfoPage() {
     }
   }
 
-  const head = <PageHead icon={<LineIcon d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0" />} group="계정" title="내 정보" desc="이메일과 연락처는 담당자 탭에서 바로 바꿀 수 있어요." />
+  const head = <PageHead icon={<LineIcon d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0" />} group="계정" title="내 정보" desc="이메일 · 연락처 · 비밀번호는 담당자 탭에서 바로 바꿀 수 있어요." />
 
   if (!me) {
     if (!meError && !retryingMe) return <Loading />
@@ -263,6 +264,8 @@ export default function MyInfoPage() {
                 <InfoRow w={180} label="연락처"><Num>{me.phone}</Num></InfoRow>
               </dl>
             )}
+            <PasswordChangeSection />
+
           </div>
         )}
 

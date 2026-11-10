@@ -48,6 +48,12 @@ public abstract class Ver18SpringTest {
 		return send(b, token);
 	}
 
+	protected Res patch(String path, String json, String token) throws IOException, InterruptedException {
+		var b = HttpRequest.newBuilder(uri(path)).header("Content-Type", "application/json")
+				.method("PATCH", HttpRequest.BodyPublishers.ofString(json));
+		return send(b, token);
+	}
+
 	protected String login(String email) throws IOException, InterruptedException {
 		Res r = post("/api/auth/login", "{\"email\":\"" + email + "\",\"password\":\"password123\"}", null);
 		if (r.status() != 200) {

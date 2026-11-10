@@ -7,6 +7,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, Button, FOCUS, InfoRow, LineIcon, Loading, PageHead, Plate, Segment, Tabs, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import VehicleScene from '../../components/trucks/VehicleScene'
+import PasswordChangeSection from '../../components/account/PasswordChangeSection'
 import { useVehicleRuns } from '../../components/driver/useVehicleRuns'
 import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num, shortAddr, won } from '../../utils/format'
 
@@ -220,6 +221,7 @@ export default function VehiclesPage() {
               <InfoRow label="주 활동 지역">{drv.mainLocation}</InfoRow>
               <InfoRow label="선호 시간"><span className="tabular-nums">{drv.preferredStartTime ? `${drv.preferredStartTime.slice(0, 5)} ~ ${drv.preferredEndTime?.slice(0, 5) ?? ''}` : '-'}</span></InfoRow>
             </dl>
+            <PasswordChangeSection pad="px-5 sm:px-6" />
           </div>
         )}
       </section>

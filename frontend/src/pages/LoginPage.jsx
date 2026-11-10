@@ -90,12 +90,16 @@ export default function LoginPage() {
           <div className="space-y-4">
             {!hasError && params.get('expired') && <Alert type="info">로그인이 만료되었습니다. 다시 로그인해 주세요.</Alert>}
             {!hasError && params.get('joined') && <Alert type="success">회원가입이 완료되었습니다. 로그인해 주세요.</Alert>}
+            {!hasError && params.get('reset') && <Alert type="success">비밀번호를 바꿨습니다. 새 비밀번호로 로그인해 주세요.</Alert>}
             <Field label="이메일" error={fieldErrors.email}>
               <Input ref={emailRef} name="email" type="email" autoComplete="email" placeholder="name@company.com" value={form.email} onChange={onChange} required />
             </Field>
             <Field label="비밀번호" error={fieldErrors.password}>
               <Input ref={passwordRef} name="password" type="password" autoComplete="current-password" placeholder="비밀번호 입력" value={form.password} onChange={onChange} required />
             </Field>
+            <p className="-mt-2 text-right text-[14px]">
+              <Link to="/password-reset" className={`rounded font-semibold text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline ${FOCUS}`}>비밀번호 찾기</Link>
+            </p>
             <Button type="submit" size="lg" className="mt-6 w-full" busy={loading}>{loading ? '로그인 중…' : '로그인'}</Button>
           </div>
         </form>

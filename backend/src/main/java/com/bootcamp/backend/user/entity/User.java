@@ -117,6 +117,12 @@ public class User extends BaseTimeEntity {
 		this.tokenVersion++;
 	}
 
+	/** S3 비밀번호 변경 · 재설정: 새 해시 저장 + 모든 기기 토큰 무효 (S5) */
+	public void changePassword(String passwordHash) {
+		this.passwordHash = passwordHash;
+		invalidateTokens();
+	}
+
 	public boolean isActive() {
 		return status == UserStatus.ACTIVE;
 	}
