@@ -5,12 +5,11 @@ import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Dropdown, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
-import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
+import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, PAYMENT_METHODS, STOP_TYPES, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
 import { saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
 // 화면: 질문형 3단계(어디서 어디로 / 무엇을 어떤 차로 / 언제) + 오른쪽 고정 예상 운송비 (design.md 4.4)
-// P0: ver18 칸 이름으로만 맞춤. 화물 상세 · 결제 방식 · 1-5 확인 등 새 양식은 P2-1 이 다시 만듦
 const EMPTY = {
   pickupAddress: '', pickupDetailAddress: '', pickupZonecode: '', pickupSido: '', pickupSigungu: '',
   deliveryAddress: '', deliveryDetailAddress: '', deliveryZonecode: '', deliverySido: '', deliverySigungu: '',
@@ -19,6 +18,7 @@ const EMPTY = {
   cargoType: CARGO_TYPES[0].value, cargoDescription: '', cargoPackagingType: '', cargoQuantity: '',
   cargoTemperature: '', cargoWeightKg: '', requiredVehicleType: '', requiredTonnage: '1',
   distanceKm: '', pickupAt: '', deliveryDueAt: '', notes: '',
+  paymentMethod: '', excludedCargoConfirmed: false,
 }
 // 휴대폰 번호 11자리 (010-0000-0000)
 const PHONE_RE = /^01\d-\d{4}-\d{4}$/
@@ -293,8 +293,9 @@ function RequestCreateForm() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    if (stopIds.length || cargoItems.length > 1) {
-      setError('경유지와 여러 화물 항목은 등록 API 연동 후 저장할 수 있어요.')
+    // 경유지 주소는 저장할 수 있지만, 화물별 상·하차 계획은 아직 저장할 수 없습니다.
+    if (cargoItems.length > 1 || cargoItems[0].from !== 'pickup' || Object.keys(cargoItems[0].unloads ?? {}).length > 0) {
+      setError('여러 화물 또는 경유지 화물 계획은 화물 저장 기능 연결 후 등록할 수 있어요.')
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
@@ -308,9 +309,36 @@ function RequestCreateForm() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
+    // 배열 순서대로 서버가 경유지 순번을 부여합니다.
+    const stops = stopIds.map((id) => {
+      const address = form[id + 'Address']
+      const point = coordinates[address]
+      return {
+        stopType: form[id + 'StopType'],
+        address,
+        detailAddress: orNull(form[id + 'DetailAddress']),
+        zonecode: form[id + 'Zonecode'],
+        sido: form[id + 'Sido'],
+        sigungu: form[id + 'Sigungu'],
+        lat: point?.lat,
+        lng: point?.lng,
+        contactName: form[id + 'ContactName']?.trim(),
+        contactPhone: form[id + 'ContactPhone'],
+        scheduledAt: form[id + 'ScheduledAt'],
+      }
+    })
+    const invalidStop = stops.findIndex((stop) => !stop.address || !stop.zonecode || !stop.sido || !stop.sigungu
+      || !Number.isFinite(stop.lat) || !Number.isFinite(stop.lng) || !stop.stopType || !stop.scheduledAt
+      || !stop.contactName || !PHONE_RE.test(stop.contactPhone ?? ''))
+    if (invalidStop !== -1) {
+      setError(`경유지 ${invalidStop + 1}의 주소와 좌표, 작업 유형, 예정 시각, 담당자 이름과 연락처를 확인해 주세요.`)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     setLoading(true)
     try {
       const body = Object.fromEntries(Object.keys(EMPTY).map((key) => [key, orNull(form[key])]))
+      body.stops = stops
       body.cargoPackagingType = cargoItems[0].packaging
       body.cargoQuantity = cargoItems[0].quantity
       body.cargoWeightKg = cargoItems[0].weight
@@ -361,7 +389,6 @@ function RequestCreateForm() {
       <form onSubmit={onSubmit} className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:pb-0">
         <div className="space-y-4">
           <Alert>{error}</Alert>
-          <Alert type="info">새 등록 양식(화물 상세 · 결제 방식)으로 바꾸는 중이에요. 지금은 이 화면으로 등록이 되지 않아요. (2차 P2)</Alert>
           {copied && (
             <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
               요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">상차 희망 시각만 새로 정해 주세요.</b>
@@ -413,29 +440,42 @@ function RequestCreateForm() {
                         </Field>
                       </div>
                     </div>
-                    {prefix !== 'delivery' && (
+                    {prefix.startsWith('stop') && (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Field label="경유지 작업 유형" required>
+                          <select className={`w-full ${CARGO_SELECT_BUTTON}`} name={prefix + 'StopType'}
+                            value={form[prefix + 'StopType'] ?? ''} onChange={onChange} required onInvalid={revealInvalidField}>
+                            <option value="">작업 유형 선택</option>
+                            {STOP_TYPES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                          </select>
+                        </Field>
+                        <Field label="경유 예정 시각" required>
+                          <Input name={prefix + 'ScheduledAt'} type="datetime-local" value={form[prefix + 'ScheduledAt'] ?? ''}
+                            onChange={onChange} required onInvalid={revealInvalidField} />
+                        </Field>
+                      </div>
+                    )}
+                    {prefix === 'pickup' && (
                       <div className="border-t border-slate-200 pt-4">
-                        <h3 className="font-semibold text-slate-900">상차 담당자{prefix !== 'pickup' && ' (선택)'}</h3>
+                        <h3 className="font-semibold text-slate-900">상차 담당자</h3>
                         <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                          <Field label="상차 담당자 이름" required={prefix === 'pickup'}>
-                            <Input name={prefix === 'pickup' ? 'pickupContactName' : prefix + 'PickupContactName'}
-                              value={(prefix === 'pickup' ? form.pickupContactName : form[prefix + 'PickupContactName']) ?? ''} onChange={onChange} placeholder="이름" />
+                          <Field label="상차 담당자 이름" required>
+                            <Input name="pickupContactName" value={form.pickupContactName} onChange={onChange} placeholder="이름" />
                           </Field>
-                          <Field label="상차 담당자 연락처" required={prefix === 'pickup'}>
-                            <Input name={prefix === 'pickup' ? 'pickupContactPhone' : prefix + 'PickupContactPhone'}
-                              value={(prefix === 'pickup' ? form.pickupContactPhone : form[prefix + 'PickupContactPhone']) ?? ''} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" />
+                          <Field label="상차 담당자 연락처" required>
+                            <Input name="pickupContactPhone" value={form.pickupContactPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" />
                           </Field>
                         </div>
                       </div>
                     )}
                     {prefix !== 'pickup' && (
                       <div className="border-t border-slate-200 pt-4">
-                        <h3 className="font-semibold text-slate-900">하차 담당자{prefix !== 'delivery' && ' (선택)'}</h3>
+                        <h3 className="font-semibold text-slate-900">{prefix === 'delivery' ? '하차 담당자' : '경유지 대표 담당자'}</h3>
                         <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                          <Field label="하차 담당자 이름" required={prefix === 'delivery'}>
+                          <Field label="담당자 이름" required>
                             <Input name={prefix + 'ContactName'} value={form[prefix + 'ContactName'] ?? ''} onChange={onChange} placeholder="이름" />
                           </Field>
-                          <Field label="하차 담당자 연락처" required={prefix === 'delivery'}>
+                          <Field label="담당자 연락처" required>
                             <Input name={prefix + 'ContactPhone'} value={form[prefix + 'ContactPhone'] ?? ''} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" />
                           </Field>
                         </div>
@@ -638,6 +678,17 @@ function RequestCreateForm() {
               <Field label="상차 희망 시각" required><Input name="pickupAt" type="datetime-local" value={form.pickupAt} onChange={onChange} required /></Field>
               <Field label="도착 기한"><Input name="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} /></Field>
             </div>
+            <Field label="결제 방식" required>
+              <select className={`w-full ${CARGO_SELECT_BUTTON}`} name="paymentMethod" value={form.paymentMethod} onChange={onChange} required>
+                <option value="">결제 방식 선택</option>
+                {PAYMENT_METHODS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </Field>
+            <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+              <input type="checkbox" checked={form.excludedCargoConfirmed} required
+                onChange={(event) => pick('excludedCargoConfirmed')(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-indigo-700" />
+              위험물·유해화학물질, 무진동 차량이 필요한 정밀 장비, 해외 운송 화물이 아닙니다.
+            </label>
             <Field label="요청 사항" hint={`${form.notes.length}/500`}><Textarea name="notes" maxLength={500} value={form.notes} onChange={onChange} placeholder="예) 지게차 하차 가능, 도착 30분 전 연락 부탁드립니다." /></Field>
           </Step>
         </div>
