@@ -571,13 +571,15 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, inv
 // ===== 선택 버튼 묶음 (라디오) — 차종·톤수·화물처럼 2~4개 중 하나 (design.md 3.3) =====
 // options: [{ value, label }]. label을 주면 위에 보이는 이름, 아니면 labelledBy로 바깥 이름과 연결
 // manual: 방향키는 포커스만, Space · Enter 로 고름 (고르는 즉시 저장 요청이 가는 곳)
-export function Segment({ label, labelledBy, value, onChange, options, manual = false, className = '' }) {
+// disabled: 저장 중처럼 잠깐 못 고를 때. 기본 disabled 를 쓰면 포커스가 빠지므로 aria-disabled + 고르기만 막음 (방향키 이동은 됨)
+export function Segment({ label, labelledBy, value, onChange, options, manual = false, disabled = false, className = '' }) {
   const id = useId()
-  const { groupProps, itemProps } = useRadioKeys({ values: options.map((o) => o.value), value, onChange, manual })
+  const pick = disabled ? () => {} : onChange
+  const { groupProps, itemProps } = useRadioKeys({ values: options.map((o) => o.value), value, onChange: pick, manual })
   return (
     <div className={className}>
       {label && <p id={id} className="text-[15px] font-semibold text-slate-700">{label}</p>}
-      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} {...groupProps} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-300`}>
+      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} aria-disabled={disabled || undefined} {...groupProps} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-300 ${disabled ? 'opacity-60' : ''}`}>
         {options.map((o, i) => {
           const on = o.value === value
           return (
@@ -586,8 +588,9 @@ export function Segment({ label, labelledBy, value, onChange, options, manual = 
               type="button"
               role="radio"
               aria-checked={on}
+              aria-disabled={disabled || undefined}
               {...itemProps(i)}
-              onClick={() => onChange(o.value)}
+              onClick={() => pick(o.value)}
               className={`h-10 whitespace-nowrap rounded-lg px-1 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
                 on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
