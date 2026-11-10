@@ -2,6 +2,7 @@ package com.bootcamp.backend.request.repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -27,6 +28,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	Page<Shipment> findBySenderUser_UserIdAndStatus(Long userId, ShipmentStatus status, Pageable pageable);
 
 	long countBySenderUser_UserIdAndStatus(Long userId, ShipmentStatus status);
+
+	/** 이 화주에게 이 상태의 요청이 있는지 (탈퇴 S6 차단) */
+	boolean existsBySenderUser_UserIdAndStatusIn(Long userId, Collection<ShipmentStatus> statuses);
 
 	long countBySenderUser_UserIdAndStatusAndUpdatedAtGreaterThanEqual(Long userId, ShipmentStatus status,
 			LocalDateTime from);

@@ -6,47 +6,25 @@ import { getMe, updateMe } from '../../api/userApi'
 import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
 import { updateUser } from '../../store/userSlice'
+import PasswordChangeSection from '../../components/account/PasswordChangeSection'
+import WithdrawSection from '../../components/account/WithdrawSection'
+import { PROFILE_MSG, profileFieldOf, savedMessage, validateProfile } from '../../components/account/profileForm'
+import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { Alert, Button, buttonClass, Field, FOCUS, InfoRow, Input, LineIcon, Loading, PageHead, Tabs, VerifyBadge } from '../../components/common/ui'
 import { bizFormat, fullDate, fullDateTime, phoneFormat } from '../../utils/format'
 
 // 고객센터 번호. 아직 없어서 null → "준비 중" 글자로 보여 줌 (번호를 넣으면 전화 링크로 바뀜)
 const SUPPORT_PHONE = null
 
-// 검사 문구는 백엔드 MyInfoUpdateRequest 문구와 같게
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/ // 회원가입과 같은 식
-const PHONE_RE = /^01\d-\d{3,4}-\d{4}$/
-const MSG = {
-  emailEmpty: '이메일을 입력해 주세요.',
-  emailFormat: '이메일 형식이 올바르지 않습니다.',
-  emailLong: '이메일은 255자 이하로 입력해 주세요.',
-  phoneEmpty: '연락처를 입력해 주세요.',
-  phoneFormat: '연락처는 010-1234-5678 형식으로 입력해 주세요.',
-}
-// 서버는 칸 이름 없이 문구만 보냄 → 문구 속 단어로 칸을 찾음 (못 찾으면 위 Alert)
-const SERVER_FIELD = [
-  ['email', '이메일'],
-  ['phone', '연락처'],
-]
-
-// 화면 순서대로 검사 (객체 순서 = 칸 순서 → 첫 오류 칸에 포커스)
-function validate({ email, phone }) {
-  const errs = {}
-  if (!email) errs.email = MSG.emailEmpty
-  else if (email.length > 255) errs.email = MSG.emailLong
-  else if (!EMAIL_RE.test(email)) errs.email = MSG.emailFormat
-  if (!phone) errs.phone = MSG.phoneEmpty
-  else if (!PHONE_RE.test(phone)) errs.phone = MSG.phoneFormat
-  return errs
-}
-
 /*
  * 화주(회사 · 개인) 내 정보 — 한 화면에 다 늘어놓지 않게
  * 맨 위 프로필 띠(이니셜 · 이름 · 회사 · 가입일 · 인증 배지) → 탭 [담당자 | 회사 | 인증] (개인 화주는 회사 탭 없음)
  * 탭은 주소 ?tab=company · verify 로 기억 (새로고침 · 뒤로가기 유지). 탭을 바꿔도 고치던 내용은 남음
- * 고칠 수 있는 건 이메일 · 연락처뿐 → 담당자 탭에만 "수정", 회사 탭은 자물쇠 + 고객센터 한 줄
+ * 고칠 수 있는 건 이름 · 이메일 · 연락처 (4-3) → 담당자 탭에만 "수정", 회사 탭은 자물쇠 + 고객센터 한 줄
+ * 이름 · 연락처를 바꾸면 서버가 본인인증을 초기화 → 저장 뒤 안내 + 인증 탭 정보 다시 불러옴
  * 불러오기: 내 정보 · 인증 정보를 따로. 인증 정보만 실패하면 인증 탭 안에서만 오류 + 다시 불러오기
- * 포커스: 수정 → 이메일 칸, 취소 · 저장 끝 → "수정" 버튼 (body 로 떨어지지 않게)
- * 데이터: getMe() / getMyVerification() / updateMe({ email, phone }) 그대로
+ * 포커스: 수정 → 이름 칸, 취소 · 저장 끝 → "수정" 버튼 (body 로 떨어지지 않게)
+ * 데이터: getMe() / getMyVerification() / updateMe({ name, email, phone }). 폼 검사는 components/account/profileForm.js
  */
 export default function MyInfoPage() {
   const [me, setMe] = useState(null)
@@ -58,13 +36,14 @@ export default function MyInfoPage() {
   const [error, setError] = useState('') // 저장 오류 중 칸을 못 찾은 것
   const [notice, setNotice] = useState('')
   const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState({ email: '', phone: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '' })
   const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const editBtnRef = useRef(null)
-  const emailRef = useRef(null)
+  const firstRef = useRef(null)
   const dispatch = useDispatch()
   const [params, setParams] = useSearchParams()
+  const { reloadMe } = useLayoutMe()
 
   // 처음 한 번: 둘을 따로 (하나가 실패해도 다른 하나는 그림)
   useEffect(() => {
@@ -96,16 +75,16 @@ export default function MyInfoPage() {
     }
   }
 
-  // 수정 시작: 지금 값으로 폼 채우고 이메일 칸으로
+  // 수정 시작: 지금 값으로 폼 채우고 첫 칸(이름)으로
   const startEdit = () => {
     flushSync(() => {
-      setForm({ email: me.email ?? '', phone: me.phone ?? '' })
+      setForm({ name: me.name ?? '', email: me.email ?? '', phone: me.phone ?? '' })
       setFieldErrors({})
       setError('')
       setNotice('')
       setEditing(true)
     })
-    emailRef.current?.focus()
+    firstRef.current?.focus()
   }
 
   // 편집 닫기: "수정" 버튼으로 포커스 (모으는 setState 는 flushSync 안에서)
@@ -143,25 +122,29 @@ export default function MyInfoPage() {
     if (saving) return
     const formEl = e.currentTarget
     setError('')
-    const next = { email: form.email.trim(), phone: form.phone.trim() }
-    const errs = validate(next)
+    const next = { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() }
+    const errs = validateProfile(next)
     if (Object.keys(errs).length) return showFieldErrors(formEl, errs)
 
     // 바뀐 게 없으면 요청 없이 닫기만
-    const emailChanged = next.email !== (me.email ?? '')
-    if (!emailChanged && next.phone === (me.phone ?? '')) return closeEdit()
+    if (next.name === (me.name ?? '') && next.email === (me.email ?? '') && next.phone === (me.phone ?? '')) return closeEdit()
 
     setSaving(true)
     try {
       const res = await updateMe(next)
-      dispatch(updateUser({ email: res.data.email })) // 사이드바 이메일도 바로 바뀌게
+      dispatch(updateUser({ email: res.data.email, name: res.data.name })) // 사이드바 이름 · 이메일도 바로 바뀌게
+      const reverify = me.phoneVerified && !res.data.phoneVerified
       closeEdit(() => {
+        setNotice(savedMessage(me, res.data))
         setMe(res.data)
-        setNotice(emailChanged ? '내 정보가 수정되었습니다. 다음 로그인부터 바뀐 이메일로 로그인해 주세요.' : '내 정보가 수정되었습니다.')
       })
+      if (reverify) {
+        retryVerify() // 인증 탭의 본인인증 정보도 새 값으로
+        reloadMe() // 레이아웃의 내 정보도 → 맨 위 안내 띠가 바로 뜸
+      }
     } catch (err) {
       const msg = errorMessage(err)
-      const field = SERVER_FIELD.find(([, word]) => msg.includes(word))?.[0]
+      const field = profileFieldOf(msg)
       if (field) showFieldErrors(formEl, { [field]: msg })
       else setError(msg)
     } finally {
@@ -169,7 +152,7 @@ export default function MyInfoPage() {
     }
   }
 
-  const head = <PageHead icon={<LineIcon d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0" />} group="계정" title="내 정보" desc="이메일과 연락처는 담당자 탭에서 바로 바꿀 수 있어요." />
+  const head = <PageHead icon={<LineIcon d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0" />} group="계정" title="내 정보" desc="이름 · 이메일 · 연락처 · 비밀번호는 담당자 탭에서 바로 바꿀 수 있어요." />
 
   if (!me) {
     if (!meError && !retryingMe) return <Loading />
@@ -242,13 +225,16 @@ export default function MyInfoPage() {
 
         {tab === 'me' && (
           <div {...panel}>
-            <PanelHead desc="로그인 아이디(이메일)와 연락받을 번호예요." action={!editing && <Button ref={editBtnRef} variant="outline" onClick={startEdit}>수정</Button>} />
+            <PanelHead desc="이름, 로그인 아이디(이메일), 연락받을 번호예요." action={!editing && <Button ref={editBtnRef} variant="outline" onClick={startEdit}>수정</Button>} />
             {editing ? (
               <form onSubmit={onSubmit} noValidate className="max-w-[560px] space-y-4 px-6 py-5">
-                <Field label="이메일 (로그인 아이디)" required error={fieldErrors.email}>
-                  <Input ref={emailRef} name="email" type="email" value={form.email} onChange={onChange} required maxLength={255} autoComplete="email" />
+                <Field label="이름" required hint={me.phoneVerified ? PROFILE_MSG.reverifyHint : undefined} error={fieldErrors.name}>
+                  <Input ref={firstRef} name="name" value={form.name} onChange={onChange} required maxLength={100} autoComplete="name" />
                 </Field>
-                <Field label="연락처" required error={fieldErrors.phone}>
+                <Field label="이메일 (로그인 아이디)" required error={fieldErrors.email}>
+                  <Input name="email" type="email" value={form.email} onChange={onChange} required maxLength={255} autoComplete="email" />
+                </Field>
+                <Field label="연락처" required hint={me.phoneVerified ? PROFILE_MSG.reverifyHint : undefined} error={fieldErrors.phone}>
                   <Input name="phone" value={form.phone} onChange={onChange} placeholder="010-1234-5678" inputMode="numeric" required />
                 </Field>
                 <div className="flex justify-end gap-2 pt-1">
@@ -263,6 +249,9 @@ export default function MyInfoPage() {
                 <InfoRow w={180} label="연락처"><Num>{me.phone}</Num></InfoRow>
               </dl>
             )}
+            <PasswordChangeSection />
+            <WithdrawSection />
+
           </div>
         )}
 
@@ -288,8 +277,8 @@ export default function MyInfoPage() {
             <PanelHead
               desc={approved ? '인증을 마쳐서 운송 요청을 등록할 수 있어요.' : '인증을 마쳐야 운송 요청을 등록할 수 있어요.'}
               action={
-                <Link to="/company/verify" className={buttonClass(approved ? 'outline' : 'primary')}>
-                  {approved ? '인증 정보' : '인증하기'}
+                <Link to="/company/verify" className={buttonClass(approved && !needsReverify(me) ? 'outline' : 'primary')}>
+                  {needsReverify(me) ? '본인인증 다시 하기' : approved ? '인증 정보' : '인증하기'}
                 </Link>
               }
             />
@@ -313,11 +302,6 @@ export default function MyInfoPage() {
         )}
       </section>
 
-      {!c && (
-        <p className="mt-4 text-[14px] text-slate-600">
-          이름을 바꿔야 하면 고객센터로 연락해 주세요. {support('')}
-        </p>
-      )}
     </div>
   )
 }

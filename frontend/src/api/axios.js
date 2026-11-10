@@ -1,36 +1,31 @@
 import axios from 'axios'
-import { Cookies } from 'react-cookie'
 
 // 모든 API 요청은 이 인스턴스로 보냅니다.
 // 서버 응답 형식: { success, data, message }  →  호출한 곳에서는 res.data 를 바로 받습니다.
 export const API_SERVER = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
 
-const cookies = new Cookies()
-
+/*
+ * 로그인 토큰은 서버가 준 httpOnly 쿠키(access_token)에 있음 (C3) → 화면은 토큰을 읽지도 저장하지도 않음
+ * withCredentials: 브라우저가 그 쿠키를 요청에 붙임 (화면 5173 ↔ 서버 8080 은 포트가 달라 교차 출처)
+ * withXSRFToken : 서버가 준 XSRF-TOKEN 쿠키 값을 X-XSRF-TOKEN 헤더로 돌려보냄 (CSRF 방어. 교차 출처라 이 옵션이 있어야 붙음)
+ */
 const api = axios.create({
   baseURL: API_SERVER,
   headers: { 'Content-Type': 'application/json' },
+  withCredentials: true,
+  withXSRFToken: true,
 })
 
-// 요청마다 쿠키의 토큰을 Authorization 헤더에 붙입니다.
-api.interceptors.request.use((config) => {
-  const token = cookies.get('accessToken')
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
-
-// 401(토큰 만료·없음)이면 로그인 정보를 지우고 로그인 화면으로 보냅니다.
+// 401(로그인 안 됨 · 만료)이면 로그인 화면으로. 새로 열리면서 앱이 로그인 상태를 서버에 다시 물어봄 (C4)
 api.interceptors.response.use(
   (res) => res.data,
   (err) => {
     const status = err.response?.status
     const url = err.config?.url ?? ''
-    // 로그아웃 요청의 401(이미 만료된 토큰)은 화면이 알아서 정리 → 로그인 화면으로 보내지 않음
-    const skipRedirect = url.includes('/api/auth/') || url.endsWith('/api/users/me/logout')
-    if (status === 401 && !skipRedirect) {
-      cookies.remove('accessToken', { path: '/' })
-      cookies.remove('user', { path: '/' })
-      if (window.location.pathname !== '/login') window.location.href = '/login?expired=1'
+    // 보내지 않는 경우: 로그인 · 가입 요청 / 로그아웃(이미 만료된 토큰) / 앱이 뜰 때 로그인 여부 확인(skipAuthRedirect)
+    const skipRedirect = err.config?.skipAuthRedirect || url.includes('/api/auth/') || url.endsWith('/api/users/me/logout')
+    if (status === 401 && !skipRedirect && window.location.pathname !== '/login') {
+      window.location.href = '/login?expired=1'
     }
     return Promise.reject(err)
   },

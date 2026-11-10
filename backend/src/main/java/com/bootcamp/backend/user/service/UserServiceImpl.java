@@ -1,10 +1,15 @@
 package com.bootcamp.backend.user.service;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.common.security.JwtProvider;
+import com.bootcamp.backend.user.dto.LoginResponse;
+import com.bootcamp.backend.user.dto.LoginResult;
 import com.bootcamp.backend.user.dto.MyInfoUpdateRequest;
+import com.bootcamp.backend.user.dto.PasswordChangeRequest;
 import com.bootcamp.backend.user.dto.UserResponse;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.Driver;
@@ -26,6 +31,8 @@ public class UserServiceImpl implements UserService {
 	private final DriverRepository driverRepository;
 	private final CompanyMemberRepository companyMemberRepository;
 	private final MyVerificationService myVerificationService;
+	private final PasswordEncoder passwordEncoder;
+	private final JwtProvider jwtProvider;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -47,17 +54,33 @@ public class UserServiceImpl implements UserService {
 		return UserResponse.of(user, myVerificationService.getMine(userId).verificationStatus(), company, driver);
 	}
 
-	/** 내 정보 수정: 이메일(로그인 아이디) · 연락처. 이메일은 다른 회원과 겹치면 409, 번호가 바뀌면 본인인증 초기화 (4-3) */
+	/**
+	 * 내 정보 수정 (4-3): 이름 · 이메일(로그인 아이디) · 연락처.
+	 * 이메일은 다른 회원과 겹치면 409. 번호나 이름이 바뀌면 본인인증 초기화 (User#changeProfile).
+	 * 인증이 끝난 기사는 이름을 못 바꿈: 면허 · 화물운송 자격을 그 이름으로 확인했으므로 (바꾸려면 고객센터)
+	 */
 	@Override
 	public UserResponse updateMe(Long userId, MyInfoUpdateRequest req) {
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
 
 		String email = req.getEmail().trim();
-		if (!email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email)) {
-			throw BusinessException.conflict("이미 사용 중인 이메일입니다.");
+		if (!email.equalsIgnoreCase(user.getEmail())) {
+			if (User.isReservedEmail(email)) {
+				throw BusinessException.badRequest("사용할 수 없는 이메일입니다.");
+			}
+			if (userRepository.existsByEmailIgnoreCase(email)) {
+				throw BusinessException.conflict("이미 사용 중인 이메일입니다.");
+			}
 		}
-		user.changeContact(email, blankToNull(req.getPhone()));
+
+		String name = req.getName() == null ? user.getName() : req.getName().trim();
+		if (!name.equals(user.getName())
+				&& driverRepository.findByUser_UserId(userId).filter(Driver::isApproved).isPresent()) {
+			throw BusinessException.badRequest("기사 인증이 끝난 뒤에는 이름을 바꿀 수 없습니다. 고객센터로 문의해 주세요.");
+		}
+
+		user.changeProfile(name, email, blankToNull(req.getPhone()));
 		return getMe(userId);
 	}
 
@@ -77,5 +100,25 @@ public class UserServiceImpl implements UserService {
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
 		user.invalidateTokens();
+	}
+
+	/** 현재 비밀번호가 틀리면 400 (401 이면 화면이 로그인 화면으로 튕김) */
+	@Override
+	public LoginResult changePassword(Long userId, PasswordChangeRequest req) {
+		User user = userRepository.findById(userId)
+				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
+		if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
+			throw BusinessException.badRequest("현재 비밀번호가 올바르지 않습니다.");
+		}
+		if (passwordEncoder.matches(req.newPassword(), user.getPasswordHash())) {
+			throw BusinessException.badRequest("새 비밀번호는 현재 비밀번호와 달라야 합니다.");
+		}
+		user.changePassword(passwordEncoder.encode(req.newPassword()));
+
+		// 버전이 오른 뒤의 값으로 새 토큰 → 다른 기기는 401, 지금 화면은 로그인 유지
+		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType(),
+				user.getTokenVersion());
+		return new LoginResult(token,
+				new LoginResponse(user.getUserId(), user.getEmail(), user.getName(), user.getUserType()));
 	}
 }

@@ -24,7 +24,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 요청마다 Authorization: Bearer <토큰> 을 확인합니다.
+ * 요청마다 로그인 토큰을 확인합니다 (C3).
+ * - 토큰 위치: Authorization: Bearer <토큰> 헤더가 있으면 그것, 없으면 httpOnly 쿠키 access_token
+ *   화면은 쿠키만 씀. 헤더는 Postman · 테스트용 (직접 적어 보낸 값이 저장돼 있던 쿠키보다 우선)
  * - 토큰이 없으면 그냥 통과 (권한이 필요한 API는 SecurityConfig 에서 401 처리)
  * - 토큰이 잘못됐거나 만료됐으면 401 JSON 응답
  * - S5: users 의 token_version · status 를 읽어 토큰 ver 와 다르거나 ACTIVE 가 아니면 401
@@ -35,35 +37,38 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 	private final JwtProvider jwtProvider;
 	private final UserRepository userRepository;
+	private final AuthCookie authCookie;
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
 
-		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-		if (header == null || !header.startsWith("Bearer ")) {
+		String bearer = bearerToken(request);
+		boolean fromCookie = bearer == null;
+		String token = fromCookie ? authCookie.read(request) : bearer;
+		if (token == null) {
 			chain.doFilter(request, response);
 			return;
 		}
 
 		LoginUser loginUser;
 		try {
-			loginUser = jwtProvider.parse(header.substring(7));
+			loginUser = jwtProvider.parse(token);
 		} catch (ExpiredJwtException e) {
-			writeUnauthorized(response, "로그인이 만료되었습니다. 다시 로그인해 주세요.");
+			writeUnauthorized(request, response, fromCookie, "로그인이 만료되었습니다. 다시 로그인해 주세요.");
 			return;
 		} catch (JwtException e) {
-			writeUnauthorized(response, "유효하지 않은 토큰입니다.");
+			writeUnauthorized(request, response, fromCookie, "유효하지 않은 토큰입니다.");
 			return;
 		}
 
 		TokenState state = userRepository.findTokenStateByUserId(loginUser.userId()).orElse(null);
 		if (state == null || state.getStatus() != UserStatus.ACTIVE) {
-			writeUnauthorized(response, "이용할 수 없는 계정입니다.");
+			writeUnauthorized(request, response, fromCookie, "이용할 수 없는 계정입니다.");
 			return;
 		}
 		if (state.getTokenVersion() != loginUser.tokenVersion()) {
-			writeUnauthorized(response, "로그인이 만료되었습니다. 다시 로그인해 주세요.");
+			writeUnauthorized(request, response, fromCookie, "로그인이 만료되었습니다. 다시 로그인해 주세요.");
 			return;
 		}
 
@@ -78,7 +83,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		return request.getRequestURI().startsWith("/api/auth/");
 	}
 
-	private void writeUnauthorized(HttpServletResponse response, String message) throws IOException {
+	/** Authorization: Bearer <토큰> 의 토큰. 없으면 null */
+	public static String bearerToken(HttpServletRequest request) {
+		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+		return header != null && header.startsWith("Bearer ") ? header.substring(7) : null;
+	}
+
+	/** 401 + 못 쓰는 토큰 쿠키는 지움 (화면 스크립트는 httpOnly 쿠키를 못 지우므로 서버가) */
+	private void writeUnauthorized(HttpServletRequest request, HttpServletResponse response, boolean fromCookie,
+			String message) throws IOException {
+		if (fromCookie) {
+			authCookie.clear(request, response);
+		}
 		response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 		response.setCharacterEncoding("UTF-8");

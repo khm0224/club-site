@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useDispatch } from 'react-redux'
+import { useCookies } from 'react-cookie'
 import { login } from '../api/authApi'
 import { errorMessage } from '../api/axios'
 import { loginSuccess } from '../store/userSlice'
@@ -29,8 +30,19 @@ const REQUIRED = [
   ['password', '비밀번호를 입력해 주세요.'],
 ]
 
+/*
+ * 이메일 저장 쿠키 (C1): 이메일만, 30일. 비밀번호 · 토큰은 저장하지 않음
+ * 화면이 읽어서 칸을 채워야 하므로 httpOnly 가 아님 (이메일은 비밀이 아님). https 에서는 Secure
+ */
+const SAVED_EMAIL = 'savedEmail'
+const SAVED_EMAIL_OPT = { path: '/', maxAge: 60 * 60 * 24 * 30, sameSite: 'lax', secure: window.location.protocol === 'https:' }
+
 export default function LoginPage() {
-  const [form, setForm] = useState({ email: '', password: '' })
+  const [cookies, setCookie, removeCookie] = useCookies([SAVED_EMAIL])
+  // 저장된 이메일이 있으면 칸을 채우고 체크도 켜 둠
+  const savedEmail = typeof cookies[SAVED_EMAIL] === 'string' ? cookies[SAVED_EMAIL] : ''
+  const [form, setForm] = useState({ email: savedEmail, password: '' })
+  const [saveEmail, setSaveEmail] = useState(!!savedEmail)
   const [fieldErrors, setFieldErrors] = useState({}) // 칸 오류 (빈 칸) → 칸 아래 한 줄
   const [error, setError] = useState('') // 서버 오류 (비밀번호 틀림 등) → 분홍 Alert
   const [loading, setLoading] = useState(false)
@@ -64,7 +76,11 @@ export default function LoginPage() {
     }
     setLoading(true)
     try {
-      const res = await login(form.email.trim(), form.password)
+      const email = form.email.trim()
+      const res = await login(email, form.password)
+      // 이메일 저장 (C1): 성공한 이메일만. 체크를 풀고 로그인하면 지움
+      if (saveEmail) setCookie(SAVED_EMAIL, email, SAVED_EMAIL_OPT)
+      else removeCookie(SAVED_EMAIL, { path: '/' })
       dispatch(loginSuccess(res.data))
       const back = backTarget(location.state?.from)
       if (back) navigate(back.to, { replace: true, state: back.state })
@@ -90,12 +106,22 @@ export default function LoginPage() {
           <div className="space-y-4">
             {!hasError && params.get('expired') && <Alert type="info">로그인이 만료되었습니다. 다시 로그인해 주세요.</Alert>}
             {!hasError && params.get('joined') && <Alert type="success">회원가입이 완료되었습니다. 로그인해 주세요.</Alert>}
+            {!hasError && params.get('reset') && <Alert type="success">비밀번호를 바꿨습니다. 새 비밀번호로 로그인해 주세요.</Alert>}
+            {!hasError && params.get('withdrawn') && <Alert type="success">탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.</Alert>}
             <Field label="이메일" error={fieldErrors.email}>
               <Input ref={emailRef} name="email" type="email" autoComplete="email" placeholder="name@company.com" value={form.email} onChange={onChange} required />
             </Field>
             <Field label="비밀번호" error={fieldErrors.password}>
               <Input ref={passwordRef} name="password" type="password" autoComplete="current-password" placeholder="비밀번호 입력" value={form.password} onChange={onChange} required />
             </Field>
+            <div className="-mt-1 flex items-center justify-between gap-3 text-[14px]">
+              {/* C1: 기본 해제 (공용 PC에 남의 이메일이 남지 않게). 로그인에 성공했을 때만 저장 */}
+              <label className="flex items-center gap-2 text-slate-700">
+                <input type="checkbox" name="saveEmail" checked={saveEmail} onChange={(e) => setSaveEmail(e.target.checked)} className="h-4 w-4 accent-indigo-700" />
+                이메일 저장
+              </label>
+              <Link to="/password-reset" className={`rounded font-semibold text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline ${FOCUS}`}>비밀번호 찾기</Link>
+            </div>
             <Button type="submit" size="lg" className="mt-6 w-full" busy={loading}>{loading ? '로그인 중…' : '로그인'}</Button>
           </div>
         </form>

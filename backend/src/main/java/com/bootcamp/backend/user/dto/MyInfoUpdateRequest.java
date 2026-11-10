@@ -8,12 +8,17 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 내 정보 수정 (PATCH /api/users/me)
- * 이메일(로그인 아이디) · 연락처만 수정합니다. 이름 · 회사 정보는 고객센터 문의.
+ * 내 정보 수정 (PATCH /api/users/me, 4-3)
+ * 이름 · 이메일(로그인 아이디) · 연락처. 회사 정보는 고객센터 문의.
  */
 @Getter
 @NoArgsConstructor
 public class MyInfoUpdateRequest {
+
+	/** 빼면 그대로 둠 (이메일 · 연락처만 보내던 요청도 그대로 동작). 보내면 빈 값은 안 됨 */
+	@Pattern(regexp = ".*\\S.*", message = "이름을 입력해 주세요.")
+	@Size(max = 100, message = "이름은 100자 이하로 입력해 주세요.")
+	private String name;
 
 	@NotBlank(message = "이메일을 입력해 주세요.")
 	@Email(message = "이메일 형식이 올바르지 않습니다.")

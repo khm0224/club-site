@@ -6,6 +6,7 @@ import { getMe, logoutMe } from '../../api/userApi'
 import { FOCUS, Loading, Logo, StatusIcon } from '../common/ui'
 import { STATUS_COLOR } from '../../utils/format'
 import { VerifyBanner } from '../verification/VerifyParts'
+import { needsReverify } from '../verification/useLayoutMe'
 import AccountCard from './AccountCard'
 import ErrorBoundary from '../common/ErrorBoundary'
 
@@ -172,6 +173,8 @@ export default function CompanyLayout() {
           {me && me.verificationStatus !== 'APPROVED' && pathname !== '/company/verify' && (
             <VerifyBanner status={me.verificationStatus} to="/company/verify" what="운송 요청을 등록" />
           )}
+          {/* 승인은 그대로인데 이름 · 연락처를 바꿔 본인인증만 풀린 경우 (회사 화주) */}
+          {needsReverify(me) && pathname !== '/company/verify' && <VerifyBanner reverify to="/company/verify" />}
           {/* 화면을 옮길 때 사이드바는 그대로 두고 본문만 불러오기 표시 */}
           {/* 본문에서 에러가 나도 메뉴는 그대로, 본문만 휴게소 안내 (화면을 옮기면 다시 그림) */}
           <ErrorBoundary key={pathname} home="/company"><Suspense fallback={<Loading />}><Outlet context={{ me, reloadMe }} /></Suspense></ErrorBoundary>

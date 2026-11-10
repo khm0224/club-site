@@ -41,7 +41,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ShipmentAssignment {
 
-	/** 기사의 "진행 중" 배차 (M4 최대 3건 · 탈퇴 차단 S6 · 차량 인수 차단). DELIVERED 는 트럭이 비었으므로 제외 */
+	/** 기사의 "진행 중" 배차 (M4 최대 3건 · 차량 인수 차단). DELIVERED 는 트럭이 비었으므로 제외 (탈퇴 S6 은 DELIVERED 도 막음 → WithdrawalService) */
 	public static final Set<AssignmentStatus> IN_PROGRESS = EnumSet.of(AssignmentStatus.PENDING,
 			AssignmentStatus.ACCEPTED, AssignmentStatus.DEPARTED, AssignmentStatus.PICKED_UP);
 

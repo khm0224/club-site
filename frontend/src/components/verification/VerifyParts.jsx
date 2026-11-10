@@ -15,9 +15,15 @@ const VERIFY_ICON = 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4
  * 인증 안 된 계정에 레이아웃 상단에 보여주는 안내 띠 — 화면에서 가장 먼저 눈에 들어오게
  * 왼쪽 굵은 색 막대 + 아이콘 타일(처음 한 번 퍼지는 고리) + 두 줄 글 + 큰 버튼
  * 인증 전 = 주황, 거절 = 빨강
+ * reverify: 승인은 그대로인데 이름 · 연락처를 바꿔서 본인인증만 풀린 계정 (주황, 문구만 다름)
  */
-export function VerifyBanner({ status, to, what }) {
-  const rejected = status === 'REJECTED'
+export function VerifyBanner({ status, to, what, reverify = false }) {
+  const rejected = !reverify && status === 'REJECTED'
+  const title = reverify ? '본인인증을 다시 해 주세요' : rejected ? '인증이 거절됐어요' : '아직 인증 전이에요'
+  const desc = reverify
+    ? '이름이나 연락처가 바뀌어서 휴대폰 본인인증이 풀렸어요. 바뀐 번호로 다시 인증해 주세요.'
+    : rejected ? `사유를 확인하고 고쳐서 다시 신청하면 ${what}할 수 있어요.` : `인증을 마쳐야 ${what}할 수 있어요. 몇 분이면 끝나요.`
+  const action = reverify ? '본인인증 하기' : rejected ? '다시 신청하기' : '지금 인증하기'
   const c = rejected
     ? { box: 'border-rose-300 bg-rose-50 before:bg-rose-500', tile: 'bg-rose-500 text-white', ring: 'bg-rose-400', title: 'text-rose-900', desc: 'text-rose-800' }
     : { box: 'border-amber-300 bg-amber-50 before:bg-amber-500', tile: 'bg-amber-500 text-white', ring: 'bg-amber-400', title: 'text-amber-950', desc: 'text-amber-900' }
@@ -31,16 +37,14 @@ export function VerifyBanner({ status, to, what }) {
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="relative"><path d={VERIFY_ICON} /></svg>
       </span>
       <div className="min-w-0 flex-1">
-        <p className={`text-[17px] font-bold ${c.title}`}>{rejected ? '인증이 거절됐어요' : '아직 인증 전이에요'}</p>
-        <p className={`mt-0.5 text-[15px] ${c.desc}`}>
-          {rejected ? `사유를 확인하고 고쳐서 다시 신청하면 ${what}할 수 있어요.` : `인증을 마쳐야 ${what}할 수 있어요. 몇 분이면 끝나요.`}
-        </p>
+        <p className={`text-[17px] font-bold ${c.title}`}>{title}</p>
+        <p className={`mt-0.5 text-[15px] ${c.desc}`}>{desc}</p>
       </div>
       <Link
         to={to}
         className={`inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-5 text-[15px] font-bold text-white shadow-sm hover:bg-indigo-800 sm:w-auto ${FOCUS}`}
       >
-        {rejected ? '다시 신청하기' : '지금 인증하기'}
+        {action}
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </Link>
     </div>
@@ -281,6 +285,8 @@ export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, 
   // ② 인증번호 입력
   if (sent) {
     const expired = left <= 0
+    // 서버가 60초 안 재요청을 막음 (S2) → 그동안 버튼을 잠그고 남은 초 표시
+    const resendLeft = Math.max(0, (sent.resendAfterSeconds ?? 0) - ((sent.expiresInSeconds ?? 180) - left))
     return (
       <form onSubmit={onConfirm}>
         <Headline title={'문자로 받은\n인증번호 6자리를 입력해 주세요'} desc={<><b className="font-semibold tabular-nums text-slate-800">{phone}</b> 번호로 보냈어요.</>} />
@@ -291,7 +297,7 @@ export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, 
           </span>
           <span className="flex items-center gap-3">
             <button type="button" onClick={() => { setSent(null); setError(''); focusTitle() }} className={`rounded font-semibold text-slate-500 hover:text-slate-900 ${FOCUS}`}>번호 바꾸기</button>
-            <button type="button" onClick={onRequest} disabled={busy} className={`rounded font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 ${FOCUS}`}>다시 받기</button>
+            <button type="button" onClick={onRequest} disabled={busy || resendLeft > 0} className={`rounded font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 disabled:text-slate-400 disabled:no-underline ${FOCUS}`}>{resendLeft > 0 ? <>다시 받기 <span className="tabular-nums">({resendLeft}초)</span></> : '다시 받기'}</button>
           </span>
         </div>
         {/* 시연용: 실제 문자 대신 화면에 표시 */}

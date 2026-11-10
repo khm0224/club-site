@@ -9,6 +9,7 @@ import ErrorBoundary from './components/common/ErrorBoundary'
 import MainPage from './pages/MainPage'
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const SignupPage = lazy(() => import('./pages/SignupPage'))
+const PasswordResetPage = lazy(() => import('./pages/PasswordResetPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 const CompanyLayout = lazy(() => import('./components/layout/CompanyLayout'))
@@ -38,6 +39,7 @@ export default function App() {
       <Route path="/" element={<MainPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/password-reset" element={<PasswordResetPage />} />
 
       {/* ===== 회사 · 화주 (운송 요청 담당) ===== */}
       <Route element={<ProtectedRoute role="COMPANY" />}>

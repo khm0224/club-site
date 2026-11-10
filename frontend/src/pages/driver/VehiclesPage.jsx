@@ -8,7 +8,11 @@ import { Alert, Button, buttonClass, FOCUS, InfoRow, LineIcon, Loading, PageHead
 import { useConfirm } from '../../components/common/useConfirm'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import VehicleScene from '../../components/trucks/VehicleScene'
+import PasswordChangeSection from '../../components/account/PasswordChangeSection'
+import ProfileEditSection from '../../components/account/ProfileEditSection'
+import WithdrawSection from '../../components/account/WithdrawSection'
 import { useVehicleRuns } from '../../components/driver/useVehicleRuns'
+import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num, shortAddr, won } from '../../utils/format'
 
 /*
@@ -86,6 +90,9 @@ export default function VehiclesPage() {
   const savingRef = useRef(null) // 상태 저장이 겹치지 않게 (확인 판을 기다리는 동안 포함)
   const headRef = useRef(null)
   const runs = useVehicleRuns(tab === 'vehicles') // 차량별 이번 달 운행 · 마지막 운행 · 지금 운행 (오른쪽 칸)
+  const { reloadMe } = useLayoutMe()
+  // 내 정보 저장 뒤: 이 화면 값 바꾸고 레이아웃의 내 정보도 다시 → 본인인증이 풀렸으면 맨 위 안내 띠가 바로 뜸
+  const onProfileSaved = (next) => { setMe(next); reloadMe() }
 
   // 처음 · 다시 불러오기: 내 정보 + 차량(필수) + 인증 정보(실패해도 됨). 반환: 성공 여부
   const fetchAll = useCallback(async () => {
@@ -208,6 +215,7 @@ export default function VehiclesPage() {
           savingId={savingId}
           onVerify={onVerify}
           onStatus={onStatus}
+          onProfileSaved={onProfileSaved}
         />
       ) : (
         <>
@@ -226,10 +234,11 @@ export default function VehiclesPage() {
   )
 }
 
-function Content({ me, vehicles, verification, tab, setParams, added, runs, headRef, rowError, verifyingId, savingId, onVerify, onStatus }) {
+function Content({ me, vehicles, verification, tab, setParams, added, runs, headRef, rowError, verifyingId, savingId, onVerify, onStatus, onProfileSaved }) {
   const drv = me.driver ?? {} // 기사 정보가 비어 와도 화면이 깨지지 않게
   const usable = vehicles?.filter((v) => v.status === 'AVAILABLE' && v.verificationStatus === 'APPROVED').length ?? 0
   const approved = me.verificationStatus === 'APPROVED'
+  const reverify = needsReverify(me) // 승인은 그대로, 본인인증만 풀림
   const ap = verification?.approved
   // "지금 운행 중" 깜빡임은 화면에 하나만: 목록 순서로 운행 중인 첫 차량
   const livePlate = vehicles?.find((v) => runs?.byPlate?.[v.plateNumber]?.now)?.plateNumber
@@ -328,13 +337,14 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
         ) : (
           <div id="vtab-panel" role="tabpanel" aria-labelledby="vtab-info">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 sm:px-6">
-              <p className="text-[14px] text-slate-600">바꿔야 하면 고객센터로 문의해 주세요.</p>
-              <Link to="/driver/verify" className={buttonClass(approved ? 'outline' : 'primary')}>
-                {approved ? '인증 정보' : '인증하기'}
+              <p className="text-[14px] text-slate-600">면허 · 소속 정보를 바꿔야 하면 고객센터로 문의해 주세요.</p>
+              <Link to="/driver/verify" className={buttonClass(approved && !reverify ? 'outline' : 'primary')}>
+                {reverify ? '본인인증 다시 하기' : approved ? '인증 정보' : '인증하기'}
               </Link>
             </div>
             <dl>
               <InfoRow label="인증 상태"><VerifyBadge status={me.verificationStatus} /></InfoRow>
+              <InfoRow label="본인인증">{me.phoneVerified ? '완료' : reverify ? '미완료 · 이름이나 연락처가 바뀌어서 다시 해야 해요' : '미완료'}</InfoRow>
               {approved && (
                 <>
                   <InfoRow label="일하는 방식">{WORK_TYPE_LABEL[ap?.workType]}</InfoRow>
@@ -351,6 +361,10 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
               <InfoRow label="주 활동 지역">{drv.mainLocation}</InfoRow>
               <InfoRow label="선호 시간"><span className="tabular-nums">{drv.preferredStartTime ? `${drv.preferredStartTime.slice(0, 5)} ~ ${drv.preferredEndTime?.slice(0, 5) ?? ''}` : '-'}</span></InfoRow>
             </dl>
+            {/* 저장 뒤 레이아웃의 내 정보도 다시 → 본인인증이 풀렸으면 맨 위 안내 띠가 바로 뜸 */}
+            <ProfileEditSection me={me} onSaved={onProfileSaved} nameLocked={drv.verificationStatus === 'APPROVED'} pad="px-5 sm:px-6" />
+            <PasswordChangeSection pad="px-5 sm:px-6" />
+            <WithdrawSection pad="px-5 sm:px-6" />
           </div>
         )}
       </section>
