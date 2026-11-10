@@ -314,7 +314,7 @@ function Detail({ d, id }) {
   const cancelled = ENDED_WITHOUT_RUN.includes(d.assignmentStatus)
   const time = driveTime(d.distanceKm)
   return (
-    <div id={id} className="border-t border-slate-100 bg-slate-50 px-5 pb-5 pt-4 sm:px-6 sm:pl-[256px]">
+    <div id={id} className="border-t border-slate-100 bg-slate-50 px-5 pb-5 pt-4 sm:px-6">
       <ol className="flex flex-wrap gap-x-6 gap-y-2" aria-label="진행 기록">
         {LOG.filter(([k]) => d[k]).map(([k, label]) => (
           <li key={k} className="text-[14px]">

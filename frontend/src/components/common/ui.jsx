@@ -31,23 +31,28 @@ const ROW_COLS = {
 export function InfoRow({ label, children, w = 140 }) {
   return (
     <div className={`grid ${ROW_COLS[w] ?? ROW_COLS[140]} border-b border-slate-100 px-5 py-3.5 last:border-b-0 sm:px-6`}>
-      <dt className="text-[15px] text-slate-500">{label}</dt>
+      <dt className="text-[15px] text-slate-600">{label}</dt>
       <dd className="break-words text-[16px] font-medium text-slate-900">{children || '-'}</dd>
     </div>
   )
 }
 
 export function Card({ className = '', children }) {
-  return <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>{children}</div>
+  return <div className={`rounded-lg border border-slate-200 bg-white p-5 ${className}`}>{children}</div>
 }
 
 
 
+/*
+ * 비활성(진짜 누를 수 없음, design.md 2.1 · 3.5): slate-200 바탕 + slate-600 글자, 링 없음, 마우스를 올려도 그대로
+ * 예외 ghost: 바탕 없이 slate-400 글자 (쪽 이동 이전 · 다음 같은 비활성 컨트롤은 대비 기준 1.4.3 예외)
+ */
+const DISABLED = 'disabled:bg-slate-200 disabled:text-slate-600 disabled:ring-0 disabled:hover:bg-slate-200 disabled:hover:text-slate-600'
 const BTN = {
-  primary: 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900 disabled:bg-indigo-300',
-  outline: 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 disabled:text-slate-300',
-  danger: 'bg-white text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 disabled:text-rose-300',
-  ghost: 'text-slate-600 hover:bg-slate-100',
+  primary: `bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900 ${DISABLED}`,
+  outline: `bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${DISABLED}`,
+  danger: `bg-white text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 ${DISABLED}`,
+  ghost: 'text-slate-600 hover:bg-slate-100 disabled:bg-transparent disabled:text-slate-400 disabled:hover:bg-transparent disabled:hover:text-slate-400',
 }
 // 키보드 포커스 표시 (버튼 · 링크 · 입력 공통)
 export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2'
@@ -64,7 +69,7 @@ const SIZE = {
 export function Button({ variant = 'primary', size = 'md', className = '', busy = false, onClick, ...props }) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 active:brightness-95 disabled:cursor-not-allowed aria-busy:cursor-progress ${SIZE[size]} ${BTN[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 active:brightness-95 disabled:cursor-not-allowed disabled:active:brightness-100 aria-busy:cursor-progress ${SIZE[size]} ${BTN[variant]} ${className}`}
       aria-busy={busy || undefined}
       aria-disabled={busy || undefined}
       // 폼 안에서 Enter 로 제출해도 브라우저가 이 버튼 클릭으로 바꿔 보내므로 여기서 함께 막힘
@@ -95,7 +100,7 @@ export function Field({ label, required, hint, error, invalid = false, children 
         {label} {required && <span className="text-rose-500" aria-hidden="true">*</span>}
       </label>
       <FieldCtx.Provider value={ctx}>{children}</FieldCtx.Provider>
-      {note && <p id={ctx.describedBy} className={`mt-1 text-xs ${error ? 'text-rose-600' : 'text-slate-500'}`}>{note}</p>}
+      {note && <p id={ctx.describedBy} className={`mt-1 text-xs ${error ? 'text-rose-600' : 'text-slate-600'}`}>{note}</p>}
     </div>
   )
 }
@@ -141,11 +146,19 @@ const STATUS_PATH = {
   CANCELLED: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9 9l6 6M15 9l-6 6',
 }
 /*
- * animate: 상태 배지 · 홈 숫자 판에서만 아주 작게 움직임 (사이드바 · 탭은 가만히)
- * 배차 대기 = 시곗바늘이 천천히 돎 / 배차 완료 = 체크가 그려지고 반짝 / 운송 중 = 트럭이 덜컹 + 길이 흐름
+ * animate: 처음 그릴 때는 가만히, 그 뒤 status 가 바뀐 순간에만 한 번(1초 안) 움직임 (design.md 2.6 · 3.1, 끝없는 반복 없음)
+ *          사이드바(.si-hover)는 마우스를 올리거나 포커스할 때마다 한 번
+ * 배차 대기 = 시곗바늘이 한 바퀴 / 배차 완료 = 체크가 그려지고 반짝 / 운송 중 = 트럭이 덜컹 + 길이 흐름
  * 완료 = 상자 3개가 번갈아 들썩 / 취소 = X가 고개를 저음. 움직임 줄이기 설정이면 전부 멈춤(index.css .si-a)
  */
 export function StatusIcon({ status, className = 'h-4 w-4', animate = false }) {
+  // plays: status 가 바뀐 횟수 (0 = 처음 그대로 → 정지). 바뀔 때마다 svg key 를 바꿔 애니메이션을 처음부터 한 번 재생
+  const [seen, setSeen] = useState(status)
+  const [plays, setPlays] = useState(0)
+  if (seen !== status) {
+    setSeen(status)
+    if (animate) setPlays((n) => n + 1)
+  }
   const d = STATUS_PATH[status]
   if (!d) return null
   const a = (cls) => (animate ? `si-a ${cls}` : undefined)
@@ -196,7 +209,7 @@ export function StatusIcon({ status, className = 'h-4 w-4', animate = false }) {
     )
   }
   return (
-    <svg viewBox="0 0 24 24" className={`shrink-0 overflow-visible ${className}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>
+    <svg key={plays} viewBox="0 0 24 24" className={`shrink-0 overflow-visible ${animate && plays > 0 ? 'si-play ' : ''}${className}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>
   )
 }
 
@@ -274,7 +287,7 @@ export function SoonTag({ at }) {
   const late = pickupPassed(at)
   return (
     <span
-      className={`ml-2 inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold ${late ? 'text-slate-500' : 'text-rose-600'}`}
+      className={`ml-2 inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold ${late ? 'text-slate-600' : 'text-rose-600'}`}
       title={late ? '상차 시각이 지났는데 아직 배차 전이에요' : '상차 시각이 3시간 안으로 다가왔는데 아직 배차 전이에요'}
     >
       <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 1.5M9 2h6" /></svg>
@@ -299,7 +312,7 @@ export function RouteLines({ from, to, fromSub, toSub, fromAction, toAction, siz
           <li key={label} className="relative flex items-start justify-between gap-3">
             <span className={`absolute -left-5 z-10 h-2.5 w-2.5 rounded-full ${top} ${dot}`} aria-hidden="true" />
             <div className="min-w-0">
-              {sub && <p className="mb-0.5 text-[13px] font-semibold text-slate-500">{sub}</p>}
+              {sub && <p className="mb-0.5 text-[13px] font-semibold text-slate-600">{sub}</p>}
               <p className={text}>
                 <span className="sr-only">{label} </span>
                 <span className="font-semibold text-slate-900">{words.slice(0, 2).join(' ')}</span>
@@ -337,9 +350,9 @@ export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title,
   return (
     <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6">
       <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl sm:h-14 sm:w-14 ${tile}`} aria-hidden="true">{icon}</span>
+        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-lg sm:h-14 sm:w-14 ${tile}`} aria-hidden="true">{icon}</span>
         <div className="min-w-0">
-          {group && <p className="text-[13px] font-semibold text-slate-500">{group}</p>}
+          {group && <p className="text-[13px] font-semibold text-slate-600">{group}</p>}
           <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`mt-0.5 flex items-center gap-2.5 text-[23px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[26px] ${headingRef ? `rounded ${FOCUS}` : ''}`}>
             {title}
             {count != null && (
@@ -363,9 +376,8 @@ export function LineIcon({ d, className = 'h-6 w-6 sm:h-7 sm:w-7' }) {
 
 /*
  * 상태 배지: 흰 바탕 + 옅은 테두리 + 앞의 작은 점(또는 상태 아이콘), 글자는 진한 회색
- * 색은 점 하나에만 써서 표 안에서 시끄럽지 않게. 움직이는 상태(운송 중 · 출발)는 점이 은은하게 퍼짐
+ * 색은 점 하나에만 써서 표 안에서 시끄럽지 않게. 점 · 아이콘은 가만히 (상태가 바뀐 순간에만 아이콘이 한 번, design.md 2.6 · 3.1)
  */
-const LIVE = new Set(['IN_TRANSIT', 'DEPARTED'])
 function Badge({ map, value, icon = false }) {
   const s = map[value] ?? { label: value ?? '-', dot: 'bg-slate-400' }
   const iconKey = s.icon ?? value
@@ -375,7 +387,6 @@ function Badge({ map, value, icon = false }) {
         <StatusIcon status={iconKey} className={`h-4 w-4 ${STATUS_COLOR[iconKey] ?? 'text-slate-400'}`} animate />
       ) : (
         <span className="relative flex h-2 w-2" aria-hidden="true">
-          {LIVE.has(iconKey) && <span className={`absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:hidden ${s.dot}`} />}
           <span className={`relative h-2 w-2 rounded-full ${s.dot}`} />
         </span>
       )}
@@ -411,8 +422,19 @@ export function Plate({ number }) {
  */
 export function Alert({ type = 'error', live = false, className = '', children }) {
   const role = type === 'error' ? 'alert' : 'status'
-  const cls = type === 'error' ? 'bg-rose-50 text-rose-700 ring-rose-200' : type === 'info' ? 'bg-indigo-50 text-indigo-700 ring-indigo-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-  const box = children ? <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls} ${className}`}>{children}</div> : null
+  let box = null
+  if (children && type === 'error') {
+    // 오류: 분홍 박스 없이 경고 아이콘 + rose-700 한 줄 (design.md 3.5, fix-backlog 1 공통)
+    box = (
+      <p className={`flex items-start gap-2 text-sm font-medium text-rose-700 ${className}`}>
+        <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5L2.5 20h19zM12 10v4.5M12 17.3v.2" /></svg>
+        <span className="min-w-0">{children}</span>
+      </p>
+    )
+  } else if (children) {
+    const cls = type === 'info' ? 'bg-indigo-50 text-indigo-700 ring-indigo-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+    box = <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls} ${className}`}>{children}</div>
+  }
   if (!box && !live) return null
   return <div role={role}>{box}</div>
 }
@@ -453,7 +475,7 @@ function EmptyTruck() {
 }
 
 export function Loading() {
-  return <div role="status" className="py-16 text-center text-sm text-slate-500">불러오는 중…</div>
+  return <div role="status" className="py-16 text-center text-sm text-slate-600">불러오는 중…</div>
 }
 
 // PageResponse { page(1부터), totalPages, hasNext }
@@ -464,7 +486,7 @@ export function Pagination({ page, totalPages, onChange }) {
     <nav aria-label="쪽 이동" className="mt-6 flex justify-center gap-1">
       <Button variant="ghost" disabled={page <= 1} onClick={() => onChange(page - 1)}>이전</Button>
       {pages.map((p) => (
-        <button key={p} type="button" aria-label={`${p}쪽`} aria-current={p === page ? 'page' : undefined} onClick={() => onChange(p)} className={`h-10 w-10 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 ${p === page ? 'bg-indigo-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{p}</button>
+        <button key={p} type="button" aria-label={`${p}쪽`} aria-current={p === page ? 'page' : undefined} onClick={() => onChange(p)} className={`h-10 w-10 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 ${p === page ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{p}</button>
       ))}
       <Button variant="ghost" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>다음</Button>
     </nav>
@@ -561,7 +583,7 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, inv
         <svg viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {open && (
-        <ul id={`${id}-list`} role="listbox" className="absolute left-0 top-full z-30 mt-2 min-w-full overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.14)]">
+        <ul id={`${id}-list`} role="listbox" className="absolute left-0 top-full z-30 mt-2 min-w-full overflow-hidden rounded-lg border border-slate-200 bg-white py-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.14)]">
           {options.map((o, i) => {
             const isSel = o.value === value
             return (
@@ -597,7 +619,7 @@ export function Segment({ label, labelledBy, value, onChange, options, manual = 
   return (
     <div className={className}>
       {label && <p id={id} className="text-[15px] font-semibold text-slate-700">{label}</p>}
-      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} aria-disabled={disabled || undefined} {...groupProps} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-300 ${disabled ? 'opacity-60' : ''}`}>
+      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} aria-disabled={disabled || undefined} {...groupProps} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-white p-1 ring-1 ring-slate-300 ${disabled ? 'opacity-60' : ''}`}>
         {options.map((o, i) => {
           const on = o.value === value
           return (
@@ -609,7 +631,7 @@ export function Segment({ label, labelledBy, value, onChange, options, manual = 
               aria-disabled={disabled || undefined}
               {...itemProps(i)}
               onClick={() => pick(o.value)}
-              className={`h-10 whitespace-nowrap rounded-lg px-1 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
+              className={`h-10 whitespace-nowrap rounded-md px-1 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
                 on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -676,12 +698,12 @@ export function Tabs({ items, value, onChange, label, inCard = false, idPrefix, 
               tabIndex={on ? 0 : -1}
               onClick={() => onChange(t.value)}
               className={`relative shrink-0 whitespace-nowrap border-b-2 py-3 text-[15px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
-                on ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900'
+                on ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-600 hover:text-slate-900'
               }`}
             >
               {t.icon && <span className="mr-1.5 inline-flex align-[-2px]">{typeof t.icon === 'function' ? t.icon(on) : t.icon}</span>}
               {t.label}
-              {t.count != null && <span className={`ml-1.5 tabular-nums ${on ? 'text-slate-900' : 'text-slate-500'}`}>{t.count}</span>}
+              {t.count != null && <span className={`ml-1.5 tabular-nums ${on ? 'text-slate-900' : 'text-slate-600'}`}>{t.count}</span>}
             </button>
           )
         })}
@@ -690,10 +712,10 @@ export function Tabs({ items, value, onChange, label, inCard = false, idPrefix, 
   )
 }
 
-// 흰 판: 12px 모서리 + 1px 괘선 (그림자·링 없음)
+// 흰 판: 8px 모서리 + 1px 괘선 (그림자·링 없음). 앱 화면은 6px · 8px만 (design.md 2.4)
 export function Sheet({ as: Tag = 'section', title, right, className = '', bodyClassName = '', children }) {
   return (
-    <Tag className={`rounded-xl border border-slate-200 bg-white ${className}`}>
+    <Tag className={`rounded-lg border border-slate-200 bg-white ${className}`}>
       {(title || right) && (
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
           {title && <h2 className="text-[16px] font-bold text-slate-900">{title}</h2>}

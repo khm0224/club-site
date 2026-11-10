@@ -98,7 +98,7 @@ export function VerifyShell({ group, step, total, onBack, focusOnMount = false, 
   }, [focusReq])
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
       <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
         {onBack ? (
           <>
@@ -294,7 +294,7 @@ export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, 
         </div>
         {/* 시연용: 실제 문자 대신 화면에 표시 */}
         <p className="mt-5 flex items-center gap-2 rounded-lg border border-dashed border-slate-300 px-4 py-3 text-[14px] text-slate-600">
-          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] font-semibold text-slate-500">시연용</span>
+          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] font-semibold text-slate-600">시연용</span>
           인증번호 <b className="font-bold tabular-nums tracking-[0.2em] text-slate-900">{sent.demoCode}</b>
           <button type="button" onClick={() => setCode(String(sent.demoCode))} className={`ml-auto rounded text-[13px] font-semibold text-indigo-700 hover:underline ${FOCUS}`}>채우기</button>
         </p>
@@ -376,7 +376,7 @@ export function DemoFill({ examples, onFill }) {
   return (
     <details className="group mt-4 rounded-lg border border-dashed border-slate-300 bg-white/60">
       <summary className={`flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-[14px] font-semibold text-slate-500 hover:text-slate-800 ${FOCUS}`}>
-        <span className="flex items-center gap-2"><span className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] text-slate-500">시연용</span>예시 번호 채우기</span>
+        <span className="flex items-center gap-2"><span className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] text-slate-600">시연용</span>예시 번호 채우기</span>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </summary>
       <div className="border-t border-dashed border-slate-200 px-5 py-4">

@@ -5,7 +5,7 @@
  *   IN_TRANSIT · ACTIVE · PICKED_UP(운송 중) : 전조등 켜고 통통 달리는 트럭 · 발밑 도로 점선이 다가옴
  *   COMPLETED(완료) · DELIVERED(하차 완료) : 트럭 + 옆에 내려둔 상자 · 초록 체크 배지
  *   CANCELLED(취소)       : 흐린 트럭 + 라바콘 · 회색 X 배지
- * 움직임은 transform · opacity · stroke-dashoffset 만, 움직임 줄이기면 멈춤 (index.css ea-*)
+ * 움직임은 transform · opacity · stroke-dashoffset 만, 처음 나타날 때 한 번(2초 안)만 움직이고 멈춤 · 움직임 줄이기면 처음부터 정지 (index.css ea-*, design.md 2.6)
  * kind 에 맞는 장면이 없으면 fallback(기본 빈 트럭 그림)
  */
 const BADGE = {

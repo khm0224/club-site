@@ -69,7 +69,7 @@ export default function DriverLayout() {
         <nav aria-label="기사 메뉴" className="flex flex-col gap-5">
           {GROUPS.map((g) => (
             <div key={g}>
-              <p className="mb-1.5 px-3 text-[13px] font-semibold text-slate-500">{g}</p>
+              <p className="mb-1.5 px-3 text-[13px] font-semibold text-slate-600">{g}</p>
               <ul className="flex flex-col gap-0.5">
                 {MENU.filter((m) => m.group === g).map((m) => (
                   <li key={m.to}>
@@ -121,14 +121,14 @@ export default function DriverLayout() {
       </main>
 
       {/* 휴대폰 아래 탭바: 높이 64px, 지금 화면은 잉크색 + 위쪽 막대 */}
-      <nav aria-label="기사 메뉴" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="기사 아래 메뉴" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
         {MENU.map((m) => (
           <NavLink
             key={m.to}
             to={m.to}
             className={({ isActive }) =>
               `relative flex h-16 flex-col items-center justify-center gap-1 text-[12px] font-semibold ${FOCUS} ${
-                isActive ? 'text-indigo-700 before:absolute before:inset-x-6 before:top-0 before:h-0.5 before:rounded-full before:bg-indigo-700' : 'text-slate-500'
+                isActive ? 'text-indigo-700 before:absolute before:inset-x-6 before:top-0 before:h-0.5 before:rounded-full before:bg-indigo-700' : 'text-slate-600'
               }`
             }
           >

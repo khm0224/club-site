@@ -16,7 +16,7 @@ export default function ViewSwitch({ value, onChange, order = ['card', 'list'] }
         const on = v === value
         return (
           <button key={v} type="button" role="radio" aria-checked={on} onClick={() => onChange(v)} {...itemProps(i)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+            className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-800'}`}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={VIEWS[v].d} /></svg>
             {VIEWS[v].label}
           </button>

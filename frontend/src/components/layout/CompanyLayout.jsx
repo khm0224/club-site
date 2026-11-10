@@ -78,7 +78,7 @@ export default function CompanyLayout() {
     <nav aria-label="화주 메뉴" className="flex flex-col gap-5">
       {GROUPS.map((g, gi) => (
         <div key={gi}>
-          {g.title && <p className="mb-1.5 px-3 text-[13px] font-semibold text-slate-500">{g.title}</p>}
+          {g.title && <p className="mb-1.5 px-3 text-[13px] font-semibold text-slate-600">{g.title}</p>}
           <ul className="flex flex-col gap-0.5">
             {g.items.map((m) => {
               const on = isActive(m.to, location)
