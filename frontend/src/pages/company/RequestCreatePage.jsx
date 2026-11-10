@@ -5,7 +5,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Dropdown, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
-import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, PAYMENT_METHODS, STOP_TYPES, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
+import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
 import { saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
@@ -313,8 +313,11 @@ function RequestCreateForm() {
     const stops = stopIds.map((id) => {
       const address = form[id + 'Address']
       const point = coordinates[address]
+      // 경유지 작업 유형은 해당 지점의 상차 품목과 하차 수량으로 결정합니다.
+      const loads = cargoItems.some((item) => item.from === id && item.name.trim() && Number(item.quantity) > 0)
+      const unloads = plannedUnloads.some((visit) => visit.id === id && visit.quantity > 0)
       return {
-        stopType: form[id + 'StopType'],
+        stopType: loads ? (unloads ? 'BOTH' : 'PICKUP') : (unloads ? 'DROPOFF' : null),
         address,
         detailAddress: orNull(form[id + 'DetailAddress']),
         zonecode: form[id + 'Zonecode'],
@@ -327,11 +330,17 @@ function RequestCreateForm() {
         scheduledAt: form[id + 'ScheduledAt'],
       }
     })
+    const stopWithoutWork = stops.findIndex((stop) => !stop.stopType)
+    if (stopWithoutWork !== -1) {
+      setError(`경유지 ${stopWithoutWork + 1}에서 싣거나 내릴 화물을 지정해 주세요.`)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     const invalidStop = stops.findIndex((stop) => !stop.address || !stop.zonecode || !stop.sido || !stop.sigungu
-      || !Number.isFinite(stop.lat) || !Number.isFinite(stop.lng) || !stop.stopType || !stop.scheduledAt
+      || !Number.isFinite(stop.lat) || !Number.isFinite(stop.lng) || !stop.scheduledAt
       || !stop.contactName || !PHONE_RE.test(stop.contactPhone ?? ''))
     if (invalidStop !== -1) {
-      setError(`경유지 ${invalidStop + 1}의 주소와 좌표, 작업 유형, 예정 시각, 담당자 이름과 연락처를 확인해 주세요.`)
+      setError(`경유지 ${invalidStop + 1}의 주소와 좌표, 예정 시각, 담당자 이름과 연락처를 확인해 주세요.`)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
@@ -442,13 +451,6 @@ function RequestCreateForm() {
                     </div>
                     {prefix.startsWith('stop') && (
                       <div className="grid gap-4 sm:grid-cols-2">
-                        <Field label="경유지 작업 유형" required>
-                          <select className={`w-full ${CARGO_SELECT_BUTTON}`} name={prefix + 'StopType'}
-                            value={form[prefix + 'StopType'] ?? ''} onChange={onChange} required onInvalid={revealInvalidField}>
-                            <option value="">작업 유형 선택</option>
-                            {STOP_TYPES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                          </select>
-                        </Field>
                         <Field label="경유 예정 시각" required>
                           <Input name={prefix + 'ScheduledAt'} type="datetime-local" value={form[prefix + 'ScheduledAt'] ?? ''}
                             onChange={onChange} required onInvalid={revealInvalidField} />
