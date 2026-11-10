@@ -12,6 +12,7 @@ import { homeOf } from '../../utils/routes'
  */
 export default function PublicHeader({ links = [] }) {
   const user = useSelector((s) => s.user)
+  const ready = useSelector((s) => s.authReady)
   const hidden = useHideOnScrollDown()
   const scrolled = useScrolled()
   const active = useActiveSection(links)
@@ -43,7 +44,8 @@ export default function PublicHeader({ links = [] }) {
           )}
         </div>
         <nav aria-label="계정" className="flex items-center gap-2 text-[15px] font-semibold sm:gap-5">
-          {user ? (
+          {/* 로그인 여부를 서버에서 받기 전에는 비워 둠 (로그인 · 시작하기가 잠깐 보였다 바뀌지 않게) */}
+          {!ready ? null : user ? (
             <Link to={homeOf(user.userType)} className={`inline-flex h-9 items-center rounded-lg bg-slate-900 px-4 text-[14px] text-white transition-colors hover:bg-slate-700 motion-reduce:transition-none ${FOCUS}`}>내 화면으로</Link>
           ) : (
             <>

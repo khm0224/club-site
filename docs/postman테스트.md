@@ -27,7 +27,30 @@
    - 시드 계정 · 요청은 [`db/화물_ver18_seed.sql`](../db/화물_ver18_seed.sql) 맨 위 설명 (아래 "테스트 계정"과 같은 이메일 · 비밀번호 + `admin@test.com`, 1차 0~8단계를 모두 마친 상태)
 4. **Docker도 DB도 없이 확인만**: `backend` 폴더에서 `./gradlew test` → 테스트용 내장 PostgreSQL에 ver18 + 시드를 넣고 `validate`로 서버를 띄워 로그인 · 조회 API까지 확인 (`BackendApplicationTests`, `Ver18SchemaTest`)
 
-> 아래 0번 이후는 **1차(ver08) 때 기록**입니다. 2차 API가 바뀌면 각 파트가 자기 이름으로 새 단계를 추가합니다 (2차_내용 9번).
+### 0-2차-쿠키. 로그인 토큰이 쿠키로 바뀜 (P1-8 C3, 2026-11-10부터)
+
+로그인 응답 **본문에 토큰이 없습니다.** 토큰은 `Set-Cookie: access_token=…; HttpOnly`로 오고, Postman이 자동으로 저장해서 다음 요청에 붙입니다.
+
+| 하고 싶은 것 | 방법 |
+|---|---|
+| 조회(`GET`) | 로그인만 하면 됨. Authorization 탭은 **No Auth** 그대로 |
+| 값을 바꾸는 요청(`POST` · `PATCH` · `PUT` · `DELETE`) | 아래 둘 중 하나 |
+| ① 쿠키 방식 (화면과 같음) | 주소 아래 **Cookies** → `localhost` → `XSRF-TOKEN` 값을 복사해서 Headers에 `X-XSRF-TOKEN: <그 값>` 추가. 없으면 `403` `요청을 확인하지 못했습니다. …` |
+| ② 헤더 방식 (예전처럼) | Cookies → `access_token` 값(`eyJ...`)을 복사해서 Authorization 탭 → Bearer Token. **헤더가 있으면 `X-XSRF-TOKEN` 없이 됨** |
+| 다른 계정으로 바꾸기 | 그 계정으로 다시 로그인 (쿠키가 덮어써짐). Bearer Token을 직접 넣었다면 그 값이 쿠키보다 우선하므로 같이 바꾸기 |
+| 로그아웃 상태로 만들기 | Cookies에서 `access_token` 삭제 (또는 `POST /api/users/me/logout`) |
+
+- `/api/auth/**`(로그인 · 가입 · 비밀번호 재설정)는 쿠키가 남아 있어도 `X-XSRF-TOKEN` 없이 됩니다.
+- ①을 매번 복사하기 번거로우면 컬렉션 **Scripts → Pre-request**에 한 번만:
+  ```js
+  const jar = pm.cookies.jar()
+  jar.get('http://localhost:8080', 'XSRF-TOKEN', (err, value) => {
+    if (value) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value })
+  })
+  ```
+  (처음 한 번 Postman이 쿠키 접근 허용을 물으면 `localhost`를 허용)
+
+> 아래 0번 이후는 **1차(ver08) 때 기록**입니다. 2차 API가 바뀌면 각 파트가 자기 이름으로 새 단계를 추가합니다 (2차_내용 9번). 1차 기록의 "토큰: Bearer Token"은 위 ② 방식으로 읽으면 됩니다.
 
 ---
 

@@ -41,11 +41,12 @@ class P1PasswordTests extends Ver18SpringTest {
 
 		Res ok = changePassword(here, "password123", "newpass456");
 		assertEquals(200, ok.status(), ok.body());
-		String fresh = field(ok.body(), "accessToken");
+		assertFalse(ok.body().contains("accessToken"), "새 토큰은 본문이 아니라 쿠키로 (C3): " + ok.body());
+		String fresh = accessToken(ok);
 
 		assertEquals(401, get("/api/users/me", here).status(), "바꾸기 전 토큰은 무효");
 		assertEquals(401, get("/api/users/me", other).status(), "다른 기기 토큰도 무효");
-		assertEquals(200, get("/api/users/me", fresh).status(), "응답의 새 토큰으로 로그인 유지");
+		assertEquals(200, get("/api/users/me", fresh).status(), "새 토큰 쿠키로 로그인 유지");
 		assertEquals(401, loginWith(email, "password123").status());
 		assertEquals(200, loginWith(email, "newpass456").status());
 	}

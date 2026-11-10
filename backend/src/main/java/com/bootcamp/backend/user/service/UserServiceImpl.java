@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.security.JwtProvider;
 import com.bootcamp.backend.user.dto.LoginResponse;
+import com.bootcamp.backend.user.dto.LoginResult;
 import com.bootcamp.backend.user.dto.MyInfoUpdateRequest;
 import com.bootcamp.backend.user.dto.PasswordChangeRequest;
 import com.bootcamp.backend.user.dto.UserResponse;
@@ -103,7 +104,7 @@ public class UserServiceImpl implements UserService {
 
 	/** 현재 비밀번호가 틀리면 400 (401 이면 화면이 로그인 화면으로 튕김) */
 	@Override
-	public LoginResponse changePassword(Long userId, PasswordChangeRequest req) {
+	public LoginResult changePassword(Long userId, PasswordChangeRequest req) {
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
 		if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
@@ -117,6 +118,7 @@ public class UserServiceImpl implements UserService {
 		// 버전이 오른 뒤의 값으로 새 토큰 → 다른 기기는 401, 지금 화면은 로그인 유지
 		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType(),
 				user.getTokenVersion());
-		return new LoginResponse(token, user.getUserId(), user.getEmail(), user.getName(), user.getUserType());
+		return new LoginResult(token,
+				new LoginResponse(user.getUserId(), user.getEmail(), user.getName(), user.getUserType()));
 	}
 }

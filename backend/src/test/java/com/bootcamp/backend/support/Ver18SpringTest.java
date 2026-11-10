@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,7 +36,23 @@ public abstract class Ver18SpringTest {
 		registry.add("app.jwt.secret", () -> "test-only-jwt-secret-0123456789-abcdefghij");
 	}
 
-	protected record Res(int status, String body) {
+	/** setCookies = 응답의 Set-Cookie 줄들 (없으면 빈 목록) */
+	protected record Res(int status, String body, List<String> setCookies) {
+
+		/** 이름이 name 인 Set-Cookie 한 줄 전체 (속성 포함). 없으면 null */
+		public String setCookie(String name) {
+			return setCookies.stream().filter(c -> c.startsWith(name + "=")).findFirst().orElse(null);
+		}
+
+		/** 이름이 name 인 쿠키의 값만. 없으면 null */
+		public String cookieValue(String name) {
+			String line = setCookie(name);
+			if (line == null) {
+				return null;
+			}
+			String pair = line.split(";", 2)[0];
+			return pair.substring(name.length() + 1);
+		}
 	}
 
 	protected Res get(String path, String token) throws IOException, InterruptedException {
@@ -59,7 +76,30 @@ public abstract class Ver18SpringTest {
 		if (r.status() != 200) {
 			throw new AssertionError("로그인 실패 " + email + ": " + r);
 		}
-		return field(r.body(), "accessToken");
+		return accessToken(r);
+	}
+
+	/** 로그인 · 비밀번호 변경 응답의 토큰 (C3: 본문이 아니라 httpOnly 쿠키 access_token) */
+	protected static String accessToken(Res r) {
+		String token = r.cookieValue("access_token");
+		if (token == null || token.isEmpty()) {
+			throw new AssertionError("Set-Cookie 에 access_token 없음: " + r);
+		}
+		return token;
+	}
+
+	/** 헤더를 직접 정해서 보냄 (쿠키 · CSRF 테스트용). headers = 이름, 값, 이름, 값 ... */
+	protected Res request(String method, String path, String json, String... headers)
+			throws IOException, InterruptedException {
+		var b = HttpRequest.newBuilder(uri(path)).method(method,
+				json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
+		if (json != null) {
+			b.header("Content-Type", "application/json");
+		}
+		for (int i = 0; i < headers.length; i += 2) {
+			b.header(headers[i], headers[i + 1]);
+		}
+		return send(b, null);
 	}
 
 	/** JSON 에서 첫 번째 "name":"값" 또는 "name":숫자 를 꺼냄 (테스트용 간단 파서) */
@@ -85,7 +125,7 @@ public abstract class Ver18SpringTest {
 			b.header("Authorization", "Bearer " + token);
 		}
 		HttpResponse<String> r = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
-		return new Res(r.statusCode(), r.body());
+		return new Res(r.statusCode(), r.body(), r.headers().allValues("Set-Cookie"));
 	}
 
 	private URI uri(String path) {

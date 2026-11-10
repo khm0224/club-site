@@ -13,7 +13,7 @@ import { PROFILE_MSG, profileFieldOf, savedMessage, validateProfile } from './pr
  * 접힌 상태: 설명 한 줄 + [내 정보 수정] → 펼치면 이름 · 이메일 · 연락처
  * 이름 · 연락처를 바꾸면 서버가 본인인증을 초기화 → 저장 뒤 안내
  * nameLocked(인증이 끝난 기사): 이름 칸 잠금 — 면허 · 자격을 그 이름으로 확인했으므로 서버도 400
- * 성공: onSaved(새 내 정보) + 쿠키의 이름 · 이메일 갱신(헤더 표시)
+ * 성공: onSaved(새 내 정보) + 화면 상태(redux)의 이름 · 이메일 갱신(헤더 표시)
  * 포커스: 펼치면 첫 입력 칸, 닫히면 [내 정보 수정] 버튼 (PasswordChangeSection 과 같음)
  */
 export default function ProfileEditSection({ me, onSaved, nameLocked = false, pad = 'px-6' }) {

@@ -15,6 +15,7 @@ import com.bootcamp.backend.user.dto.CompanySignupRequest;
 import com.bootcamp.backend.user.dto.DriverSignupRequest;
 import com.bootcamp.backend.user.dto.LoginRequest;
 import com.bootcamp.backend.user.dto.LoginResponse;
+import com.bootcamp.backend.user.dto.LoginResult;
 import com.bootcamp.backend.user.dto.PersonalSignupRequest;
 import com.bootcamp.backend.user.entity.BusinessType;
 import com.bootcamp.backend.user.entity.Company;
@@ -116,7 +117,7 @@ public class AuthServiceImpl implements AuthService {
 
 	@Override
 	@Transactional(readOnly = true)
-	public LoginResponse login(LoginRequest req) {
+	public LoginResult login(LoginRequest req) {
 		String email = req.getEmail().trim();
 		// S1: 잠금 중이면 비밀번호가 맞아도 거절 (비밀번호 비교 전에 확인)
 		if (loginAttemptLimiter.isLocked(email)) {
@@ -141,7 +142,8 @@ public class AuthServiceImpl implements AuthService {
 
 		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType(),
 				user.getTokenVersion());
-		return new LoginResponse(token, user.getUserId(), user.getEmail(), user.getName(), user.getUserType());
+		return new LoginResult(token,
+				new LoginResponse(user.getUserId(), user.getEmail(), user.getName(), user.getUserType()));
 	}
 
 	@Override
