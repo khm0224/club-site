@@ -179,6 +179,10 @@ public class AuthServiceImpl implements AuthService {
 	}
 
 	private void checkEmailNotUsed(String email) {
+		// 탈퇴 계정 자리(withdrawn-{id}@deleted.invalid)를 미리 차지하면 그 회원이 탈퇴할 때 UNIQUE 에 걸림 (S6)
+		if (User.isReservedEmail(email)) {
+			throw BusinessException.badRequest("사용할 수 없는 이메일입니다.");
+		}
 		if (userRepository.existsByEmailIgnoreCase(email.trim())) {
 			throw BusinessException.conflict("이미 가입된 이메일입니다.");
 		}

@@ -4,7 +4,7 @@ import { applyDriverVerification, getMyVerification } from '../../api/verificati
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, FOCUS, Loading } from '../../components/common/ui'
 import { ApprovedView, DemoFill, Headline, LineField, LineInput, PhoneVerify, PrimaryAction, ResultView, VerifyShell } from '../../components/verification/VerifyParts'
-import { useLayoutMe } from '../../components/verification/useLayoutMe'
+import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_EXAMPLES } from '../../components/verification/demoData'
 import { CHECK_ITEM_LABEL, bizFormat, dateTime, orNull } from '../../utils/format'
 
@@ -122,6 +122,19 @@ export default function DriverVerifyPage() {
   }
 
   if (!info) return error ? <Alert>{error}</Alert> : <Loading />
+
+  // 승인은 그대로인데 이름 · 연락처를 바꿔 본인인증만 풀림 → 본인인증만 다시 (끝나면 아래 승인 화면으로 바뀜)
+  if (needsReverify(info)) {
+    return (
+      <div className="mx-auto max-w-[600px]">
+        <div className="mb-4"><Alert type="info"><b className="font-semibold">본인인증만 다시 하면 돼요.</b> 이름이나 연락처가 바뀌어서 풀렸어요. 기사 인증(면허 · 소속)은 그대로예요.</Alert></div>
+        <VerifyShell group="본인인증" step={0} total={1}>
+          <PhoneVerify verified={false} phone={form.phone} name={me?.name} onPhoneChange={(v) => set('phone', v)} onVerified={onPhoneVerified} />
+          {error && <div className="mt-4"><Alert>{error}</Alert></div>}
+        </VerifyShell>
+      </div>
+    )
+  }
 
   // 승인 완료
   if (info.verificationStatus === 'APPROVED') {

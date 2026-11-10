@@ -164,12 +164,22 @@ public class User extends BaseTimeEntity {
 		return phoneVerifiedAt != null;
 	}
 
-	/** 내 정보 수정: 이메일(로그인 아이디) · 연락처. 번호가 바뀌면 본인인증 초기화 (4-3, chk_users_phone_verified) */
-	public void changeContact(String email, String phone) {
-		this.email = email;
-		if (!java.util.Objects.equals(this.phone, phone)) {
+	/**
+	 * 내 정보 수정 (4-3): 이름 · 이메일(로그인 아이디) · 연락처.
+	 * 번호나 이름이 바뀌면 본인인증 초기화 — 본인인증은 "이 번호의 명의자 이름 = 회원 이름"을 확인한 것이라 둘 중 하나만 달라져도 무효
+	 * (번호가 없어지면 chk_users_phone_verified 때문에도 NULL 이어야 함)
+	 */
+	public void changeProfile(String name, String email, String phone) {
+		if (!java.util.Objects.equals(this.phone, phone) || !this.name.equals(name)) {
 			this.phoneVerifiedAt = null;
 		}
+		this.name = name;
+		this.email = email;
 		this.phone = phone;
+	}
+
+	/** 탈퇴 계정용으로 비워 둔 주소 (withdraw 가 withdrawn-{id}@deleted.invalid 를 씀) → 가입 · 수정에서 못 쓰게 */
+	public static boolean isReservedEmail(String email) {
+		return email != null && email.trim().toLowerCase().endsWith("@deleted.invalid");
 	}
 }

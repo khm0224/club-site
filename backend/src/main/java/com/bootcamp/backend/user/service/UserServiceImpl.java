@@ -53,17 +53,33 @@ public class UserServiceImpl implements UserService {
 		return UserResponse.of(user, myVerificationService.getMine(userId).verificationStatus(), company, driver);
 	}
 
-	/** 내 정보 수정: 이메일(로그인 아이디) · 연락처. 이메일은 다른 회원과 겹치면 409, 번호가 바뀌면 본인인증 초기화 (4-3) */
+	/**
+	 * 내 정보 수정 (4-3): 이름 · 이메일(로그인 아이디) · 연락처.
+	 * 이메일은 다른 회원과 겹치면 409. 번호나 이름이 바뀌면 본인인증 초기화 (User#changeProfile).
+	 * 인증이 끝난 기사는 이름을 못 바꿈: 면허 · 화물운송 자격을 그 이름으로 확인했으므로 (바꾸려면 고객센터)
+	 */
 	@Override
 	public UserResponse updateMe(Long userId, MyInfoUpdateRequest req) {
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
 
 		String email = req.getEmail().trim();
-		if (!email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email)) {
-			throw BusinessException.conflict("이미 사용 중인 이메일입니다.");
+		if (!email.equalsIgnoreCase(user.getEmail())) {
+			if (User.isReservedEmail(email)) {
+				throw BusinessException.badRequest("사용할 수 없는 이메일입니다.");
+			}
+			if (userRepository.existsByEmailIgnoreCase(email)) {
+				throw BusinessException.conflict("이미 사용 중인 이메일입니다.");
+			}
 		}
-		user.changeContact(email, blankToNull(req.getPhone()));
+
+		String name = req.getName() == null ? user.getName() : req.getName().trim();
+		if (!name.equals(user.getName())
+				&& driverRepository.findByUser_UserId(userId).filter(Driver::isApproved).isPresent()) {
+			throw BusinessException.badRequest("기사 인증이 끝난 뒤에는 이름을 바꿀 수 없습니다. 고객센터로 문의해 주세요.");
+		}
+
+		user.changeProfile(name, email, blankToNull(req.getPhone()));
 		return getMe(userId);
 	}
 

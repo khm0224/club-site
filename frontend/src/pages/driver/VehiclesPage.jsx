@@ -8,8 +8,10 @@ import { Alert, Button, FOCUS, InfoRow, LineIcon, Loading, PageHead, Plate, Segm
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import VehicleScene from '../../components/trucks/VehicleScene'
 import PasswordChangeSection from '../../components/account/PasswordChangeSection'
+import ProfileEditSection from '../../components/account/ProfileEditSection'
 import WithdrawSection from '../../components/account/WithdrawSection'
 import { useVehicleRuns } from '../../components/driver/useVehicleRuns'
+import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num, shortAddr, won } from '../../utils/format'
 
 /*
@@ -64,6 +66,7 @@ export default function VehiclesPage() {
   const [vehicles, setVehicles] = useState(null)
   const [error, setError] = useState('')
   const [verifyingId, setVerifyingId] = useState(null)
+  const { reloadMe } = useLayoutMe()
   const runs = useVehicleRuns() // 차량별 이번 달 운행 · 마지막 운행 · 지금 운행 (오른쪽 칸)
 
   // 내 정보 + 내 차량 불러오기
@@ -110,6 +113,7 @@ export default function VehiclesPage() {
     const drv = me.driver ?? {} // 기사 정보가 비어 와도 화면이 깨지지 않게
   const usable = vehicles?.filter((v) => v.status === 'AVAILABLE' && v.verificationStatus === 'APPROVED').length ?? 0
   const approved = me.verificationStatus === 'APPROVED'
+  const reverify = needsReverify(me) // 승인은 그대로, 본인인증만 풀림
   const ap = verification?.approved
   const registerBtn = approved && (
     <Link to="/driver/vehicles/new" className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-indigo-700 px-4 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
@@ -199,13 +203,14 @@ export default function VehiclesPage() {
         ) : (
           <div role="tabpanel" aria-label="기사 정보">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 sm:px-6">
-              <p className="text-[14px] text-slate-500">바꿔야 하면 고객센터로 문의해 주세요.</p>
-              <Link to="/driver/verify" className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold ${approved ? 'text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50' : 'bg-indigo-700 text-white hover:bg-indigo-800'} ${FOCUS}`}>
-                {approved ? '인증 정보' : '인증하기'}
+              <p className="text-[14px] text-slate-500">면허 · 소속 정보를 바꿔야 하면 고객센터로 문의해 주세요.</p>
+              <Link to="/driver/verify" className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold ${approved && !reverify ? 'text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50' : 'bg-indigo-700 text-white hover:bg-indigo-800'} ${FOCUS}`}>
+                {reverify ? '본인인증 다시 하기' : approved ? '인증 정보' : '인증하기'}
               </Link>
             </div>
             <dl>
               <InfoRow label="인증 상태"><VerifyBadge status={me.verificationStatus} /></InfoRow>
+              <InfoRow label="본인인증">{me.phoneVerified ? '완료' : reverify ? '미완료 · 이름이나 연락처가 바뀌어서 다시 해야 해요' : '미완료'}</InfoRow>
               {approved && (
                 <>
                   <InfoRow label="일하는 방식">{WORK_TYPE_LABEL[ap?.workType]}</InfoRow>
@@ -222,6 +227,8 @@ export default function VehiclesPage() {
               <InfoRow label="주 활동 지역">{drv.mainLocation}</InfoRow>
               <InfoRow label="선호 시간"><span className="tabular-nums">{drv.preferredStartTime ? `${drv.preferredStartTime.slice(0, 5)} ~ ${drv.preferredEndTime?.slice(0, 5) ?? ''}` : '-'}</span></InfoRow>
             </dl>
+            {/* 저장 뒤 레이아웃의 내 정보도 다시 → 본인인증이 풀렸으면 맨 위 안내 띠가 바로 뜸 */}
+            <ProfileEditSection me={me} onSaved={(next) => { setMe(next); reloadMe() }} nameLocked={drv.verificationStatus === 'APPROVED'} pad="px-5 sm:px-6" />
             <PasswordChangeSection pad="px-5 sm:px-6" />
             <WithdrawSection pad="px-5 sm:px-6" />
           </div>

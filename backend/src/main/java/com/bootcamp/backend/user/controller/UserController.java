@@ -35,7 +35,7 @@ public class UserController {
 		return ApiResponse.ok(userService.getMe(loginUser.userId()));
 	}
 
-	/** 내 정보 수정 (이메일 · 연락처만) */
+	/** 내 정보 수정 (이름 · 이메일 · 연락처, 4-3). 번호 · 이름이 바뀌면 본인인증 초기화 */
 	@PatchMapping("/me")
 	public ApiResponse<UserResponse> updateMe(@AuthenticationPrincipal LoginUser loginUser,
 			@Valid @RequestBody MyInfoUpdateRequest request) {

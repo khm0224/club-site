@@ -4,7 +4,7 @@ import { applyCompanyVerification, getMyVerification } from '../../api/verificat
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, FOCUS, Loading } from '../../components/common/ui'
 import { ApprovedView, DemoFill, Headline, LineField, LineInput, PhoneVerify, PrimaryAction, ResultView, VerifyShell } from '../../components/verification/VerifyParts'
-import { useLayoutMe } from '../../components/verification/useLayoutMe'
+import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { COMPANY_EXAMPLES, PERSONAL_EXAMPLES } from '../../components/verification/demoData'
 import { bizFormat, dateTime } from '../../utils/format'
 
@@ -137,6 +137,19 @@ export default function CompanyVerifyPage() {
   const approved = info.verificationStatus === 'APPROVED'
 
   const total = isCompany ? 2 : 1
+
+  // 승인은 그대로인데 이름 · 연락처를 바꿔 본인인증만 풀림 (회사 화주) → 본인인증만 다시 (끝나면 아래 승인 화면으로 바뀜)
+  if (needsReverify(info)) {
+    return (
+      <div className="mx-auto max-w-[600px]">
+        <div className="mb-4"><Alert type="info"><b className="font-semibold">본인인증만 다시 하면 돼요.</b> 이름이나 연락처가 바뀌어서 풀렸어요. 회사 인증은 그대로예요.</Alert></div>
+        <VerifyShell ref={shellRef} group="본인인증" step={0} total={1}>
+          <PhoneVerify verified={false} phone={phone} name={me?.name} onPhoneChange={setPhone} onVerified={onPhoneVerified} />
+          {error && <div className="mt-4"><Alert>{error}</Alert></div>}
+        </VerifyShell>
+      </div>
+    )
+  }
 
   // 승인 완료
   if (approved) {
