@@ -123,6 +123,22 @@ public class User extends BaseTimeEntity {
 		invalidateTokens();
 	}
 
+	/**
+	 * S6 탈퇴: 상태 · 시각 · 토큰 무효 + 개인정보 익명화를 한 번에.
+	 * 하나라도 빠지면 DB 가 거절 (chk_users_withdrawn_at, chk_users_withdrawn_anonymized) → 필드를 따로 바꾸는 메서드는 두지 않음.
+	 * randomPasswordHash = 아무도 모르는 값의 해시 (로그인 불가). 원래 이메일이 비므로 같은 이메일로 다시 가입 가능
+	 */
+	public void withdraw(String randomPasswordHash) {
+		this.status = UserStatus.WITHDRAWN;
+		this.withdrawnAt = LocalDateTime.now();
+		invalidateTokens();
+		this.email = "withdrawn-" + userId + "@deleted.invalid";
+		this.name = "탈퇴한 회원";
+		this.phone = null;
+		this.phoneVerifiedAt = null;
+		this.passwordHash = randomPasswordHash;
+	}
+
 	public boolean isActive() {
 		return status == UserStatus.ACTIVE;
 	}

@@ -91,6 +91,7 @@ export default function LoginPage() {
             {!hasError && params.get('expired') && <Alert type="info">로그인이 만료되었습니다. 다시 로그인해 주세요.</Alert>}
             {!hasError && params.get('joined') && <Alert type="success">회원가입이 완료되었습니다. 로그인해 주세요.</Alert>}
             {!hasError && params.get('reset') && <Alert type="success">비밀번호를 바꿨습니다. 새 비밀번호로 로그인해 주세요.</Alert>}
+            {!hasError && params.get('withdrawn') && <Alert type="success">탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.</Alert>}
             <Field label="이메일" error={fieldErrors.email}>
               <Input ref={emailRef} name="email" type="email" autoComplete="email" placeholder="name@company.com" value={form.email} onChange={onChange} required />
             </Field>

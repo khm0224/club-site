@@ -28,6 +28,9 @@ public interface ShipmentAssignmentRepository extends JpaRepository<ShipmentAssi
 	/** 이 차로 진행 중인 배차가 있는지 (미승인 차 인수 전 확인) */
 	boolean existsByVehicle_VehicleIdAndStatusIn(Long vehicleId, Collection<AssignmentStatus> statuses);
 
+	/** 이 회원(기사)에게 이 상태의 배차가 있는지 (탈퇴 S6 차단) */
+	boolean existsByDriver_User_UserIdAndStatusIn(Long userId, Collection<AssignmentStatus> statuses);
+
 	// ===== 기사: 내 운송 =====
 	@EntityGraph(attributePaths = { "shipment", "shipment.senderCompany", "vehicle" })
 	Page<ShipmentAssignment> findByDriver_DriverId(Long driverId, Pageable pageable);

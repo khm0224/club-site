@@ -1,0 +1,118 @@
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { useDispatch } from 'react-redux'
+import { useNavigate } from 'react-router-dom'
+import { withdrawMe } from '../../api/userApi'
+import { errorMessage } from '../../api/axios'
+import { logout } from '../../store/userSlice'
+import { Alert, Button, Field, Input } from '../common/ui'
+
+/*
+ * 내 정보 맨 아래 회원 탈퇴 (S6) — 화주 내 정보 · 기사 차량 · 내 정보가 같이 씀
+ * 접힌 상태: 설명 + [회원 탈퇴] → 펼치면 안내 + 비밀번호 + 확인 체크
+ * 성공: 서버가 모든 토큰을 무효로 함 → 쿠키 지우고 로그인 화면 ?withdrawn=1
+ * 비밀번호 틀림은 400 (401 이 아님 → 튕기지 않음) → 그 칸에 문구. 진행 중 운송이 있으면 400 → 위 Alert
+ * 포커스: 펼치면 비밀번호 칸, 닫히면 [회원 탈퇴] 버튼 (PasswordChangeSection 과 같음)
+ */
+export default function WithdrawSection({ pad = 'px-6' }) {
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [agreed, setAgreed] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const toggleRef = useRef(null)
+  const passwordRef = useRef(null)
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+
+  const reset = () => {
+    setPassword('')
+    setAgreed(false)
+    setFieldErrors({})
+    setError('')
+  }
+
+  const start = () => {
+    flushSync(() => {
+      reset()
+      setOpen(true)
+    })
+    passwordRef.current?.focus()
+  }
+
+  const close = () => {
+    flushSync(() => {
+      reset()
+      setOpen(false)
+    })
+    toggleRef.current?.focus()
+  }
+
+  const showFieldErrors = (formEl, errs) => {
+    flushSync(() => setFieldErrors(errs))
+    formEl.elements.namedItem(Object.keys(errs)[0])?.focus()
+  }
+
+  const onSubmit = async (e) => {
+    e.preventDefault()
+    if (saving) return
+    const formEl = e.currentTarget
+    setError('')
+    const errs = {}
+    if (!password) errs.password = '비밀번호를 입력해 주세요.'
+    if (!agreed) errs.agreed = '안내를 확인했다면 체크해 주세요.'
+    if (Object.keys(errs).length) return showFieldErrors(formEl, errs)
+    setSaving(true)
+    try {
+      await withdrawMe(password)
+      dispatch(logout())
+      navigate('/login?withdrawn=1', { replace: true })
+    } catch (err) {
+      const msg = errorMessage(err)
+      if (msg.includes('비밀번호')) showFieldErrors(formEl, { password: msg })
+      else setError(msg)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby="withdraw-title" className="border-t border-slate-100">
+      <div className={`flex flex-wrap items-center justify-between gap-3 py-3.5 ${pad}`}>
+        <div>
+          <h2 id="withdraw-title" className="text-[15px] font-semibold text-slate-900">회원 탈퇴</h2>
+          <p className="text-[14px] text-slate-500">진행 중인 운송이 없을 때만 탈퇴할 수 있어요.</p>
+        </div>
+        {!open && <Button ref={toggleRef} variant="danger" onClick={start}>회원 탈퇴</Button>}
+      </div>
+      {open && (
+        <form onSubmit={onSubmit} noValidate className={`max-w-[560px] space-y-4 pb-5 ${pad}`}>
+          <Alert live className="mb-0">{error}</Alert>
+          <ul className="list-disc space-y-1 rounded-lg bg-slate-50 py-3 pl-8 pr-4 text-[14px] text-slate-600">
+            <li>이름 · 이메일 · 연락처는 바로 지워지고, 이 계정으로 다시 로그인할 수 없어요.</li>
+            <li>지난 운송 기록은 법에 따라 보관되며, 상대방에게는 &lsquo;탈퇴한 회원&rsquo;으로 보여요.</li>
+            <li>같은 이메일로 새로 가입할 수 있지만 지금 계정의 기록은 이어지지 않아요.</li>
+          </ul>
+          <Field label="비밀번호" required error={fieldErrors.password}>
+            <Input ref={passwordRef} name="password" type="password" autoComplete="current-password" value={password}
+              onChange={(e) => { setPassword(e.target.value); setFieldErrors((p) => ({ ...p, password: undefined })) }} />
+          </Field>
+          <div>
+            <label className="flex items-start gap-2 text-[14px] text-slate-700">
+              <input name="agreed" type="checkbox" checked={agreed} aria-invalid={!!fieldErrors.agreed}
+                aria-describedby={fieldErrors.agreed ? 'withdraw-agree-error' : undefined}
+                onChange={(e) => { setAgreed(e.target.checked); setFieldErrors((p) => ({ ...p, agreed: undefined })) }}
+                className="mt-0.5 h-4 w-4 accent-rose-600" />
+              위 안내를 확인했고, 탈퇴에 동의합니다.
+            </label>
+            {fieldErrors.agreed && <p id="withdraw-agree-error" className="mt-1 text-xs text-rose-600">{fieldErrors.agreed}</p>}
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="outline" onClick={close} disabled={saving}>취소</Button>
+            <Button type="submit" variant="danger" busy={saving}>{saving ? '탈퇴하는 중…' : '탈퇴하기'}</Button>
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}

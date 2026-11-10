@@ -7,6 +7,7 @@ import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
 import { updateUser } from '../../store/userSlice'
 import PasswordChangeSection from '../../components/account/PasswordChangeSection'
+import WithdrawSection from '../../components/account/WithdrawSection'
 import { Alert, Button, Field, FOCUS, InfoRow, Input, LineIcon, Loading, PageHead, Tabs, VerifyBadge } from '../../components/common/ui'
 import { bizFormat, fullDate, fullDateTime, phoneFormat } from '../../utils/format'
 
@@ -265,6 +266,7 @@ export default function MyInfoPage() {
               </dl>
             )}
             <PasswordChangeSection />
+            <WithdrawSection />
 
           </div>
         )}

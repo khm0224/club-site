@@ -35,6 +35,9 @@ public interface CompanyMemberRepository extends JpaRepository<CompanyMember, Lo
 	@EntityGraph(attributePaths = "company")
 	List<CompanyMember> findByUser_UserIdAndStatus(Long userId, MemberStatus status);
 
+	/** 내 소속 중 이 상태들 (탈퇴 S6: 재직 · 승인 대기 소속을 LEFT 로) */
+	List<CompanyMember> findByUser_UserIdAndStatusIn(Long userId, Collection<MemberStatus> statuses);
+
 	/** 이 회사에 나 말고 다른 사람의 소속(이 상태)이 있는지 (기사 본인 사업자 중복 검사, 5단계 5번) */
 	boolean existsByCompany_CompanyIdAndStatusAndUser_UserIdNot(Long companyId, MemberStatus status, Long userId);
 

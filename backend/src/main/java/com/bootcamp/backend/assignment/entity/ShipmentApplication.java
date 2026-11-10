@@ -78,4 +78,15 @@ public class ShipmentApplication {
 	private LocalDateTime cancelledAt;
 
 	private LocalDateTime updatedAt;
+
+	/** 기사 철회: PENDING → WITHDRAWN (WITHDRAWN ⇔ withdrawn_at). 지금은 탈퇴(S6)만 부름, 철회 버튼은 P3 */
+	public void withdraw() {
+		if (status != ShipmentApplicationStatus.PENDING) {
+			throw new IllegalStateException("검토 중인 지원서만 철회할 수 있습니다.");
+		}
+		LocalDateTime now = LocalDateTime.now();
+		this.status = ShipmentApplicationStatus.WITHDRAWN;
+		this.withdrawnAt = now;
+		this.updatedAt = now;
+	}
 }

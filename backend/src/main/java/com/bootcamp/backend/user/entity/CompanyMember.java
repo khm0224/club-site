@@ -108,7 +108,7 @@ public class CompanyMember {
 		return m;
 	}
 
-	/** 퇴사 처리 (회사 인증 때 인증 못 한 다른 담당자 내보내기). LEFT ⇔ left_at (chk_company_member_left_at) */
+	/** 퇴사 처리 (회사 인증 때 인증 못 한 다른 담당자 내보내기 · 탈퇴 S6). LEFT ⇔ left_at (chk_company_member_left_at) */
 	public void leave() {
 		this.status = MemberStatus.LEFT;
 		this.leftAt = LocalDateTime.now();

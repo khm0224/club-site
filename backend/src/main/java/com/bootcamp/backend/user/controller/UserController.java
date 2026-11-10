@@ -14,7 +14,9 @@ import com.bootcamp.backend.user.dto.LoginResponse;
 import com.bootcamp.backend.user.dto.MyInfoUpdateRequest;
 import com.bootcamp.backend.user.dto.PasswordChangeRequest;
 import com.bootcamp.backend.user.dto.UserResponse;
+import com.bootcamp.backend.user.dto.WithdrawRequest;
 import com.bootcamp.backend.user.service.UserService;
+import com.bootcamp.backend.user.service.WithdrawalService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 public class UserController {
 
 	private final UserService userService;
+	private final WithdrawalService withdrawalService;
 
 	@GetMapping("/me")
 	public ApiResponse<UserResponse> me(@AuthenticationPrincipal LoginUser loginUser) {
@@ -44,6 +47,14 @@ public class UserController {
 	public ApiResponse<Void> logout(@AuthenticationPrincipal LoginUser loginUser) {
 		userService.logout(loginUser.userId());
 		return ApiResponse.ok(null, "로그아웃되었습니다.");
+	}
+
+	/** 회원 탈퇴 (S6): 성공하면 이 계정의 모든 토큰이 무효 → 화면은 쿠키를 지우고 처음 화면으로 */
+	@PostMapping("/me/withdraw")
+	public ApiResponse<Void> withdraw(@AuthenticationPrincipal LoginUser loginUser,
+			@Valid @RequestBody WithdrawRequest request) {
+		withdrawalService.withdraw(loginUser.userId(), request.password());
+		return ApiResponse.ok(null, "탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.");
 	}
 
 	/** 비밀번호 변경 (S3): 다른 기기는 모두 로그아웃, 응답의 새 토큰으로 지금 화면은 로그인 유지 */
