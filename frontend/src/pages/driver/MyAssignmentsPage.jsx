@@ -263,10 +263,11 @@ function Row({ d, opened, onToggle }) {
   const [day, time] = when(d.deliveredAt ?? d.endedAt ?? d.acceptedAt).split(' ')
   const panelId = `dispatch-${d.shipmentAssignmentId}`
   return (
-    <li>
+    // 펼친 줄은 왼쪽에 3px 잉크 막대 (design.md 2.4 선택된 목록 줄) → 줄과 상세가 한 덩어리로 보이게
+    <li className={`relative ${opened ? 'before:absolute before:inset-y-0 before:left-0 before:z-10 before:w-[3px] before:bg-indigo-700' : ''}`}>
       <div
         onClick={onToggle}
-        className={`cursor-pointer px-5 py-4 transition-colors hover:bg-slate-50 motion-reduce:transition-none sm:grid sm:grid-cols-[110px_120px_minmax(0,1fr)_140px_20px] sm:items-center sm:gap-5 sm:px-6 ${opened ? 'bg-slate-50' : ''}`}
+        className={`cursor-pointer px-5 py-4 transition-colors hover:bg-slate-50 motion-reduce:transition-none sm:grid sm:grid-cols-[110px_120px_minmax(0,1fr)_140px_20px] sm:items-center sm:gap-5 sm:px-6 ${opened ? 'bg-white' : ''}`}
       >
         {/* 날짜 */}
         <p className="hidden tabular-nums sm:block">
@@ -314,38 +315,42 @@ function Detail({ d, id }) {
   const cancelled = ENDED_WITHOUT_RUN.includes(d.assignmentStatus)
   const time = driveTime(d.distanceKm)
   return (
-    <div id={id} className="border-t border-slate-100 bg-slate-50 px-5 pb-5 pt-4 sm:px-6">
-      <ol className="flex flex-wrap gap-x-6 gap-y-2" aria-label="진행 기록">
-        {LOG.filter(([k]) => d[k]).map(([k, label]) => (
-          <li key={k} className="text-[14px]">
-            <span className={`font-semibold ${k === 'endedAt' && cancelled ? 'text-rose-700' : 'text-slate-900'}`}>{k === 'endedAt' ? END_LABEL[d.assignmentStatus] ?? label : label}</span>
-            <span className="ml-1.5 tabular-nums text-slate-500">{when(d[k])}</span>
-          </li>
-        ))}
-      </ol>
-      <dl className="mt-4 grid gap-x-8 gap-y-2.5 text-[15px] sm:grid-cols-2 xl:grid-cols-3">
+    // 펼칠 때 살짝 내려오며 나타남 (index.css .detail-in, 움직임 줄이기면 바로)
+    <div id={id} className="detail-in border-t border-slate-200 bg-slate-100 px-5 pb-5 pt-4 sm:px-6">
+      {/* 진행 기록 + 다음 행동 */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="진행 기록">
+          {LOG.filter(([k]) => d[k]).map(([k, label]) => (
+            <li key={k} className="text-[14px]">
+              <span className={`font-bold ${k === 'endedAt' && cancelled ? 'text-rose-700' : 'text-slate-900'}`}>{k === 'endedAt' ? END_LABEL[d.assignmentStatus] ?? label : label}</span>
+              <span className="ml-1.5 font-medium tabular-nums text-slate-700">{when(d[k])}</span>
+            </li>
+          ))}
+        </ol>
+        {active && (
+          <Link to="/driver/ongoing" className={`inline-flex h-10 items-center rounded-lg bg-indigo-700 px-4 text-[14px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
+            진행 중 화면에서 처리하기
+          </Link>
+        )}
+      </div>
+      <dl className="mt-4 grid gap-x-10 gap-y-3 text-[15px] sm:grid-cols-2 xl:grid-cols-3">
         <Item label="상차 예정">{when(d.pickupAt)}</Item>
         <Item label="도착 기한">{when(d.deliveryDueAt)}</Item>
-        <Item label="거리">{num(d.distanceKm, 'km')}{time && <span className="ml-1.5 text-slate-500">· {time}</span>}</Item>
-        <Item label="화물"><span className="inline-flex flex-wrap items-center gap-2"><CargoTag type={d.cargoType} temperature={d.cargoTemperature} fragile={d.fragile} size="sm" /><span className="text-slate-600">{num(d.cargoWeightKg, 'kg')}</span></span></Item>
+        <Item label="거리">{num(d.distanceKm, 'km')}{time && <span className="ml-1.5 font-medium text-slate-700">· {time}</span>}</Item>
+        <Item label="화물"><span className="inline-flex flex-wrap items-center gap-2"><CargoTag type={d.cargoType} temperature={d.cargoTemperature} fragile={d.fragile} size="sm" /><span className="font-medium text-slate-700">{num(d.cargoWeightKg, 'kg')}</span></span></Item>
         <Item label="내 차량">{d.plateNumber ?? '-'}</Item>
-        <Item label="받는 분">{d.deliveryContactName ?? '-'}{d.deliveryContactPhone && <span className="ml-1.5 tabular-nums text-slate-500">{d.deliveryContactPhone}</span>}</Item>
+        <Item label="받는 분">{d.deliveryContactName ?? '-'}{d.deliveryContactPhone && <span className="ml-1.5 font-medium tabular-nums text-slate-700">{d.deliveryContactPhone}</span>}</Item>
         <Item label="요청 사항" className="sm:col-span-2 xl:col-span-3">{d.notes || '-'}</Item>
       </dl>
-      {active && (
-        <Link to="/driver/ongoing" className={`mt-4 inline-flex h-10 items-center rounded-lg bg-indigo-700 px-4 text-[14px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
-          진행 중 화면에서 처리하기
-        </Link>
-      )}
     </div>
   )
 }
 
 function Item({ label, className = '', children }) {
   return (
-    <div className={`grid grid-cols-[76px_minmax(0,1fr)] items-baseline gap-3 ${className}`}>
-      <dt className="text-slate-500">{label}</dt>
-      <dd className="break-words font-medium text-slate-900">{children}</dd>
+    <div className={`grid grid-cols-[80px_minmax(0,1fr)] items-baseline gap-3 ${className}`}>
+      <dt className="text-[14px] font-medium text-slate-600">{label}</dt>
+      <dd className="break-words font-semibold text-slate-900">{children}</dd>
     </div>
   )
 }

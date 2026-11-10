@@ -351,3 +351,8 @@ body {
 .vs-lift { animation: vs-lift 5s ease-in-out infinite; }
 @keyframes vs-lift { 0%, 8% { transform: translateY(0); } 40%, 80% { transform: translateY(-16%); } 100% { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .vs-lift { animation: none; transform: translateY(-16%); } }
+
+/* 목록 줄 펼친 상세: 살짝 내려오며 나타남 (펼친 순간 한 번, design.md 2.6). 움직임 줄이기면 바로 */
+.detail-in { animation: detail-in 0.18s ease-out both; }
+@keyframes detail-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .detail-in { animation: none; } }
