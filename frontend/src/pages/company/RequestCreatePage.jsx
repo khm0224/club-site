@@ -5,12 +5,11 @@ import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Dropdown, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
-import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
+import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, PAYMENT_METHODS, STOP_TYPES, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
 import { saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
 // 화면: 질문형 3단계(어디서 어디로 / 무엇을 어떤 차로 / 언제) + 오른쪽 고정 예상 운송비 (design.md 4.4)
-// P0: ver18 칸 이름으로만 맞춤. 화물 상세 · 결제 방식 · 1-5 확인 등 새 양식은 P2-1 이 다시 만듦
 const EMPTY = {
   pickupAddress: '', pickupDetailAddress: '', pickupZonecode: '', pickupSido: '', pickupSigungu: '',
   deliveryAddress: '', deliveryDetailAddress: '', deliveryZonecode: '', deliverySido: '', deliverySigungu: '',
@@ -19,6 +18,7 @@ const EMPTY = {
   cargoType: CARGO_TYPES[0].value, cargoDescription: '', cargoPackagingType: '', cargoQuantity: '',
   cargoTemperature: '', cargoWeightKg: '', requiredVehicleType: '', requiredTonnage: '1',
   distanceKm: '', pickupAt: '', deliveryDueAt: '', notes: '',
+  paymentMethod: '', excludedCargoConfirmed: false,
 }
 // 휴대폰 번호 11자리 (010-0000-0000)
 const PHONE_RE = /^01\d-\d{4}-\d{4}$/
@@ -40,8 +40,38 @@ const PACKAGING_OPTIONS = [{ value: '', label: '포장 형태 선택' }, ...PACK
 const TEMPERATURE_OPTIONS = [{ value: '', label: '운송 온도 선택' }, ...CARGO_TEMPERATURES]
 const CARGO_SELECT_BUTTON = 'h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600'
 
+function UnloadItems({ items }) {
+  if (!items.length) return <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">표시할 하차 화물이 없어요.</p>
+  return (
+    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
+      {items.map((item) => (
+        <li key={item.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
+          <span className="font-medium">{item.name}</span>
+          <span className="text-slate-600">{PACKAGING_OPTIONS.find(({ value }) => value === item.packaging)?.label} · {item.quantity || '—'}개 · {item.weight || '—'} kg</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function unloadPlan(item, stops) {
+  let remaining = Math.max(0, Math.floor(Number(item.quantity) || 0))
+  const eligible = stops.slice(stops.indexOf(item.from) + 1)
+  const visits = eligible.map((id) => {
+    const available = remaining
+    const quantity = Math.min(available, item.unloads?.[id] ?? 0)
+    remaining -= quantity
+    return { id, available, quantity }
+  })
+  return [...visits, { id: 'delivery', available: remaining, quantity: remaining }]
+}
+
 function revealInvalidField(event) {
-  event.currentTarget.closest('details').open = true
+  let details = event.currentTarget.closest('details')
+  while (details) {
+    details.open = true
+    details = details.parentElement.closest('details')
+  }
 }
 
 function closeDetails(event) {
@@ -120,8 +150,38 @@ function RequestCreateForm() {
   const [addressSearchLoading, setAddressSearchLoading] = useState(false)
   const [addressSearchError, setAddressSearchError] = useState('')
   const [stopIds, setStopIds] = useState([])
+  const nextCargoId = useRef(1)
+  const [cargoItems, setCargoItems] = useState(() => [{
+    id: 0, from: 'pickup', name: '', packaging: copied?.cargoPackagingType ?? '',
+    quantity: copied?.cargoQuantity ?? '', weight: copied?.cargoWeightKg ?? '',
+  }])
+  const addCargo = (from) => {
+    const id = nextCargoId.current++
+    setCargoItems((items) => [...items, { id, from, name: '', packaging: '', quantity: '', weight: '' }])
+  }
+  const changeCargo = (id, field, value) => {
+    setCargoItems((items) => items.map((item) => {
+      if (item.id !== id) return item
+      const updated = { ...item, [field]: value }
+      if (field === 'quantity' || field === 'unloads') {
+        updated.unloads = Object.fromEntries(unloadPlan(updated, stopIds)
+          .filter((visit) => visit.id !== 'delivery' && visit.quantity > 0)
+          .map((visit) => [visit.id, visit.quantity]))
+      }
+      return updated
+    }))
+  }
+  const [roundTrip, setRoundTrip] = useState(false)
+  const [sharedLoad, setSharedLoad] = useState(copied?.loadType === 'SHARED_ALLOWED')
   const [coordinates, setCoordinates] = useState({})
   const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 하차지']]
+  const plannedUnloads = cargoItems.filter((item) => item.name.trim()).flatMap((item) =>
+    unloadPlan(item, stopIds).map((visit) => ({
+      ...visit, item, name: item.name, packaging: item.packaging,
+      weight: item.weight && visit.quantity > 0
+        ? Number((Number(item.weight) * visit.quantity / Number(item.quantity)).toFixed(2)) : '',
+    })),
+  )
   const segmentDistances = places.slice(0, -1).map(([prefix], index) => estimateSegmentKm(
     coordinates[form[prefix + 'Address']], coordinates[form[places[index + 1][0] + 'Address']],
   ))
@@ -144,6 +204,10 @@ function RequestCreateForm() {
   }
 
   const removeStop = (id) => {
+    setCargoItems((items) => items.filter((item) => item.from !== id).map((item) => ({
+      ...item,
+      unloads: Object.fromEntries(Object.entries(item.unloads ?? {}).filter(([stop]) => stop !== id)),
+    })))
     setStopIds((ids) => ids.filter((stopId) => stopId !== id))
     setForm((previous) => Object.fromEntries(
       Object.entries(previous).filter(([key]) => !key.startsWith(id) || !/^[A-Z]/.test(key.slice(id.length))),
@@ -219,8 +283,8 @@ function RequestCreateForm() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    if (!form.cargoPackagingType || !form.cargoTemperature) {
-      setError('구간 상세 정보에서 포장 형태와 운송 온도를 선택해 주세요.')
+    if (!cargoItems.length || cargoItems.some((item) => !item.packaging || !item.name.trim()) || !form.cargoTemperature) {
+      setError('화물명, 포장 형태와 운송 온도를 입력해 주세요.')
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
@@ -229,14 +293,56 @@ function RequestCreateForm() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
+    // 경유지 주소는 저장할 수 있지만, 화물별 상·하차 계획은 아직 저장할 수 없습니다.
+    if (cargoItems.length > 1 || cargoItems[0].from !== 'pickup' || Object.keys(cargoItems[0].unloads ?? {}).length > 0) {
+      setError('여러 화물 또는 경유지 화물 계획은 화물 저장 기능 연결 후 등록할 수 있어요.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    if (roundTrip) {
+      setError('왕복 운송은 등록 API 연동 후 등록할 수 있어요.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     if (vehicleCount > 1) {
       setError('여러 대 요청은 등록 API 연동 후 등록할 수 있어요.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    // 배열 순서대로 서버가 경유지 순번을 부여합니다.
+    const stops = stopIds.map((id) => {
+      const address = form[id + 'Address']
+      const point = coordinates[address]
+      return {
+        stopType: form[id + 'StopType'],
+        address,
+        detailAddress: orNull(form[id + 'DetailAddress']),
+        zonecode: form[id + 'Zonecode'],
+        sido: form[id + 'Sido'],
+        sigungu: form[id + 'Sigungu'],
+        lat: point?.lat,
+        lng: point?.lng,
+        contactName: form[id + 'ContactName']?.trim(),
+        contactPhone: form[id + 'ContactPhone'],
+        scheduledAt: form[id + 'ScheduledAt'],
+      }
+    })
+    const invalidStop = stops.findIndex((stop) => !stop.address || !stop.zonecode || !stop.sido || !stop.sigungu
+      || !Number.isFinite(stop.lat) || !Number.isFinite(stop.lng) || !stop.stopType || !stop.scheduledAt
+      || !stop.contactName || !PHONE_RE.test(stop.contactPhone ?? ''))
+    if (invalidStop !== -1) {
+      setError(`경유지 ${invalidStop + 1}의 주소와 좌표, 작업 유형, 예정 시각, 담당자 이름과 연락처를 확인해 주세요.`)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
     setLoading(true)
     try {
       const body = Object.fromEntries(Object.keys(EMPTY).map((key) => [key, orNull(form[key])]))
+      body.stops = stops
+      body.cargoPackagingType = cargoItems[0].packaging
+      body.cargoQuantity = cargoItems[0].quantity
+      body.cargoWeightKg = cargoItems[0].weight
+      body.loadType = sharedLoad ? 'SHARED_ALLOWED' : 'EXCLUSIVE'
       body.distanceKm = distanceKm
       for (const prefix of ['pickup', 'delivery']) {
         const point = coordinates[form[prefix + 'Address']]
@@ -283,7 +389,6 @@ function RequestCreateForm() {
       <form onSubmit={onSubmit} className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:pb-0">
         <div className="space-y-4">
           <Alert>{error}</Alert>
-          <Alert type="info">새 등록 양식(화물 상세 · 결제 방식)으로 바꾸는 중이에요. 지금은 이 화면으로 등록이 되지 않아요. (2차 P2)</Alert>
           {copied && (
             <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
               요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">상차 희망 시각만 새로 정해 주세요.</b>
@@ -335,29 +440,42 @@ function RequestCreateForm() {
                         </Field>
                       </div>
                     </div>
-                    {prefix !== 'delivery' && (
+                    {prefix.startsWith('stop') && (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Field label="경유지 작업 유형" required>
+                          <select className={`w-full ${CARGO_SELECT_BUTTON}`} name={prefix + 'StopType'}
+                            value={form[prefix + 'StopType'] ?? ''} onChange={onChange} required onInvalid={revealInvalidField}>
+                            <option value="">작업 유형 선택</option>
+                            {STOP_TYPES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                          </select>
+                        </Field>
+                        <Field label="경유 예정 시각" required>
+                          <Input name={prefix + 'ScheduledAt'} type="datetime-local" value={form[prefix + 'ScheduledAt'] ?? ''}
+                            onChange={onChange} required onInvalid={revealInvalidField} />
+                        </Field>
+                      </div>
+                    )}
+                    {prefix === 'pickup' && (
                       <div className="border-t border-slate-200 pt-4">
-                        <h3 className="font-semibold text-slate-900">상차 담당자{prefix !== 'pickup' && ' (선택)'}</h3>
+                        <h3 className="font-semibold text-slate-900">상차 담당자</h3>
                         <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                          <Field label="상차 담당자 이름" required={prefix === 'pickup'}>
-                            <Input name={prefix === 'pickup' ? 'pickupContactName' : prefix + 'PickupContactName'}
-                              value={(prefix === 'pickup' ? form.pickupContactName : form[prefix + 'PickupContactName']) ?? ''} onChange={onChange} placeholder="이름" />
+                          <Field label="상차 담당자 이름" required>
+                            <Input name="pickupContactName" value={form.pickupContactName} onChange={onChange} placeholder="이름" />
                           </Field>
-                          <Field label="상차 담당자 연락처" required={prefix === 'pickup'}>
-                            <Input name={prefix === 'pickup' ? 'pickupContactPhone' : prefix + 'PickupContactPhone'}
-                              value={(prefix === 'pickup' ? form.pickupContactPhone : form[prefix + 'PickupContactPhone']) ?? ''} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" />
+                          <Field label="상차 담당자 연락처" required>
+                            <Input name="pickupContactPhone" value={form.pickupContactPhone} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" />
                           </Field>
                         </div>
                       </div>
                     )}
                     {prefix !== 'pickup' && (
                       <div className="border-t border-slate-200 pt-4">
-                        <h3 className="font-semibold text-slate-900">하차 담당자{prefix !== 'delivery' && ' (선택)'}</h3>
+                        <h3 className="font-semibold text-slate-900">{prefix === 'delivery' ? '하차 담당자' : '경유지 대표 담당자'}</h3>
                         <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                          <Field label="하차 담당자 이름" required={prefix === 'delivery'}>
+                          <Field label="담당자 이름" required>
                             <Input name={prefix + 'ContactName'} value={form[prefix + 'ContactName'] ?? ''} onChange={onChange} placeholder="이름" />
                           </Field>
-                          <Field label="하차 담당자 연락처" required={prefix === 'delivery'}>
+                          <Field label="담당자 연락처" required>
                             <Input name={prefix + 'ContactPhone'} value={form[prefix + 'ContactPhone'] ?? ''} onChange={onChange} placeholder="010-0000-0000" inputMode="numeric" />
                           </Field>
                         </div>
@@ -382,42 +500,84 @@ function RequestCreateForm() {
                        </span>
                      </summary>
                      <div className="space-y-4 border-t border-indigo-100 p-4">
-                       {stopIds.length > 0 && <p className="text-sm text-slate-600">화물 정보는 운송 요청 전체에 공통으로 적용됩니다.</p>}
-                       <h3 className="font-semibold text-slate-900">화물 정보</h3>
-                       <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
+                       <div className="flex flex-wrap items-center justify-between gap-2">
+                         <h3 className="font-semibold text-slate-900">상차 품목</h3>
+                         <Button type="button" variant="outline" onClick={() => addCargo(prefix)}>+ 품목 추가</Button>
+                       </div>
+                       <p className="text-sm text-slate-600">{label}에서 실을 화물</p>
+                       {index === 0 && <div className="grid gap-4 sm:grid-cols-2">
                          <div className="min-w-0">
-                           <p id={`cargo-type-label-${prefix}`} className="mb-1.5 text-sm font-medium text-slate-700">품목 <span className="text-rose-600">*</span></p>
+                           <p id={`cargo-type-label-${prefix}`} className="mb-1.5 text-sm font-medium text-slate-700">대표 화물 종류 <span className="text-rose-600">*</span></p>
                            <Dropdown id={`cargo-type-${prefix}`} labelledBy={`cargo-type-label-${prefix}`} value={form.cargoType} onChange={pick('cargoType')} options={CARGO_TYPES}
                              buttonClassName={CARGO_SELECT_BUTTON} />
                          </div>
-                         <Field label="화물 무게 (kg)" required>
-                           <Input name="cargoWeightKg" type="number" min="0.1" step="0.1" value={form.cargoWeightKg} onChange={onChange}
-                             required onInvalid={revealInvalidField} placeholder="예) 800" />
-                         </Field>
-                         <Field label="화물 수량" required>
-                           <Input name="cargoQuantity" type="number" min="1" step="1" value={form.cargoQuantity} onChange={onChange}
-                             required onInvalid={revealInvalidField} placeholder="예) 4" />
-                         </Field>
-                       </div>
                          {form.cargoType === 'OTHER' && (
                            <Field label="화물 설명" required>
                              <Input name="cargoDescription" value={form.cargoDescription} onChange={onChange}
                                required onInvalid={revealInvalidField} placeholder="예) 행사 전시 장비" />
                            </Field>
                          )}
-                       <div className="grid gap-4 sm:max-w-[86%] sm:grid-cols-2">
-                         <div>
-                           <p id={`cargo-packaging-label-${prefix}`} className="mb-1.5 text-sm font-medium text-slate-700">포장 형태 <span className="text-rose-600">*</span></p>
-                           <Dropdown id={`cargo-packaging-${prefix}`} labelledBy={`cargo-packaging-label-${prefix}`}
-                             value={form.cargoPackagingType} onChange={pick('cargoPackagingType')} options={PACKAGING_OPTIONS}
-                             buttonClassName={CARGO_SELECT_BUTTON} />
-                         </div>
                          <div>
                            <p id={`cargo-temperature-label-${prefix}`} className="mb-1.5 text-sm font-medium text-slate-700">운송 온도 <span className="text-rose-600">*</span></p>
                            <Dropdown id={`cargo-temperature-${prefix}`} labelledBy={`cargo-temperature-label-${prefix}`}
                              value={form.cargoTemperature} onChange={pick('cargoTemperature')} options={TEMPERATURE_OPTIONS}
                              buttonClassName={CARGO_SELECT_BUTTON} />
                          </div>
+                       </div>}
+                       {cargoItems.filter((item) => item.from === prefix).map((item, cargoIndex) => (
+                         <div key={item.id} className="relative">
+                         <details open className="group/cargo rounded-lg border border-slate-200">
+                           <summary className={`flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden ${FOCUS}`}>
+                             <span>화물 {cargoIndex + 1}{item.name.trim() && ` · ${item.name.trim()}`}</span>
+                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                               className="size-4 shrink-0 transition-transform group-open/cargo:rotate-180 motion-reduce:transition-none">
+                               <path d="m6 9 6 6 6-6" />
+                             </svg>
+                           </summary>
+                           <div className="space-y-3 border-t border-slate-200 p-4">
+                           <div className="grid gap-4 sm:grid-cols-2">
+                             <Field label="화물명" required>
+                               <Input value={item.name} maxLength={150} onChange={(e) => changeCargo(item.id, 'name', e.target.value)} placeholder="예) 모터 부품" required onInvalid={revealInvalidField} />
+                             </Field>
+                             <Field label="포장 방법" required>
+                               <select className={`w-full ${CARGO_SELECT_BUTTON}`} value={item.packaging} onChange={(e) => changeCargo(item.id, 'packaging', e.target.value)} required onInvalid={revealInvalidField}>
+                                 {PACKAGING_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                               </select>
+                             </Field>
+                             <Field label="포장 수량" required>
+                               <Input type="number" min="1" step="1" value={item.quantity} onChange={(e) => changeCargo(item.id, 'quantity', e.target.value)} required onInvalid={revealInvalidField} />
+                             </Field>
+                             <Field label="총 무게 (kg)" required>
+                               <Input type="number" min="0.01" step="0.01" value={item.weight} onChange={(e) => changeCargo(item.id, 'weight', e.target.value)} required onInvalid={revealInvalidField} />
+                             </Field>
+                           </div>
+                           </div>
+                         </details>
+                         <button type="button" aria-label={`화물 ${cargoIndex + 1} 삭제`} title="품목 삭제"
+                           className={`absolute right-0 top-0 grid size-6 translate-x-1/3 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white text-base leading-none text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 ${FOCUS}`}
+                           onClick={() => setCargoItems((items) => items.filter(({ id }) => id !== item.id))}>×</button>
+                         </div>
+                       ))}
+                       <div className="space-y-3 border-t border-slate-200 pt-4">
+                         <h3 className="font-semibold text-slate-900">하차 품목</h3>
+                         <p className="text-sm text-slate-600">{places[index + 1][1]}에서 내릴 화물</p>
+                         {places[index + 1][0] !== 'delivery' && plannedUnloads.some((visit) => visit.id === places[index + 1][0] && visit.available > 0) ? (
+                           <div className="space-y-2">
+                             <p className="text-sm text-slate-600">내릴 수량을 입력하세요. 0이면 이곳에서 내리지 않아요.</p>
+                             {plannedUnloads.filter((visit) => visit.id === places[index + 1][0] && visit.available > 0).map(({ id, item, available, quantity }) => (
+                               <Field key={item.id} label={`${item.name} · ${places.find(([placeId]) => placeId === item.from)?.[1]}에서 상차 (최대 ${available})`}>
+                                 <Input type="number" min="0" max={available} step="1" value={quantity || ''} placeholder="0"
+                                   onChange={(event) => changeCargo(item.id, 'unloads', {
+                                     ...item.unloads,
+                                     [id]: Math.min(available, Math.max(0, Math.floor(Number(event.target.value) || 0))),
+                                   })} />
+                               </Field>
+                             ))}
+                           </div>
+                         ) : (
+                           <UnloadItems items={plannedUnloads.filter((visit) => visit.id === places[index + 1][0] && visit.quantity > 0)
+                             .map((visit) => ({ ...visit, id: visit.item.id }))} />
+                         )}
                        </div>
                        <div className="flex justify-end">
                          <Button type="button" onClick={closeDetails}>확인</Button>
@@ -427,6 +587,29 @@ function RequestCreateForm() {
                 )}
               </div>
             ))}
+              <div className="relative pl-11">
+                <span aria-hidden="true" className="absolute -top-6 left-4 h-12 w-0.5 bg-indigo-200" />
+                <span aria-hidden="true" className="absolute left-0 top-3 grid size-8 place-items-center rounded-full bg-indigo-100 text-indigo-700">
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 11h16v9H4zM9 15h6M12 3v5m-3-2 3 3 3-3" />
+                  </svg>
+                </span>
+                <section aria-labelledby="unload-list-title" className="overflow-hidden rounded-xl border border-indigo-100 bg-white">
+                  <div className="border-b border-indigo-100 bg-indigo-50 px-4 py-3">
+                    <h3 id="unload-list-title" className="font-semibold text-indigo-950">하차 목록</h3>
+                    <p className="mt-0.5 text-sm text-slate-600">경유지와 최종 하차지에서 내릴 화물을 확인하는 곳이에요.</p>
+                  </div>
+                  <div className="p-4">
+                    <div className="space-y-4">
+                      {plannedUnloads.some((visit) => visit.quantity > 0) ? places.slice(1).map(([id, name]) => {
+                        const items = plannedUnloads.filter((visit) => visit.id === id && visit.quantity > 0)
+                          .map((visit) => ({ ...visit, id: visit.item.id }))
+                        return items.length > 0 && <div key={id}><h4 className="mb-2 text-sm font-semibold">{name}</h4><UnloadItems items={items} /></div>
+                      }) : <UnloadItems items={[]} />}
+                    </div>
+                  </div>
+                </section>
+              </div>
             </div>
             {addressSearchError && <Alert>{addressSearchError}</Alert>}
             <div className="grid gap-4 sm:grid-cols-3">
@@ -440,6 +623,13 @@ function RequestCreateForm() {
               onClick={addStop}>
               <span aria-hidden="true">+</span> 경유지 추가
             </Button>
+            <div>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900">
+                왕복 운송
+                <input type="checkbox" checked={roundTrip} onChange={(event) => setRoundTrip(event.target.checked)}
+                  className={`size-4 accent-indigo-700 ${FOCUS}`} />
+              </label>
+            </div>
           </Step>
 
           <Step n="2" title="어떤 차로 보내나요?">
@@ -476,6 +666,11 @@ function RequestCreateForm() {
                 })}
               </div>
             </div>
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900">
+              <input type="checkbox" checked={sharedLoad} onChange={(event) => setSharedLoad(event.target.checked)}
+                className={`size-4 accent-indigo-700 ${FOCUS}`} />
+              다른 화물과 함께 운송 허용
+            </label>
           </Step>
 
           <Step n="3" title="언제 보내나요?">
@@ -483,6 +678,17 @@ function RequestCreateForm() {
               <Field label="상차 희망 시각" required><Input name="pickupAt" type="datetime-local" value={form.pickupAt} onChange={onChange} required /></Field>
               <Field label="도착 기한"><Input name="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} /></Field>
             </div>
+            <Field label="결제 방식" required>
+              <select className={`w-full ${CARGO_SELECT_BUTTON}`} name="paymentMethod" value={form.paymentMethod} onChange={onChange} required>
+                <option value="">결제 방식 선택</option>
+                {PAYMENT_METHODS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </Field>
+            <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+              <input type="checkbox" checked={form.excludedCargoConfirmed} required
+                onChange={(event) => pick('excludedCargoConfirmed')(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-indigo-700" />
+              위험물·유해화학물질, 무진동 차량이 필요한 정밀 장비, 해외 운송 화물이 아닙니다.
+            </label>
             <Field label="요청 사항" hint={`${form.notes.length}/500`}><Textarea name="notes" maxLength={500} value={form.notes} onChange={onChange} placeholder="예) 지게차 하차 가능, 도착 30분 전 연락 부탁드립니다." /></Field>
           </Step>
         </div>
