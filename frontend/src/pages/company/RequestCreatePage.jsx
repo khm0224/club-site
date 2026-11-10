@@ -54,6 +54,18 @@ function UnloadItems({ items }) {
   )
 }
 
+function unloadPlan(item, stops) {
+  let remaining = Math.max(0, Math.floor(Number(item.quantity) || 0))
+  const eligible = stops.slice(stops.indexOf(item.from) + 1)
+  const visits = eligible.map((id) => {
+    const available = remaining
+    const quantity = Math.min(available, item.unloads?.[id] ?? 0)
+    remaining -= quantity
+    return { id, available, quantity }
+  })
+  return [...visits, { id: 'delivery', available: remaining, quantity: remaining }]
+}
+
 function revealInvalidField(event) {
   let details = event.currentTarget.closest('details')
   while (details) {
@@ -140,20 +152,36 @@ function RequestCreateForm() {
   const [stopIds, setStopIds] = useState([])
   const nextCargoId = useRef(1)
   const [cargoItems, setCargoItems] = useState(() => [{
-    id: 0, from: 'pickup', to: 'delivery', name: '', packaging: copied?.cargoPackagingType ?? '',
+    id: 0, from: 'pickup', name: '', packaging: copied?.cargoPackagingType ?? '',
     quantity: copied?.cargoQuantity ?? '', weight: copied?.cargoWeightKg ?? '',
   }])
   const addCargo = (from) => {
     const id = nextCargoId.current++
-    setCargoItems((items) => [...items, { id, from, to: 'delivery', name: '', packaging: '', quantity: '', weight: '' }])
+    setCargoItems((items) => [...items, { id, from, name: '', packaging: '', quantity: '', weight: '' }])
   }
   const changeCargo = (id, field, value) => {
-    setCargoItems((items) => items.map((item) => item.id === id ? { ...item, [field]: value } : item))
+    setCargoItems((items) => items.map((item) => {
+      if (item.id !== id) return item
+      const updated = { ...item, [field]: value }
+      if (field === 'quantity' || field === 'unloads') {
+        updated.unloads = Object.fromEntries(unloadPlan(updated, stopIds)
+          .filter((visit) => visit.id !== 'delivery' && visit.quantity > 0)
+          .map((visit) => [visit.id, visit.quantity]))
+      }
+      return updated
+    }))
   }
   const [roundTrip, setRoundTrip] = useState(false)
   const [sharedLoad, setSharedLoad] = useState(copied?.loadType === 'SHARED_ALLOWED')
   const [coordinates, setCoordinates] = useState({})
   const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 하차지']]
+  const plannedUnloads = cargoItems.filter((item) => item.name.trim()).flatMap((item) =>
+    unloadPlan(item, stopIds).map((visit) => ({
+      ...visit, item, name: item.name, packaging: item.packaging,
+      weight: item.weight && visit.quantity > 0
+        ? Number((Number(item.weight) * visit.quantity / Number(item.quantity)).toFixed(2)) : '',
+    })),
+  )
   const segmentDistances = places.slice(0, -1).map(([prefix], index) => estimateSegmentKm(
     coordinates[form[prefix + 'Address']], coordinates[form[places[index + 1][0] + 'Address']],
   ))
@@ -176,8 +204,10 @@ function RequestCreateForm() {
   }
 
   const removeStop = (id) => {
-    setCargoItems((items) => items.filter((item) => item.from !== id)
-      .map((item) => item.to === id ? { ...item, to: 'delivery' } : item))
+    setCargoItems((items) => items.filter((item) => item.from !== id).map((item) => ({
+      ...item,
+      unloads: Object.fromEntries(Object.entries(item.unloads ?? {}).filter(([stop]) => stop !== id)),
+    })))
     setStopIds((ids) => ids.filter((stopId) => stopId !== id))
     setForm((previous) => Object.fromEntries(
       Object.entries(previous).filter(([key]) => !key.startsWith(id) || !/^[A-Z]/.test(key.slice(id.length))),
@@ -491,7 +521,23 @@ function RequestCreateForm() {
                        <div className="space-y-3 border-t border-slate-200 pt-4">
                          <h3 className="font-semibold text-slate-900">하차 품목</h3>
                          <p className="text-sm text-slate-600">{places[index + 1][1]}에서 내릴 화물</p>
-                         <UnloadItems items={cargoItems.filter((item) => item.to === places[index + 1][0] && item.name.trim())} />
+                         {places[index + 1][0] !== 'delivery' && plannedUnloads.some((visit) => visit.id === places[index + 1][0] && visit.available > 0) ? (
+                           <div className="space-y-2">
+                             <p className="text-sm text-slate-600">내릴 수량을 입력하세요. 0이면 이곳에서 내리지 않아요.</p>
+                             {plannedUnloads.filter((visit) => visit.id === places[index + 1][0] && visit.available > 0).map(({ id, item, available, quantity }) => (
+                               <Field key={item.id} label={`${item.name} · ${places.find(([placeId]) => placeId === item.from)?.[1]}에서 상차 (최대 ${available})`}>
+                                 <Input type="number" min="0" max={available} step="1" value={quantity || ''} placeholder="0"
+                                   onChange={(event) => changeCargo(item.id, 'unloads', {
+                                     ...item.unloads,
+                                     [id]: Math.min(available, Math.max(0, Math.floor(Number(event.target.value) || 0))),
+                                   })} />
+                               </Field>
+                             ))}
+                           </div>
+                         ) : (
+                           <UnloadItems items={plannedUnloads.filter((visit) => visit.id === places[index + 1][0] && visit.quantity > 0)
+                             .map((visit) => ({ ...visit, id: visit.item.id }))} />
+                         )}
                        </div>
                        <div className="flex justify-end">
                          <Button type="button" onClick={closeDetails}>확인</Button>
@@ -515,8 +561,9 @@ function RequestCreateForm() {
                   </div>
                   <div className="p-4">
                     <div className="space-y-4">
-                      {cargoItems.some((item) => item.name.trim()) ? places.slice(1).map(([id, name]) => {
-                        const items = cargoItems.filter((item) => item.to === id && item.name.trim())
+                      {plannedUnloads.some((visit) => visit.quantity > 0) ? places.slice(1).map(([id, name]) => {
+                        const items = plannedUnloads.filter((visit) => visit.id === id && visit.quantity > 0)
+                          .map((visit) => ({ ...visit, id: visit.item.id }))
                         return items.length > 0 && <div key={id}><h4 className="mb-2 text-sm font-semibold">{name}</h4><UnloadItems items={items} /></div>
                       }) : <UnloadItems items={[]} />}
                     </div>
