@@ -35,6 +35,10 @@ import com.bootcamp.backend.user.entity.MemberStatus;
 import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.repository.CompanyMemberRepository;
 import com.bootcamp.backend.user.repository.UserRepository;
+import com.bootcamp.backend.request.dto.ShipmentStopRequest;
+import com.bootcamp.backend.request.entity.ShipmentStop;
+import com.bootcamp.backend.request.repository.ShipmentStopRepository;
+
 
 import lombok.RequiredArgsConstructor;
 
@@ -44,6 +48,7 @@ import lombok.RequiredArgsConstructor;
 public class ShipmentServiceImpl implements ShipmentService {
 
 	private final ShipmentRepository shipmentRepository;
+	private final ShipmentStopRepository shipmentStopRepository;
 	private final ShipmentAssignmentRepository assignmentRepository;
 	private final UserRepository userRepository;
 	private final CompanyMemberRepository companyMemberRepository;
@@ -66,6 +71,25 @@ public class ShipmentServiceImpl implements ShipmentService {
 			throw BusinessException.badRequest("도착 희망 시각은 상차 희망 시각 이후여야 합니다.");
 		}
 
+		LocalDateTime previousAt = req.getPickupAt();
+		
+		for (ShipmentStopRequest stop : req.getStops()) {
+		    LocalDateTime scheduledAt = stop.scheduledAt();
+
+		    if (!scheduledAt.isAfter(previousAt)) {
+		        throw BusinessException.badRequest(
+		                "경유지 예정 시각은 직전 지점의 시각보다 늦어야 합니다.");
+		    }
+		    if ((req.getDeliveryAt() != null && scheduledAt.isAfter(req.getDeliveryAt()))
+		            || (req.getDeliveryDueAt() != null && scheduledAt.isAfter(req.getDeliveryDueAt()))) {
+		        throw BusinessException.badRequest(
+		                "경유지 예정 시각은 최종 도착 예정 시각이나 기한을 넘을 수 없습니다.");
+		    }
+
+		    previousAt = scheduledAt;
+		}
+		
+		
 		User sender = userRepository.getReferenceById(userId);
 		Company company = companyMemberRepository.findFirstByUser_UserIdAndStatus(userId, MemberStatus.ACTIVE)
 				.map(m -> m.getCompany())
@@ -138,6 +162,28 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.notes(blankToNull(req.getNotes()))
 				.build();
 		shipmentRepository.save(shipment);
+		
+		// 요청 배열 순서대로 경유지 순번을 부여합니다.
+		int seq = 1;
+		for (ShipmentStopRequest stop : req.getStops()) {
+		    shipmentStopRepository.save(ShipmentStop.builder()
+		            .shipment(shipment)
+		            .seq(seq++)
+		            .stopType(stop.stopType())
+		            .address(stop.address().trim())
+		            .detailAddress(blankToNull(stop.detailAddress()))
+		            .zonecode(stop.zonecode().trim())
+		            .sido(stop.sido().trim())
+		            .sigungu(stop.sigungu().trim())
+		            .lat(stop.lat())
+		            .lng(stop.lng())
+		            .contactName(stop.contactName().trim())
+		            .contactPhone(stop.contactPhone().trim())
+		            .memo(blankToNull(stop.memo()))
+		            .scheduledAt(stop.scheduledAt())
+		            .build());
+		}
+		
 		statusHistoryService.recordShipment(shipment, null, userId, null);
 		return shipment.getShipmentId();
 	}

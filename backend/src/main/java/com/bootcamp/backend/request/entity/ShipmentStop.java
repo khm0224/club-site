@@ -15,6 +15,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -78,4 +79,34 @@ public class ShipmentStop {
 	/** 이 경유지에 도착할 예정 시각 */
 	@Column(nullable = false)
 	private LocalDateTime scheduledAt;
+	
+	
+	/**
+	 * 운송 요청 등록 시 경유지 한 곳을 생성합니다.
+	 * shipment는 이 경유지가 속한 운송 요청입니다.
+	 * seq는 서비스에서 경유지 목록 순서에 따라 1부터 부여합니다.
+	 * stopId는 DB가 생성합니다.
+	 */
+	
+	@Builder
+	private ShipmentStop(Shipment shipment, Integer seq, StopType stopType,
+			String address, String detailAddress, String zonecode,
+			String sido, String sigungu, BigDecimal lat, BigDecimal lng,
+			String contactName, String contactPhone, String memo,
+			LocalDateTime scheduledAt) {
+		this.shipment = shipment;
+		this.seq = seq;
+		this.stopType = stopType;
+		this.address = address;
+		this.detailAddress = detailAddress;
+		this.zonecode = zonecode;
+		this.sido = sido;
+		this.sigungu = sigungu;
+		this.lat = lat;
+		this.lng = lng;
+		this.contactName = contactName;
+		this.contactPhone = contactPhone;
+		this.memo = memo;
+		this.scheduledAt = scheduledAt;
+	}
 }

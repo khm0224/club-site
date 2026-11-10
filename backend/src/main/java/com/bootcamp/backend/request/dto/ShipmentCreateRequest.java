@@ -1,5 +1,8 @@
 package com.bootcamp.backend.request.dto;
 
+import java.util.List;
+import jakarta.validation.Valid;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -95,6 +98,11 @@ public class ShipmentCreateRequest {
 
 	private String deliveryMemo;
 
+	// 경유지 목록
+	@NotNull
+	@Size(max = 2, message = "경유지는 최대 2곳까지 등록할 수 있습니다.")
+	private List<@NotNull @Valid ShipmentStopRequest> stops = List.of();
+	
 	// ===== 화물 =====
 	@NotNull(message = "품목을 선택해 주세요.")
 	private CargoType cargoType;
