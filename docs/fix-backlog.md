@@ -51,9 +51,9 @@
 - [x] (11-10) 판 모서리 rounded-lg(:99, :115, :194) — 8px 결정과 같아서 그대로. 보조 글자 3곳 slate-600 (개인 화주 안내 줄 axe 위반 해결)
 
 ### 화주 인증 `pages/company/VerifyPage.jsx` · `components/verification/VerifyParts.jsx` (11-09 audit)
-- [ ] 승인 화면 "운송 요청하러 가기" 링크(:111)가 PrimaryAction 모양을 클래스로 다시 만듦 → 공통으로. 기사 인증 승인 화면 "차량 등록하러 가기"(driver/VerifyPage :184 근처)도 같음 (11-10 audit)
-- [ ] 지난 거절 안내 `Alert`(role="alert")가 들어올 때마다 급한 알림처럼 바로 읽힘 — 화주 · 기사 인증 둘 다(기사 :201 근처) → `type="info"` 또는 상태 표시로, 두 화면 같이 (11-10 audit)
-- [ ] 이름 입력칸(:140) `tabular-nums` 중복(LINE_INPUT에 있음), `useLayoutMe()` 두 번 호출(:20, :29) — 코드 정리
+- [x] (11-10 A-3, `PrimaryAction to`) 승인 화면 "운송 요청하러 가기" 링크(:111)가 PrimaryAction 모양을 클래스로 다시 만듦 → 공통으로. 기사 인증 승인 화면 "차량 등록하러 가기"(driver/VerifyPage :184 근처)도 같음 (11-10 audit)
+- [x] (11-10 A-3, `Alert quiet`) 지난 거절 안내 `Alert`(role="alert")가 들어올 때마다 급한 알림처럼 바로 읽힘 — 화주 · 기사 인증 둘 다(기사 :201 근처) → `type="info"` 또는 상태 표시로, 두 화면 같이 (11-10 audit)
+- [x] (11-10 A-3) 이름 입력칸(:140) `tabular-nums` 중복(LINE_INPUT에 있음), `useLayoutMe()` 두 번 호출(:20, :29) — 코드 정리
 
 ### 기사 운송 공고 `pages/driver/OpenRequestListPage.jsx` · `OrderCard.jsx` · `OrderTable.jsx` (11-09 audit)
 - [ ] 운행 꺼짐 스위치 트랙 slate-300 = 흰 바탕 대비 약 1.5:1(:273, WCAG 1.4.11)

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { applyCompanyVerification, getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, FOCUS, Loading } from '../../components/common/ui'
+import { Alert, Button, Loading } from '../../components/common/ui'
 import { ApprovedView, DemoFill, Headline, LineField, LineInput, PhoneVerify, PrimaryAction, ResultView, VerifyShell } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { COMPANY_EXAMPLES, PERSONAL_EXAMPLES } from '../../components/verification/demoData'
@@ -25,7 +24,7 @@ const scrollTop = () => {
 }
 
 export default function CompanyVerifyPage() {
-  const { reloadMe } = useLayoutMe()
+  const { me, reloadMe } = useLayoutMe()
   const [info, setInfo] = useState(null)
   const [phone, setPhone] = useState('')
   const [form, setForm] = useState({ representativeName: '', openDate: '' })
@@ -37,7 +36,6 @@ export default function CompanyVerifyPage() {
   const [retrying, setRetrying] = useState(false)
   const [acted, setActed] = useState(false) // 이 화면에서 인증을 진행함 → 승인 화면으로 바뀌면 제목에 포커스
   const shellRef = useRef(null)
-  const { me } = useLayoutMe()
   const go = (n) => { setError(''); setShowResult(false); setStep(n); scrollTop() }
 
   // fillForm: 처음 한 번만 prefill 로 입력칸을 채움
@@ -150,7 +148,7 @@ export default function CompanyVerifyPage() {
               ['대표자', isCompany ? info.prefill?.representativeName ?? '-' : null],
               ['인증 시각', dateTime(info.verifiedAt)],
             ]}
-            action={<Link to="/company/requests/new" className={`mt-8 flex h-14 w-full items-center justify-center rounded-lg bg-indigo-700 text-[17px] font-bold text-white hover:bg-indigo-800 ${FOCUS}`}>운송 요청하러 가기</Link>}
+            action={<PrimaryAction to="/company/requests/new">운송 요청하러 가기</PrimaryAction>}
           />
         </VerifyShell>
       </div>
@@ -160,7 +158,7 @@ export default function CompanyVerifyPage() {
   return (
     <div className="mx-auto max-w-[600px]">
       {info.verificationStatus === 'REJECTED' && !result && (
-        <div className="mb-4"><Alert><b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}</Alert></div>
+        <div className="mb-4"><Alert quiet><b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}</Alert></div>
       )}
 
       <VerifyShell ref={shellRef} group={isCompany ? '회사 인증' : '본인인증'} step={showResult ? 1 : step} total={total} onBack={!showResult && step > 0 ? () => go(0) : null}>
@@ -179,7 +177,7 @@ export default function CompanyVerifyPage() {
                 <LineInput className="read-only:text-slate-500" value={bizFormat(info.prefill?.companyBusinessNumber)} readOnly />
               </LineField>
               <LineField label="대표자명" hint="대표자가 아니어도 돼요 · 비우면 가입할 때 넣은 이름이 쓰여요.">
-                <LineInput className="tabular-nums" value={form.representativeName} onChange={(e) => setForm({ ...form, representativeName: e.target.value })} placeholder="홍길동" />
+                <LineInput value={form.representativeName} onChange={(e) => setForm({ ...form, representativeName: e.target.value })} placeholder="홍길동" />
               </LineField>
               <LineField label="개업일자" required>
                 <LineInput type="date" value={form.openDate} onChange={(e) => setForm({ ...form, openDate: e.target.value })} required />

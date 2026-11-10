@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { applyDriverVerification, getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, FOCUS, Loading } from '../../components/common/ui'
@@ -181,8 +180,8 @@ export default function DriverVerifyPage() {
             rows={[['일하는 방식', label], ['소속 운송사', a?.carrierName], ['본인 사업체', a?.businessName], ['인증 시각', dateTime(info.verifiedAt)]]}
             action={
               <>
-                <Link to="/driver/vehicles" className={`mt-8 flex h-14 w-full items-center justify-center rounded-lg bg-indigo-700 text-[17px] font-bold text-white hover:bg-indigo-800 ${FOCUS}`}>차량 등록하러 가기</Link>
-                <p className="mt-3 text-center text-[13px] text-slate-500">승인 뒤 일하는 방식 변경 · 운송사 이직은 아직 지원하지 않아요.</p>
+                <PrimaryAction to="/driver/vehicles">차량 등록하러 가기</PrimaryAction>
+                <p className="mt-3 text-center text-[13px] text-slate-600">승인 뒤 일하는 방식 변경 · 운송사 이직은 아직 지원하지 않아요.</p>
               </>
             }
           />
@@ -198,7 +197,7 @@ export default function DriverVerifyPage() {
   return (
     <div className="mx-auto max-w-[600px]">
       {info.verificationStatus === 'REJECTED' && !result && (
-        <div className="mb-4"><Alert><b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}</Alert></div>
+        <div className="mb-4"><Alert quiet><b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}</Alert></div>
       )}
 
       <VerifyShell ref={shellRef} group="기사 인증" step={showResult ? 2 : view} total={3} onBack={back}>
@@ -220,7 +219,7 @@ export default function DriverVerifyPage() {
                 const on = w.key === form.workType
                 return (
                   <button key={w.key} type="button" role="radio" aria-checked={on} {...workKeys.itemProps(i)} onClick={() => pickWorkType(w.key)}
-                    className={`flex w-full items-center gap-4 rounded-xl border-2 px-5 py-4 text-left transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'border-indigo-600 bg-indigo-50/50' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
+                    className={`flex w-full items-center gap-4 rounded-lg border-2 px-5 py-4 text-left transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'border-indigo-600 bg-indigo-50/50' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[18px] font-bold text-slate-900">{w.label}</span>
                       <span className="mt-0.5 block text-[14px] text-slate-600">{w.description}</span>

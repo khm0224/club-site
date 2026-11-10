@@ -425,9 +425,10 @@ export function Plate({ number }) {
  * 오류는 role="alert"(바로 읽음), 안내 · 완료는 role="status"(하던 말 끝나고 읽음)
  * live: 바깥 칸을 늘 그려 두고 문구만 넣고 뺌 → 화면 읽기 프로그램이 새 문구를 확실히 읽음
  *       (빈 칸도 요소라 space-y-* 안에 두면 간격이 생김 → 간격 묶음 밖에 두고 className 으로 여백)
+ * quiet: 모양은 같고 role 없음 → 들어올 때마다 읽히지 않는 고정 안내 (예: 지난 거절 사유). live 보다 우선
  */
-export function Alert({ type = 'error', live = false, className = '', onClose, children }) {
-  const role = type === 'error' ? 'alert' : 'status'
+export function Alert({ type = 'error', live = false, quiet = false, className = '', onClose, children }) {
+  const role = quiet ? undefined : type === 'error' ? 'alert' : 'status'
   let box = null
   if (children && type === 'error') {
     // 오류: 분홍 박스 없이 경고 아이콘 + rose-700 한 줄 (design.md 3.5, fix-backlog 1 공통)
@@ -456,7 +457,7 @@ export function Alert({ type = 'error', live = false, className = '', onClose, c
       <div className={`rounded-lg px-4 py-3 text-sm ring-1 ${cls} ${className}`}>{children}</div>
     )
   }
-  if (!box && !live) return null
+  if (!box && (quiet || !live)) return null
   return <div role={role}>{box}</div>
 }
 

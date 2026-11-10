@@ -2,7 +2,7 @@ import { cloneElement, createContext, useCallback, useContext, useEffect, useId,
 import { Link } from 'react-router-dom'
 import { confirmPhoneCode, requestPhoneCode } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, FOCUS } from '../common/ui'
+import { Alert, Button, FOCUS, buttonClass } from '../common/ui'
 import { phoneFormat } from '../../utils/format'
 
 // 인증 화면 공통 조각 (VERIFICATION_ROADMAP.md 7장)
@@ -143,9 +143,11 @@ export function Headline({ title, desc }) {
   )
 }
 
-/** 판 맨 아래 큰 버튼 (가득 찬 폭, 56px) */
-export function PrimaryAction({ children, className = '', ...props }) {
-  return <Button size="lg" className={`mt-8 h-14 w-full text-[17px] font-bold ${className}`} {...props}>{children}</Button>
+/** 판 맨 아래 큰 버튼 (가득 찬 폭, 56px). to 를 주면 같은 모양의 <Link> (승인 화면의 다음 화면 이동) */
+export function PrimaryAction({ to, children, className = '', ...props }) {
+  const cls = `mt-8 h-14 w-full text-[17px] font-bold ${className}`
+  if (to) return <Link to={to} className={`${buttonClass('primary', 'lg')} ${cls}`} {...props}>{children}</Link>
+  return <Button size="lg" className={cls} {...props}>{children}</Button>
 }
 
 /**
@@ -163,7 +165,7 @@ export function LineField({ label, hint, required = false, children }) {
         {label}{required && <> <span className="text-rose-500" aria-hidden="true">*</span></>}
       </label>
       {cloneElement(children, { id, 'aria-describedby': hintId })}
-      {hint && <span id={hintId} className="mt-1.5 block text-[13px] text-slate-500">{hint}</span>}
+      {hint && <span id={hintId} className="mt-1.5 block text-[13px] text-slate-600">{hint}</span>}
     </div>
   )
 }
@@ -340,7 +342,7 @@ export function ResultView({ result, children }) {
             <span className="min-w-0">
               <span className="sr-only">{c.passed ? '통과: ' : '실패: '}</span>
               <b className="font-semibold text-slate-900">{c.label}</b>
-              <span className={`block text-[14px] ${c.passed ? 'text-slate-500' : 'font-semibold text-rose-700'}`}>{c.message}</span>
+              <span className={`block text-[14px] ${c.passed ? 'text-slate-600' : 'font-semibold text-rose-700'}`}>{c.message}</span>
             </span>
           </li>
         ))}
@@ -375,12 +377,12 @@ export function ApprovedView({ title, rows, action }) {
 export function DemoFill({ examples, onFill }) {
   return (
     <details className="group mt-4 rounded-lg border border-dashed border-slate-300 bg-white/60">
-      <summary className={`flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-[14px] font-semibold text-slate-500 hover:text-slate-800 ${FOCUS}`}>
+      <summary className={`flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-[14px] font-semibold text-slate-600 hover:text-slate-800 ${FOCUS}`}>
         <span className="flex items-center gap-2"><span className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] text-slate-600">시연용</span>예시 번호 채우기</span>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </summary>
       <div className="border-t border-dashed border-slate-200 px-5 py-4">
-        <p className="text-[13px] text-slate-500">가상 기관 데이터의 번호를 채워요. 가입한 이름이 예시 이름과 같아야 통과해요.</p>
+        <p className="text-[13px] text-slate-600">가상 기관 데이터의 번호를 채워요. 가입한 이름이 예시 이름과 같아야 통과해요.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {examples.map((ex) => (
             <button key={ex.key} type="button" onClick={() => onFill(ex)}
