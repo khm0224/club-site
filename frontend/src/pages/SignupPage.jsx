@@ -4,13 +4,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { checkEmail, signupCompany, signupDriver, signupPersonal } from '../api/authApi'
 import { errorMessage } from '../api/axios'
 import { Alert, Button, FOCUS, Field, Input, Logo } from '../components/common/ui'
+import PolicyAgreeRow from '../components/account/PolicyAgreeRow'
 import { bizFormat } from '../utils/format'
 
 // 회원가입: 1) 유형 선택(회사/기사) → 2) 정보 입력
 // 메인에서 /signup?role=COMPANY 또는 ?role=DRIVER 로 오면 유형이 미리 선택됩니다. (소문자로 와도 대문자로 고침)
 const EMPTY = {
   email: '', password: '', passwordConfirm: '', name: '', phone: '',
-  // 약관 · 개인정보 동의 (필수, ver18 users 에 동의 시각 + 문구 버전 저장. 문구 원문 화면은 P1-6)
+  // 약관 · 개인정보 동의 (필수, users 에 동의 시각 + 문구 버전 저장. 원문은 PolicyAgreeRow 의 [보기])
   agreeTerms: false, agreePrivacy: false,
   // 회사
   companyName: '', businessNumber: '', representativeName: '', companyPhone: '', address: '',
@@ -364,20 +365,17 @@ export default function SignupPage() {
               <fieldset className="space-y-2.5 border-t border-slate-100 pt-6">
                 <legend className="mb-2 text-sm font-bold text-slate-900">약관 동의</legend>
                 {[
-                  ['agreeTerms', '이용약관에 동의합니다'],
-                  ['agreePrivacy', '개인정보 수집 · 이용에 동의합니다'],
-                ].map(([name, label]) => (
-                  <label key={name} className="flex cursor-pointer items-center gap-2.5 text-[15px] text-slate-800">
-                    <input
-                      type="checkbox"
-                      name={name}
-                      checked={form[name]}
-                      onChange={(e) => { setForm((f) => ({ ...f, [name]: e.target.checked })); setError('') }}
-                      aria-required="true"
-                      className="h-5 w-5 shrink-0 rounded border-slate-400 accent-indigo-700"
-                    />
-                    <span><b className="font-semibold text-rose-600">(필수)</b> {label}</span>
-                  </label>
+                  ['terms', 'agreeTerms', '이용약관에 동의합니다'],
+                  ['privacy', 'agreePrivacy', '개인정보 수집 · 이용에 동의합니다'],
+                ].map(([type, name, label]) => (
+                  <PolicyAgreeRow
+                    key={name}
+                    type={type}
+                    name={name}
+                    label={label}
+                    checked={form[name]}
+                    onChange={(e) => { setForm((f) => ({ ...f, [name]: e.target.checked })); setError('') }}
+                  />
                 ))}
               </fieldset>
 
