@@ -104,7 +104,8 @@ export function Field({ label, required, hint, error, invalid = false, children 
 function useFieldProps(props) {
   const f = useContext(FieldCtx)
   if (!f) return props
-  const describedBy = [props['aria-describedby'], f.describedBy].filter(Boolean).join(' ') || undefined
+  // Field 아래 줄(오류 · 도움말)을 먼저 읽고, 직접 넘긴 설명은 그 뒤에
+  const describedBy = [f.describedBy, props['aria-describedby']].filter(Boolean).join(' ') || undefined
   return {
     ...props,
     id: props.id ?? f.id,

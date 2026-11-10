@@ -303,19 +303,19 @@ body {
 /* 차고 연출 (GarageShowcase): 진입 1.1초 → 도착 후 공회전. 모두 transform · opacity */
 .gw-rim { animation: gw-rim 1.15s cubic-bezier(0.15, 0.6, 0.3, 1) both; }
 @keyframes gw-rim { from { transform: rotate(0deg); } to { transform: rotate(-1080deg); } }
-.gw-idle { animation: gw-idle 0.16s linear 1.2s infinite alternate; }
+.gw-idle { animation: gw-idle 0.16s linear 1.2s 22 alternate; } /* 짝수 번 → 제자리에서 멈춤, 4.72초에 끝 (무한 반복 없음: 모든 gw-* 는 5초 안에 끝) */
 @keyframes gw-idle { from { transform: translateY(0); } to { transform: translateY(-0.6px); } }
 .gw-light { opacity: 0; animation: gw-light 0.9s ease-out 0.9s forwards; }
 @keyframes gw-light { 0% { opacity: 0; } 30% { opacity: 1; } 45% { opacity: 0.35; } 60% { opacity: 1; } 100% { opacity: 0.95; } }
 .gw-beam-floor { opacity: 0; animation: gw-light 0.9s ease-out 1s forwards; }
-.gw-sheen { transform: translateX(-120%) skewX(-12deg); animation: gw-sheen 6s ease-in-out 1.6s infinite; }
-@keyframes gw-sheen { 0% { transform: translateX(-120%) skewX(-12deg); } 22%, 100% { transform: translateX(560%) skewX(-12deg); } }
+.gw-sheen { transform: translateX(-120%) skewX(-12deg); animation: gw-sheen 3.3s ease-in-out 1.6s 1; } /* 한 번, 지나가는 시간 약 1.3초 그대로, 4.9초에 끝 */
+@keyframes gw-sheen { 0% { transform: translateX(-120%) skewX(-12deg); } 40%, 100% { transform: translateX(560%) skewX(-12deg); } }
 .gw-smoke-burst { opacity: 0; animation: gw-burst 1.4s ease-out 0.95s 1; }
 @keyframes gw-burst { 0% { opacity: 0.9; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(60%, -170%) scale(4.5); } }
-.gw-smoke { opacity: 0; animation: gw-smoke 2.2s ease-out infinite; }
+.gw-smoke { opacity: 0; animation: gw-smoke 2.2s ease-out 1; } /* 각각 한 번: 4.0 · 4.4 · 4.8초에 끝 */
 .gw-smoke-1 { animation-delay: 1.8s; }
-.gw-smoke-2 { animation-delay: 2.5s; }
-.gw-smoke-3 { animation-delay: 3.2s; }
+.gw-smoke-2 { animation-delay: 2.2s; }
+.gw-smoke-3 { animation-delay: 2.6s; }
 @keyframes gw-smoke { 0% { opacity: 0.7; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(80%, -150%) scale(2.6); } }
 @media (prefers-reduced-motion: reduce) {
   .gw-rim, .gw-idle, .gw-sheen, .gw-smoke-burst, .gw-smoke { animation: none; }
