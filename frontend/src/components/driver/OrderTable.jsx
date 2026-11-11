@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import RouteAddress from './RouteAddress'
 import { CargoTag, FOCUS, VehicleIcon } from '../common/ui'
 import { cargoTypeLabel, dayLabel, driveTime, elapsedText, isColdVehicle, num, perKm, toMs, vehicleLabel, won } from '../../utils/format'
 
@@ -32,13 +33,13 @@ export default function OrderTable({ rows, fitOf, stateOf = () => null, now, bus
             <li key={r.shipmentId} className={`px-5 py-4 transition-colors motion-reduce:transition-none xl:px-6 ${COLS} xl:items-center ${state === 'gone' ? 'bg-slate-50' : 'hover:bg-slate-50/70'}`}>
               {/* 출발 → 도착 (시 · 구) + 거리 · 운행 시간 */}
               <div className={`min-w-0 ${dim}`}>
-                <Places from={r.pickupAddress} to={r.deliveryAddress} />
+                <Places from={r.pickupAddress} to={r.deliveryAddress} stopCount={r.stopCount} />
                 {r.distanceKm != null && <p className="mt-1.5 pl-6 text-[13px] tabular-nums text-slate-500">{num(r.distanceKm, 'km')}{drive ? ` · ${drive}` : ''}</p>}
               </div>
 
               {/* 공고 제목 / 단건 · 등록 / 업체명 */}
               <div className={`mt-3 min-w-0 xl:mt-0 ${dim}`}>
-                <Link to={`/driver/open/${r.shipmentId}`} className={`block truncate rounded text-[18px] font-bold tracking-[-0.01em] text-slate-900 hover:text-indigo-700 ${FOCUS}`}>{titleOf(r)}</Link>
+                <Link to={`/driver/open/${r.shipmentId}`} className={`block truncate rounded text-[16px] font-bold tracking-[-0.01em] text-slate-900 hover:text-indigo-700 ${FOCUS}`}>{titleOf(r)}</Link>
                 <p className="mt-1 flex items-center gap-2">
                   {groupText(r)
                     ? <span className="text-[13px] tabular-nums text-slate-600">{groupText(r)}</span>
@@ -49,7 +50,7 @@ export default function OrderTable({ rows, fitOf, stateOf = () => null, now, bus
               </div>
 
               {/* 화물 · 차량 */}
-              <div className={`mt-3 min-w-0 space-y-1.5 text-[15px] xl:mt-0 ${dim}`}>
+              <div className={`mt-3 min-w-0 space-y-1.5 text-[13px] xl:mt-0 ${dim}`}>
                 <p className="flex min-w-0 items-center"><CargoTag type={r.cargoType} temperature={r.cargoTemperature} fragile={r.fragile} size="sm" /></p>
                 <p className="flex min-w-0 items-center gap-2 text-slate-700">
                   <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${isColdVehicle(r.requiredVehicleType) ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700'}`} aria-hidden="true">
@@ -61,7 +62,7 @@ export default function OrderTable({ rows, fitOf, stateOf = () => null, now, bus
 
               {/* 운송비 + km당 */}
               <div className={`mt-3 xl:mt-0 xl:text-center ${dim}`}>
-                <p className="text-[20px] font-extrabold leading-tight tracking-tight tabular-nums text-slate-900">{won(r.estimatedFare)}</p>
+                <p className="text-[18px] font-extrabold leading-tight tracking-tight tabular-nums text-slate-900">{won(r.estimatedFare)}</p>
                 <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{unit ? <>km당 <b className="font-semibold text-slate-700">{num(unit)}원</b></> : '1대 · 편도'}</p>
               </div>
 
@@ -122,27 +123,27 @@ const groupText = (r) => (r.groupTotal > 1 ? `${r.groupTotal}대 모집 · 남�
 /** 공고 제목: 서버에 제목 칸이 없어서 화물 종류로 만듦 (예: "냉장 식품 운송 기사 모집") */
 const titleOf = (r) => r.title ?? `${r.cargoType ? cargoTypeLabel(r.cargoType) : '화물'} 운송 기사 모집`
 
-const BTN = 'inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-2 text-[14px] font-bold'
+const BTN = 'inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-2 text-[13px] font-bold'
 
-// PC(1280px 이상) 칸 나누기 — 머리줄과 행이 같은 값을 씀
-const COLS = 'xl:grid xl:grid-cols-[150px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_150px_196px] xl:gap-5'
+// 오른쪽 정보·버튼 칸을 좁혀 주소와 공고 제목에 공간을 배분합니다. 머리줄과 행은 같은 격자를 사용합니다.
+const COLS = 'xl:grid xl:grid-cols-[minmax(220px,1.4fr)_minmax(180px,1.25fr)_minmax(150px,0.85fr)_108px_76px_120px_176px] xl:gap-4'
 
 /** 출발 → 도착: "경기 이천" 처럼 시 · 구만 두 줄 (전체 주소는 마우스를 올리면). 점 = 출발(채움) · 도착(빈 원) */
 const shortPlace = (a) => (a ?? '-').split(' ').slice(0, 2).map((w, i) => (i === 1 && w.length > 2 ? w.replace(/[시구군]$/, '') : w)).join(' ')
 
-function PlaceRow({ full, label, hollow = false }) {
+function PlaceRow({ full, label, hollow = false, stopCount }) {
   return (
     <li className="flex min-w-0 items-center gap-3" title={full}>
       <span className={`h-3 w-3 shrink-0 rounded-full ${hollow ? 'border-[2.5px] border-indigo-600 bg-white' : 'bg-indigo-600'}`} aria-hidden="true" />
-      <span className="truncate text-[17px] font-bold text-slate-900"><span className="sr-only">{label} </span>{shortPlace(full)}</span>
+      <span className="sr-only">{label} </span><RouteAddress address={full} stopCount={stopCount} />
     </li>
   )
 }
 
-function Places({ from, to }) {
+function Places({ from, to, stopCount }) {
   return (
     <ol className="space-y-1.5" aria-label="출발 → 도착">
-      <PlaceRow full={from} label="출발" />
+      <PlaceRow full={from} label="출발" stopCount={stopCount} />
       <PlaceRow full={to} label="도착" hollow />
     </ol>
   )
@@ -161,7 +162,7 @@ function When({ at, className = '' }) {
       {chip
         ? <span className={`inline-flex h-6 w-fit items-center rounded-md px-2 text-[13px] font-bold ${day.today ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-800'}`}>{day.text}</span>
         : <span className="text-[14px] font-semibold leading-6 tabular-nums text-slate-600">{md}</span>}
-      <p className="mt-0.5 text-[19px] font-bold tabular-nums text-slate-900">{time}</p>
+      <p className="mt-0.5 text-[17px] font-bold tabular-nums text-slate-900">{time}</p>
     </div>
   )
 }
@@ -171,7 +172,7 @@ function Recruit({ need, filled, className = '' }) {
   const pct = need ? Math.round((filled / need) * 100) : 0
   return (
     <div className={className}>
-      <p className="text-[15px] font-bold tabular-nums text-slate-900">{filled} / {need}대 확정</p>
+      <p className="text-[14px] font-bold tabular-nums text-slate-900">{filled} / {need}대 확정</p>
       <span className="mt-1.5 block h-2 w-full max-w-[140px] overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
         <span className="block h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} />
       </span>

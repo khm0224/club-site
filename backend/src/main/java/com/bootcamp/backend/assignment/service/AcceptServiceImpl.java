@@ -29,6 +29,7 @@ import com.bootcamp.backend.request.dto.ShipmentListItem;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
+import com.bootcamp.backend.request.repository.ShipmentStopRepository;
 import com.bootcamp.backend.request.repository.ShipmentRepository.GroupCount;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
@@ -58,6 +59,7 @@ public class AcceptServiceImpl implements AcceptService {
 			AssignmentStatus.CANCELLED);
 
 	private final ShipmentRepository shipmentRepository;
+	private final ShipmentStopRepository shipmentStopRepository;
 	private final ShipmentAssignmentRepository assignmentRepository;
 	private final ShipmentApplicationRepository applicationRepository;
 	private final DriverRepository driverRepository;
@@ -84,9 +86,14 @@ public class AcceptServiceImpl implements AcceptService {
 				: shipmentRepository.countGroups(groupIds, now).stream()
 						.collect(Collectors.toMap(GroupCount::getGroupId, Function.identity()));
 
+		// 대표 공고들의 실제 경유지 수를 페이지 단위로 집계합니다.
+		var ids = result.getContent().stream().map(Shipment::getShipmentId).toList();
+		Map<Long, Long> stopCounts = ids.isEmpty() ? Map.of()
+				: shipmentStopRepository.countByShipmentIds(ids).stream().collect(Collectors.toMap(
+						ShipmentStopRepository.StopCount::getShipmentId, ShipmentStopRepository.StopCount::getStopCount));
 		return PageResponse.of(result, s -> {
 			GroupCount g = s.getGroupId() == null ? null : groups.get(s.getGroupId());
-			return new OpenShipmentListItem(ShipmentListItem.of(s, null),
+			return new OpenShipmentListItem(ShipmentListItem.of(s, null, stopCounts.getOrDefault(s.getShipmentId(), 0L)),
 					g == null ? null : Math.toIntExact(g.getTotal()),
 					g == null ? null : Math.toIntExact(g.getRemaining()));
 		});
