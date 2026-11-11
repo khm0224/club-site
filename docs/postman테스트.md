@@ -309,6 +309,24 @@ hwaju 토큰으로 해요 (POST · PATCH는 `X-XSRF-TOKEN` 또는 Bearer). 원�
 확인 순서: ① hwaju로 규칙을 만들어요 (요일은 **내일이나 모레가 되는 요일**, 시작일 = 내일). ② admin으로 로그인해 32번. ③ hwaju로 다시 로그인해 `GET /api/requests`(또는 화면 **전체 요청**)에 상차일이 그 날짜인 새 요청이 생겼는지 봐요. 대수를 3으로 했으면 3건이 같은 `group_id`로 만들어져요. 날짜가 요일에 안 맞거나 상차까지 1시간이 안 남으면 안 만들어져요.
 - 이 Postman 요청은 **쿠키 로그인이면 `X-XSRF-TOKEN` 헤더가 필요**해요 (또는 Bearer). admin으로 로그인하면 쿠키가 admin 것으로 바뀌니 화면은 다시 로그인하세요.
 
+### 정기 배송 날짜 예외 (P5-3, 2026-11-11)
+
+hwaju 토큰으로 해요 (POST · DELETE는 `X-XSRF-TOKEN` 또는 Bearer). `{id}` = 규칙의 `recurringId`, 날짜 칸은 모두 `YYYY-MM-DD`예요.
+
+| # | 요청 | 기대 결과 |
+|---|---|---|
+| 34 | `POST /api/recurring/{id}/exceptions` `{"serviceDate":"<반복 요일인 날>","exceptionType":"SKIP","reason":"설 연휴"}` | **`201`**, `exceptionType: SKIP`, `applied: false`. 그날은 새벽 생성에서 빠짐 |
+| 35 | 같은 날짜로 한 번 더 | `409` 그 날짜에는 이미 예외가 있습니다. |
+| 36 | `{"serviceDate":"<반복 요일이 아닌 날>","exceptionType":"EXTRA","pickupTime":"14:00","vehicleCount":2}` | `201` (그날 14:00 · 2대로 생성) |
+| 37 | `{"serviceDate":"<반복 요일>","exceptionType":"OVERRIDE","pickupTime":"07:30"}` | `201` (대수는 규칙 값). `pickupTime` · `vehicleCount` 둘 다 없으면 `400` |
+| 38 | `SKIP`에 `pickupTime` 넣기 / 반복 요일이 아닌 날 `SKIP` · `OVERRIDE` / 반복 요일인 날 `EXTRA` / 어제 날짜 | 각각 `400` (서버 문구) |
+| 39 | **이미 요청이 만들어진 날**(생성 실행 뒤)에 `SKIP` | `201`, `applied: true`. 그날 요청이 모두 취소됨 (`GET /api/requests` 에서 취소 내역). 한 건이라도 배차가 시작됐으면 `409` |
+| 40 | 이미 만들어진 날에 `OVERRIDE` · `EXTRA` | `409` 이미 요청이 만들어진 날입니다. |
+| 41 | `GET /api/recurring/{id}/exceptions` / `DELETE /api/recurring/{id}/exceptions/{exceptionId}` | 목록 / 아직 반영 안 된 예외는 `200`, 반영된 것(`applied: true`)은 `409` |
+| 42 | 종료한 규칙에 등록 · 삭제 / 남의 규칙 / 기사 토큰 | `409` / `403` / `403` (일시 중지 규칙은 등록 가능) |
+
+화면은 hwaju로 로그인 → **정기 배송** → 규칙 카드의 **날짜 예외**를 펼쳐요.
+
 ---
 
 ## 8단계: 승인 전 기능 잠금 ✅

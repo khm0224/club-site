@@ -4,6 +4,7 @@ import { endRecurring, getRecurring, pauseRecurring, resumeRecurring } from '../
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, Empty, FOCUS, LineIcon, Loading, PageHead } from '../../components/common/ui'
 import { useConfirm } from '../../components/common/useConfirm'
+import RecurringExceptions from '../../components/recurring/RecurringExceptions'
 import { fullDate } from '../../utils/format'
 
 /*
@@ -86,6 +87,8 @@ export default function RecurringListPage() {
                   {r.status !== 'ENDED' && <Button variant="outline" className="h-10 px-4 text-rose-700" onClick={() => onEnd(r)} disabled={busyId === r.recurringId}>종료</Button>}
                 </div>
               </div>
+              {/* P5-3 날짜 예외 (종료된 규칙은 못 정함) */}
+              {r.status !== 'ENDED' && <RecurringExceptions rule={r} />}
             </li>
           ))}
         </ul>

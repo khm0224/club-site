@@ -3,6 +3,7 @@ package com.bootcamp.backend.request.repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -53,4 +54,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
 	@Query("select s from Shipment s where s.shipmentId = :id")
 	Optional<Shipment> findByIdForUpdate(@Param("id") Long id);
+
+	/** 정기 배송 회차가 만든 요청들을 순번 순서로 잠금 조회 (P5-3: 이미 만든 날을 쉬는 날로 바꿀 때 한 트랜잭션에서 처리) */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select s from Shipment s where s.recurringRunId = :runId order by s.recurringSlotNo")
+	List<Shipment> findByRecurringRunIdForUpdate(@Param("runId") Long runId);
 }
