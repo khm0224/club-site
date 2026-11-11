@@ -194,7 +194,8 @@ function RequestCreateForm() {
 
   const changeVehicleCount = (count) => {
     setVehicleCount(count)
-    setProvidedCount((previous) => Math.min(previous, count))
+    // 여러 대의 회사 차량 제공은 별도 구현 전까지 기사 차량으로만 모집합니다.
+    setProvidedCount((previous) => count > 1 ? 0 : Math.min(previous, count))
   }
   const nextStopId = useRef(1)
 
@@ -298,8 +299,8 @@ function RequestCreateForm() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    if (vehicleCount > 1) {
-      setError('여러 대 요청은 등록 API 연동 후 등록할 수 있어요.')
+    if (vehicleCount > cargoItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)) {
+      setError('모집 기사 수는 전체 포장 수량을 넘을 수 없어요.')
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
@@ -341,6 +342,8 @@ function RequestCreateForm() {
     try {
       const body = Object.fromEntries(Object.keys(EMPTY).map((key) => [key, orNull(form[key])]))
       body.stops = stops
+      // 화물은 전체 총량을 한 번만 보냅니다. 서버가 모집 수만큼 배분하여 같은 group_id로 저장합니다.
+      body.vehicleCount = vehicleCount
       // 최초 상차지는 0, 경유지는 전송 배열의 1부터 시작하는 순번을 사용합니다.
       // 최종 하차 수량과 경유지 작업 유형은 서버가 화물 계획에서 계산합니다.
       body.cargoItems = cargoItems.map((item) => ({
@@ -365,7 +368,11 @@ function RequestCreateForm() {
       body.vehicleProvisionType = providedCount === 1 ? 'COMPANY_PROVIDED' : 'DRIVER_PROVIDED'
       const res = await createRequest(body)
       saveRecentAddresses(form.pickupAddress, form.deliveryAddress)
-      navigate(`/company/requests/${res.data.shipmentId}`, { replace: true })
+      // 요청한 수가 아닌 서버가 실제 생성한 요청 번호와 인원으로 등록 완료를 안내합니다.
+      navigate(`/company/requests/${res.data.shipmentId}`, {
+        replace: true,
+        state: { registration: res.data },
+      })
     } catch (err) {
       setError(errorMessage(err))
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -640,13 +647,14 @@ function RequestCreateForm() {
             <div className="grid gap-4 border-b border-slate-200 pb-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <p className="text-sm font-semibold">모집 기사 수</p>
-                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} onChange={changeVehicleCount} unit="명" />
+                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={100} onChange={changeVehicleCount} unit="명" />
+                {vehicleCount > 1 && <p className="text-xs text-slate-600">입력한 전체 화물을 포장 수량 기준으로 균등 배분해요. 남는 수량은 앞 차량부터 나누며, 배분 후 차량별 적재 한도를 확인해요.</p>}
               </div>
               <div className="space-y-2">
                 <p className="text-sm font-semibold">회사 제공 가능 차량</p>
-                <CountStepper label="회사 제공 가능 차량" value={providedCount} min={0} max={vehicleCount}
+                <CountStepper label="회사 제공 가능 차량" value={providedCount} min={0} max={vehicleCount > 1 ? 0 : 1}
                   onChange={setProvidedCount} unit="대" prefix="최대 " />
-                <p className="text-xs text-slate-500">회사에서 제공할 수 있는 최대 대수예요. 고정 할당이 아닙니다.</p>
+                <p className="text-xs text-slate-500">{vehicleCount > 1 ? '여러 대 요청의 회사 차량 제공은 준비 중이에요. 지금은 기사 차량으로 모집해요.' : '회사에서 제공할 수 있는 최대 대수예요. 고정 할당이 아닙니다.'}</p>
               </div>
             </div>
             <Segment label="필요 차종" value={form.requiredVehicleType} onChange={pick('requiredVehicleType')} options={VEHICLE_OPTIONS} className="[&>p]:text-sm [&>p]:font-medium" />
@@ -701,7 +709,8 @@ function RequestCreateForm() {
         <div className="hidden lg:sticky lg:top-8 lg:block lg:self-start">
           <Sheet bodyClassName="px-5 py-5">
             <p className="text-[14px] font-semibold text-slate-700">예상 운송비</p>
-            <p className="mt-1 text-[32px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total) : '-'}</p>
+            <p className="mt-1 text-[32px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total * vehicleCount) : '-'}</p>
+            {vehicleCount > 1 && <p className="mt-2 text-sm text-slate-600">{vehicleCount}대 합계 · 1대당 {fee ? won(fee.total) : '-'}<br />아래 요금 항목은 1대 기준이에요.</p>}
             {feeRows && (
               <dl className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-[14px]">
                 {feeRows.map(([k, v]) => (
@@ -722,7 +731,8 @@ function RequestCreateForm() {
           <div className="mx-auto flex max-w-6xl items-center gap-4">
             <div className="shrink-0">
               <p className="text-[12px] text-slate-600">예상 운송비</p>
-              <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total) : '-'}</p>
+              <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total * vehicleCount) : '-'}</p>
+              {vehicleCount > 1 && <p className="text-xs text-slate-600">{vehicleCount}대 합계 · 1대당 {fee ? won(fee.total) : '-'}</p>}
             </div>
             <Button type="submit" size="lg" className="h-12 flex-1 text-[16px]" disabled={loading}>{loading ? '등록 중…' : '요청 등록'}</Button>
           </div>

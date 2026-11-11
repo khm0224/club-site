@@ -1,7 +1,5 @@
 package com.bootcamp.backend.request.controller;
 
-import java.util.Map;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +18,7 @@ import com.bootcamp.backend.common.security.LoginUser;
 import com.bootcamp.backend.request.dto.DashboardSummary;
 import com.bootcamp.backend.request.dto.EstimateRequest;
 import com.bootcamp.backend.request.dto.ShipmentCreateRequest;
+import com.bootcamp.backend.request.dto.ShipmentCreateResponse;
 import com.bootcamp.backend.request.dto.ShipmentDetailResponse;
 import com.bootcamp.backend.request.dto.ShipmentListItem;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
@@ -45,9 +44,10 @@ public class ShipmentController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public ApiResponse<Map<String, Long>> create(@AuthenticationPrincipal LoginUser loginUser,
+	public ApiResponse<ShipmentCreateResponse> create(@AuthenticationPrincipal LoginUser loginUser,
 			@Valid @RequestBody ShipmentCreateRequest request) {
-		return ApiResponse.ok(Map.of("shipmentId", shipmentService.create(loginUser.userId(), request)),
+		// 기존 shipmentId를 유지하고 실제 등록 인원과 생성된 요청 번호도 돌려줍니다.
+		return ApiResponse.ok(shipmentService.createWithResult(loginUser.userId(), request),
 				"운송 요청이 등록되었습니다.");
 	}
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { cancelRequest, estimateFee, getRequest } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, AssignmentBadge, CargoTag, FOCUS, Loading, MapLink, Plate, Sheet, ShipmentBadge, VehicleTag } from '../../components/common/ui'
@@ -46,6 +46,10 @@ export default function RequestDetailPage() {
 }
 
 function RequestDetail({ id }) {
+  const location = useLocation()
+  // 등록 직후의 서버 응답을 안내용으로 사용합니다. 다른 요청 상세에는 이전 성공 메시지를 표시하지 않습니다.
+  const registration = location.state?.registration
+  const justRegistered = registration?.shipmentIds?.includes(Number(id))
   const [confirm, confirmDialog] = useConfirm()
   const [data, setData] = useState(null)
   const [error, setError] = useState('') // 처음 불러오기 · 직접 누른 새로고침 실패만
@@ -185,6 +189,22 @@ function RequestDetail({ id }) {
       />
       {/* 직접 누른 새로고침 실패만 여기 (취소 실패는 취소 칸 안) */}
       <Alert live className="mb-4">{error}</Alert>
+
+      {justRegistered && (
+        <section role="status" className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
+          <p className="font-semibold">모집 {registration.vehicleCount}명 · 차량별 요청 {registration.shipmentIds.length}건 등록이 완료되었습니다.</p>
+          <p className="mt-1">아래 상세는 현재 선택한 차량 1대의 화물과 운임입니다.</p>
+          <nav aria-label="방금 등록한 차량별 요청" className="mt-2 flex flex-wrap gap-2">
+            {registration.shipmentIds.map((shipmentId, index) => (
+              <Link key={shipmentId} to={`/company/requests/${shipmentId}`} state={{ registration }}
+                aria-current={shipmentId === Number(id) ? 'page' : undefined}
+                className={`rounded border border-indigo-200 bg-white px-3 py-1.5 font-medium hover:bg-indigo-100 ${FOCUS}`}>
+                {index + 1}번 차량 · 요청 #{shipmentId}
+              </Link>
+            ))}
+          </nav>
+        </section>
+      )}
 
       {/* ① 지금 상황 + ② 타임라인 */}
       <Sheet className="mb-4">
