@@ -27,6 +27,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	// ===== 회사: 내 요청 =====
 	Page<Shipment> findBySenderUser_UserId(Long userId, Pageable pageable);
 
+	/** 묶음 전환은 현재 화주 소유의 요청만 반환합니다. */
+	List<Shipment> findByGroupIdAndSenderUser_UserIdOrderByShipmentIdAsc(UUID groupId, Long userId);
+
 	Page<Shipment> findBySenderUser_UserIdAndStatus(Long userId, ShipmentStatus status, Pageable pageable);
 
 	long countBySenderUser_UserIdAndStatus(Long userId, ShipmentStatus status);

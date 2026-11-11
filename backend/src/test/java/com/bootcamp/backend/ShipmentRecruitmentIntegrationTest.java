@@ -22,6 +22,11 @@ class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
 		assertEquals("3", field(response.body(), "vehicleCount"));
 		assertTrue(response.body().contains("\"shipmentIds\""));
 		UUID groupId = UUID.fromString(field(response.body(), "groupId"));
+		// 차량별 상세에는 같은 모집 묶음의 요청들이 함께 표시됩니다.
+		Res detail = get("/api/requests/" + field(response.body(), "shipmentId"), login("hwaju@test.com"));
+		assertEquals(200, detail.status(), detail.body());
+		assertEquals(4, count(detail.body(), "\"groupId\":\"" + groupId + "\""));
+		assertEquals("0", field(detail.body(), "confirmedVehicleCount"));
 		try (var connection = Ver18Database.get().getPostgresDatabase().getConnection();
 				var statement = connection.prepareStatement("""
 					select s.*, (select count(*) from shipment_status_histories h
@@ -66,8 +71,12 @@ class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
 
 	@Test
 	void 전체무게가_한대한도보다_커도_배분후_한도이하면_등록된다() throws Exception {
-		Res response = post("/api/requests", request(3, 5, "2500", 0, false), login("hwaju@test.com"));
+		String token = login("hwaju@test.com");
+		Res response = post("/api/requests", request(3, 5, "2500", 0, false), token);
 		assertEquals(201, response.status(), response.body());
+		Res list = get("/api/requests?size=50", token);
+		assertEquals(200, list.status(), list.body());
+		assertEquals("0", field(list.body(), "stopCount"), "직행 요청은 경유 태그를 표시하지 않습니다.");
 	}
 
 	@Test

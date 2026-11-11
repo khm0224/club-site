@@ -423,7 +423,12 @@ public class ShipmentServiceImpl implements ShipmentService {
 						.collect(Collectors.toMap(a -> a.getShipment().getShipmentId(),
 								a -> a.getDriver().getUser().getName(), (a, b) -> b));
 
-		return PageResponse.of(result, s -> ShipmentListItem.of(s, driverNames.get(s.getShipmentId())));
+		// 동일 묶음이라도 차량별 작업 경유지는 다를 수 있으므로 각 요청 ID 기준으로 집계합니다.
+		Map<Long, Long> stopCounts = ids.isEmpty() ? Map.of()
+				: shipmentStopRepository.countByShipmentIds(ids).stream().collect(Collectors.toMap(
+						ShipmentStopRepository.StopCount::getShipmentId, ShipmentStopRepository.StopCount::getStopCount));
+		return PageResponse.of(result, s -> ShipmentListItem.of(s, driverNames.get(s.getShipmentId()),
+				stopCounts.getOrDefault(s.getShipmentId(), 0L)));
 	}
 
 	@Override
@@ -434,7 +439,17 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.findFirstByShipment_ShipmentIdAndStatusNotInOrderByShipmentAssignmentIdDesc(shipmentId,
 						ShipmentAssignment.CLOSED_WITHOUT_RUN)
 				.orElse(null);
-		return ShipmentDetailResponse.of(shipment, assignment);
+		// 소유권 확인 후 이 차량의 경유지·화물과 동일 화주의 묶음을 조회합니다.
+		List<Shipment> group = shipment.getGroupId() == null ? List.of(shipment)
+				: shipmentRepository.findByGroupIdAndSenderUser_UserIdOrderByShipmentIdAsc(shipment.getGroupId(), userId);
+		// ASSIGNED에는 기사 수락 전 PENDING도 포함되므로 실제 acceptedAt이 있는 배차만 확정으로 셉니다.
+		long confirmedCount = assignmentRepository.findByShipment_ShipmentIdInAndStatusNotIn(
+				group.stream().map(Shipment::getShipmentId).toList(), ShipmentAssignment.CLOSED_WITHOUT_RUN)
+				.stream().filter(a -> a.getAcceptedAt() != null)
+				.map(a -> a.getShipment().getShipmentId()).distinct().count();
+		return ShipmentDetailResponse.of(shipment, assignment,
+				shipmentStopRepository.findByShipment_ShipmentIdOrderBySeqAsc(shipmentId),
+				shipmentCargoItemRepository.findByShipment_ShipmentIdOrderByCargoItemIdAsc(shipmentId), group, confirmedCount);
 	}
 
 	/** 화주 취소: REQUESTED 일 때만 → CANCELLED (행은 지우지 않음) + 이력 (사유 필수) */

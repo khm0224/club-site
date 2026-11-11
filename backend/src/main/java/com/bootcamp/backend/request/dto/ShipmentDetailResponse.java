@@ -2,11 +2,16 @@ package com.bootcamp.backend.request.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.request.entity.LoadType;
 import com.bootcamp.backend.request.entity.Shipment;
+import com.bootcamp.backend.request.entity.ShipmentStop;
+import com.bootcamp.backend.request.entity.ShipmentCargoItem;
+import com.bootcamp.backend.request.entity.PackagingType;
+import com.bootcamp.backend.request.entity.StopType;
 import com.bootcamp.backend.request.entity.VehicleProvisionType;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
 import com.bootcamp.backend.vehicle.entity.VehicleType;
@@ -25,7 +30,31 @@ public record ShipmentDetailResponse(
 		boolean vatIncluded,
 		BigDecimal agreedFare,
 		LocalDateTime deliveryAt,
-		AssignmentInfo assignment) {
+		AssignmentInfo assignment,
+		BigDecimal maxOnboardWeightKg,
+		List<StopInfo> stops,
+		List<CargoInfo> cargoItems,
+		List<ShipmentSummary> groupRequests,
+		long confirmedVehicleCount) {
+
+	/** 담당자 정보가 포함되므로 화주 소유권 검사를 통과한 상세 응답에서만 사용합니다. */
+	public record StopInfo(Long stopId, int seq, StopType stopType, String address, String detailAddress,
+			String contactName, String contactPhone, String memo, LocalDateTime scheduledAt) {
+		public static StopInfo from(ShipmentStop stop) {
+			return new StopInfo(stop.getStopId(), stop.getSeq(), stop.getStopType(), stop.getAddress(),
+					stop.getDetailAddress(), stop.getContactName(), stop.getContactPhone(), stop.getMemo(), stop.getScheduledAt());
+		}
+	}
+
+	/** 경유지 ID가 null이면 최초 상차지/최종 하차지입니다. 저장된 분할 화물 행을 그대로 반환합니다. */
+	public record CargoInfo(Long cargoItemId, String name, String description, PackagingType quantityUnit,
+			int quantity, BigDecimal weightKg, Long pickupStopId, Long deliveryStopId) {
+		public static CargoInfo from(ShipmentCargoItem item) {
+			return new CargoInfo(item.getCargoItemId(), item.getName(), item.getDescription(), item.getQuantityUnit(),
+					item.getQuantity(), item.getWeightKg(), item.getPickupStop() == null ? null : item.getPickupStop().getStopId(),
+					item.getDeliveryStop() == null ? null : item.getDeliveryStop().getStopId());
+		}
+	}
 
 	/** 배차 정보 (1차 DispatchInfo) */
 	public record AssignmentInfo(Long shipmentAssignmentId, AssignmentStatus status, String driverName,
@@ -44,11 +73,19 @@ public record ShipmentDetailResponse(
 	}
 
 	public static ShipmentDetailResponse of(Shipment s, ShipmentAssignment assignment) {
+		return of(s, assignment, List.of(), List.of(), List.of(s),
+				assignment != null && assignment.getAcceptedAt() != null ? 1 : 0);
+	}
+
+	public static ShipmentDetailResponse of(Shipment s, ShipmentAssignment assignment, List<ShipmentStop> stops,
+			List<ShipmentCargoItem> cargoItems, List<Shipment> groupRequests, long confirmedVehicleCount) {
 		return new ShipmentDetailResponse(ShipmentSummary.from(s),
 				s.getPickupContactName(), s.getPickupContactPhone(),
 				s.getDeliveryContactName(), s.getDeliveryContactPhone(),
 				s.getLoadType(), s.getVehicleProvisionType(), s.isRequiresDriverLoading(), s.isVatIncluded(),
 				s.getAgreedFare(), s.getDeliveryAt(),
-				assignment == null ? null : AssignmentInfo.from(assignment));
+				assignment == null ? null : AssignmentInfo.from(assignment), s.getMaxOnboardWeightKg(),
+				stops.stream().map(StopInfo::from).toList(), cargoItems.stream().map(CargoInfo::from).toList(),
+				groupRequests.stream().map(ShipmentSummary::from).toList(), confirmedVehicleCount);
 	}
 }

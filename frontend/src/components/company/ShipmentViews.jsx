@@ -13,9 +13,9 @@ import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, toM
 // ver18 요청 상태: 요청 → 배차 → 운송(PICKED_UP) → 하차(DELIVERED, 화주 완료 확인 대기) → 완료
 const STEPS = ['요청', '배차', '운송', '하차', '완료']
 const STEP_OF = { REQUESTED: 0, ASSIGNED: 1, PICKED_UP: 2, DELIVERED: 3, COMPLETED: 4 }
-// 표 칸 나눔은 1280px부터 (그보다 좁으면 줄 목록). 1280~1535px은 기사 칸을 운송비 칸 아래로 합쳐 경로 칸을 160px 이상 확보
-//   1280: 경로 166 · 1366: 213 (안쪽 폭 = 화면 − 사이드바 240 − 여백 80 − 테두리 2 − 줄 여백 48), 2xl부터는 7칸 그대로
-const COLS = 'xl:grid xl:grid-cols-[96px_minmax(0,1.2fr)_minmax(0,1fr)_150px_120px_160px] xl:items-center xl:gap-4 2xl:grid-cols-[96px_minmax(0,1.25fr)_minmax(0,1fr)_150px_140px_120px_160px] 2xl:gap-5'
+// 머리와 본문이 같은 칸 폭을 사용합니다. 경로 폭을 늘려 가운데 정보를 오른쪽으로 옮깁니다.
+// 1280~1535px에서는 기사 정보를 운송비 아래에 표시하고, 두 동작 버튼은 같은 폭으로 확보합니다.
+const COLS = 'xl:grid xl:grid-cols-[96px_minmax(0,1.4fr)_minmax(0,1fr)_150px_120px_176px] xl:items-center xl:gap-4 2xl:grid-cols-[96px_minmax(0,1.5fr)_minmax(0,1fr)_150px_140px_120px_176px] 2xl:gap-5'
 
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 const whenText = (ms) => {
@@ -64,7 +64,7 @@ function Progress({ status, compact = false }) {
 }
 
 /** 주소: 시 · 구 진하게, 나머지 옅게 */
-function Addr({ addr, mark, tone, label }) {
+function Addr({ addr, mark, tone, label, stopCount }) {
   const w = (addr ?? '-').split(' ')
   return (
     <li className="flex min-w-0 items-center gap-2" title={addr}>
@@ -74,7 +74,22 @@ function Addr({ addr, mark, tone, label }) {
         <b className="font-bold text-slate-900">{w.slice(0, 2).join(' ')}</b>
         {w.length > 2 && <span className="text-slate-500"> {w.slice(2).join(' ')}</span>}
       </span>
+      <StopCountTag count={stopCount} />
     </li>
+  )
+}
+
+/** 목록·카드 공통: 상차지와 같은 줄에 경유 정보를 표시하고 긴 주소는 말줄임합니다. */
+function StopCountTag({ count }) {
+  if (!(count > 0)) return null
+  return (
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-violet-50 px-2.5 py-1 text-[12px] font-semibold leading-none text-violet-700 ring-1 ring-inset ring-violet-100">
+        <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="4" cy="15" r="2" /><circle cx="10" cy="5" r="2" /><circle cx="16" cy="12" r="2" />
+          <path d="m5 13 4-6m2.5 0 3 3" />
+        </svg>
+        경유 {count}곳
+      </span>
   )
 }
 
@@ -101,9 +116,9 @@ function Driver({ r, now }) {
 function Actions({ r, onCopy, onCancel, busy, wide = false }) {
   const btn = `inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold ${FOCUS}`
   return (
-    // 두 칸 폭 고정 (줄마다 [상세] 위치가 같게, 오른쪽 칸은 취소 · 다시 요청 중 긴 쪽 폭)
-    <div className={`grid gap-2 ${wide ? 'w-full grid-cols-2' : 'grid-cols-[64px_88px]'}`} onClick={(e) => e.stopPropagation()}>
-      <Link to={`/company/requests/${r.shipmentId}`} className={`${btn} bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50`}>상세</Link>
+    // 상세 보기와 취소/다시 요청은 같은 너비·높이로 표시합니다.
+    <div className={`grid gap-2 ${wide ? 'w-full grid-cols-2' : 'grid-cols-[84px_84px]'}`} onClick={(e) => e.stopPropagation()}>
+      <Link to={`/company/requests/${r.shipmentId}`} className={`${btn} bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50`}>상세 보기</Link>
       {r.status === 'REQUESTED' ? (
         <button type="button" disabled={busy} onClick={() => onCancel?.(r)} className={`${btn} bg-white text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50 disabled:opacity-60`}>{busy ? '취소 중…' : '취소'}</button>
       ) : (
@@ -143,7 +158,7 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
               {/* 경로 + 진행 막대 / 확인 필요 */}
               <div className="mt-3 min-w-0 xl:mt-0">
                 <ol className="space-y-1">
-                  <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" />
+                  <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" stopCount={r.stopCount} />
                   <Addr addr={r.deliveryAddress} mark="하" tone="bg-rose-600" label="하차지" />
                 </ol>
                 {/* 진행 막대 · 취소 · 안내 어느 것이든 같은 높이 (줄마다 높이가 같게) */}
@@ -202,7 +217,7 @@ export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
         </div>
         <div className="mt-3 flex items-start justify-between gap-3">
           <ol className="min-w-0 space-y-1">
-            <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" />
+            <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" stopCount={r.stopCount} />
             <Addr addr={r.deliveryAddress} mark="하" tone="bg-rose-600" label="하차지" />
           </ol>
           <p className={`shrink-0 text-[21px] font-extrabold leading-none tracking-tight tabular-nums ${off ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</p>
