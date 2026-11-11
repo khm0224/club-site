@@ -19,12 +19,10 @@ import com.bootcamp.backend.assignment.dto.OpenShipmentDetail;
 import com.bootcamp.backend.assignment.dto.OpenShipmentListItem;
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentApplication;
-import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.response.PageResponse;
-import com.bootcamp.backend.history.service.StatusHistoryService;
 import com.bootcamp.backend.request.dto.ShipmentListItem;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
@@ -32,7 +30,6 @@ import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.request.repository.ShipmentRepository.GroupCount;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
-import com.bootcamp.backend.vehicle.entity.OwnerType;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
 
 import lombok.RequiredArgsConstructor;
@@ -63,7 +60,7 @@ public class AcceptServiceImpl implements AcceptService {
 	private final ShipmentApplicationRepository applicationRepository;
 	private final DriverRepository driverRepository;
 	private final EligibilityService eligibilityService;
-	private final StatusHistoryService statusHistoryService;
+	private final AssignmentCreator assignmentCreator;
 	private final Clock clock;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순) */
@@ -131,10 +128,11 @@ public class AcceptServiceImpl implements AcceptService {
 	/**
 	 * 1차 "바로 수락" (P3 가 지원 · 선정으로 대체할 때까지 임시)
 	 * P3-3 지원(POST /api/requests/{id}/applications)과 같이 남겨 둠: BackendApplicationTests Order 7 이 이 경로로 배차를 만듦.
-	 * P3-4(선정) · P3-5(기사 수락)가 ACCEPTED 까지 가는 길을 만들면 이 엔드포인트를 지움.
+	 * P3-4(선정, 배차 PENDING) 뒤 P3-5(기사 수락)가 ACCEPTED 까지 가는 길을 만들면 이 엔드포인트를 지움.
 	 * 1. shipments 행 잠금  2. REQUESTED 인지 (아니면 409)  3. drivers 행 잠금 (순서: 요청 → 기사)
 	 * 4. P3-2 수락 조건 검사 (EligibilityService, 첫 실패를 400 / 403 으로) → 쓸 차량
-	 * 5. shipment_assignments INSERT(ACCEPTED) + shipments UPDATE(ASSIGNED) + 이력 2행
+	 * 5. AssignmentCreator (선정 · 직접 배차와 같은 배차 생성 함수): 배차 INSERT(ACCEPTED, 만든 사람 = 기사 본인,
+	 *    운송사 · 회사 차면 기사의 그 회사 소속) + shipments ASSIGNED + 이력 2행
 	 */
 	@Override
 	public Long accept(Long userId, Long shipmentId) {
@@ -149,17 +147,8 @@ public class AcceptServiceImpl implements AcceptService {
 				.orElseThrow(() -> BusinessException.forbidden(DRIVER_ONLY));
 		Vehicle vehicle = eligibilityService.assertEligible(driver, shipment, null);
 
-		// 운송 수행 사업체: 회사 명의 차면 그 회사, 본인 차면 기사 본인 사업체(없으면 NULL = 개인). 소속 연결은 P3
-		var carrier = vehicle.getOwnerType() == OwnerType.COMPANY ? vehicle.getOwnerCompany()
-				: driver.getIndependentBusinessCompany();
-		var assignee = new ShipmentAssignment.Assignee(driver, vehicle, carrier, null);
-
-		ShipmentStatus before = shipment.getStatus();
-		ShipmentAssignment assignment = assignmentRepository
-				.save(ShipmentAssignment.accepted(shipment, assignee, null, driver.getUser()));
-		statusHistoryService.recordShipment(shipment, before, userId, null);
-		statusHistoryService.recordAssignment(assignment, null, userId, null);
-		return assignment.getShipmentAssignmentId();
+		return assignmentCreator.create(shipment, driver, vehicle, null, userId, AssignmentStatus.ACCEPTED)
+				.getShipmentAssignmentId();
 	}
 
 	/** 상세를 볼 수 있는 이유: OPEN = 공개 조건, MINE = 내 배차, NONE = 404 */

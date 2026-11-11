@@ -172,8 +172,8 @@ public class ApplicationServiceImpl implements ApplicationService {
 		return m;
 	}
 
-	/** 알림에 쓸 요청 이름: 제목, 없으면 경로 "경기 평택시 → 서울 성동구" */
-	private static String displayTitle(Shipment s) {
+	/** 알림에 쓸 요청 이름: 제목, 없으면 경로 "경기 평택시 → 서울 성동구" (P3-4 선정 · 거절 알림도 씀) */
+	static String displayTitle(Shipment s) {
 		if (s.getTitle() != null && !s.getTitle().isBlank()) {
 			return s.getTitle();
 		}
