@@ -10,6 +10,7 @@ import { VerifyBanner } from '../verification/VerifyParts'
 import { needsReverify } from '../verification/useLayoutMe'
 import AccountCard from './AccountCard'
 import ErrorBoundary from '../common/ErrorBoundary'
+import NotificationBell from '../notification/NotificationBell'
 
 /*
  * 기사 화면 틀 (design.md 4.6)
@@ -56,7 +57,10 @@ export default function DriverLayout() {
     <div className="min-h-screen bg-page pb-24 lg:flex lg:pb-0">
       {/* PC 사이드바 */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white px-5 py-6 lg:flex">
-        <Link to="/driver/open" className={`mb-6 self-start rounded-md ${FOCUS}`}><Logo /></Link>
+        <div className="mb-6 flex items-center justify-between">
+          <Link to="/driver/open" className={`rounded-md ${FOCUS}`}><Logo /></Link>
+          <NotificationBell screen="desktop" role="DRIVER" />
+        </div>
         <AccountCard
           name={user?.name}
           suffix="기사님"
@@ -105,6 +109,7 @@ export default function DriverLayout() {
         <Link to="/driver/open" className={`rounded-md ${FOCUS}`}><Logo /></Link>
         <div className="flex items-center gap-3 text-[14px]">
           <span className="hidden text-slate-600 sm:inline"><b className="font-semibold text-slate-900">{user?.name}</b> 기사님</span>
+          <NotificationBell screen="mobile" role="DRIVER" />
           <button type="button" onClick={onLogout} className={`rounded-lg px-2 py-1.5 font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>로그아웃</button>
         </div>
       </header>

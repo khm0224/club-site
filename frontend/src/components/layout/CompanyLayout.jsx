@@ -9,6 +9,7 @@ import { VerifyBanner } from '../verification/VerifyParts'
 import { needsReverify } from '../verification/useLayoutMe'
 import AccountCard from './AccountCard'
 import ErrorBoundary from '../common/ErrorBoundary'
+import NotificationBell from '../notification/NotificationBell'
 
 /*
  * 화주 화면 틀 (design.md 4.5)
@@ -137,7 +138,10 @@ export default function CompanyLayout() {
     <div className="min-h-screen bg-page lg:flex">
       {/* PC 사이드바 */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white px-5 py-6 lg:flex">
-        <Link to="/company" className={`mb-6 self-start rounded-md ${FOCUS}`}><Logo /></Link>
+        <div className="mb-6 flex items-center justify-between">
+          <Link to="/company" className={`rounded-md ${FOCUS}`}><Logo /></Link>
+          <NotificationBell screen="desktop" role="COMPANY" />
+        </div>
         <AccountCard
           name={user?.name}
           role={me?.company?.companyName ? `${me.company.companyName} · 화주` : '화주'}
@@ -154,9 +158,12 @@ export default function CompanyLayout() {
       {/* 휴대폰·태블릿 상단바 */}
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-white px-4 shadow-[0_1px_0_rgba(15,23,42,0.08)] lg:hidden">
         <Link to="/company" className={`rounded-md ${FOCUS}`}><Logo /></Link>
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={`rounded-lg p-2 text-slate-700 hover:bg-slate-100 ${FOCUS}`} aria-label="메뉴">
-          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={open ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} /></svg>
-        </button>
+        <div className="flex items-center gap-1">
+          <NotificationBell screen="mobile" role="COMPANY" />
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={`rounded-lg p-2 text-slate-700 hover:bg-slate-100 ${FOCUS}`} aria-label="메뉴">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={open ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} /></svg>
+          </button>
+        </div>
       </header>
       {open && (
         <div className="sticky top-14 z-10 max-h-[calc(100vh-3.5rem)] space-y-4 overflow-y-auto border-b border-slate-200 bg-white px-4 py-4 lg:hidden">
