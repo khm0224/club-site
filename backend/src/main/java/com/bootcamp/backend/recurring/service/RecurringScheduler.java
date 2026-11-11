@@ -21,9 +21,16 @@ public class RecurringScheduler {
 	private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
 	private final RecurringGenerationService generationService;
+	private final RecurringOfferService offerService;
 
 	@Scheduled(cron = "${app.recurring.cron:0 10 3 * * *}", zone = "Asia/Seoul")
 	public void generateUpcoming() {
 		generationService.generateUpcoming(LocalDate.now(SEOUL));
+	}
+
+	/** P5-4 응답 기한이 지난 우선 기사 제안을 닫음 (5분마다). 기한이 지난 제안은 닫히기 전에도 이미 공개 목록에는 나타남 */
+	@Scheduled(cron = "${app.recurring.offer-cron:0 */5 * * * *}", zone = "Asia/Seoul")
+	public void expireOffers() {
+		offerService.expireDue();
 	}
 }

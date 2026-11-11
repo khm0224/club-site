@@ -327,6 +327,23 @@ hwaju 토큰으로 해요 (POST · DELETE는 `X-XSRF-TOKEN` 또는 Bearer). `{id
 
 화면은 hwaju로 로그인 → **정기 배송** → 규칙 카드의 **날짜 예외**를 펼쳐요.
 
+### 정기 운송 우선 기사 제안 (P5-4, 2026-11-11)
+
+규칙에 **우선 기사**가 있으면, 자동 생성이 만든 **첫 번째 요청**을 그 기사에게 먼저 제안해요 (기한: 24시간, 단 상차 1시간 전까지). 시드 `choi@test.com`(5톤 카고 차량)을 우선 기사로 쓰면 편해요. 우선 기사는 규칙을 만들 때 **"이번 기사에게 우선 배정"** 체크(요청에 배차된 기사가 있을 때)나 `POST /api/recurring`의 `preferredDriverId`로 정해요.
+
+| # | 요청 | 기대 결과 |
+|---|---|---|
+| 43 | admin으로 `POST /api/admin/recurring/generate?date=<날짜>` (P5-2와 같음) | `created: 1` 이상 |
+| 44 | choi 토큰으로 `GET /api/offers/me` | 방금 만든 요청이 제안으로 보임 (`offerId`, `expiresAt`) |
+| 45 | **다른 기사**(kim 등) 토큰으로 `GET /api/requests/open?size=50` | 그 요청이 **없음** (제안 중이라 가려짐). 같은 회차의 나머지 순번은 보임 |
+| 46 | kim 토큰으로 `POST /api/requests/{shipmentId}/accept` | `409` 정기 운송 우선 기사에게 먼저 제안 중인 요청입니다. |
+| 47 | choi 토큰으로 `POST /api/offers/{offerId}/accept` (Body none) | **`200`**, `shipmentAssignmentId`. 요청이 `ASSIGNED`, 제안이 `ACCEPTED`. (알림 `RECURRING_OFFER`는 제안이 만들어질 때 choi에게 이미 가 있음 — 알림함 화면은 P6) |
+| 48 | (다른 제안으로) choi 토큰 `POST /api/offers/{offerId}/reject` | `200`, 요청이 일반 공개 목록에 나타남 (45번 목록에 보임) |
+| 49 | 47 · 48을 한 번 더 / 남의 제안 번호 | `409` 이미 처리된 제안입니다. / `403` |
+| 50 | 화주 토큰으로 `GET /api/offers/me` | `403`, 토큰 없음 `401` |
+
+기한이 지난 제안은 5분마다 `EXPIRED`로 닫히고, 닫히기 전에도 이미 공개 목록에 나타나요. 화면은 choi로 로그인 → 사이드바 **정기 제안**(`/driver/offers`)에서 [수락하기] · [거절].
+
 ---
 
 ## 8단계: 승인 전 기능 잠금 ✅

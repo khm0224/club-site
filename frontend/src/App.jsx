@@ -27,6 +27,7 @@ const DriverLayout = lazy(() => import('./components/layout/DriverLayout'))
 const OpenRequestListPage = lazy(() => import('./pages/driver/OpenRequestListPage'))
 const OpenRequestDetailPage = lazy(() => import('./pages/driver/OpenRequestDetailPage'))
 const OngoingPage = lazy(() => import('./pages/driver/OngoingPage'))
+const OffersPage = lazy(() => import('./pages/driver/OffersPage'))
 const MyAssignmentsPage = lazy(() => import('./pages/driver/MyAssignmentsPage'))
 const VehiclesPage = lazy(() => import('./pages/driver/VehiclesPage'))
 const VehicleRegisterPage = lazy(() => import('./pages/driver/VehicleRegisterPage'))
@@ -65,6 +66,7 @@ export default function App() {
           <Route index element={<Navigate to="open" replace />} />
           <Route path="open" element={<OpenRequestListPage />} />
           <Route path="open/:id" element={<OpenRequestDetailPage />} />
+          <Route path="offers" element={<OffersPage />} />
           <Route path="ongoing" element={<OngoingPage />} />
           <Route path="history" element={<MyAssignmentsPage />} />
           <Route path="vehicles" element={<VehiclesPage />} />

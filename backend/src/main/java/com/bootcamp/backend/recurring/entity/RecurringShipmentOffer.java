@@ -72,4 +72,45 @@ public class RecurringShipmentOffer {
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "created_by_user_id")
 	private User createdByUser;
+
+	/** 새 제안 (PENDING). 자동 생성이 만드는 제안은 만든 사람 없음(null). expiresAt > offeredAt (chk_offer_deadline) 은 서비스가 보장 */
+	public static RecurringShipmentOffer create(Shipment shipment, Driver driver, LocalDateTime offeredAt,
+			LocalDateTime expiresAt) {
+		RecurringShipmentOffer o = new RecurringShipmentOffer();
+		o.shipment = shipment;
+		o.driver = driver;
+		o.offeredAt = offeredAt;
+		o.expiresAt = expiresAt;
+		o.status = RecurringOfferStatus.PENDING;
+		return o;
+	}
+
+	public boolean isPending() {
+		return status == RecurringOfferStatus.PENDING;
+	}
+
+	/** 기한이 지났는지 (정각 포함). PENDING 인 채 지난 제안은 스케줄러가 EXPIRED 로 닫기 전에도 "끝난 것"으로 봄 */
+	public boolean isExpiredAt(LocalDateTime now) {
+		return !now.isBefore(expiresAt);
+	}
+
+	/** 수락: ACCEPTED ⇔ 배차 있음 (chk_offer_assignment), 응답 시각은 기한 안 (chk_offer_response) */
+	public void accept(ShipmentAssignment assignment, LocalDateTime now) {
+		this.status = RecurringOfferStatus.ACCEPTED;
+		this.shipmentAssignment = assignment;
+		this.respondedAt = now;
+		this.closedAt = now;
+	}
+
+	public void reject(LocalDateTime now) {
+		this.status = RecurringOfferStatus.REJECTED;
+		this.respondedAt = now;
+		this.closedAt = now;
+	}
+
+	/** 기한 만료: 닫은 시각 ≥ 기한 (chk_offer_expiry) */
+	public void expire(LocalDateTime now) {
+		this.status = RecurringOfferStatus.EXPIRED;
+		this.closedAt = now.isBefore(expiresAt) ? expiresAt : now;
+	}
 }

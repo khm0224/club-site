@@ -1,5 +1,6 @@
 package com.bootcamp.backend.assignment.service;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.data.domain.PageRequest;
@@ -13,6 +14,8 @@ import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.history.service.StatusHistoryService;
+import com.bootcamp.backend.recurring.entity.RecurringShipmentOffer;
+import com.bootcamp.backend.recurring.service.RecurringOfferService;
 import com.bootcamp.backend.request.dto.ShipmentListItem;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
@@ -40,6 +43,7 @@ public class AcceptServiceImpl implements AcceptService {
 	private final DriverRepository driverRepository;
 	private final VehicleRepository vehicleRepository;
 	private final StatusHistoryService statusHistoryService;
+	private final RecurringOfferService recurringOfferService;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순) */
 	@Override
@@ -50,7 +54,8 @@ public class AcceptServiceImpl implements AcceptService {
 			case "pickup" -> Sort.by("pickupAt").ascending();
 			default -> Sort.by("shipmentId").descending();
 		};
-		var result = shipmentRepository.findByStatus(ShipmentStatus.REQUESTED,
+		// P5-4: 정기 운송 우선 기사에게 제안 중인 요청은 제안이 끝날 때까지 공개 목록에서 뺌
+		var result = shipmentRepository.findOpen(LocalDateTime.now(),
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
 		return PageResponse.of(result, s -> ShipmentListItem.of(s, null));
 	}
@@ -64,7 +69,7 @@ public class AcceptServiceImpl implements AcceptService {
 		Optional<Vehicle> vehicle = findSuitableVehicle(userId, shipment);
 
 		boolean canAccept = shipment.getStatus() == ShipmentStatus.REQUESTED && driver.isApproved()
-				&& driver.isDrivable() && vehicle.isPresent();
+				&& driver.isDrivable() && vehicle.isPresent() && !recurringOfferService.isBlockedFor(shipment, driver);
 		var eligibility = new OpenShipmentDetail.Eligibility(driver.isApproved(), driver.isDrivable(),
 				vehicle.isPresent(), vehicle.map(Vehicle::getPlateNumber).orElse(null), canAccept);
 		return OpenShipmentDetail.of(shipment, eligibility);
@@ -87,6 +92,8 @@ public class AcceptServiceImpl implements AcceptService {
 		}
 
 		Driver driver = getDriver(userId);
+		// P5-4: 정기 운송 우선 제안이 걸려 있으면 그 기사만 수락 (다른 기사는 409, 기한이 지났으면 일반 요청으로)
+		RecurringShipmentOffer offer = recurringOfferService.checkBeforeAccept(shipment, driver);
 		if (!driver.isApproved()) {
 			throw BusinessException.forbidden("기사 인증을 완료해야 요청을 수락할 수 있습니다.");
 		}
@@ -107,6 +114,9 @@ public class AcceptServiceImpl implements AcceptService {
 				.save(ShipmentAssignment.accepted(shipment, assignee, null, driver.getUser()));
 		statusHistoryService.recordShipment(shipment, before, userId, null);
 		statusHistoryService.recordAssignment(assignment, null, userId, null);
+		if (offer != null) {
+			recurringOfferService.markAccepted(offer, assignment); // P5-4: 같은 트랜잭션에서 제안을 수락으로 닫음
+		}
 		return assignment.getShipmentAssignmentId();
 	}
 

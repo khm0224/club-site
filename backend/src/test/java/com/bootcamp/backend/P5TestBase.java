@@ -62,6 +62,9 @@ abstract class P5TestBase extends Ver18SpringTest {
 	protected void purge(String rule, long template) throws SQLException {
 		String made = "select shipment_id from shipments where recurring_id = " + rule;
 		execute("delete from shipment_status_histories where shipment_id in (" + made + ")");
+		execute("delete from recurring_shipment_offers where shipment_id in (" + made + ")");
+		execute("delete from shipment_assignments where shipment_id in (" + made + ")");
+		execute("delete from notifications where shipment_id in (" + made + ")");
 		execute("delete from shipment_cargo_items where shipment_id in (" + made + ")");
 		execute("delete from shipment_stops where shipment_id in (" + made + ")");
 		execute("delete from shipments where recurring_id = " + rule);

@@ -86,6 +86,8 @@ public class SecurityConfig {
 				.requestMatchers("/api/companies/**").hasRole("COMPANY")
 				// 정기 배송 규칙 (P5, 화주)
 				.requestMatchers("/api/recurring/**").hasRole("COMPANY")
+				// 정기 운송 우선 기사 제안 (P5-4, 기사)
+				.requestMatchers("/api/offers/**").hasRole("DRIVER")
 				// 관리자 (P5-2 정기 배송 생성 실행)
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.anyRequest().authenticated());

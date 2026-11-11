@@ -51,6 +51,7 @@ public class RecurringRunCreator {
 	private final ShipmentStopRepository stopRepository;
 	private final ShipmentCargoItemRepository cargoItemRepository;
 	private final StatusHistoryService statusHistoryService;
+	private final RecurringOfferService offerService;
 
 	public boolean create(Long recurringId, LocalDate serviceDate) {
 		RecurringShipment rule = recurringRepository.findByIdForUpdate(recurringId).orElse(null);
@@ -90,6 +91,9 @@ public class RecurringRunCreator {
 					rule.getExcludedCargoConfirmedAt(), rule.getExcludedCargoNoticeVersion(), pickupAt, shift));
 			statusHistoryService.recordShipment(shipment, null, null, null); // 시스템이 만든 요청 (changed_by_type = SYSTEM)
 			copyStopsAndItems(shipment, sourceStops, sourceItems, shift);
+			if (slot == 1) {
+				offerService.offerIfPreferred(rule, shipment); // P5-4: 우선 기사가 있으면 첫 번째 요청에만 제안 (나머지는 바로 공개)
+			}
 		}
 		return true;
 	}

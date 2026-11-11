@@ -49,6 +49,26 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	@EntityGraph(attributePaths = "senderCompany")
 	Page<Shipment> findByStatus(ShipmentStatus status, Pageable pageable);
 
+	/**
+	 * 공개 목록 (P5-4): 배차 대기(REQUESTED)이면서, 정기 운송 우선 기사에게 제안 중(PENDING · 기한 전)인 요청은 뺀 것.
+	 * 제안이 거절 · 만료되면 (또는 기한이 지나면) 자동으로 목록에 나타남
+	 */
+	@EntityGraph(attributePaths = "senderCompany")
+	@Query(value = """
+			select s from Shipment s
+			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED
+			  and not exists (select 1 from RecurringShipmentOffer o where o.shipment = s
+			                  and o.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			                  and o.expiresAt > :now)
+			""", countQuery = """
+			select count(s) from Shipment s
+			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED
+			  and not exists (select 1 from RecurringShipmentOffer o where o.shipment = s
+			                  and o.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			                  and o.expiresAt > :now)
+			""")
+	Page<Shipment> findOpen(@Param("now") LocalDateTime now, Pageable pageable);
+
 	/** 수락할 때 같은 요청을 두 기사가 동시에 잡지 못하도록 행 잠금 (SELECT ... FOR UPDATE, 최대 3초 대기) */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
