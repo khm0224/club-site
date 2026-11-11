@@ -18,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bootcamp.backend.assignment.dto.OpenShipmentDetail;
 import com.bootcamp.backend.assignment.dto.OpenShipmentListItem;
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
+import com.bootcamp.backend.assignment.entity.ShipmentApplication;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.response.PageResponse;
@@ -58,6 +60,7 @@ public class AcceptServiceImpl implements AcceptService {
 
 	private final ShipmentRepository shipmentRepository;
 	private final ShipmentAssignmentRepository assignmentRepository;
+	private final ShipmentApplicationRepository applicationRepository;
 	private final DriverRepository driverRepository;
 	private final EligibilityService eligibilityService;
 	private final StatusHistoryService statusHistoryService;
@@ -110,14 +113,25 @@ public class AcceptServiceImpl implements AcceptService {
 		boolean open = shipment.getStatus() == ShipmentStatus.REQUESTED;
 		boolean canAccept = open && r.eligible();
 		String blockedReason = open ? r.blockedReason() : access == Access.MINE ? MY_ASSIGNMENT : ALREADY_TAKEN;
+
+		// P3-3: 이 요청(묶음이면 묶음 전체)에 내 진행 중 지원서가 있으면 공개 요청에서는 그 이유가 우선
+		ShipmentApplication myActive = applicationRepository.findMyActive(driver.getDriverId(), shipment)
+				.orElse(null);
+		boolean canApply = canAccept;
+		if (myActive != null && access == Access.OPEN) {
+			canApply = false;
+			blockedReason = ApplicationServiceImpl.DUPLICATE;
+		}
 		var eligibility = new OpenShipmentDetail.Eligibility(r.verified(), r.drivable(), r.vehicle().isPresent(),
 				r.vehicle().map(Vehicle::getPlateNumber).orElse(null), canAccept, r.licenseValid(),
-				r.scheduleConflict(), r.pickupPassed(), blockedReason, canAccept);
-		return OpenShipmentDetail.of(shipment, eligibility);
+				r.scheduleConflict(), r.pickupPassed(), blockedReason, canApply);
+		return OpenShipmentDetail.of(shipment, eligibility, myActive);
 	}
 
 	/**
 	 * 1차 "바로 수락" (P3 가 지원 · 선정으로 대체할 때까지 임시)
+	 * P3-3 지원(POST /api/requests/{id}/applications)과 같이 남겨 둠: BackendApplicationTests Order 7 이 이 경로로 배차를 만듦.
+	 * P3-4(선정) · P3-5(기사 수락)가 ACCEPTED 까지 가는 길을 만들면 이 엔드포인트를 지움.
 	 * 1. shipments 행 잠금  2. REQUESTED 인지 (아니면 409)  3. drivers 행 잠금 (순서: 요청 → 기사)
 	 * 4. P3-2 수락 조건 검사 (EligibilityService, 첫 실패를 400 / 403 으로) → 쓸 차량
 	 * 5. shipment_assignments INSERT(ACCEPTED) + shipments UPDATE(ASSIGNED) + 이력 2행

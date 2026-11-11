@@ -86,6 +86,27 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			""")
 	List<GroupCount> countGroups(@Param("groupIds") Collection<UUID> groupIds, @Param("now") LocalDateTime now);
 
+	/** P3-3 지원 대상 찾기 (잠그기 전, 엔티티를 읽지 않는 값 조회). 없는 번호 · 단독 요청은 null */
+	@Query("select s.groupId from Shipment s where s.shipmentId = :id")
+	UUID findGroupIdById(@Param("id") Long id);
+
+	/** P3-3 묶음에서 지원받을 행 = findOpenRepresentatives 와 같은 규칙 (남은 행 중 번호가 가장 작은 것). 없으면 null */
+	@Query("""
+			select min(g.shipmentId) from Shipment g
+			where g.groupId = :groupId
+			  and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now
+			""")
+	Long findOpenIdInGroup(@Param("groupId") UUID groupId, @Param("now") LocalDateTime now);
+
+	/**
+	 * P3-3 지원: 요청 행 공유 잠금 (SELECT ... FOR SHARE, 최대 3초 대기).
+	 * 지원자끼리는 서로 막지 않고, 선정(P3-4 · FOR UPDATE)은 진행 중 지원 트랜잭션이 끝날 때까지 기다림
+	 */
+	@Lock(LockModeType.PESSIMISTIC_READ)
+	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+	@Query("select s from Shipment s where s.shipmentId = :id")
+	Optional<Shipment> findByIdForShare(@Param("id") Long id);
+
 	interface GroupCount {
 		UUID getGroupId();
 

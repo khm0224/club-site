@@ -1,5 +1,7 @@
 package com.bootcamp.backend.assignment.dto;
 
+import com.bootcamp.backend.assignment.entity.ShipmentApplication;
+import com.bootcamp.backend.assignment.entity.ShipmentApplicationStatus;
 import com.bootcamp.backend.request.dto.ShipmentSummary;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -7,10 +9,12 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 /**
  * 기사용 공개 요청 상세. 상 · 하차지 담당자 연락처는 배차 후(내 운송)에만 보여줍니다.
  * eligibility 는 "지금 내가 수락할 수 있는지" 화면에 미리 보여주기 위한 값입니다 (P3-2 EligibilityService.evaluate).
+ * myApplication = 이 요청(묶음이면 같은 묶음 어느 행이든)에 대한 내 진행 중(PENDING · SELECTED) 지원서, 없으면 null (P3-3).
  */
 public record OpenShipmentDetail(
 		@JsonUnwrapped ShipmentSummary shipment,
-		Eligibility eligibility) {
+		Eligibility eligibility,
+		MyApplication myApplication) {
 
 	/**
 	 * verified = 기사 인증 승인, drivable = 배차 가능 상태 켜짐,
@@ -18,14 +22,24 @@ public record OpenShipmentDetail(
 	 * licenseValid = 면허 유효기간 ≥ 오늘 (M2), scheduleConflict = 내 진행 중 배차와 상차 시각 ±3시간 (M4),
 	 * pickupPassed = 상차 시각이 지남 (M1).
 	 * blockedReason = 검사 순서상 첫 실패 메시지 (진행 중 3건 초과도 여기로만 알림), 통과면 null.
-	 * canAccept = 공개 상태(REQUESTED) + 모든 검사 통과. canApply = 지원(P3-3)용, 지금은 canAccept 와 같음.
+	 *   공개 요청에 내 진행 중 지원서가 있으면 "이미 지원한 요청입니다." 가 우선.
+	 * canAccept = 공개 상태(REQUESTED) + 모든 검사 통과 (1차 바로 수락).
+	 * canApply = canAccept 이고 내 진행 중 지원서가 없음 (P3-3 지원).
 	 */
 	public record Eligibility(boolean verified, boolean drivable, boolean hasSuitableVehicle,
 			String suitablePlateNumber, boolean canAccept, boolean licenseValid, boolean scheduleConflict,
 			boolean pickupPassed, String blockedReason, boolean canApply) {
 	}
 
-	public static OpenShipmentDetail of(Shipment s, Eligibility eligibility) {
-		return new OpenShipmentDetail(ShipmentSummary.from(s), eligibility);
+	public record MyApplication(Long shipmentApplicationId, ShipmentApplicationStatus status, String statusLabel) {
+
+		public static MyApplication from(ShipmentApplication a) {
+			return a == null ? null
+					: new MyApplication(a.getShipmentApplicationId(), a.getStatus(), a.getStatus().getLabel());
+		}
+	}
+
+	public static OpenShipmentDetail of(Shipment s, Eligibility eligibility, ShipmentApplication myActiveOrNull) {
+		return new OpenShipmentDetail(ShipmentSummary.from(s), eligibility, MyApplication.from(myActiveOrNull));
 	}
 }

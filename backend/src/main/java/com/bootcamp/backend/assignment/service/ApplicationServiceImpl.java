@@ -1,0 +1,183 @@
+package com.bootcamp.backend.assignment.service;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.bootcamp.backend.assignment.dto.ApplicationResponse;
+import com.bootcamp.backend.assignment.dto.ApplyRequest;
+import com.bootcamp.backend.assignment.dto.MyApplicationItem;
+import com.bootcamp.backend.assignment.entity.ShipmentApplication;
+import com.bootcamp.backend.assignment.entity.ShipmentApplicationStatus;
+import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
+import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.common.response.PageResponse;
+import com.bootcamp.backend.notification.entity.NotificationType;
+import com.bootcamp.backend.notification.service.NotificationService;
+import com.bootcamp.backend.request.entity.Shipment;
+import com.bootcamp.backend.request.repository.ShipmentRepository;
+import com.bootcamp.backend.user.entity.Driver;
+import com.bootcamp.backend.user.repository.DriverRepository;
+import com.bootcamp.backend.vehicle.entity.Vehicle;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * P3-3 기사 지원 · 철회 · 내 지원 목록.
+ * 지원 트랜잭션의 잠금 순서는 늘 요청 행(FOR SHARE) → 기사 행(FOR UPDATE). 1차 바로 수락 · P3-4 선정과 같은 순서.
+ */
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class ApplicationServiceImpl implements ApplicationService {
+
+	static final String DUPLICATE = "이미 지원한 요청입니다.";
+	private static final String NOT_FOUND = "요청을 찾을 수 없습니다.";
+	private static final String APPLICATION_NOT_FOUND = "지원서를 찾을 수 없습니다.";
+	private static final String NOT_PENDING = "검토 중인 지원서만 철회할 수 있습니다.";
+	private static final String TOO_MANY = "이 요청에는 더 지원할 수 없습니다.";
+	private static final String MESSAGE_TOO_LONG = "전달할 내용은 500자까지 쓸 수 있습니다.";
+	private static final String DRIVER_ONLY = "기사 회원만 이용할 수 있습니다.";
+	private static final String ONE_ACTIVE_INDEX = "ux_application_one_active";
+	private static final int MESSAGE_MAX = 500;
+	/** 같은 요청 행 · 같은 기사 지원 횟수 (철회 · 거절 · 취소 포함 누적, 10번 결정 #4) */
+	private static final int MAX_APPLICATIONS = 10;
+
+	private final ShipmentRepository shipmentRepository;
+	private final ShipmentApplicationRepository applicationRepository;
+	private final DriverRepository driverRepository;
+	private final EligibilityService eligibilityService;
+	private final NotificationService notificationService;
+	private final Clock clock;
+
+	/**
+	 * 0. 전달할 말 다듬기 (잠그기 전): 앞뒤 공백 제거, 비면 null, 500자 넘으면 400
+	 * 1. 대상 행: 묶음이면 남은 행 중 번호가 가장 작은 것 (P3-1 목록과 같은 규칙). 그 행을 FOR SHARE 로 잠금
+	 * 2. 잠근 뒤 다시 공개 조건 (REQUESTED + 상차 전) → 아니면 404 (M5 상세와 같은 말)
+	 * 3. 기사 행 잠금 (요청 → 기사 순서)
+	 * 4. P3-2 수락 조건 (첫 실패 메시지)
+	 * 5. 이 요청(묶음이면 묶음 전체)에 내 진행 중 지원서 → 409
+	 * 6. 이 행에 낸 지원서가 10건 이상 → 400
+	 * 7. 새 행 INSERT (DB 의 ux_application_one_active 위반도 같은 409)
+	 * 8. 화주 알림 APPLICATION_RECEIVED (같은 트랜잭션)
+	 */
+	@Override
+	public ApplicationResponse apply(Long userId, Long shipmentId, ApplyRequest request) {
+		String message = cleanMessage(request.message());
+		LocalDateTime now = LocalDateTime.now(clock);
+
+		Shipment shipment = lockTarget(shipmentId, now)
+				.filter(s -> s.isOpenAt(now))
+				// TODO(P6 차단 B5): 차단 관계면 여기서도 404 (AcceptServiceImpl.hiddenByBlock 과 같은 판단)
+				.orElseThrow(() -> BusinessException.notFound(NOT_FOUND));
+
+		Driver driver = driverRepository.findByUserIdForUpdateTimeout(userId)
+				.orElseThrow(() -> BusinessException.forbidden(DRIVER_ONLY));
+		Vehicle checked = eligibilityService.assertEligible(driver, shipment, request.vehicleId());
+
+		if (applicationRepository.findMyActive(driver.getDriverId(), shipment).isPresent()) {
+			throw BusinessException.conflict(DUPLICATE);
+		}
+		if (applicationRepository.countByShipment_ShipmentIdAndDriver_DriverId(shipment.getShipmentId(),
+				driver.getDriverId()) >= MAX_APPLICATIONS) {
+			throw BusinessException.badRequest(TOO_MANY);
+		}
+
+		// 차를 고르지 않았으면 NULL (검사용으로 고른 차를 저장하지 않음 → 회사 차는 선정 때 지정)
+		Vehicle vehicle = request.vehicleId() == null ? null : checked;
+		ShipmentApplication application = insert(
+				ShipmentApplication.apply(shipment, driver, vehicle, message, now));
+
+		notificationService.send(shipment.getSenderUser().getUserId(), NotificationType.APPLICATION_RECEIVED,
+				"새 지원이 도착했습니다",
+				driver.getUser().getName() + " 기사님이 [" + displayTitle(shipment) + "]에 지원했습니다.",
+				shipment.getShipmentId());
+		return ApplicationResponse.from(application);
+	}
+
+	/** 내 지원서만 (남의 것 · 없는 번호 = 404). 잠근 뒤 PENDING 인지 확인 → 아니면 409 */
+	@Override
+	public ApplicationResponse withdraw(Long userId, Long shipmentApplicationId) {
+		ShipmentApplication application = applicationRepository.findMineForUpdate(shipmentApplicationId, userId)
+				.orElseThrow(() -> BusinessException.notFound(APPLICATION_NOT_FOUND));
+		if (application.getStatus() != ShipmentApplicationStatus.PENDING) {
+			throw BusinessException.conflict(NOT_PENDING);
+		}
+		application.withdraw(LocalDateTime.now(clock));
+		return ApplicationResponse.from(application);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PageResponse<MyApplicationItem> getMine(Long userId, ShipmentApplicationStatus status, int page, int size) {
+		Driver driver = driverRepository.findByUser_UserId(userId)
+				.orElseThrow(() -> BusinessException.forbidden(DRIVER_ONLY));
+		var pageable = PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50),
+				Sort.by(Sort.Order.desc("appliedAt"), Sort.Order.desc("shipmentApplicationId")));
+		var result = status == null ? applicationRepository.findByDriver_DriverId(driver.getDriverId(), pageable)
+				: applicationRepository.findByDriver_DriverIdAndStatus(driver.getDriverId(), status, pageable);
+		return PageResponse.of(result, MyApplicationItem::from);
+	}
+
+	/**
+	 * 지원받을 행을 값 조회로 정한 뒤 그 행만 FOR SHARE 로 읽음.
+	 * (엔티티를 먼저 읽어 두면 잠금 조회가 영속성 컨텍스트의 옛 값을 돌려주므로, 잠그기 전에는 값만 조회)
+	 */
+	private Optional<Shipment> lockTarget(Long shipmentId, LocalDateTime now) {
+		UUID groupId = shipmentRepository.findGroupIdById(shipmentId);
+		Long targetId = groupId == null ? shipmentId : shipmentRepository.findOpenIdInGroup(groupId, now);
+		return targetId == null ? Optional.empty() : shipmentRepository.findByIdForShare(targetId);
+	}
+
+	/** saveAndFlush: 동시 요청으로 DB 부분 유일 인덱스에 걸리면 서버 검사와 같은 409 */
+	private ShipmentApplication insert(ShipmentApplication application) {
+		try {
+			return applicationRepository.saveAndFlush(application);
+		} catch (DataIntegrityViolationException e) {
+			if (violates(e, ONE_ACTIVE_INDEX)) {
+				throw BusinessException.conflict(DUPLICATE);
+			}
+			throw e;
+		}
+	}
+
+	private static boolean violates(Throwable e, String constraint) {
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			if (t instanceof org.hibernate.exception.ConstraintViolationException cve
+					&& constraint.equals(cve.getConstraintName())) {
+				return true;
+			}
+			if (t.getMessage() != null && t.getMessage().contains(constraint)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static String cleanMessage(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return null;
+		}
+		String m = raw.trim();
+		if (m.length() > MESSAGE_MAX) {
+			throw BusinessException.badRequest(MESSAGE_TOO_LONG);
+		}
+		return m;
+	}
+
+	/** 알림에 쓸 요청 이름: 제목, 없으면 경로 "경기 평택시 → 서울 성동구" */
+	private static String displayTitle(Shipment s) {
+		if (s.getTitle() != null && !s.getTitle().isBlank()) {
+			return s.getTitle();
+		}
+		return s.getPickupSido() + " " + s.getPickupSigungu() + " → " + s.getDeliverySido() + " "
+				+ s.getDeliverySigungu();
+	}
+}

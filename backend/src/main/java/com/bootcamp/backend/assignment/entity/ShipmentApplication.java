@@ -79,12 +79,32 @@ public class ShipmentApplication {
 
 	private LocalDateTime updatedAt;
 
-	/** 기사 철회: PENDING → WITHDRAWN (WITHDRAWN ⇔ withdrawn_at). 지금은 탈퇴(S6)만 부름, 철회 버튼은 P3 */
+	/**
+	 * P3-3 지원: 항상 새 행 (예전 행은 고치지 않음). PENDING, applied_at = now.
+	 * vehicle = 기사가 고른 차 (검사 통과한 것) 또는 null, message = 이미 다듬은 값 (null 가능).
+	 */
+	public static ShipmentApplication apply(Shipment shipment, Driver driver, Vehicle vehicleOrNull, String message,
+			LocalDateTime now) {
+		ShipmentApplication a = new ShipmentApplication();
+		a.shipment = shipment;
+		a.driver = driver;
+		a.vehicle = vehicleOrNull;
+		a.message = message;
+		a.status = ShipmentApplicationStatus.PENDING;
+		a.appliedAt = now;
+		return a;
+	}
+
+	/** 탈퇴(S6)가 부르는 철회 (시계 없이 지금). P3-3 철회 API 는 withdraw(now) */
 	public void withdraw() {
+		withdraw(LocalDateTime.now());
+	}
+
+	/** 기사 철회: PENDING → WITHDRAWN (WITHDRAWN ⇔ withdrawn_at) */
+	public void withdraw(LocalDateTime now) {
 		if (status != ShipmentApplicationStatus.PENDING) {
 			throw new IllegalStateException("검토 중인 지원서만 철회할 수 있습니다.");
 		}
-		LocalDateTime now = LocalDateTime.now();
 		this.status = ShipmentApplicationStatus.WITHDRAWN;
 		this.withdrawnAt = now;
 		this.updatedAt = now;

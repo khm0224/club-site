@@ -78,6 +78,8 @@ public class SecurityConfig {
 				// 배차 · 기사 (C)
 				.requestMatchers("/api/requests/open/**", "/api/requests/*/accept").hasRole("DRIVER")
 				.requestMatchers("/api/vehicles/**", "/api/drivers/**").hasRole("DRIVER")
+				.requestMatchers(HttpMethod.POST, "/api/requests/*/applications").hasRole("DRIVER")
+				.requestMatchers("/api/applications/me", "/api/applications/*/withdraw").hasRole("DRIVER")
 				// 운송 진행 · 내역 (D)
 				.requestMatchers("/api/assignments/**").hasRole("DRIVER")
 				// 운송 요청 · 회사 (B)
