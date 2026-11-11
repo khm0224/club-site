@@ -29,11 +29,11 @@ public class OpenRequestController {
 
 	/** ?sort=latest|fare|pickup&page=1&size=12 */
 	@GetMapping("/open")
-	public ApiResponse<PageResponse<OpenShipmentListItem>> openList(
+	public ApiResponse<PageResponse<OpenShipmentListItem>> openList(@AuthenticationPrincipal LoginUser loginUser,
 			@RequestParam(name = "sort", defaultValue = "latest") String sort,
 			@RequestParam(name = "page", defaultValue = "1") int page,
 			@RequestParam(name = "size", defaultValue = "12") int size) {
-		return ApiResponse.ok(acceptService.getOpenList(sort, page, size));
+		return ApiResponse.ok(acceptService.getOpenList(loginUser.userId(), sort, page, size));
 	}
 
 	@GetMapping("/open/{shipmentId}")
