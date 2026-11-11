@@ -222,7 +222,7 @@ export default function OngoingPage() {
       {list && list.length > 0 && <TodaySummary list={list} />}
       {!list && !loadError && <Loading />}
       {list && list.length === 0 && (
-        <Empty title="진행 중인 운송이 없어요" desc="요청 찾기에서 수락할 요청을 골라 보세요."
+        <Empty title="진행 중인 운송이 없어요" desc="요청 찾기에서 지원할 요청을 골라 보세요."
           action={<Link to="/driver/open" className={`inline-flex h-11 items-center rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>요청 찾기</Link>} />
       )}
       <div className="space-y-5">

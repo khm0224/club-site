@@ -17,10 +17,11 @@ import ErrorBoundary from '../common/ErrorBoundary'
  * - PC: 화주 화면과 같은 왼쪽 사이드바 (묶음: 일감 / 기록 / 내 정보)
  *   기록 묶음에 운송 내역의 상태 필터(진행 중 · 완료 · 취소)를 메뉴로 펼침 (주소는 /driver/history?filter=)
  * - 운행 중 · 장갑 낀 손가락도 생각해서 메뉴 줄은 48px, 글자 16px
- * - 메뉴 주소와 순서는 그대로 (라우팅 · 백엔드 연결 변경 없음)
+ * - 일감 묶음: 요청 찾기 → 내 지원(P3-3, /driver/applications) → 진행 중. 아래 탭바는 5칸
  */
 const MENU = [
   { to: '/driver/open', label: '요청 찾기', icon: DRIVER_ICON.open, group: '일감' },
+  { to: '/driver/applications', label: '내 지원', icon: DRIVER_ICON.applications, group: '일감' },
   { to: '/driver/ongoing', label: '진행 중', icon: DRIVER_ICON.ongoing, group: '일감' },
   { to: '/driver/history', label: '운송 내역', icon: DRIVER_ICON.history, group: '기록' },
   { to: '/driver/vehicles', label: '차량 · 내 정보', short: '내 정보', icon: DRIVER_ICON.me, group: '내 정보' },
@@ -113,7 +114,7 @@ export default function DriverLayout() {
         <div className="max-w-[1480px]">
           {/* 인증 전이면 맨 위 안내 띠 (인증 화면 자신에서는 숨김) */}
           {me && me.verificationStatus !== 'APPROVED' && pathname !== '/driver/verify' && (
-            <VerifyBanner status={me.verificationStatus} to="/driver/verify" what="차량을 등록하고 요청을 수락" />
+            <VerifyBanner status={me.verificationStatus} to="/driver/verify" what="차량을 등록하고 요청에 지원" />
           )}
           {/* 승인은 그대로인데 이름 · 연락처를 바꿔 본인인증만 풀린 경우 */}
           {needsReverify(me) && pathname !== '/driver/verify' && <VerifyBanner reverify to="/driver/verify" />}
@@ -124,7 +125,7 @@ export default function DriverLayout() {
       </main>
 
       {/* 휴대폰 아래 탭바: 높이 64px, 지금 화면은 잉크색 + 위쪽 막대 */}
-      <nav aria-label="기사 아래 메뉴" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="기사 아래 메뉴" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
         {MENU.map((m) => (
           <NavLink
             key={m.to}

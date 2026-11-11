@@ -5,10 +5,11 @@ import { cargoTypeLabel, dayLabel, driveTime, elapsedText, isColdVehicle, num, p
 /*
  * 기사 공고 목록(표) 보기 — 카드 보기(OrderCard)와 같은 데이터 · 같은 판단을 한 줄에
  * PC(1280px 이상): 칸 7개 표 / 그 아래: 칸이 세로로 쌓임
- * props: rows · fitOf(r) · now · busyId · disabled · onAccept(r, fit)
+ * props: rows · fitOf(r) · stateOf(r) · now · busyId · disabled · onApply(r, fit)
+ *   stateOf(r) (P3-3): 'applied' = 지원해서 검토 중 → [내 지원] + "지원함 · 검토 중" / 'gone' = 이미 마감(404) → 줄을 흐리게 + [마감] + "이미 마감된 요청이에요"
  * 버튼 이름은 "경로 + 버튼 글자" (줄마다 같은 "지원하기"가 겹쳐 읽히지 않게, 보이는 글자는 그대로)
  */
-export default function OrderTable({ rows, fitOf, now, busyId = null, disabled = false, onAccept }) {
+export default function OrderTable({ rows, fitOf, stateOf = () => null, now, busyId = null, disabled = false, onApply }) {
   return (
     <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
       <div className={`hidden ${COLS} border-b border-slate-200 bg-slate-50 px-6 py-3 text-[14px] font-semibold text-slate-600 xl:grid`}>
@@ -24,16 +25,19 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
           const fit = fitOf(r)
           const route = `${shortPlace(r.pickupAddress)} → ${shortPlace(r.deliveryAddress)}`
           const applyText = busy ? '지원 중…' : fit?.state === 'off' ? '켜고 지원' : '지원하기'
+          const state = stateOf(r)
+          // 마감된 줄: 회색 바탕 + 정보 칸은 색 빼기 (투명도는 글자 대비를 떨어뜨려서 안 씀)
+          const dim = state === 'gone' ? 'grayscale' : ''
           return (
-            <li key={r.shipmentId} className={`px-5 py-4 transition-colors hover:bg-slate-50/70 motion-reduce:transition-none xl:px-6 ${COLS} xl:items-center`}>
+            <li key={r.shipmentId} className={`px-5 py-4 transition-colors motion-reduce:transition-none xl:px-6 ${COLS} xl:items-center ${state === 'gone' ? 'bg-slate-50' : 'hover:bg-slate-50/70'}`}>
               {/* 출발 → 도착 (시 · 구) + 거리 · 운행 시간 */}
-              <div className="min-w-0">
+              <div className={`min-w-0 ${dim}`}>
                 <Places from={r.pickupAddress} to={r.deliveryAddress} />
                 {r.distanceKm != null && <p className="mt-1.5 pl-6 text-[13px] tabular-nums text-slate-500">{num(r.distanceKm, 'km')}{drive ? ` · ${drive}` : ''}</p>}
               </div>
 
               {/* 공고 제목 / 단건 · 등록 / 업체명 */}
-              <div className="mt-3 min-w-0 xl:mt-0">
+              <div className={`mt-3 min-w-0 xl:mt-0 ${dim}`}>
                 <Link to={`/driver/open/${r.shipmentId}`} className={`block truncate rounded text-[18px] font-bold tracking-[-0.01em] text-slate-900 hover:text-indigo-700 ${FOCUS}`}>{titleOf(r)}</Link>
                 <p className="mt-1 flex items-center gap-2">
                   {groupText(r)
@@ -45,7 +49,7 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
               </div>
 
               {/* 화물 · 차량 */}
-              <div className="mt-3 min-w-0 space-y-1.5 text-[15px] xl:mt-0">
+              <div className={`mt-3 min-w-0 space-y-1.5 text-[15px] xl:mt-0 ${dim}`}>
                 <p className="flex min-w-0 items-center"><CargoTag type={r.cargoType} temperature={r.cargoTemperature} fragile={r.fragile} size="sm" /></p>
                 <p className="flex min-w-0 items-center gap-2 text-slate-700">
                   <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${isColdVehicle(r.requiredVehicleType) ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700'}`} aria-hidden="true">
@@ -56,28 +60,32 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
               </div>
 
               {/* 운송비 + km당 */}
-              <div className="mt-3 xl:mt-0 xl:text-center">
+              <div className={`mt-3 xl:mt-0 xl:text-center ${dim}`}>
                 <p className="text-[20px] font-extrabold leading-tight tracking-tight tabular-nums text-slate-900">{won(r.estimatedFare)}</p>
                 <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{unit ? <>km당 <b className="font-semibold text-slate-700">{num(unit)}원</b></> : '1대 · 편도'}</p>
               </div>
 
               {/* 상차 일시 */}
-              <When at={r.pickupAt} className="mt-3 xl:mt-0" />
+              <When at={r.pickupAt} className={`mt-3 xl:mt-0 ${dim}`} />
 
               {/* 모집 현황: 묶음이면 전체 대수 / 확정 = 전체 - 남은, 단독이면 0 / 1 (예전과 같음) */}
-              <Recruit need={r.groupTotal ?? 1} filled={r.groupTotal != null ? r.groupTotal - (r.groupRemaining ?? 0) : 0} className="mt-3 xl:mt-0" />
+              <Recruit need={r.groupTotal ?? 1} filled={r.groupTotal != null ? r.groupTotal - (r.groupRemaining ?? 0) : 0} className={`mt-3 xl:mt-0 ${dim}`} />
 
               {/* 지원 + 상세, 밑에 내 차 판단 */}
               <div className="mt-4 xl:mt-0">
                 <div className="grid grid-cols-2 gap-2">
-                  {fit?.state === 'verify' ? (
+                  {state === 'gone' ? (
+                    <span aria-disabled="true" className={`${BTN} cursor-not-allowed bg-slate-200 text-slate-600`}>마감</span>
+                  ) : state === 'applied' ? (
+                    <Link to="/driver/applications?status=PENDING" data-applied={r.shipmentId} aria-label={`${route} 내 지원 보기`} className={`${BTN} bg-white text-indigo-700 ring-1 ring-inset ring-indigo-300 hover:bg-indigo-50 ${FOCUS}`}>내 지원</Link>
+                  ) : fit?.state === 'verify' ? (
                     <Link to="/driver/verify" title="기사 인증하러 가기" aria-label={`${route} 인증 후 지원`} className={`${BTN} bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-200 ${FOCUS}`}>인증 후 지원</Link>
                   ) : fit?.state === 'vehicle' ? (
-                    <span aria-disabled="true" className={`${BTN} cursor-not-allowed bg-slate-100 text-slate-400 ring-1 ring-inset ring-slate-200`}>지원 불가</span>
+                    <span aria-disabled="true" className={`${BTN} cursor-not-allowed bg-slate-200 text-slate-600`}>지원 불가</span>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => onAccept?.(r, fit)}
+                      onClick={() => onApply?.(r, fit)}
                       disabled={busy || disabled}
                       title={fit?.state === 'off' ? '운행을 켜고 바로 지원해요' : undefined}
                       aria-label={`${route} ${applyText}`}
@@ -88,7 +96,14 @@ export default function OrderTable({ rows, fitOf, now, busyId = null, disabled =
                   )}
                   <Link to={`/driver/open/${r.shipmentId}`} aria-label={`${route} 상세 보기`} className={`${BTN} bg-white text-indigo-700 ring-1 ring-inset ring-indigo-300 hover:bg-indigo-50 ${FOCUS}`}>상세 보기</Link>
                 </div>
-                <FitLine fit={fit} />
+                {state === 'gone' ? (
+                  <p data-gone={r.shipmentId} tabIndex={-1} className="mt-1.5 rounded text-center text-[13px] font-semibold text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">이미 마감된 요청이에요</p>
+                ) : state === 'applied' ? (
+                  <p className="mt-1.5 flex items-center justify-center gap-1 text-[13px] font-semibold text-slate-800">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-emerald-700"><path d="M5 12l4 4 10-10" /></svg>
+                    지원함 · 검토 중
+                  </p>
+                ) : <FitLine fit={fit} />}
               </div>
             </li>
           )

@@ -12,12 +12,15 @@ import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, per
  *   4) 단건(묶음이면 "3대 모집 · 남은 1대" 작은 글자) · 업체 · 등록 시간
  *   5) 내 차 판단 한 줄 + [지원하기] [상세 보기]
  * 화면 크기와 상관없이 카드 하나로 완결 → 나중에 모바일 웹 · 앱에서도 그대로 씀 (데이터 · 콜백만 넘기면 됨)
- * props: r(공개 목록 한 줄) · fit({ state: ok|off|vehicle|verify|unknown, car?, carError? } | null) · now(ms) · busy · disabled · onAccept(r, fit)
+ * props: r(공개 목록 한 줄) · fit({ state: ok|off|vehicle|verify|unknown, car?, carError? } | null) · state · now(ms) · busy · disabled · onApply(r, fit)
  *   unknown = 내 정보를 못 불러옴(판단 없이 서버에 맡김) · carError = 차량 목록을 못 불러옴
+ *   state (P3-3): 'applied' = 내가 지원해 검토 중 → 내 차 줄 자리에 "지원함 · 검토 중" + 버튼 자리에 [내 지원 보기]
+ *                 'gone' = 지원했더니 이미 마감(404) → 위쪽은 흐리게(회색 바탕 · 색 빼기), "이미 마감된 요청이에요" + 누를 수 없는 [마감]
+ *   지원해도 바로 배차되지 않음 (화주가 검토 → 선정)
  * 이름: 카드(article)는 상차지 · 하차지로, 버튼은 "경로 + 버튼 글자"로 읽힘 (카드가 여러 장이라 같은 이름이 겹치지 않게)
  * 도착(당착/내착 · 시각)은 서버 값이 아니라 상차 시각 + 거리로 계산한 대략값
  */
-export default function OrderCard({ r, fit, now, busy = false, disabled = false, onAccept }) {
+export default function OrderCard({ r, fit, state = null, now, busy = false, disabled = false, onApply }) {
   const unit = perKm(r.estimatedFare, r.distanceKm)
   const posted = toMs(r.requestedAt)
   const ago = posted ? elapsedText(Math.max(0, now - posted)) : null
@@ -33,8 +36,9 @@ export default function OrderCard({ r, fit, now, busy = false, disabled = false,
   const applyText = busy ? '지원 중…' : fit?.state === 'off' ? '운행 켜고 지원' : '지원하기'
 
   return (
-    <article aria-labelledby={`${uid}-from ${uid}-to`} className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-shadow hover:shadow-[0_6px_20px_-10px_rgba(15,23,42,0.25)] motion-reduce:transition-none">
-      <div className="px-4 pb-3 pt-3.5">
+    <article aria-labelledby={`${uid}-from ${uid}-to`} className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition-shadow hover:shadow-[0_6px_20px_-10px_rgba(15,23,42,0.25)] motion-reduce:transition-none">
+      {/* 마감된 줄: 흐리게 = 회색 바탕 + 색 빼기 (투명도를 낮추면 글자 대비가 기준 아래로 떨어짐) */}
+      <div className={`px-4 pb-3 pt-3.5 ${state === 'gone' ? 'bg-slate-50 grayscale' : ''}`}>
         {/* 1) 상 · 하 + 운송비 */}
         <div className="flex items-start justify-between gap-3">
           <ol className="min-w-0 space-y-1" aria-label="상차지 → 하차지">
@@ -85,16 +89,28 @@ export default function OrderCard({ r, fit, now, busy = false, disabled = false,
 
       {/* 5) 내 차 판단 + 버튼 */}
       <div className="mt-auto border-t border-slate-100 bg-slate-50/60 px-3 pb-3 pt-2">
-        <MyCar fit={fit} />
+        {state === 'gone' ? (
+          <p data-gone={r.shipmentId} tabIndex={-1} className="flex h-6 min-w-0 items-center gap-1.5 rounded text-[14px] font-semibold text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">
+            <Mark bad />이미 마감된 요청이에요
+          </p>
+        ) : state === 'applied' ? (
+          <p className="flex h-6 min-w-0 items-center gap-1.5 text-[14px] font-semibold text-slate-800">
+            <span className="text-emerald-700"><Mark /></span>지원함 · 검토 중
+          </p>
+        ) : <MyCar fit={fit} />}
         <div className="mt-2 grid grid-cols-2 gap-2">
-          {fit?.state === 'verify' ? (
+          {state === 'gone' ? (
+            <span aria-disabled="true" className={`${BTN} cursor-not-allowed bg-slate-200 text-slate-600`}>마감</span>
+          ) : state === 'applied' ? (
+            <Link to="/driver/applications?status=PENDING" data-applied={r.shipmentId} aria-label={`${route} 내 지원 보기`} className={`${BTN} bg-white text-indigo-700 ring-1 ring-inset ring-indigo-300 hover:bg-indigo-50 ${FOCUS}`}>내 지원 보기</Link>
+          ) : fit?.state === 'verify' ? (
             <Link to="/driver/verify" aria-label={`${route} 인증 후 지원`} className={`${BTN} bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-100 ${FOCUS}`}>인증 후 지원</Link>
           ) : blocked ? (
-            <span aria-disabled="true" className={`${BTN} cursor-not-allowed bg-slate-200/70 text-slate-400`}>지원 불가</span>
+            <span aria-disabled="true" className={`${BTN} cursor-not-allowed bg-slate-200 text-slate-600`}>지원 불가</span>
           ) : (
             <button
               type="button"
-              onClick={() => onAccept?.(r, fit)}
+              onClick={() => onApply?.(r, fit)}
               disabled={busy || disabled}
               aria-label={`${route} ${applyText}`}
               className={`${BTN} transition-colors disabled:opacity-60 motion-reduce:transition-none ${FOCUS} ${fit?.state === 'off' ? 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600 hover:bg-indigo-50' : 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900'}`}
