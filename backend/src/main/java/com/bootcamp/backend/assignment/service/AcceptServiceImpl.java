@@ -19,6 +19,8 @@ import com.bootcamp.backend.assignment.dto.OpenShipmentDetail;
 import com.bootcamp.backend.assignment.dto.OpenShipmentListItem;
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentApplication;
+import com.bootcamp.backend.assignment.entity.ShipmentApplicationStatus;
+import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
@@ -35,11 +37,11 @@ import com.bootcamp.backend.vehicle.entity.Vehicle;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 공개 요청 목록 · 상세 · 1차 "바로 수락".
- * P0: 1차 흐름을 ver18 배차(shipment_assignments, 바로 ACCEPTED) 위에서 그대로 동작하게만 옮김.
- * P3-2: 상세 · 수락이 EligibilityService 로 M1(상차 시각) · M2(면허) · M4(건수 · 일정 충돌 · 차량 이중 배차) · 차종 대체 · 리프트를 검사.
+ * 기사 공개 요청 목록 · 상세.
+ * P3-2: 상세가 EligibilityService 로 M1(상차 시각) · M2(면허) · M4(건수 · 일정 충돌 · 차량 이중 배차) · 차종 대체 · 리프트를 보여줌.
  * P3-1: 목록은 M1(상차 전) + 묶음(group_id) 1줄, 상세는 M5(공개 또는 내 배차만, 아니면 404).
- * 남은 것: P3-3~5 가 지원 → 선정 → 배차로 바꿈. P6 차단 필터 (findOpenRepresentatives · hiddenByBlock 의 TODO).
+ * 배차는 지원(P3-3) → 선정(P3-4, PENDING) → 기사 수락(P3-5, AssignmentDecisionService)으로만 생김 (1차 바로 수락은 P3-5 에서 없앰).
+ * 남은 것: P6 차단 필터 (findOpenRepresentatives · hiddenByBlock 의 TODO).
  */
 @Service
 @Transactional
@@ -49,7 +51,7 @@ public class AcceptServiceImpl implements AcceptService {
 	private static final String ALREADY_TAKEN = "이미 다른 기사가 수락한 요청입니다.";
 	private static final String DRIVER_ONLY = "기사 회원만 이용할 수 있습니다.";
 	private static final String NOT_FOUND = "요청을 찾을 수 없습니다.";
-	/** 상세: 내가 배차받아 REQUESTED 가 아닌 운송 (accept() 의 409 는 ALREADY_TAKEN 그대로) */
+	/** 상세: 내가 배차받아 REQUESTED 가 아닌 운송 (남이 배차받았으면 ALREADY_TAKEN) */
 	private static final String MY_ASSIGNMENT = "내가 배차받은 운송입니다.";
 	/** 이 상태의 내 배차는 상세 열람 권한이 아님 (M5) */
 	private static final List<AssignmentStatus> NO_ACCESS_ASSIGNMENT = List.of(AssignmentStatus.REJECTED,
@@ -60,7 +62,6 @@ public class AcceptServiceImpl implements AcceptService {
 	private final ShipmentApplicationRepository applicationRepository;
 	private final DriverRepository driverRepository;
 	private final EligibilityService eligibilityService;
-	private final AssignmentCreator assignmentCreator;
 	private final Clock clock;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순) */
@@ -122,33 +123,17 @@ public class AcceptServiceImpl implements AcceptService {
 		var eligibility = new OpenShipmentDetail.Eligibility(r.verified(), r.drivable(), r.vehicle().isPresent(),
 				r.vehicle().map(Vehicle::getPlateNumber).orElse(null), canAccept, r.licenseValid(),
 				r.scheduleConflict(), r.pickupPassed(), blockedReason, canApply);
-		return OpenShipmentDetail.of(shipment, eligibility, myActive);
+		return OpenShipmentDetail.of(shipment, eligibility, myActive, selectedAssignment(myActive));
 	}
 
-	/**
-	 * 1차 "바로 수락" (P3 가 지원 · 선정으로 대체할 때까지 임시)
-	 * P3-3 지원(POST /api/requests/{id}/applications)과 같이 남겨 둠: BackendApplicationTests Order 7 이 이 경로로 배차를 만듦.
-	 * P3-4(선정, 배차 PENDING) 뒤 P3-5(기사 수락)가 ACCEPTED 까지 가는 길을 만들면 이 엔드포인트를 지움.
-	 * 1. shipments 행 잠금  2. REQUESTED 인지 (아니면 409)  3. drivers 행 잠금 (순서: 요청 → 기사)
-	 * 4. P3-2 수락 조건 검사 (EligibilityService, 첫 실패를 400 / 403 으로) → 쓸 차량
-	 * 5. AssignmentCreator (선정 · 직접 배차와 같은 배차 생성 함수): 배차 INSERT(ACCEPTED, 만든 사람 = 기사 본인,
-	 *    운송사 · 회사 차면 기사의 그 회사 소속) + shipments ASSIGNED + 이력 2행
-	 */
-	@Override
-	public Long accept(Long userId, Long shipmentId) {
-		Shipment shipment = shipmentRepository.findByIdForUpdate(shipmentId)
-				.orElseThrow(() -> BusinessException.notFound("요청을 찾을 수 없습니다."));
-
-		if (shipment.getStatus() != ShipmentStatus.REQUESTED) {
-			throw BusinessException.conflict(ALREADY_TAKEN);
+	/** P3-5: 선정된 내 지원서로 만든 배차 (REJECTED · CANCELLED 제외) → 상세에서 수락 · 거절할 배차 번호 · 상태 */
+	private ShipmentAssignment selectedAssignment(ShipmentApplication myActive) {
+		if (myActive == null || myActive.getStatus() != ShipmentApplicationStatus.SELECTED) {
+			return null;
 		}
-
-		Driver driver = driverRepository.findByUserIdForUpdateTimeout(userId)
-				.orElseThrow(() -> BusinessException.forbidden(DRIVER_ONLY));
-		Vehicle vehicle = eligibilityService.assertEligible(driver, shipment, null);
-
-		return assignmentCreator.create(shipment, driver, vehicle, null, userId, AssignmentStatus.ACCEPTED)
-				.getShipmentAssignmentId();
+		return assignmentRepository.findByShipmentApplication_ShipmentApplicationIdInAndStatusNotIn(
+				List.of(myActive.getShipmentApplicationId()), ShipmentAssignment.CLOSED_WITHOUT_RUN).stream()
+				.findFirst().orElse(null);
 	}
 
 	/** 상세를 볼 수 있는 이유: OPEN = 공개 조건, MINE = 내 배차, NONE = 404 */

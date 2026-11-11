@@ -101,7 +101,8 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	/**
 	 * P3-4 묶음 잠금 기준 행: 같은 group_id 에서 번호가 가장 작은 행 (상태 무관 → 묶음이 끝날 때까지 바뀌지 않음).
 	 * 선정은 이 행을 먼저 FOR UPDATE 로 잠가 같은 묶음의 선정끼리 차례로 처리 → "남은 행이 없으면 나머지 거절"(10번 #2)이 엇갈리지 않게.
-	 * TODO(P3-5 기사 거절 · P3-6 배차 취소): 묶음 행을 다시 REQUESTED 로 여는 코드도 반드시 이 기준 행을 먼저 잠근 뒤 진행할 것
+	 * P3-5 기사 거절(AssignmentDecisionServiceImpl.reject)도 이 기준 행을 먼저 잠근 뒤 행을 다시 엶 (기준 행 → 대상 행 → 배차 → 지원서).
+	 * TODO(P3-6 배차 취소): 묶음 행을 다시 REQUESTED 로 여는 코드도 반드시 이 기준 행을 먼저 잠근 뒤 진행할 것
 	 *   (잠금 순서: 기준 행 → 대상 행 → 지원서 → 기사 → 차량).
 	 */
 	@Query("select min(s.shipmentId) from Shipment s where s.groupId = :groupId")

@@ -136,6 +136,19 @@ public class ShipmentApplication {
 		review(reviewer, now);
 	}
 
+	/**
+	 * 선정으로 만든 배차가 끝남 (P3-5 기사 거절 · P3-6 배차 취소): SELECTED → CANCELLED + cancelled_at (chk_application_cancelled_at).
+	 * 확정 차량은 그대로 둠 (CANCELLED 도 차량 필수, chk_selected_application_vehicle). 같은 기사가 다시 가려면 새 지원서
+	 */
+	public void cancel(LocalDateTime now) {
+		if (status != ShipmentApplicationStatus.SELECTED) {
+			throw new IllegalStateException("선정된 지원서만 취소할 수 있습니다.");
+		}
+		this.status = ShipmentApplicationStatus.CANCELLED;
+		this.cancelledAt = now;
+		this.updatedAt = now;
+	}
+
 	private void review(User reviewer, LocalDateTime now) {
 		this.reviewedByUser = reviewer;
 		this.reviewedAt = now;

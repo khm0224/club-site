@@ -24,7 +24,7 @@ import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 배차 한 건 만들기 (배차 생성 함수 하나): 1차 바로 수락 · P3-4 지원서 선정 · P3-5 회사 직접 배차 · P5 정기 우선 제안 수락이 같이 씀.
+ * 배차 한 건 만들기 (배차 생성 함수 하나): P3-4 지원서 선정 · P3-5 회사 직접 배차 · P5 정기 우선 제안 수락이 같이 씀.
  * 부르는 쪽이 먼저: 요청 행(묶음이면 기준 행 → 대상 행) · 기사 행 · 차량 행을 잠그고 EligibilityService.assertEligible 통과,
  *   지원서 선정이면 지원서를 SELECTED(확정 차량)로 바꿔 둠.
  * 여기서: 운송 수행 사업체 · 소속 정하기 → 배차 INSERT (요청 REQUESTED → ASSIGNED) → 이력 2행 (요청 · 배차)
@@ -39,7 +39,7 @@ public class AssignmentCreator {
 	private final StatusHistoryService statusHistoryService;
 	private final EntityManager entityManager;
 
-	/** initial = PENDING (선정 · 직접 배차) 또는 ACCEPTED (1차 바로 수락 · 정기 제안 수락) */
+	/** initial = PENDING (선정 · 직접 배차 → 기사가 수락 · 거절) 또는 ACCEPTED (정기 제안 수락) */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public ShipmentAssignment create(Shipment lockedShipment, Driver lockedDriver, Vehicle lockedVehicle,
 			ShipmentApplication selectedOrNull, Long assignedByUserId, AssignmentStatus initial) {

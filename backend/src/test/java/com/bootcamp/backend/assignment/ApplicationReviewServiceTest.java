@@ -34,17 +34,18 @@ import com.bootcamp.backend.assignment.dto.MyApplicationItem;
 import com.bootcamp.backend.assignment.dto.SelectResponse;
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentApplicationStatus;
-import com.bootcamp.backend.assignment.service.AcceptService;
 import com.bootcamp.backend.assignment.service.ApplicationReviewService;
 import com.bootcamp.backend.assignment.service.ApplicationService;
+import com.bootcamp.backend.assignment.service.AssignmentCreator;
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.support.TestAssignments;
 import com.bootcamp.backend.support.Ver18Database;
 import com.bootcamp.backend.support.Ver18SpringTest;
 
 import jakarta.persistence.EntityManager;
 
 /**
- * P3-4 화주 · 회사 담당자의 지원자 목록 · 선정 · 거절 (+ 1차 바로 수락이 같은 배차 생성 함수를 쓰는지).
+ * P3-4 화주 · 회사 담당자의 지원자 목록 · 선정 · 거절 (+ 바로 ACCEPTED 배차도 같은 배차 생성 함수로 운송사 · 소속을 남기는지).
  * 트랜잭션 안에서 SQL 로 기사 · 차량 · 요청 · 지원서를 만들고 끝나면 되돌림 (ApplicationServiceTest 와 같은 방식).
  * 요청은 시드① 복사본 = 이화주물산 회사 요청 (보낸 사람 hwaju = ADMIN + REQUESTER).
  */
@@ -74,7 +75,7 @@ class ApplicationReviewServiceTest extends Ver18SpringTest {
 	@Autowired
 	ApplicationService applicationService;
 	@Autowired
-	AcceptService acceptService;
+	AssignmentCreator assignmentCreator;
 	@Autowired
 	PlatformTransactionManager txManager;
 
@@ -441,14 +442,15 @@ class ApplicationReviewServiceTest extends Ver18SpringTest {
 		assertEquals(c.memberId(), ((Number) asg.get("company_member_id")).longValue());
 	}
 
-	// ===== 1차 바로 수락 (같은 배차 생성 함수) =====
+	// ===== 바로 ACCEPTED 배차 (정기 우선 제안 수락 P5 가 쓸 모양, 같은 배차 생성 함수) =====
 
 	@Test
-	void 바로_수락도_ACCEPTED_와_회사_차면_운송사와_소속을_남긴다() {
+	void 바로_ACCEPTED_배차도_회사_차면_운송사와_소속을_남긴다() {
 		CompanyCar c = companyCar();
 		long s = shipment(now().plusDays(3), "REQUESTED");
 
-		Long id = acceptService.accept(c.driver().userId(), s);
+		long id = TestAssignments.create(em, assignmentCreator, s, c.driver().driverId(), c.vehicleId(), null,
+				c.driver().userId(), AssignmentStatus.ACCEPTED);
 		flushClear();
 
 		Map<String, Object> asg = jdbc.queryForMap("select * from shipment_assignments where shipment_assignment_id = ?",

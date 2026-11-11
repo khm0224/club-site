@@ -3,8 +3,6 @@ import api from './axios'
 // 담당: 배차 · 운송 진행 (기사)
 export const getOpenRequests = (params) => api.get('/api/requests/open', { params })
 export const getOpenRequest = (id) => api.get(`/api/requests/open/${id}`)
-// 1차 바로 수락 — 지금 화면에서는 안 씀 (P3-3 부터 지원 · 선정). P3-5 에서 지움
-export const acceptRequest = (id) => api.post(`/api/requests/${id}/accept`)
 
 // P3-3 지원: body { vehicleId?, message? } (비우면 선정 때 차량 지정) → 201 지원서
 export const applyRequest = (id, body = {}) => api.post(`/api/requests/${id}/applications`, body)

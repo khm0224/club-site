@@ -76,7 +76,7 @@ public class SecurityConfig {
 				// 요금 미리 계산은 비로그인도 가능 (B)
 				.requestMatchers(HttpMethod.POST, "/api/requests/estimate").permitAll()
 				// 배차 · 기사 (C)
-				.requestMatchers("/api/requests/open/**", "/api/requests/*/accept").hasRole("DRIVER")
+				.requestMatchers("/api/requests/open/**").hasRole("DRIVER")
 				.requestMatchers("/api/vehicles/**", "/api/drivers/**").hasRole("DRIVER")
 				.requestMatchers(HttpMethod.POST, "/api/requests/*/applications").hasRole("DRIVER")
 				.requestMatchers("/api/applications/me", "/api/applications/*/withdraw").hasRole("DRIVER")

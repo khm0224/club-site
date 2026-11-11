@@ -4,16 +4,22 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 
 /** 배차 저장소 (1차 DispatchRepository) */
 public interface ShipmentAssignmentRepository extends JpaRepository<ShipmentAssignment, Long> {
@@ -71,4 +77,34 @@ public interface ShipmentAssignmentRepository extends JpaRepository<ShipmentAssi
 
 	@EntityGraph(attributePaths = { "shipment", "shipment.senderCompany", "vehicle", "driver", "driver.user" })
 	Optional<ShipmentAssignment> findWithAllByShipmentAssignmentId(Long shipmentAssignmentId);
+
+	// ===== P3-5 기사 수락 · 거절 =====
+
+	/** 배차의 요청 행 · 묶음 값 (잠글 행 찾기용) */
+	interface DecisionRef {
+		Long getShipmentId();
+
+		UUID getGroupId();
+	}
+
+	/**
+	 * 수락 · 거절 첫 단계: 내 배차(기사 = userId)일 때만 값 조회. 남의 것 · 없는 번호는 비어 있음 → 404.
+	 * 엔티티를 읽지 않음 (잠그기 전에 읽어 두면 뒤의 잠금 조회가 영속성 컨텍스트의 옛 값을 돌려주므로)
+	 */
+	@Query("""
+			select s.shipmentId as shipmentId, s.groupId as groupId
+			from ShipmentAssignment a join a.shipment s
+			where a.shipmentAssignmentId = :id and a.driver.user.userId = :userId
+			""")
+	Optional<DecisionRef> findDecisionRef(@Param("id") Long id, @Param("userId") Long userId);
+
+	/** 수락 · 거절: 배차 행 잠금 (요청 행을 잠근 뒤에 부름 → 잠근 뒤 다시 PENDING 인지 확인) */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+	@Query("select a from ShipmentAssignment a where a.shipmentAssignmentId = :id")
+	Optional<ShipmentAssignment> findByIdForUpdate(@Param("id") Long id);
+
+	/** 지원서별 배차 (기사 화면의 SELECTED 지원서 → 배차 번호 · 상태). statuses = 뺄 상태 (REJECTED · CANCELLED) */
+	List<ShipmentAssignment> findByShipmentApplication_ShipmentApplicationIdInAndStatusNotIn(
+			Collection<Long> shipmentApplicationIds, Collection<AssignmentStatus> statuses);
 }

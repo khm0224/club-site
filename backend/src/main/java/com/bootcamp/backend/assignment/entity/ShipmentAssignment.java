@@ -110,8 +110,8 @@ public class ShipmentAssignment {
 	}
 
 	/**
-	 * 바로 확정된 배차 (ACCEPTED): 1차 "바로 수락" (P3-5 가 기사 수락 흐름을 만들면 지움) · 정기 운송 우선 제안 수락(P5, 기사가 이미 원한 것).
-	 * 지원서 선정은 여기가 아님 → 10번 #1 결정대로 PENDING (pending(…, application, …)) 후 기사가 수락.
+	 * 바로 확정된 배차 (ACCEPTED): 정기 운송 우선 제안 수락(P5, 기사가 이미 원한 것)용.
+	 * 지원서 선정 · 회사 직접 배차는 여기가 아님 → 10번 #1 결정대로 PENDING (pending(…)) 후 기사가 수락 (accept(), P3-5).
 	 * shipments REQUESTED → ASSIGNED.
 	 */
 	public static ShipmentAssignment accepted(Shipment shipment, Assignee assignee, ShipmentApplication application,
