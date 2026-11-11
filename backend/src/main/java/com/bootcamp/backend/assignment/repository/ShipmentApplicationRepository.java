@@ -49,6 +49,14 @@ public interface ShipmentApplicationRepository extends JpaRepository<ShipmentApp
 				: findFirstByShipment_GroupIdAndDriver_DriverIdAndStatusIn(shipment.getGroupId(), driverId, ACTIVE);
 	}
 
+	/** P3-5b 직접 배차: 이 요청(묶음이면 같은 묶음 어느 행이든)에 이 기사의 검토 중(PENDING) 지원서 → 지원자 목록에서 선정하라고 409 */
+	default Optional<ShipmentApplication> findPendingOf(Long driverId, Shipment shipment) {
+		List<ShipmentApplicationStatus> pending = List.of(ShipmentApplicationStatus.PENDING);
+		return shipment.getGroupId() == null
+				? findFirstByShipment_ShipmentIdAndDriver_DriverIdAndStatusIn(shipment.getShipmentId(), driverId, pending)
+				: findFirstByShipment_GroupIdAndDriver_DriverIdAndStatusIn(shipment.getGroupId(), driverId, pending);
+	}
+
 	/** 이 요청 행에 이 기사가 낸 지원서 전체 (철회 · 거절 · 취소 포함) — 재지원 10번 제한 (10번 결정 #4) */
 	long countByShipment_ShipmentIdAndDriver_DriverId(Long shipmentId, Long driverId);
 
