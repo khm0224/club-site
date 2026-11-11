@@ -7,15 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.bootcamp.backend.support.Ver18Database;
 import com.bootcamp.backend.support.Ver18SpringTest;
 
 class ShipmentStopIntegrationTest extends Ver18SpringTest {
 
-	@Test
-	void 운송_요청을_등록하면_경유지가_저장된다() throws Exception {
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void 운송_요청을_등록하면_경유지가_저장된다(boolean withCargoItems) throws Exception {
 		String token = login("hwaju@test.com");
 
 		String request = """
@@ -66,6 +68,16 @@ class ShipmentStopIntegrationTest extends Ver18SpringTest {
 				}
 				""";
 
+		if (withCargoItems) {
+			// 화물 목록에서 요약과 경유지 유형을 계산하는 등록 형식입니다.
+			request = request.replace("\"cargoPackagingType\": \"PALLET\",", """
+					"cargoItems": [{
+					  "name": "모터 부품", "quantityUnit": "PALLET", "quantity": 4, "weightKg": 800,
+					  "pickupSeq": 0, "unloads": [{"stopSeq": 1, "quantity": 2}]
+					}],
+					""").replace("\"cargoQuantity\": 2,", "")
+					.replace("\"cargoWeightKg\": 500,", "").replace("\"stopType\": \"DROPOFF\",", "");
+		}
 		Res response = post("/api/requests", request, token);
 		assertEquals(201, response.status(), response.body());
 		long shipmentId = Long.parseLong(field(response.body(), "shipmentId"));
@@ -90,6 +102,30 @@ class ShipmentStopIntegrationTest extends Ver18SpringTest {
 				assertEquals(LocalDateTime.parse("2099-01-01T10:00:00"),
 						rows.getObject("scheduled_at", LocalDateTime.class));
 				assertFalse(rows.next(), "경유지는 한 행만 저장되어야 합니다.");
+			}
+		}
+		if (withCargoItems) {
+			try (var connection = Ver18Database.get().getPostgresDatabase().getConnection();
+					var statement = connection.prepareStatement("""
+							select i.quantity, i.weight_kg, i.pickup_stop_id, stop.seq, s.max_onboard_weight_kg
+							from shipment_cargo_items i
+							join shipments s on s.shipment_id = i.shipment_id
+							left join shipment_stops stop on stop.stop_id = i.delivery_stop_id
+							where i.shipment_id = ?
+							order by stop.seq nulls last
+							""")) {
+				statement.setLong(1, shipmentId);
+				try (var rows = statement.executeQuery()) {
+					for (int index = 0; index < 2; index++) {
+						assertTrue(rows.next());
+						assertEquals(2, rows.getInt("quantity"));
+						assertEquals(0, new BigDecimal("400").compareTo(rows.getBigDecimal("weight_kg")));
+						assertEquals(null, rows.getObject("pickup_stop_id"));
+						assertEquals(index == 0 ? 1 : null, rows.getObject("seq"));
+						assertEquals(0, new BigDecimal("800").compareTo(rows.getBigDecimal("max_onboard_weight_kg")));
+					}
+					assertFalse(rows.next());
+				}
 			}
 		}
 	}

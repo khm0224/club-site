@@ -15,6 +15,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -67,4 +68,25 @@ public class ShipmentCargoItem {
 
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime createdAt;
+	
+	
+	
+	/**
+	 * 상차 지점과 하차 지점이 정해진 화물 항목 한 행을 생성합니다.
+	 * pickupStop이 null이면 최초 상차지, deliveryStop이 null이면 최종 하차지입니다.
+	 */
+	@Builder
+	private ShipmentCargoItem(Shipment shipment, String name, String description,
+			BigDecimal weightKg, Integer quantity, PackagingType quantityUnit,
+			ShipmentStop pickupStop, ShipmentStop deliveryStop, LocalDateTime createdAt) {
+		this.shipment = shipment;
+		this.name = name;
+		this.description = description;
+		this.weightKg = weightKg;
+		this.quantity = quantity;
+		this.quantityUnit = quantityUnit;
+		this.pickupStop = pickupStop;
+		this.deliveryStop = deliveryStop;
+		this.createdAt = createdAt;
+	}
 }
