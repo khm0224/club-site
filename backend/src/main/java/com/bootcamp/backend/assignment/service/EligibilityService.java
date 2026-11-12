@@ -18,7 +18,10 @@ import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.assignment.service.EligibilityResult.Block;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.request.entity.Shipment;
+import com.bootcamp.backend.user.entity.Company;
+import com.bootcamp.backend.user.entity.CompanyStatus;
 import com.bootcamp.backend.user.entity.Driver;
+import com.bootcamp.backend.vehicle.entity.OwnerType;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
 import com.bootcamp.backend.vehicle.repository.VehicleRepository;
 
@@ -30,6 +33,7 @@ import lombok.RequiredArgsConstructor;
  * 1. M1 상차 시각 ≤ 지금  2. 기사 인증 승인 (403)  3. 배차 가능 상태  4. M2 면허 유효기간 < 오늘
  * 5. M4 진행 중 배차(PENDING · ACCEPTED · DEPARTED · PICKED_UP) 3건 이상  6. M4 상차 시각 ±3시간 안에 내 진행 중 배차
  * 7. 차량: 내 차 + 배정된 회사 차 중 승인 · 운행 가능 · 톤수 · 차종 대체 · 리프트 · ±3시간 안에 그 차의 진행 중 배차 없음
+ *    · 그 차로 운송할 사업체(회사 차 = 차 명의 회사, 내 차 = 내 사업체)가 ACTIVE (T3: 폐업 · 정지면 제외, 그 때문에 없으면 사업체 메시지)
  * 검사 중인 요청 자신에 걸린 배차(P3-5 의 내 PENDING 배차)는 건수 · 충돌에서 뺍니다.
  * 쓰기 경로는 호출하는 쪽이 요청 행 → 기사 행 순서로 잠근 뒤 assertEligible 을 부릅니다.
  */
@@ -48,6 +52,7 @@ public class EligibilityService {
 	static final String LICENSE_EXPIRED = "면허 유효기간이 지났습니다. 면허 정보를 갱신해 주세요.";
 	static final String TOO_MANY = "진행 중인 운송이 " + MAX_ACTIVE + "건이라 더 수락할 수 없습니다.";
 	static final String NO_VEHICLE = "요청 조건에 맞는 승인된 운행 가능 차량이 없습니다.";
+	static final String CARRIER_INACTIVE = "운송 사업체가 폐업 · 정지 상태라 이 차로는 운송할 수 없습니다.";
 
 	private final ShipmentAssignmentRepository assignmentRepository;
 	private final VehicleRepository vehicleRepository;
@@ -68,7 +73,8 @@ public class EligibilityService {
 		List<LocalDateTime> active = assignmentRepository.findActivePickupTimesOfDriver(driver.getDriverId(), ACTIVE,
 				shipment.getShipmentId());
 		Optional<LocalDateTime> conflict = active.stream().filter(t -> within(t, pickupAt)).findFirst(); // 이른 순 정렬
-		Optional<Vehicle> vehicle = pickVehicle(driver, shipment, vehicleIdOrNull);
+		VehiclePick pick = pickVehicle(driver, shipment, vehicleIdOrNull);
+		Optional<Vehicle> vehicle = pick.vehicle();
 
 		Block block = null;
 		if (pickupPassed) {
@@ -84,7 +90,7 @@ public class EligibilityService {
 		} else if (conflict.isPresent()) {
 			block = new Block(HttpStatus.BAD_REQUEST, conflictMessage(conflict.get()));
 		} else if (vehicle.isEmpty()) {
-			block = new Block(HttpStatus.BAD_REQUEST, NO_VEHICLE);
+			block = new Block(HttpStatus.BAD_REQUEST, pick.carrierInactive() ? CARRIER_INACTIVE : NO_VEHICLE);
 		}
 		return new EligibilityResult(pickupPassed, verified, drivable, licenseValid, conflict.isPresent(), vehicle,
 				block);
@@ -99,8 +105,15 @@ public class EligibilityService {
 		return r.vehicle().orElseThrow();
 	}
 
-	/** 차량 검사를 모두 통과한 첫 차 (지정하면 그 차만 후보) */
-	private Optional<Vehicle> pickVehicle(Driver driver, Shipment shipment, Long vehicleIdOrNull) {
+	/** 고른 차 + 비어 있으면 "운송 사업체가 폐업 · 정지라서" 인지 (그 차들만 아니면 쓸 수 있는 차가 있었음) */
+	private record VehiclePick(Optional<Vehicle> vehicle, boolean carrierInactive) {
+	}
+
+	/**
+	 * 차량 검사를 모두 통과한 첫 차 (지정하면 그 차만 후보).
+	 * 마지막 검사: 그 차로 운송할 사업체(AssignmentCreator 와 같은 규칙)가 ACTIVE 여야 함 (폐업 · 정지면 제외)
+	 */
+	private VehiclePick pickVehicle(Driver driver, Shipment shipment, Long vehicleIdOrNull) {
 		List<Vehicle> candidates = vehicleRepository.findUsableByUserId(driver.getUser().getUserId()).stream()
 				.filter(v -> vehicleIdOrNull == null || v.getVehicleId().equals(vehicleIdOrNull))
 				.filter(Vehicle::isApproved)
@@ -108,13 +121,25 @@ public class EligibilityService {
 						shipment.isRequiresLift()))
 				.toList();
 		if (candidates.isEmpty()) {
-			return Optional.empty();
+			return new VehiclePick(Optional.empty(), false);
 		}
 		LocalDateTime pickupAt = shipment.getPickupAt();
 		Set<Long> booked = new HashSet<>(assignmentRepository.findVehicleIdsBookedBetween(
 				candidates.stream().map(Vehicle::getVehicleId).toList(), ACTIVE, shipment.getShipmentId(),
 				pickupAt.minus(GAP), pickupAt.plus(GAP)));
-		return candidates.stream().filter(v -> !booked.contains(v.getVehicleId())).findFirst();
+		List<Vehicle> free = candidates.stream().filter(v -> !booked.contains(v.getVehicleId())).toList();
+		Optional<Vehicle> usable = free.stream().filter(v -> carrierActive(driver, v)).findFirst();
+		return new VehiclePick(usable, usable.isEmpty() && !free.isEmpty());
+	}
+
+	/**
+	 * 운송 수행 사업체: 회사 명의 차 = 그 회사, 본인 차 = 기사 본인 사업체 (AssignmentCreator 와 같음).
+	 * 본인 사업체가 없는 개인 기사의 본인 차는 따질 회사가 없으므로 통과
+	 */
+	private static boolean carrierActive(Driver driver, Vehicle v) {
+		Company carrier = v.getOwnerType() == OwnerType.COMPANY ? v.getOwnerCompany()
+				: driver.getIndependentBusinessCompany();
+		return carrier == null || carrier.getStatus() == CompanyStatus.ACTIVE;
 	}
 
 	private static boolean within(LocalDateTime other, LocalDateTime pickupAt) {
