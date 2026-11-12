@@ -17,9 +17,11 @@ import com.bootcamp.backend.recurring.entity.RecurringShipment;
 import com.bootcamp.backend.recurring.entity.RecurringShipmentOffer;
 import com.bootcamp.backend.recurring.repository.RecurringShipmentOfferRepository;
 import com.bootcamp.backend.request.entity.Shipment;
+import com.bootcamp.backend.request.entity.ShipmentStatus;
 
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.entity.UserStatus;
+import com.bootcamp.backend.vehicle.repository.VehicleRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +33,7 @@ import lombok.extern.slf4j.Slf4j;
  * 제안이 걸린 동안(PENDING · 기한 전)에는 그 요청이 일반 공개 목록에서 빠지고 다른 기사는 수락할 수 없음 (AcceptServiceImpl 이 이 서비스를 부름).
  * 수락은 기존 수락 흐름(AcceptService.accept)을 그대로 써서 배차(ACCEPTED)를 만들고, 그 안에서 제안을 ACCEPTED 로 닫음 → 한 트랜잭션.
  * 거절 · 기한 만료 → 제안이 닫히고 요청은 일반 목록에 공개.
+ * 제안은 우선 기사가 실제로 수락할 수 있을 때만 건다(운행 가능 + 맞는 승인 차량). 아니면 제안 없이 바로 공개.
  * 정한 값(2차_내용 10번 #9): 응답 기한 = 제안한 시각 + 24시간, 단 상차 1시간 전까지. 그 기한이 30분도 안 남으면 제안 없이 바로 공개.
  */
 @Slf4j
@@ -45,6 +48,7 @@ public class RecurringOfferService {
 
 	private final RecurringShipmentOfferRepository offerRepository;
 	private final NotificationService notificationService;
+	private final VehicleRepository vehicleRepository;
 
 	/** 자동 생성이 요청을 만든 직후 호출 (순번 1). 우선 기사가 없거나 쓸 수 없으면 아무것도 안 함 → 바로 공개 */
 	public void offerIfPreferred(RecurringShipment rule, Shipment shipment) {
@@ -54,6 +58,11 @@ public class RecurringOfferService {
 		}
 		if (!driver.isApproved() || driver.getUser().getStatus() != UserStatus.ACTIVE) {
 			log.info("정기 배송 {} 우선 기사를 쓸 수 없어 제안 없이 공개", rule.getRecurringId());
+			return;
+		}
+		// 우선 기사가 실제로 수락할 수 있을 때만 제안 (못 하는데 제안을 걸면 다른 기사에게도 최대 24시간 숨겨짐)
+		if (!canAccept(driver, shipment)) {
+			log.info("정기 배송 {} 우선 기사가 수락할 수 없는 상태(운행 끔 · 맞는 승인 차량 없음)라 제안 없이 공개", rule.getRecurringId());
 			return;
 		}
 		LocalDateTime now = LocalDateTime.now();
@@ -69,6 +78,18 @@ public class RecurringOfferService {
 						+ shipment.getPickupAt().toLocalTime().withNano(0) + " 상차)을 먼저 제안드려요. "
 						+ expiresAt.toLocalDate() + " " + expiresAt.toLocalTime().withSecond(0).withNano(0) + "까지 응답해 주세요.",
 				shipment.getShipmentId());
+	}
+
+	/**
+	 * 이 기사가 이 요청을 수락할 수 있는 상태인지: 운행 가능(배차 가능 켬) + 조건(차종 · 톤수)에 맞는 승인된 운행 가능 차량이 있음.
+	 * AcceptServiceImpl 의 수락 조건과 같은 규칙 — C 가 P3-2 수락 조건 검사 서비스로 합치면 그 서비스를 부르도록 바꿀 것
+	 */
+	private boolean canAccept(Driver driver, Shipment shipment) {
+		if (!driver.isDrivable()) {
+			return false;
+		}
+		return vehicleRepository.findUsableByUserId(driver.getUser().getUserId()).stream()
+				.anyMatch(v -> v.isApproved() && v.canCarry(shipment.getRequiredVehicleType(), shipment.getRequiredTonnage()));
 	}
 
 	/**
@@ -125,7 +146,18 @@ public class RecurringOfferService {
 		if (offer.isExpiredAt(LocalDateTime.now())) {
 			throw BusinessException.conflict("응답 기한이 지난 제안입니다.");
 		}
+		if (offer.getShipment().getStatus() != ShipmentStatus.REQUESTED) {
+			throw BusinessException.conflict("취소되었거나 이미 처리된 요청입니다.");
+		}
 		return offer;
+	}
+
+	/**
+	 * 요청이 취소되면(화주 취소 · 날짜 예외로 그날 취소) 걸려 있던 제안을 CANCELLED 로 닫음.
+	 * 안 닫으면 기사의 제안 목록에 취소된 요청이 남고 수락하면 엉뚱한 안내가 나감. 제안이 없으면 아무것도 안 함. 취소하는 쪽 트랜잭션에 함께 들어감
+	 */
+	public void cancelPendingFor(Long shipmentId) {
+		offerRepository.findPendingByShipmentId(shipmentId).ifPresent(o -> o.cancel(LocalDateTime.now()));
 	}
 
 	/** 거절: 제안이 닫히고 요청은 일반 목록에 공개됨 */

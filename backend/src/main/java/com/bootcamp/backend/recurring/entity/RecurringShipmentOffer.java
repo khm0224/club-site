@@ -108,6 +108,12 @@ public class RecurringShipmentOffer {
 		this.closedAt = now;
 	}
 
+	/** 요청이 취소되는 등으로 제안이 필요 없어짐: 응답 시각 없이 닫음 (chk_offer_response · chk_offer_closed) */
+	public void cancel(LocalDateTime now) {
+		this.status = RecurringOfferStatus.CANCELLED;
+		this.closedAt = now;
+	}
+
 	/** 기한 만료: 닫은 시각 ≥ 기한 (chk_offer_expiry) */
 	public void expire(LocalDateTime now) {
 		this.status = RecurringOfferStatus.EXPIRED;

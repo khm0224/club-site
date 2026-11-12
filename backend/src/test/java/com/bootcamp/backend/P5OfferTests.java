@@ -165,11 +165,122 @@ class P5OfferTests extends P5TestBase {
 		}
 	}
 
+	@Test
+	void 화주가_제안_중인_요청을_취소하면_제안도_닫히고_기사_목록에서_사라진다() throws Exception {
+		LocalDate d = today.plusDays(2);
+		long template = templateWithStopsAndItems(null, null);
+		String rule = ruleWithPreferred(template, d, 2);
+		try {
+			generation.generate(d);
+			String shipment = shipmentOfSlot(rule, 1);
+			String offer = one("select offer_id from recurring_shipment_offers where shipment_id = " + shipment);
+			assertTrue(get("/api/offers/me", login("choi@test.com")).body().contains("\"offerId\":" + offer));
+
+			Res cancel = post("/api/requests/" + shipment + "/cancel", null, login("hwaju@test.com"));
+			assertEquals(200, cancel.status(), cancel.body());
+			assertEquals("CANCELLED|true|true", one("select status || '|' || (closed_at is not null) || '|' || (responded_at is null)"
+					+ " from recurring_shipment_offers where offer_id = " + offer), "제안이 취소로 닫힘 (응답 시각 없음)");
+			assertEquals("[]", dataOf(get("/api/offers/me", login("choi@test.com")).body()), "취소된 요청은 기사 제안 목록에서 사라짐");
+			Res late = post("/api/offers/" + offer + "/accept", null, login("choi@test.com"));
+			assertEquals(409, late.status(), late.body());
+			assertEquals("이미 처리된 제안입니다.", field(late.body(), "message"));
+
+			// 제안이 없는 순번(2번)을 취소해도 문제없음
+			assertEquals(200, post("/api/requests/" + shipmentOfSlot(rule, 2) + "/cancel", null, login("hwaju@test.com")).status());
+		} finally {
+			purge(rule, template);
+		}
+	}
+
+	@Test
+	void 날짜_예외_쉬기로_그날_요청이_취소되면_제안도_닫힌다() throws Exception {
+		LocalDate d = today.plusDays(2);
+		long template = templateWithStopsAndItems(null, null);
+		String rule = ruleWithPreferred(template, d, 1);
+		try {
+			generation.generate(d);
+			String shipment = shipmentOfSlot(rule, 1);
+			String offer = one("select offer_id from recurring_shipment_offers where shipment_id = " + shipment);
+
+			Res skip = post("/api/recurring/" + rule + "/exceptions", "{\"serviceDate\":\"" + d + "\",\"exceptionType\":\"SKIP\"}",
+					login("hwaju@test.com"));
+			assertEquals(201, skip.status(), skip.body());
+			assertEquals("CANCELLED", one("select status from recurring_shipment_offers where offer_id = " + offer));
+			assertEquals("CANCELLED", one("select status from shipments where shipment_id = " + shipment));
+			assertEquals("[]", dataOf(get("/api/offers/me", login("choi@test.com")).body()));
+		} finally {
+			purge(rule, template);
+		}
+	}
+
+	@Test
+	void 요청이_배차_대기가_아니면_대기_제안이_남아_있어도_목록에서_빼고_수락도_막는다() throws Exception {
+		LocalDate d = today.plusDays(2);
+		long template = templateWithStopsAndItems(null, null);
+		String rule = ruleWithPreferred(template, d, 1);
+		try {
+			generation.generate(d);
+			String shipment = shipmentOfSlot(rule, 1);
+			String offer = one("select offer_id from recurring_shipment_offers where shipment_id = " + shipment);
+
+			// 다른 경로(직접 데이터 수정 등)로 요청만 취소된 상태: 제안은 아직 PENDING
+			execute("update shipments set status = 'CANCELLED' where shipment_id = " + shipment);
+			assertEquals("PENDING", one("select status from recurring_shipment_offers where offer_id = " + offer));
+			assertEquals("[]", dataOf(get("/api/offers/me", login("choi@test.com")).body()), "배차 대기가 아닌 요청의 제안은 목록에서 뺌");
+			Res late = post("/api/offers/" + offer + "/accept", null, login("choi@test.com"));
+			assertEquals(409, late.status(), late.body());
+			assertEquals("취소되었거나 이미 처리된 요청입니다.", field(late.body(), "message"));
+		} finally {
+			purge(rule, template);
+		}
+	}
+
+	@Test
+	void 우선_기사가_수락할_수_없는_상태면_제안_없이_바로_공개된다() throws Exception {
+		LocalDate d = today.plusDays(2);
+		long template = templateWithStopsAndItems(null, null);
+		// kim 은 윙바디 5톤만 있어서 카고 5톤 요청을 수락할 수 없음
+		String noVehicle = ruleWithPreferred(template, d, 1, "kim@test.com");
+		try {
+			generation.generate(d);
+			String shipment = shipmentOfSlot(noVehicle, 1);
+			assertEquals("0", one("select count(*) from recurring_shipment_offers where shipment_id = " + shipment),
+					"맞는 승인 차량이 없는 기사에게는 제안하지 않음");
+			assertTrue(listed(get("/api/requests/open?size=50", login("choi@test.com")).body(), shipment), "바로 일반 공개");
+		} finally {
+			purge(noVehicle, template);
+		}
+
+		// choi 가 배차 가능을 꺼 둔 경우 (끝나면 반드시 되돌림: 다른 테스트가 같은 시드 기사를 씀)
+		LocalDate d2 = today.plusDays(3);
+		String notDrivable = ruleWithPreferred(template(), d2, 1, "choi@test.com");
+		long t2 = Long.parseLong(one("select template_shipment_id from recurring_shipments where recurring_id = " + notDrivable));
+		execute("update drivers set is_drivable = false where user_id = (select user_id from users where email = 'choi@test.com')");
+		try {
+			generation.generate(d2);
+			String shipment = shipmentOfSlot(notDrivable, 1);
+			assertEquals("0", one("select count(*) from recurring_shipment_offers where shipment_id = " + shipment),
+					"배차 가능을 꺼 둔 기사에게는 제안하지 않음");
+			assertTrue(listed(get("/api/requests/open?size=50", login("kim@test.com")).body(), shipment));
+		} finally {
+			execute("update drivers set is_drivable = true where user_id = (select user_id from users where email = 'choi@test.com')");
+			purge(notDrivable, t2);
+		}
+	}
+
 	// ===== 준비 =====
 
 	/** choi 를 우선 기사로 한 규칙 (반복 요일 = d 의 요일, 내일 ~ 30일) */
 	private String ruleWithPreferred(long template, LocalDate d, int count) throws Exception {
-		String driverId = one("select d.driver_id from drivers d join users u on u.user_id = d.user_id where u.email = 'choi@test.com'");
+		return ruleWithPreferred(template, d, count, "choi@test.com");
+	}
+
+	private long template() throws Exception {
+		return templateWithStopsAndItems(null, null);
+	}
+
+	private String ruleWithPreferred(long template, LocalDate d, int count, String driverEmail) throws Exception {
+		String driverId = one("select d.driver_id from drivers d join users u on u.user_id = d.user_id where u.email = '" + driverEmail + "'");
 		Res r = post("/api/recurring", "{\"templateShipmentId\":" + template + ",\"repeatDays\":[\"" + dow(d) + "\"],\"pickupTime\":\"09:00\","
 				+ "\"startDate\":\"" + today.plusDays(1) + "\",\"endDate\":\"" + today.plusDays(30) + "\",\"vehicleCount\":" + count
 				+ ",\"preferredDriverId\":" + driverId + ",\"excludedCargoConfirmed\":true}", login("hwaju@test.com"));

@@ -114,6 +114,11 @@ public class RecurringShipment extends BaseTimeEntity {
 		this.preferredDriver = preferredDriver;
 	}
 
+	/** 우선 기사가 탈퇴하는 등으로 지정이 의미 없어짐 → 우선 기사 없는 규칙으로 (이후 요청은 바로 공개) */
+	public void clearPreferredDriver() {
+		this.preferredDriver = null;
+	}
+
 	public void pause() {
 		this.status = RecurringStatus.PAUSED;
 	}

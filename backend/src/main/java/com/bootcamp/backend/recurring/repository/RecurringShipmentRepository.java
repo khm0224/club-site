@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.bootcamp.backend.recurring.entity.RecurringShipment;
+import com.bootcamp.backend.recurring.entity.RecurringStatus;
 
 import jakarta.persistence.LockModeType;
 
@@ -23,6 +24,12 @@ public interface RecurringShipmentRepository extends JpaRepository<RecurringShip
 			order by r.recurringId desc
 			""")
 	List<RecurringShipment> findMine(@Param("userId") Long userId);
+
+	/** 이 사람이 만든 규칙 중 이 상태가 아닌 것 (회원 탈퇴: 종료되지 않은 규칙을 모두 종료) */
+	List<RecurringShipment> findByCreatedByUser_UserIdAndStatusNot(Long userId, RecurringStatus status);
+
+	/** 이 회원(기사)이 우선 기사로 지정된 규칙 (회원 탈퇴: 지정 해제) */
+	List<RecurringShipment> findByPreferredDriver_User_UserId(Long userId);
 
 	/**
 	 * 이 날짜에 회차를 만들 수 있는 규칙 번호 (P5-2): 운행 중(ACTIVE)이고 기간 안이거나, 그 날짜에 추가 운행(EXTRA) 예외가 있는 것.

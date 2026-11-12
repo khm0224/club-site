@@ -43,6 +43,7 @@ public class RecurringExceptionService {
 	private final ShipmentRepository shipmentRepository;
 	private final StatusHistoryService statusHistoryService;
 	private final UserRepository userRepository;
+	private final RecurringOfferService offerService;
 
 	@Transactional(readOnly = true)
 	public List<RecurringExceptionResponse> list(Long userId, Long recurringId) {
@@ -119,6 +120,7 @@ public class RecurringExceptionService {
 				ShipmentStatus before = s.getStatus();
 				s.cancelByRequester();
 				statusHistoryService.recordShipment(s, before, userId, why);
+				offerService.cancelPendingFor(s.getShipmentId()); // P5-4: 걸려 있던 우선 기사 제안도 같이 닫음
 			}
 		}
 	}

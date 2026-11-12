@@ -20,6 +20,7 @@ import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.policy.PolicyVersions;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.history.service.StatusHistoryService;
+import com.bootcamp.backend.recurring.service.RecurringOfferService;
 import com.bootcamp.backend.request.dto.DashboardSummary;
 import com.bootcamp.backend.request.dto.EstimateRequest;
 import com.bootcamp.backend.request.dto.ShipmentCreateRequest;
@@ -48,6 +49,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private final UserRepository userRepository;
 	private final CompanyMemberRepository companyMemberRepository;
 	private final StatusHistoryService statusHistoryService;
+	private final RecurringOfferService recurringOfferService;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -185,6 +187,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 		ShipmentStatus before = shipment.getStatus();
 		shipment.cancelByRequester();
 		statusHistoryService.recordShipment(shipment, before, userId, reason);
+		recurringOfferService.cancelPendingFor(shipmentId); // P5-4: 정기 운송 우선 기사에게 걸려 있던 제안도 같이 닫음
 	}
 
 	@Override
