@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { applyRequest, getOpenRequest, withdrawApplication } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, CargoTag, Empty, FOCUS, InfoRow, Loading, MapLink, RouteLines, ShipmentBadge, SoonTag, VehicleTag, buttonClass } from '../../components/common/ui'
-import { dateTime, driveTime, num, perKm, pickupSoon, vehicleLabel, won } from '../../utils/format'
+import { Alert, Button, Empty, FOCUS, Loading, ShipmentBadge, SoonTag, buttonClass } from '../../components/common/ui'
+import { dateTime, driveTime, num, perKm, pickupSoon, cargoTypeLabel, driveMinutes, toMs, won } from '../../utils/format'
+import { RequestRouteCard, RequestCargoCard, RequestConditionsCard } from '../../components/company/RequestPlanPanels'
 import { useConfirm } from '../../components/common/useConfirm'
 
 /*
@@ -244,51 +245,40 @@ export default function OpenRequestDetailPage() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
         <div className="space-y-4">
-          {/* 요금 + 경로 */}
+          {/* 공개 상세: 저장된 경로·이 차량 배정분을 화주 화면과 같은 형식으로 보여줍니다. */}
           <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[14px] text-slate-600">{data.companyName ?? '화주'} · 요청번호 {data.shipmentId}</p>
-              <span className="flex items-center"><ShipmentBadge status={data.status} />{pickupSoon(data.status, data.pickupAt) && <SoonTag at={data.pickupAt} />}</span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-slate-600">{data.companyName ?? '화주'} · 요청 #{data.shipmentId}</p>
+              <div className="flex items-center gap-2"><ShipmentBadge status={data.status} />
+                {data.stops?.length > 0 && <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-700"><svg aria-hidden="true" viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="4" cy="15" r="2" /><circle cx="10" cy="5" r="2" /><circle cx="16" cy="12" r="2" /><path d="m5 13 4-6m2.5 0 3 3" /></svg>경유 {data.stops.length}곳</span>}
+                {pickupSoon(data.status, data.pickupAt) && <SoonTag at={data.pickupAt} />}
+              </div>
             </div>
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p className="text-[34px] font-bold leading-none tracking-tight tabular-nums text-slate-900">{won(data.estimatedFare)}</p>
-              {unit && <p className="text-[15px] font-semibold tabular-nums text-indigo-700">km당 {num(unit)}원</p>}
-            </div>
-
-            <div className="mt-6">
-              <RouteLines
-                size="lg"
-                from={data.pickupAddress}
-                to={data.deliveryAddress}
-                fromSub={`출발 · 상차 ${dateTime(data.pickupAt)}`}
-                toSub={`도착 · 기한 ${dateTime(data.deliveryDueAt)}`}
-                fromAction={<MapLink addr={data.pickupAddress} />}
-                toAction={<MapLink addr={data.deliveryAddress} />}
-              />
-            </div>
-
-            {/* 핵심 숫자 3칸 */}
-            <dl className="mt-6 grid grid-cols-3 divide-x divide-slate-200 rounded-lg bg-page py-3 text-center">
-              <Fact label="거리" value={num(data.distanceKm, 'km')} sub={driveTime(data.distanceKm)} />
-              <Fact label="필요 차량" value={`${vehicleLabel(data.requiredVehicleType)} ${num(data.requiredTonnage, '톤')}`} />
-              <Fact label="무게" value={num(data.cargoWeightKg, 'kg')} />
+            <h2 className="mt-2 text-xl font-bold text-slate-900 sm:text-2xl">{data.title || `${cargoTypeLabel(data.cargoType)} 운송 기사 모집`}</h2>
+            <dl className="mt-5 grid gap-3 sm:grid-cols-3">
+              <Fact label="상차 예정" value={dateTime(data.pickupAt)} />
+              <Fact label="도착 예상 (약)" value={estimatedArrival(data.pickupAt, data.distanceKm)} />
+              <Fact label="하차 기한" value={dateTime(data.deliveryDueAt)} />
             </dl>
           </section>
-
-          {/* 화물 */}
-          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <h2 className="border-b border-slate-100 px-5 py-4 text-[17px] font-bold text-slate-900 sm:px-6">화물</h2>
-            <dl>
-              <InfoRow w={88} label="종류"><CargoTag type={data.cargoType} temperature={data.cargoTemperature} fragile={data.fragile} size="sm" /></InfoRow>
-              <InfoRow w={88} label="필요 차량"><VehicleTag type={data.requiredVehicleType} label={vehicleLabel(data.requiredVehicleType)} ton={num(data.requiredTonnage, '톤 이상')} /></InfoRow>
-              <InfoRow w={88} label="요청 사항">{data.notes}</InfoRow>
-            </dl>
-            <p className="border-t border-slate-100 px-5 py-3 text-[13px] text-slate-500 sm:px-6">받는 분 연락처는 수락한 뒤에 보여요.</p>
-          </section>
+          <RequestRouteCard data={data} when={dateTime} driveTime={driveTime} publicView />
+          <RequestCargoCard data={data} />
+          <RequestConditionsCard data={data} />
         </div>
 
         {/* 지원 판단: 내가 지원할 수 있는지 + 버튼 (이미 지원했으면 내 지원 상태 + 철회) */}
         <aside className="space-y-4 lg:sticky lg:top-8 lg:self-start">
+          <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
+            <h2 className="text-lg font-bold">운송비</h2>
+            <p className="mt-4 text-3xl font-bold tabular-nums">{won(data.estimatedFare)}</p>
+            <p className="mt-2 text-sm text-slate-600">차량 1대 기준{unit ? ` · km당 ${num(unit)}원` : ''}</p>
+          </section>
+          <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
+            <h2 className="text-lg font-bold">모집 현황</h2>
+            <p className="mt-4 text-2xl font-bold">{data.confirmedVehicleCount ?? 0} / {data.groupTotal ?? 1}대 확정</p>
+            <progress aria-label="배차 확정 비율" className="mt-4 h-2 w-full accent-violet-600" max={Math.max(1, data.groupTotal ?? 1)} value={data.confirmedVehicleCount ?? 0} />
+            <p className="mt-2 text-sm text-slate-600">지원 가능한 차량 {data.groupRemaining ?? 0}대</p>
+          </section>
           <section className={`rounded-lg border p-5 sm:p-6 ${canGo ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'}`}>
             <h2 ref={headRef} tabIndex={-1} className="rounded text-[17px] font-bold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">{heading}</h2>
             {mine && (
@@ -366,7 +356,7 @@ export default function OpenRequestDetailPage() {
 
 function Fact({ label, value, sub }) {
   return (
-    <div className="px-2">
+    <div className="rounded-lg border border-slate-200 px-3 py-3">
       <dt className="text-[12px] text-slate-600">{label}</dt>
       <dd className="mt-0.5 text-[15px] font-bold tabular-nums text-slate-900">
         {value}
@@ -397,3 +387,10 @@ function Check({ ok, text }) {
 const isGone = (err) => err?.response?.status === 404
 /** 불러오기 실패 → 404 면 마감 안내, 그 밖은 오류 + 다시 불러오기 */
 const failed = (id, err) => ({ id, data: null, error: isGone(err) ? '' : errorMessage(err), gone: isGone(err) })
+
+/** 도착 예상은 거리 기반 미리보기이며 저장된 하차 기한과 구분합니다. */
+function estimatedArrival(at, km) {
+  const start = toMs(at)
+  const minutes = driveMinutes(km)
+  return start != null && minutes != null ? dateTime(new Date(start + minutes * 60000).toISOString()) : '—'
+}

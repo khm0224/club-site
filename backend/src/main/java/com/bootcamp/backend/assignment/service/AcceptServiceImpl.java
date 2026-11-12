@@ -29,6 +29,7 @@ import com.bootcamp.backend.request.dto.ShipmentListItem;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
+import com.bootcamp.backend.request.repository.ShipmentCargoItemRepository;
 import com.bootcamp.backend.request.repository.ShipmentStopRepository;
 import com.bootcamp.backend.request.repository.ShipmentRepository.GroupCount;
 import com.bootcamp.backend.user.entity.Driver;
@@ -59,6 +60,7 @@ public class AcceptServiceImpl implements AcceptService {
 			AssignmentStatus.CANCELLED);
 
 	private final ShipmentRepository shipmentRepository;
+	private final ShipmentCargoItemRepository shipmentCargoItemRepository;
 	private final ShipmentStopRepository shipmentStopRepository;
 	private final ShipmentAssignmentRepository assignmentRepository;
 	private final ShipmentApplicationRepository applicationRepository;
@@ -130,7 +132,21 @@ public class AcceptServiceImpl implements AcceptService {
 		var eligibility = new OpenShipmentDetail.Eligibility(r.verified(), r.drivable(), r.vehicle().isPresent(),
 				r.vehicle().map(Vehicle::getPlateNumber).orElse(null), canAccept, r.licenseValid(),
 				r.scheduleConflict(), r.pickupPassed(), blockedReason, canApply);
-		return OpenShipmentDetail.of(shipment, eligibility, myActive, selectedAssignment(myActive));
+		// 권한 확인 후 경로·배정 화물만 조회합니다. 다른 차량의 상세나 담당자는 공개하지 않습니다.
+        var members = shipment.getGroupId() == null ? List.of(shipment)
+                : shipmentRepository.findByGroupIdAndSenderUser_UserIdOrderByShipmentIdAsc(
+                        shipment.getGroupId(), shipment.getSenderUser().getUserId());
+        long total = members.stream().filter(s -> s.getStatus() != ShipmentStatus.CANCELLED).count();
+        long remaining = members.stream().filter(s -> s.getStatus() == ShipmentStatus.REQUESTED
+                && s.getPickupAt().isAfter(LocalDateTime.now(clock))).count();
+        long confirmed = assignmentRepository.findByShipment_ShipmentIdInAndStatusNotIn(
+                members.stream().map(Shipment::getShipmentId).toList(), ShipmentAssignment.CLOSED_WITHOUT_RUN)
+                .stream().filter(a -> a.getAcceptedAt() != null)
+                .map(a -> a.getShipment().getShipmentId()).distinct().count();
+        return OpenShipmentDetail.withPlan(shipment, eligibility, myActive, selectedAssignment(myActive),
+                shipmentStopRepository.findByShipment_ShipmentIdOrderBySeqAsc(shipmentId),
+                shipmentCargoItemRepository.findByShipment_ShipmentIdOrderByCargoItemIdAsc(shipmentId),
+                total, confirmed, remaining);
 	}
 
 	/** P3-5: 선정된 내 지원서로 만든 배차 (REJECTED · CANCELLED 제외) → 상세에서 수락 · 거절할 배차 번호 · 상태 */
