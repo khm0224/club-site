@@ -173,6 +173,13 @@ export function ApplicantsCard({ data, now, refreshKey, headingRef, onChanged, o
   )
 }
 
+// P6-3 받은 평가 (서버 DriverBrief): "평점 4.3 · 12건", 평가 없으면 "평가 없음" — 글자만 (별 · 색 없음)
+const ratingText = (d) => {
+  if (!d) return null
+  const avg = d.ratingAverage == null ? null : Number(d.ratingAverage)
+  return avg == null || Number.isNaN(avg) ? '평가 없음' : `평점 ${avg.toFixed(1)} · ${num(d.ratingCount ?? 0)}건`
+}
+
 function ApplicantRow({ a, now, bundle, busy, locked, onSelect, onReject }) {
   const reasonId = useId()
   const st = APPLICATION_STATUS[a.status]
@@ -188,7 +195,7 @@ function ApplicantRow({ a, now, bundle, busy, locked, onSelect, onReject }) {
         <div className="min-w-0">
           <p className="break-words text-[16px] font-bold text-slate-900">{a.driver?.name} 기사님</p>
           <p className="mt-0.5 text-[13px] tabular-nums text-slate-600">
-            {[applied, bundle && `요청 #${a.shipmentId}`].filter(Boolean).join(' · ')}
+            {[ratingText(a.driver), applied, bundle && `요청 #${a.shipmentId}`].filter(Boolean).join(' · ')}
           </p>
         </div>
         <p className="flex shrink-0 items-center gap-2 text-[14px] font-semibold text-slate-800">

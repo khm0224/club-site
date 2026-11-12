@@ -8,6 +8,8 @@ import { RequestRouteCard, RequestCargoCard, RequestConditionsCard, RequestRecru
 import { ApplicantsCard, DirectAssignCard } from '../../components/company/RequestApplicants'
 import { dateTime, dayLabel, driveMinutes, driveTime, elapsedText, num, perKm, shortAddr, temperatureLabel, toMs, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
+import { useReason } from '../../components/common/useReason'
+import { cancelCompanyAssignment } from '../../api/assignmentApi'
 import TripProgressCard from '../../components/company/TripProgressCard'
 
 /*
@@ -55,6 +57,7 @@ function RequestDetail({ id }) {
   const registration = location.state?.registration
   const justRegistered = registration?.shipmentIds?.includes(Number(id))
   const [confirm, confirmDialog] = useConfirm()
+  const [askReason, reasonDialog] = useReason()
   const [data, setData] = useState(null)
   const [error, setError] = useState('') // 처음 불러오기 · 직접 누른 새로고침 실패만
   const [cancelError, setCancelError] = useState('') // 취소 실패 → 취소 칸 안에만
@@ -175,6 +178,28 @@ function RequestDetail({ id }) {
     }
   }
 
+  /*
+   * P3-6b 배차 취소 (출발 전): 사유 판 안에서 서버를 부름 → 403 · 409 문구는 판 안
+   * 성공: 다시 불러온 뒤 지금 상황 제목으로 포커스 (afterAssign 과 같은 방법 — 누른 버튼이 사라짐)
+   * 409(이미 출발 · 상태 바뀜) 뒤 판을 닫으면 다시 불러옴
+   */
+  const onCancelAssignment = async (a) => {
+    let conflict = false
+    const res = await askReason({
+      title: '배차를 취소할까요?',
+      desc: '기사님께 사유가 전달되고 요청은 다시 공개돼요. 상차 시각이 지났으면 다시 공개되지 않아요.',
+      label: '취소 사유',
+      okLabel: '배차 취소',
+      cancelLabel: '돌아가기',
+      danger: true,
+      onSubmit: (reason) => cancelCompanyAssignment(data.shipmentId, a.shipmentAssignmentId, reason)
+        .catch((err) => { if (err?.response?.status === 409) conflict = true; throw err }),
+    })
+    if (!alive.current) return
+    if (res) await afterAssign()
+    else if (conflict) await reload()
+  }
+
   if (!data) {
     if (!error) return <Loading />
     // 처음 불러오기 실패: 오류 + 다시 불러오기 + 목록으로 (빈 판은 그리지 않음)
@@ -203,6 +228,7 @@ function RequestDetail({ id }) {
   return (
     <>
       {confirmDialog}
+      {reasonDialog}
       <AppTitle
         back={<BackLink />}
         title={<span className="flex flex-wrap items-center gap-3">{shortAddr(data.pickupAddress)} → {shortAddr(data.deliveryAddress)} <ShipmentBadge status={data.status} /></span>}
@@ -269,7 +295,7 @@ function RequestDetail({ id }) {
 
           <TripProgressCard shipmentId={data.shipmentId} status={data.status} onChanged={reload} />
           {data.status === 'COMPLETED' && <RatingBox id={data.shipmentId} />}
-          <CancelCard data={data} busy={busy} error={cancelError} onCancel={onCancel} />
+          <CancelCard data={data} busy={busy} error={cancelError} onCancel={onCancel} onCancelAssignment={onCancelAssignment} />
         </div>
       </div>
     </>
@@ -538,37 +564,46 @@ function FeeCard({ data, parts }) {
 }
 
 /* ───────────── ⑤ 취소 안내 ───────────── */
-// 취소 실패 오류는 이 칸 안에만 (칸은 늘 그려 둠 → 새 오류를 낭독기가 확실히 읽음, 오류 없으면 높이 0)
+// 요청 취소 실패 오류는 이 칸 안에만 (칸은 늘 그려 둠 → 새 오류를 낭독기가 확실히 읽음, 오류 없으면 높이 0)
 // 실패한 사이 폴링으로 배차됨이 되어 카드 모양이 바뀌어도 오류는 남김
-function CancelCard({ data, busy, error, onCancel }) {
+// P3-6b 배차 취소(출발 전 PENDING · ACCEPTED)는 사유 판 → 실패 문구는 판 안
+function CancelCard({ data, busy, error, onCancel, onCancelAssignment }) {
   if (data.status === 'COMPLETED' || data.status === 'CANCELLED') return null
-  const phone = data.assignment?.driverPhone
+  const btn = `mt-3 flex h-11 w-full items-center justify-center rounded-lg bg-white text-[15px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50 disabled:opacity-60 ${FOCUS}`
   if (data.status === 'REQUESTED') {
     return (
       <Sheet title="취소" bodyClassName="px-5 py-4">
-        <p className="text-[14px] leading-relaxed text-slate-700">기사님을 선정하기 전이라 지금은 바로 취소할 수 있어요. 선정한 뒤에는 이 화면에서 취소할 수 없어요.</p>
+        <p className="text-[14px] leading-relaxed text-slate-700">배차 전이라 요청을 바로 취소할 수 있어요.</p>
         <Alert live className="mt-3">{error}</Alert>
-        <button type="button" onClick={onCancel} disabled={busy} className={`mt-3 flex h-11 w-full items-center justify-center rounded-lg bg-white text-[15px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50 disabled:opacity-60 ${FOCUS}`}>
+        <button type="button" onClick={onCancel} disabled={busy} className={btn}>
           {busy ? '취소 중…' : '요청 취소하기'}
         </button>
       </Sheet>
     )
   }
-  // 배차 요청 뒤 기사님 수락 전: 서버는 REQUESTED 만 취소 → 여기서도 못 함. 아직 연락처가 없으니 전화 안내도 없음
-  if (data.assignment?.status === 'PENDING') {
+  const a = data.assignment
+  const phone = a?.driverPhone
+  // 출발 전: 수락 대기(PENDING) · 배차 확정(ACCEPTED) → 배차 취소. 수락 전엔 연락처가 없으니 전화 안내도 없음
+  if (a?.status === 'PENDING' || a?.status === 'ACCEPTED') {
     return (
       <Sheet title="취소 · 변경" bodyClassName="px-5 py-4">
-        <p className="text-[14px] leading-relaxed text-slate-700">기사님께 배차를 요청한 뒤라 이 화면에서는 취소할 수 없어요. 기사님이 수락하면 연락처가 보이니, 일정이 바뀌면 그때 먼저 연락해 주세요.</p>
+        <p className="text-[14px] leading-relaxed text-slate-700">
+          {a.status === 'PENDING' ? '기사님이 아직 수락하지 않았어요. 배차를 취소하고 다른 기사님을 찾을 수 있어요.' : (
+            <>
+              출발 전이라 배차를 취소할 수 있어요. 일정이 바뀐 거라면{' '}
+              {phone ? <a href={`tel:${phone}`} className={`rounded font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>먼저 기사님께 연락</a> : '먼저 기사님께 연락'}해 보세요.
+            </>
+          )}
+        </p>
         <Alert live className="mt-3">{error}</Alert>
+        <button type="button" onClick={() => onCancelAssignment(a)} className={btn}>배차 취소</button>
       </Sheet>
     )
   }
+  // 출발 뒤 (DEPARTED · PICKED_UP · DELIVERED): 앱에서는 취소 못 함
   return (
     <Sheet title="취소 · 변경" bodyClassName="px-5 py-4">
-      <p className="text-[14px] leading-relaxed text-slate-700">
-        기사님이 이미 수락해서 이 화면에서는 취소할 수 없어요. 일정이나 하차지가 바뀌었으면{' '}
-        {phone ? <a href={`tel:${phone}`} className={`rounded font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>기사님께 먼저 전화</a> : '기사님께 먼저 연락'}해 주세요.
-      </p>
+      <p className="text-[14px] leading-relaxed text-slate-700">기사님이 출발한 뒤에는 앱에서 취소할 수 없어요. 기사님께 먼저 연락해 주세요.</p>
       <Alert live className="mt-3">{error}</Alert>
     </Sheet>
   )

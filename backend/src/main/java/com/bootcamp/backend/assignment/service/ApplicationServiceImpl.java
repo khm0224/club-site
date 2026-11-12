@@ -27,6 +27,7 @@ import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.notification.entity.NotificationType;
 import com.bootcamp.backend.notification.service.NotificationService;
+import com.bootcamp.backend.recurring.service.RecurringOfferService;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Driver;
@@ -64,12 +65,14 @@ public class ApplicationServiceImpl implements ApplicationService {
 	private final EligibilityService eligibilityService;
 	private final NotificationService notificationService;
 	private final UserBlockService userBlockService;
+	private final RecurringOfferService recurringOfferService;
 	private final Clock clock;
 
 	/**
 	 * 0. 전달할 말 다듬기 (잠그기 전): 앞뒤 공백 제거, 비면 null, 500자 넘으면 400
 	 * 1. 대상 행: 묶음이면 남은 행 중 번호가 가장 작은 것 (P3-1 목록과 같은 규칙). 그 행을 FOR SHARE 로 잠금
 	 * 2. 잠근 뒤 다시 공개 조건 (REQUESTED + 상차 전) → 아니면 404 (M5 상세와 같은 말)
+	 * 2-1. P5-4 이 행에 정기 우선 제안이 걸려 있으면 409 (묶음은 1번에서 제안 없는 행을 먼저 고름)
 	 * 3. 기사 행 잠금 (요청 → 기사 순서)
 	 * 4. P3-2 수락 조건 (첫 실패 메시지)
 	 * 5. 이 요청(묶음이면 묶음 전체)에 내 진행 중 지원서 → 409
@@ -87,6 +90,11 @@ public class ApplicationServiceImpl implements ApplicationService {
 				// P6 차단 (B5): 화주와 차단 관계면 여기서도 404 (AcceptServiceImpl.hiddenByBlock 과 같은 판단)
 				.filter(s -> !userBlockService.isBlockedBetween(userId, s.getSenderUser().getUserId()))
 				.orElseThrow(() -> BusinessException.notFound(NOT_FOUND));
+		// P5-4: 이 행에 정기 우선 제안이 걸려 있으면 409 (다른 기사 · 우선 기사 모두, 기사 잠금 전 · 읽기만)
+		String offerReason = recurringOfferService.driverBlockReason(shipment, userId);
+		if (offerReason != null) {
+			throw BusinessException.conflict(offerReason);
+		}
 
 		Driver driver = driverRepository.findByUserIdForUpdateTimeout(userId)
 				.orElseThrow(() -> BusinessException.forbidden(DRIVER_ONLY));

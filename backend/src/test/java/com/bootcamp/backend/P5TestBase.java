@@ -66,6 +66,7 @@ abstract class P5TestBase extends Ver18SpringTest {
 		execute("delete from shipment_status_histories where shipment_id in (" + made + ")");
 		execute("delete from recurring_shipment_offers where shipment_id in (" + made + ")");
 		execute("delete from shipment_assignments where shipment_id in (" + made + ")");
+		execute("delete from shipment_applications where shipment_id in (" + made + ")");
 		execute("delete from notifications where shipment_id in (" + made + ")");
 		execute("delete from shipment_cargo_items where shipment_id in (" + made + ")");
 		execute("delete from shipment_stops where shipment_id in (" + made + ")");
