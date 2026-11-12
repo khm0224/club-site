@@ -5,6 +5,7 @@ import RatingPanel from '../../components/common/RatingPanel'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, AssignmentBadge, FOCUS, Loading, Plate, Sheet, ShipmentBadge } from '../../components/common/ui'
 import { RequestRouteCard, RequestCargoCard, RequestConditionsCard, RequestRecruitmentCard } from '../../components/company/RequestPlanPanels'
+import { ApplicantsCard, DirectAssignCard } from '../../components/company/RequestApplicants'
 import { dateTime, dayLabel, driveMinutes, driveTime, elapsedText, num, perKm, shortAddr, temperatureLabel, toMs, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 import TripProgressCard from '../../components/company/TripProgressCard'
@@ -76,16 +77,18 @@ function RequestDetail({ id }) {
     alive.current = true
     return () => { alive.current = false }
   }, [])
+  // 반환값: 이 응답이 화면에 반영됐는지 (성공 + 가장 마지막 요청)
   const settle = useCallback((my, loud, res, err) => {
     if (pending.current === my) pending.current = 0
-    if (!alive.current || my !== seq.current) return // 더 늦게 보낸 요청이 있음 → 버림
+    if (!alive.current || my !== seq.current) return false // 더 늦게 보낸 요청이 있음 → 버림
     if (res) {
       setData(res.data)
       setUpdatedAt(Date.now())
       if (loud) { setError(''); setCancelError('') }
-    } else if (loud) {
-      setError(errorMessage(err))
+      return true
     }
+    if (loud) setError(errorMessage(err))
+    return false
   }, [])
   const fetchDetail = useCallback((loud) => {
     const my = ++seq.current
@@ -96,6 +99,27 @@ function RequestDetail({ id }) {
   useEffect(() => { fetchDetail(true) }, [fetchDetail])
 
   const reload = () => fetchDetail(true)
+
+  /*
+   * 포커스 옮기기 (누른 버튼이 사라지는 경우)
+   * - 선정 · 직접 배차 성공: 지원자 칸이 사라짐 → 새로 불러온 뒤 지금 상황 제목("기사님 수락을 기다리는 중")으로
+   * - 직접 배차 칸이 권한 없음 · 개인 요청으로 숨겨짐 → 지원자 칸 제목으로
+   * 새 상세가 화면에 그려진 뒤(updatedAt 이 바뀐 커밋) 옮김. 불러오기 실패면 옮기지 않음 (다음 폴링이 포커스를 뺏지 않게)
+   */
+  const nowHeadRef = useRef(null)
+  const applicantsHeadRef = useRef(null)
+  const focusNowOnLoad = useRef(false)
+  const afterAssign = async () => {
+    focusNowOnLoad.current = true
+    const shown = await fetchDetail(true)
+    if (!shown) focusNowOnLoad.current = false
+  }
+  useEffect(() => {
+    if (!focusNowOnLoad.current) return
+    focusNowOnLoad.current = false
+    nowHeadRef.current?.focus()
+  }, [updatedAt])
+  const focusApplicants = () => applicantsHeadRef.current?.focus()
   const retry = async () => {
     setRetrying(true)
     await fetchDetail(true)
@@ -202,7 +226,7 @@ function RequestDetail({ id }) {
 
       {/* ① 지금 상황 + ② 타임라인 */}
       <Sheet className="mb-4">
-        <NowBar data={data} now={now} arriveMs={arriveMs} dueMs={dueMs} overDue={overDue} updatedAt={updatedAt} onReload={reload} />
+        <NowBar headRef={nowHeadRef} data={data} now={now} arriveMs={arriveMs} dueMs={dueMs} overDue={overDue} updatedAt={updatedAt} onReload={reload} />
         {!canceled && <Timeline data={data} arriveMs={arriveMs} />}
       </Sheet>
 
@@ -223,9 +247,19 @@ function RequestDetail({ id }) {
         <div className="space-y-4">
           <RequestRecruitmentCard data={data} />
           <FeeCard data={data} parts={feeParts} />
+
+          {/* 배차 대기 동안은 지원자 목록 (+ 회사 요청이면 직접 배차), 배차가 생기면 배차 기사 */}
+          {data.status === 'REQUESTED' ? (
+            <>
+              <ApplicantsCard data={data} now={now} refreshKey={updatedAt} headingRef={applicantsHeadRef} onChanged={reload} onAssigned={afterAssign} />
+              <DirectAssignCard data={data} onChanged={reload} onAssigned={afterAssign} onHidden={focusApplicants} />
+            </>
+          ) : (
+            <DriverCard data={data} />
+          )}
+
           <TripProgressCard shipmentId={data.shipmentId} status={data.status} onChanged={reload} />
           {data.status === 'COMPLETED' && <RatingBox id={data.shipmentId} />}
-          <DriverCard data={data} now={now} />
           <CancelCard data={data} busy={busy} error={cancelError} onCancel={onCancel} />
         </div>
       </div>
@@ -234,7 +268,7 @@ function RequestDetail({ id }) {
 }
 
 /* ───────────── ① 지금 상황 ───────────── */
-function NowBar({ data, now, arriveMs, dueMs, overDue, updatedAt, onReload }) {
+function NowBar({ headRef, data, now, arriveMs, dueMs, overDue, updatedAt, onReload }) {
   const d = data.assignment
   const name = d?.driverName ? `${d.driverName} 기사님` : '기사님'
   const waited = toMs(data.requestedAt) != null ? Math.max(0, now - toMs(data.requestedAt)) : null
@@ -256,7 +290,12 @@ function NowBar({ data, now, arriveMs, dueMs, overDue, updatedAt, onReload }) {
   } else if (data.status === 'REQUESTED') {
     head = '기사님 찾는 중'
     if (waited != null) extra = ` · ${elapsedText(waited)}째`
-    sub = '조건이 맞는 기사님이 수락하면 이 화면에 이름 · 차량번호 · 연락처가 바로 떠요.'
+    sub = '기사님이 지원하면 지원자 목록에서 골라 선정해요. 선정한 기사님이 수락하면 배차가 확정돼요.'
+    tone = 'bg-amber-50 text-amber-700'
+  } else if (d?.status === 'PENDING') {
+    // 선정 · 직접 배차 뒤 기사님 수락 전 (acceptedAt 은 아직 없음)
+    head = '기사님 수락을 기다리는 중'
+    sub = `${when(d.assignedAt)} 배차 요청 · 상차 예정 ${when(data.pickupAt)}`
     tone = 'bg-amber-50 text-amber-700'
   } else if (d?.pickedUpAt) {
     head = '짐을 싣고 하차지로 가는 중'
@@ -286,7 +325,8 @@ function NowBar({ data, now, arriveMs, dueMs, overDue, updatedAt, onReload }) {
             </svg>
           </span>
           <div className="min-w-0">
-            <p className="text-[18px] font-bold leading-tight text-slate-900"><span role="status">{head}</span><span className="text-sm font-normal text-slate-500">{extra}</span></p>
+            {/* tabIndex -1: 선정 · 직접 배차 뒤 스크립트로 포커스를 옮겨 오는 자리 (Tab 순서에는 안 들어감) */}
+            <p ref={headRef} tabIndex={-1} className={`rounded text-[18px] font-bold leading-tight text-slate-900 ${FOCUS}`}><span role="status">{head}</span><span className="text-sm font-normal text-slate-500">{extra}</span></p>
             <p className="mt-1 text-[13px] text-slate-600">{sub}</p>
           </div>
         </div>
@@ -338,6 +378,8 @@ function Timeline({ data, arriveMs }) {
   ]
   const finished = data.status === 'DELIVERED' || data.status === 'COMPLETED' // 타임라인 끝 = 하차 완료
   const curIdx = steps.reduce((a, s, i) => (s.at ? i : a), 0)
+  // 배차는 생겼지만 기사님 수락 전(PENDING): "기사 수락" 단계는 찾는 중이 아니라 수락 기다리는 중
+  const nextWord = (i) => (i === 1 && d?.status === 'PENDING' ? '수락 기다리는 중' : NEXT_WORD[i])
 
   return (
     <ol className="grid grid-cols-5 px-3 pb-3 pt-6 sm:px-5" aria-label="진행 단계">
@@ -369,7 +411,7 @@ function Timeline({ data, arriveMs }) {
             </span>
             <span className={`mt-2 block text-[14px] font-semibold ${done ? 'text-slate-900' : next ? 'text-indigo-700' : 'text-slate-500'}`}>{s.label}</span>
             <span className={`block text-[13px] tabular-nums ${next ? 'font-semibold text-indigo-600' : 'text-slate-600'}`}>
-              {s.at ? when(s.at) : next ? <>{NEXT_WORD[i]}<span className="step-dots" aria-hidden="true" /></> : (s.plan ?? '대기')}
+              {s.at ? when(s.at) : next ? <>{nextWord(i)}<span className="step-dots" aria-hidden="true" /></> : (s.plan ?? '대기')}
             </span>
             {/* 낭독기: 걸린 시간은 단계 이름 · 시각 뒤에 문장으로 ("요청 등록 뒤 12분") */}
             {gap && <span className="sr-only">{`${prev.label} 뒤 ${gap}`}</span>}
@@ -383,28 +425,18 @@ function Timeline({ data, arriveMs }) {
 }
 
 /* ───────────── ③ 기사 ───────────── */
-function DriverCard({ data, now }) {
+// 배차 대기(REQUESTED) 동안은 이 칸 대신 지원자 목록(RequestApplicants)이 나옴
+function DriverCard({ data }) {
   const d = data.assignment
   if (!d) {
-    const t = toMs(data.requestedAt)
     return (
       <Sheet title="배차 기사" bodyClassName="px-5 py-4">
-        {data.status === 'CANCELLED' ? (
-          <p className="text-[15px] text-slate-600">배차되지 않고 취소됐어요.</p>
-        ) : (
-          <>
-            <p className="inline-flex items-center gap-2 text-[16px] font-semibold text-amber-700">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none" aria-hidden="true" />
-              찾는 중{t != null && <span className="font-normal text-slate-500">· {elapsedText(Math.max(0, now - t))}째</span>}
-            </p>
-            <p className="mt-2 text-[14px] leading-relaxed text-slate-600">
-              {vehicleLabel(data.requiredVehicleType)} {num(data.requiredTonnage, '톤')} 이상 차를 가진 인증 기사님께 보이고 있어요.
-            </p>
-          </>
-        )}
+        <p className="text-[15px] text-slate-600">{data.status === 'CANCELLED' ? '배차되지 않고 취소됐어요.' : '아직 배차된 기사님이 없어요.'}</p>
       </Sheet>
     )
   }
+  // 수락 전(PENDING): 기사님이 아직 동의하지 않았으니 연락처는 수락 뒤에
+  const pending = d.status === 'PENDING'
   // 배차된 차가 요청 조건에 맞는지 (서버 수락 규칙과 같은 기준: 차종 같음 + 톤수 이상)
   const fits = d.vehicleType && (!data.requiredVehicleType || d.vehicleType === data.requiredVehicleType) && Number(d.tonnage) >= Number(data.requiredTonnage ?? 0)
   const btn = `flex h-11 items-center justify-center gap-2 rounded-lg text-[15px] font-semibold ${FOCUS}`
@@ -414,7 +446,7 @@ function DriverCard({ data, now }) {
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-indigo-50 text-[17px] font-bold text-indigo-700" aria-hidden="true">{d.driverName?.slice(0, 1)}</span>
         <div className="min-w-0">
           <p className="text-[18px] font-bold text-slate-900">{d.driverName} 기사님</p>
-          <p className="text-[13px] text-slate-500">{when(d.acceptedAt)} 수락</p>
+          <p className="text-[13px] text-slate-500">{pending ? `${when(d.assignedAt)} 배차 요청 · 수락 대기` : `${when(d.acceptedAt)} 수락`}</p>
         </div>
       </div>
       {d.plateNumber && (
@@ -424,7 +456,8 @@ function DriverCard({ data, now }) {
         </div>
       )}
       {d.plateNumber && fits && <p className="mt-2 text-[13px] text-slate-500">요청한 차량 조건({vehicleLabel(data.requiredVehicleType)} {num(data.requiredTonnage, '톤')} 이상)에 맞는 차예요.</p>}
-      {d.driverPhone && (
+      {pending && <p className="mt-4 text-[14px] text-slate-600">기사님이 수락하면 연락처가 보여요.</p>}
+      {!pending && d.driverPhone && (
         <div className="mt-4 grid grid-cols-2 gap-2">
           <a href={`tel:${d.driverPhone}`} className={`${btn} bg-slate-900 text-white hover:bg-slate-800`}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2" /></svg>
@@ -504,11 +537,20 @@ function CancelCard({ data, busy, error, onCancel }) {
   if (data.status === 'REQUESTED') {
     return (
       <Sheet title="취소" bodyClassName="px-5 py-4">
-        <p className="text-[14px] leading-relaxed text-slate-700">기사님이 수락하기 전이라 지금은 바로 취소할 수 있어요. 수락된 뒤에는 이 화면에서 취소할 수 없어요.</p>
+        <p className="text-[14px] leading-relaxed text-slate-700">기사님을 선정하기 전이라 지금은 바로 취소할 수 있어요. 선정한 뒤에는 이 화면에서 취소할 수 없어요.</p>
         <Alert live className="mt-3">{error}</Alert>
         <button type="button" onClick={onCancel} disabled={busy} className={`mt-3 flex h-11 w-full items-center justify-center rounded-lg bg-white text-[15px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50 disabled:opacity-60 ${FOCUS}`}>
           {busy ? '취소 중…' : '요청 취소하기'}
         </button>
+      </Sheet>
+    )
+  }
+  // 배차 요청 뒤 기사님 수락 전: 서버는 REQUESTED 만 취소 → 여기서도 못 함. 아직 연락처가 없으니 전화 안내도 없음
+  if (data.assignment?.status === 'PENDING') {
+    return (
+      <Sheet title="취소 · 변경" bodyClassName="px-5 py-4">
+        <p className="text-[14px] leading-relaxed text-slate-700">기사님께 배차를 요청한 뒤라 이 화면에서는 취소할 수 없어요. 기사님이 수락하면 연락처가 보이니, 일정이 바뀌면 그때 먼저 연락해 주세요.</p>
+        <Alert live className="mt-3">{error}</Alert>
       </Sheet>
     )
   }

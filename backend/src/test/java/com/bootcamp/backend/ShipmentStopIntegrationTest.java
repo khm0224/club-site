@@ -94,6 +94,14 @@ class ShipmentStopIntegrationTest extends Ver18SpringTest {
 		assertTrue(detail.body().contains("\"contactName\":\"김경유\""), detail.body());
 		assertEquals(withCargoItems ? 2 : 0, count(detail.body(), "\"cargoItemId\":"));
 		assertEquals("0", field(detail.body(), "confirmedVehicleCount"));
+		// 기사 공개 상세에는 경로·화물만 전달하고 담당자 개인정보는 노출하지 않습니다.
+		Res publicDetail = get("/api/requests/open/" + shipmentId, login("choi@test.com"));
+		assertEquals(200, publicDetail.status(), publicDetail.body());
+		assertTrue(publicDetail.body().contains("3번 게이트"));
+		assertEquals(withCargoItems ? 2 : 0, count(publicDetail.body(), "\"cargoItemId\":"));
+		assertFalse(publicDetail.body().contains("김경유"));
+		assertFalse(publicDetail.body().contains("010-4000-0003"));
+		assertEquals("1", field(publicDetail.body(), "groupTotal"));
 		assertEquals(403, get("/api/requests/" + shipmentId, login("park@test.com")).status());
 
 		// 방금 등록한 운송 요청에 연결된 경유지만 조회합니다.

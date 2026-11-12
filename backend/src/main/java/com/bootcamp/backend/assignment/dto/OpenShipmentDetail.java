@@ -1,5 +1,13 @@
 package com.bootcamp.backend.assignment.dto;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import com.bootcamp.backend.request.entity.ShipmentStop;
+import com.bootcamp.backend.request.entity.ShipmentCargoItem;
+import com.bootcamp.backend.request.entity.StopType;
+import com.bootcamp.backend.request.entity.LoadType;
+import com.bootcamp.backend.request.dto.ShipmentDetailResponse.CargoInfo;
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentApplication;
 import com.bootcamp.backend.assignment.entity.ShipmentApplicationStatus;
@@ -16,7 +24,26 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 public record OpenShipmentDetail(
 		@JsonUnwrapped ShipmentSummary shipment,
 		Eligibility eligibility,
-		MyApplication myApplication) {
+		MyApplication myApplication,
+        List<PublicStop> stops, List<CargoInfo> cargoItems, BigDecimal maxOnboardWeightKg,
+        LoadType loadType, long groupTotal, long confirmedVehicleCount, long groupRemaining) {
+
+    /** 공개 경로에는 담당자 이름·전화번호를 포함하지 않습니다. */
+    public record PublicStop(Long stopId, int seq, StopType stopType, String address,
+            String detailAddress, LocalDateTime scheduledAt) {
+        static PublicStop from(ShipmentStop stop) {
+            return new PublicStop(stop.getStopId(), stop.getSeq(), stop.getStopType(),
+                    stop.getAddress(), stop.getDetailAddress(), stop.getScheduledAt());
+        }
+    }
+
+    public static OpenShipmentDetail withPlan(Shipment s, Eligibility eligibility,
+            ShipmentApplication application, ShipmentAssignment assignment, List<ShipmentStop> stops,
+            List<ShipmentCargoItem> items, long total, long confirmed, long remaining) {
+        return new OpenShipmentDetail(ShipmentSummary.from(s), eligibility, MyApplication.from(application, assignment),
+                stops.stream().map(PublicStop::from).toList(), items.stream().map(CargoInfo::from).toList(),
+                s.getMaxOnboardWeightKg(), s.getLoadType(), total, confirmed, remaining);
+    }
 
 	/**
 	 * verified = 기사 인증 승인, drivable = 배차 가능 상태 켜짐,
@@ -53,7 +80,6 @@ public record OpenShipmentDetail(
 	/** myAssignmentOrNull = myActiveOrNull 이 SELECTED 일 때 그 지원서의 배차 (REJECTED · CANCELLED 제외) */
 	public static OpenShipmentDetail of(Shipment s, Eligibility eligibility, ShipmentApplication myActiveOrNull,
 			ShipmentAssignment myAssignmentOrNull) {
-		return new OpenShipmentDetail(ShipmentSummary.from(s), eligibility,
-				MyApplication.from(myActiveOrNull, myAssignmentOrNull));
+		return withPlan(s, eligibility, myActiveOrNull, myAssignmentOrNull, List.of(), List.of(), 1, 0, 1);
 	}
 }

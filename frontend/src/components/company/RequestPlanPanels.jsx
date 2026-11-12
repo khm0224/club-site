@@ -10,7 +10,7 @@ function Contact({ name, phone }) {
 }
 
 /** 요청에 저장된 경유지 순서와 예정 시각을 사용합니다. 계산한 도착 예상과 구분합니다. */
-export function RequestRouteCard({ data, when, driveTime }) {
+export function RequestRouteCard({ data, when, driveTime, publicView = false }) {
   const stops = data.stops ?? []
   const points = [
     { key: 'pickup', label: '최초 상차지', address: data.pickupAddress, detailAddress: data.pickupDetailAddress,
@@ -34,7 +34,7 @@ export function RequestRouteCard({ data, when, driveTime }) {
                 </div>
                 <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-slate-600">
                   <div className="flex gap-2"><dt>상세 주소</dt><dd>{point.detailAddress || '—'}</dd></div>
-                  <div className="flex flex-wrap gap-2"><dt>{point.key === 'pickup' ? '상차 담당자' : point.key === 'delivery' ? '하차 담당자' : '대표 담당자'}</dt><dd><Contact name={point.contactName} phone={point.contactPhone} /></dd></div>
+                  {!publicView && <div className="flex flex-wrap gap-2"><dt>{point.key === 'pickup' ? '상차 담당자' : point.key === 'delivery' ? '하차 담당자' : '대표 담당자'}</dt><dd><Contact name={point.contactName} phone={point.contactPhone} /></dd></div>}
                   <div className="flex gap-2"><dt>{point.timeLabel}</dt><dd className="font-medium text-slate-900">{point.at ? when(point.at) : '—'}</dd></div>
                 </dl>
                 {point.memo && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{point.memo}</p>}
@@ -45,6 +45,7 @@ export function RequestRouteCard({ data, when, driveTime }) {
         ))}
       </ol>
       <p className="border-t border-slate-100 py-3 text-sm font-medium text-slate-700">총 {num(data.distanceKm, 'km')} · {driveTime(data.distanceKm) ?? '운행 시간 미산정'}</p>
+      {publicView && <p className="pb-3 text-xs text-slate-500">담당자 연락처는 수락 후 내 운송에서 확인할 수 있습니다.</p>}
     </Sheet>
   )
 }
