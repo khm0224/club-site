@@ -143,7 +143,9 @@ class BackendApplicationTests extends Ver18SpringTest {
 
 		assertEquals("DEPARTED", field(post("/api/assignments/" + assignmentId + "/depart", null, driver).body(), "assignmentStatus"));
 		assertEquals("PICKED_UP", field(post("/api/assignments/" + assignmentId + "/pickup", null, driver).body(), "assignmentStatus"));
-		Res delivered = post("/api/assignments/" + assignmentId + "/complete", null, driver);
+		Res noReceiver = post("/api/assignments/" + assignmentId + "/complete", null, driver);
+		assertEquals(400, noReceiver.status(), "최종 하차는 인수자 필수: " + noReceiver.body());
+		Res delivered = post("/api/assignments/" + assignmentId + "/complete", "{\"receiverName\":\"김인수\"}", driver);
 		assertEquals("DELIVERED", field(delivered.body(), "assignmentStatus"));
 		assertEquals("DELIVERED", field(delivered.body(), "status"));
 

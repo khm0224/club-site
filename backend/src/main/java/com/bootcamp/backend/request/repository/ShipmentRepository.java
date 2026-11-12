@@ -56,9 +56,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	/**
 	 * P3-1 기사 공개 목록 (M1): REQUESTED 이고 상차 시각이 지금 이후. 묶음(group_id)은 남은 행 중 번호가 가장 작은 1행만
 	 * → 묶음 1줄 = 지원 가능한 행 하나 (상세도 그 행으로 열림). 정렬 · 쪽 나누기는 이 대표 행 기준.
-	 * TODO(P6 차단 B5): 여기 where 와 아래 countQuery 의 where 에 같이
-	 *   "and not exists (select 1 from <차단 테이블> b where <기사 ↔ s.senderUser 차단 관계>)" 를 추가 (기사 userId 파라미터 함께).
-	 *   Java 에서 결과를 걸러 내면 쪽 크기 · 전체 건수가 틀어지므로 반드시 쿼리 안에서 거름.
+	 * P6 차단 (B5): 보는 기사(viewerUserId)와 화주 사이에 진행 중 차단이 있으면(어느 쪽이 차단했든) 빠짐.
+	 *   where 와 countQuery 에 같은 조건. Java 에서 결과를 걸러 내면 쪽 크기 · 전체 건수가 틀어지므로 쿼리 안에서 거름.
+	 *   viewerUserId 가 null 이면 비교가 모두 거짓 → 거르지 않음.
 	 */
 	@EntityGraph(attributePaths = "senderCompany")
 	@Query(value = """
@@ -68,6 +68,11 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			    select min(g.shipmentId) from Shipment g
 			    where g.groupId = s.groupId
 			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now))
+			  and not exists (
+			    select 1 from UserBlock ub
+			    where ub.releasedAt is null
+			      and ((ub.blockerUser.userId = :viewerUserId and ub.blockedUser = s.senderUser)
+			        or (ub.blockedUser.userId = :viewerUserId and ub.blockerUser = s.senderUser)))
 			""", countQuery = """
 			select count(s) from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
@@ -75,8 +80,14 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			    select min(g.shipmentId) from Shipment g
 			    where g.groupId = s.groupId
 			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now))
+			  and not exists (
+			    select 1 from UserBlock ub
+			    where ub.releasedAt is null
+			      and ((ub.blockerUser.userId = :viewerUserId and ub.blockedUser = s.senderUser)
+			        or (ub.blockedUser.userId = :viewerUserId and ub.blockerUser = s.senderUser)))
 			""")
-	Page<Shipment> findOpenRepresentatives(@Param("now") LocalDateTime now, Pageable pageable);
+	Page<Shipment> findOpenRepresentatives(@Param("now") LocalDateTime now,
+			@Param("viewerUserId") Long viewerUserId, Pageable pageable);
 
 	/** P3-1 묶음 대수 (목록 한 쪽의 묶음들을 쿼리 1번으로). total = 취소 아닌 행, remaining = 공개 조건(M1)인 행 */
 	@Query("""

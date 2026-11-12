@@ -28,3 +28,9 @@ export const rejectApplication = (id, reason) => api.post(`/api/applications/${i
 export const getAssignableDrivers = (id) => api.get(`/api/requests/${id}/assignable-drivers`)
 // P3-5b 직접 배차: body { driverId, vehicleId? } → 201 DirectAssignResponse (배차 PENDING, 기사 수락 필요)
 export const assignDriver = (id, body) => api.post(`/api/requests/${id}/assignments`, body)
+
+// P4-4 운행 지점: 순서대로 (최초 상차지 → 경유지 → 최종 하차지). current = 지금 처리할 지점
+export const getVisits = (id) => api.get(`/api/assignments/${id}/visits`)
+export const arriveVisit = (id, executionId) => api.post(`/api/assignments/${id}/visits/${executionId}/arrive`)
+// body { receiverName?(하차 지점 필수), memo?, operations?: [{ cargoItemId, operationType, weightKg, quantity }] } (비우면 계획 그대로)
+export const completeVisit = (id, executionId, body = {}) => api.post(`/api/assignments/${id}/visits/${executionId}/complete`, body)

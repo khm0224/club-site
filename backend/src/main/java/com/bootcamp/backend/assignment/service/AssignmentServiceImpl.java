@@ -24,8 +24,7 @@ import com.bootcamp.backend.user.repository.DriverRepository;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 기사 운행 진행 · 내역. P0: 1차 단계(출발 → 상차 → 하차)를 ver18 상태로 옮김 + 상태 이력 기록.
- * 1차 "하차 완료" = ver18 DELIVERED (화주 완료 확인 → COMPLETED 는 P4). 경유지 · 지점 실행 기록도 P4.
+ * 기사 운행 내역 · 출발 전 취소. 출발 → 지점별 도착 · 완료 → 화주 완료 확인은 TripServiceImpl (P4-4).
  */
 @Service
 @Transactional
@@ -77,21 +76,6 @@ public class AssignmentServiceImpl implements AssignmentService {
 	@Transactional(readOnly = true)
 	public AssignmentResponse getDetail(Long userId, Long assignmentId) {
 		return AssignmentResponse.from(getMyAssignment(userId, assignmentId));
-	}
-
-	@Override
-	public AssignmentResponse depart(Long userId, Long assignmentId) {
-		return change(userId, assignmentId, ShipmentAssignment::depart, null);
-	}
-
-	@Override
-	public AssignmentResponse pickUp(Long userId, Long assignmentId) {
-		return change(userId, assignmentId, ShipmentAssignment::pickUp, null);
-	}
-
-	@Override
-	public AssignmentResponse deliver(Long userId, Long assignmentId) {
-		return change(userId, assignmentId, ShipmentAssignment::deliver, null);
 	}
 
 	@Override

@@ -15,12 +15,5 @@ public interface AssignmentService {
 
 	AssignmentResponse getDetail(Long userId, Long assignmentId);
 
-	AssignmentResponse depart(Long userId, Long assignmentId);
-
-	AssignmentResponse pickUp(Long userId, Long assignmentId);
-
-	/** 최종 하차 완료 → DELIVERED (1차 complete) */
-	AssignmentResponse deliver(Long userId, Long assignmentId);
-
 	AssignmentResponse cancel(Long userId, Long assignmentId, String reason);
 }

@@ -7,6 +7,7 @@ import { RequestRouteCard, RequestCargoCard, RequestConditionsCard, RequestRecru
 import { ApplicantsCard, DirectAssignCard } from '../../components/company/RequestApplicants'
 import { dateTime, dayLabel, driveMinutes, driveTime, elapsedText, num, perKm, shortAddr, temperatureLabel, toMs, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
+import TripProgressCard from '../../components/company/TripProgressCard'
 
 /*
  * 요청 상세 (화주) — 화주가 궁금한 순서대로
@@ -245,6 +246,7 @@ function RequestDetail({ id }) {
         <div className="space-y-4">
           <RequestRecruitmentCard data={data} />
           <FeeCard data={data} parts={feeParts} />
+
           {/* 배차 대기 동안은 지원자 목록 (+ 회사 요청이면 직접 배차), 배차가 생기면 배차 기사 */}
           {data.status === 'REQUESTED' ? (
             <>
@@ -254,6 +256,8 @@ function RequestDetail({ id }) {
           ) : (
             <DriverCard data={data} />
           )}
+
+          <TripProgressCard shipmentId={data.shipmentId} status={data.status} onChanged={reload} />
           <CancelCard data={data} busy={busy} error={cancelError} onCancel={onCancel} />
         </div>
       </div>
