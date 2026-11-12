@@ -23,6 +23,8 @@ import com.bootcamp.backend.assignment.service.ReviewSupport.Owner;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.notification.entity.NotificationType;
 import com.bootcamp.backend.notification.service.NotificationService;
+import com.bootcamp.backend.rating.dto.RatingSummary;
+import com.bootcamp.backend.rating.service.RatingService;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
@@ -73,6 +75,7 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 	private final AssignmentCreator assignmentCreator;
 	private final ReviewSupport support;
 	private final NotificationService notificationService;
+	private final RatingService ratingService;
 	private final EntityManager entityManager;
 	private final Clock clock;
 
@@ -120,8 +123,11 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 				check = new ApplicantItem.Check(r.eligible(), r.blockedReason());
 			}
 		}
+		// P6-3 기사 평균 점수 (지원자는 몇 명이라 지원자마다 1번 조회)
+		RatingSummary rating = ratingService.summary(d.getUser().getUserId());
 		return new ApplicantItem(ApplicationResponse.from(a),
-				new ApplicantItem.DriverBrief(d.getDriverId(), d.getUser().getName()), vehicle, check);
+				new ApplicantItem.DriverBrief(d.getDriverId(), d.getUser().getName(), rating.average(), rating.count()),
+				vehicle, check);
 	}
 
 	// ===== 선정 =====

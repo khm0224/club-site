@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { cancelRequest, estimateFee, getRequest } from '../../api/requestApi'
+import { cancelRequest, estimateFee, getRequest, getRequestRating, rateDriver } from '../../api/requestApi'
+import RatingPanel from '../../components/common/RatingPanel'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, AssignmentBadge, FOCUS, Loading, Plate, Sheet, ShipmentBadge } from '../../components/common/ui'
 import { RequestRouteCard, RequestCargoCard, RequestConditionsCard, RequestRecruitmentCard } from '../../components/company/RequestPlanPanels'
@@ -258,6 +259,7 @@ function RequestDetail({ id }) {
           )}
 
           <TripProgressCard shipmentId={data.shipmentId} status={data.status} onChanged={reload} />
+          {data.status === 'COMPLETED' && <RatingBox id={data.shipmentId} />}
           <CancelCard data={data} busy={busy} error={cancelError} onCancel={onCancel} />
         </div>
       </div>
@@ -563,3 +565,9 @@ function CancelCard({ data, busy, error, onCancel }) {
   )
 }
 
+/* ───────────── P6-3 기사 평가 (완료 확인 뒤) ───────────── */
+function RatingBox({ id }) {
+  const load = useCallback(() => getRequestRating(id), [id])
+  const submit = useCallback((body) => rateDriver(id, body), [id])
+  return <RatingPanel load={load} submit={submit} />
+}

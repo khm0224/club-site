@@ -16,7 +16,8 @@ public record ApplicantItem(
 		VehicleBrief vehicle,
 		Check check) {
 
-	public record DriverBrief(Long driverId, String name) {
+	/** ratingAverage: 받은 평가 평균 (소수 1자리, 평가 없으면 NULL), ratingCount: 받은 평가 수 (P6-3) */
+	public record DriverBrief(Long driverId, String name, Double ratingAverage, long ratingCount) {
 	}
 
 	public record VehicleBrief(Long vehicleId, String plateNumber, VehicleType vehicleType, BigDecimal tonnage,

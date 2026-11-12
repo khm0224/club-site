@@ -66,4 +66,19 @@ public class Rating {
 
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime createdAt;
+
+	/** 평가 1건 (P6-3 RatingServiceImpl 이 완료 · 당사자 · 1번만을 먼저 검사) */
+	public static Rating of(ShipmentAssignment assignment, RatingDirection direction, User rater, User rated,
+			short score, String comment, LocalDateTime now) {
+		Rating r = new Rating();
+		r.shipmentAssignment = assignment;
+		r.shipment = assignment.getShipment();
+		r.direction = direction;
+		r.raterUser = rater;
+		r.ratedUser = rated;
+		r.score = score;
+		r.comment = comment;
+		r.createdAt = now;
+		return r;
+	}
 }
