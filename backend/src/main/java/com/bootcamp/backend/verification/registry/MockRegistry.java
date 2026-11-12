@@ -22,6 +22,7 @@ import com.bootcamp.backend.verification.registry.RegistryData.Person;
 import com.bootcamp.backend.verification.registry.RegistryData.Vehicle;
 import com.bootcamp.backend.verification.verifier.Formats;
 
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -110,7 +111,9 @@ public class MockRegistry {
 
 	private static RegistryData readClasspath() {
 		try (InputStream in = new ClassPathResource(PATH).getInputStream()) {
-			return JsonMapper.builder().build().readValue(in, RegistryData.class);
+			// JSON 은 주석이 없어서 registry.json 의 설명은 "note" · "_설명" 칸에 적음 → 모르는 칸은 무시하고 읽음
+			return JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build()
+					.readValue(in, RegistryData.class);
 		} catch (IOException e) {
 			throw new UncheckedIOException("registry.json 을 읽지 못했습니다: " + PATH, e);
 		}
