@@ -21,6 +21,7 @@ import com.bootcamp.backend.assignment.repository.CompanyDispatchRepository.Disp
 import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
 import com.bootcamp.backend.assignment.service.ReviewSupport.Owner;
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.recurring.service.RecurringOfferService;
 import com.bootcamp.backend.notification.entity.NotificationType;
 import com.bootcamp.backend.notification.service.NotificationService;
 import com.bootcamp.backend.request.entity.RequestType;
@@ -64,6 +65,7 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 	private final VehicleRepository vehicleRepository;
 	private final EligibilityService eligibilityService;
 	private final AssignmentCreator assignmentCreator;
+	private final RecurringOfferService recurringOfferService;
 	private final ReviewSupport support;
 	private final NotificationService notificationService;
 	private final UserBlockService userBlockService;
@@ -108,6 +110,7 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 
 		ShipmentAssignment assignment = assignmentCreator.create(row, driver, vehicle, null, userId,
 				AssignmentStatus.PENDING);
+		recurringOfferService.cancelPendingFor(row.getShipmentId()); // P5-4: 화주가 직접 배차하면 우선 기사 제안은 닫음
 		User assigner = entityManager.getReference(User.class, userId);
 		List<ShipmentApplication> rejected = support.autoReject(row, null, assigner, now);
 

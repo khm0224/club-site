@@ -66,9 +66,10 @@ class P5OfferTests extends P5TestBase {
 			String shipment = shipmentOfSlot(rule, 1);
 			String offer = one("select offer_id from recurring_shipment_offers where shipment_id = " + shipment);
 
-			Res other = post("/api/requests/" + shipment + "/accept", null, login("kim@test.com"));
-			assertEquals(409, other.status(), other.body());
-			assertEquals("정기 운송 우선 기사에게 먼저 제안 중인 요청입니다. 기한이 지나면 공개됩니다.", field(other.body(), "message"));
+			// 다른 기사의 지원: 제안 중인 행은 지원 대상으로 뽑히지 않아 없는 요청처럼 404 (공개 목록에서 빠진 것과 같음)
+			Res other = post("/api/requests/" + shipment + "/applications", "{}", login("kim@test.com"));
+			assertEquals(404, other.status(), other.body());
+			assertEquals("요청을 찾을 수 없습니다.", field(other.body(), "message"));
 			assertEquals(403, post("/api/offers/" + offer + "/accept", null, login("kim@test.com")).status(), "남의 제안은 못 수락");
 
 			Res ok = post("/api/offers/" + offer + "/accept", null, login("choi@test.com"));
@@ -132,9 +133,10 @@ class P5OfferTests extends P5TestBase {
 			assertEquals(409, late.status(), late.body());
 			assertEquals("응답 기한이 지난 제안입니다.", field(late.body(), "message"));
 
-			// 다른 기사는 일반 요청으로 수락을 시도할 수 있음 (409 가 아니라 조건 검사로 넘어감: kim 은 윙바디라 차량 조건 400)
-			Res kim = post("/api/requests/" + shipment + "/accept", null, login("kim@test.com"));
+			// 기한이 지난 제안은 막지 않음: 다른 기사가 일반 요청으로 지원할 수 있음 (404 가 아니라 조건 검사로 넘어감: kim 은 윙바디라 차량 조건 400)
+			Res kim = post("/api/requests/" + shipment + "/applications", "{}", login("kim@test.com"));
 			assertEquals(400, kim.status(), kim.body());
+			assertEquals("요청 조건에 맞는 승인된 운행 가능 차량이 없습니다.", field(kim.body(), "message"));
 
 			// 스케줄러가 하는 일: 기한 지난 PENDING 을 EXPIRED 로
 			assertTrue(offerService.expireDue() >= 1);

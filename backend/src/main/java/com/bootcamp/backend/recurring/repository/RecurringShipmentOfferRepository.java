@@ -33,6 +33,10 @@ public interface RecurringShipmentOfferRepository extends JpaRepository<Recurrin
 			""")
 	List<RecurringShipmentOffer> findMyOpen(@Param("userId") Long userId, @Param("now") LocalDateTime now);
 
+	/** 제안의 요청 번호만 (엔티티를 읽지 않음). 수락은 요청을 먼저 잠근 뒤 제안을 잠가야 하므로 잠금 전에 요청 번호부터 알아야 함 */
+	@Query("select o.shipment.shipmentId from RecurringShipmentOffer o where o.offerId = :id")
+	Optional<Long> findShipmentIdById(@Param("id") Long id);
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select o from RecurringShipmentOffer o join fetch o.shipment where o.offerId = :id")
 	Optional<RecurringShipmentOffer> findByIdForUpdate(@Param("id") Long id);

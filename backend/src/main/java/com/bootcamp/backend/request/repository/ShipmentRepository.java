@@ -69,7 +69,10 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			  and (s.groupId is null or s.shipmentId = (
 			    select min(g.shipmentId) from Shipment g
 			    where g.groupId = s.groupId
-			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now))
+			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now
+			      and not exists (select 1 from RecurringShipmentOffer og where og.shipment = g
+			                      and og.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			                      and og.expiresAt > :now)))
 			  and not exists (
 			    select 1 from UserBlock ub
 			    where ub.releasedAt is null
@@ -86,7 +89,10 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			  and (s.groupId is null or s.shipmentId = (
 			    select min(g.shipmentId) from Shipment g
 			    where g.groupId = s.groupId
-			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now))
+			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now
+			      and not exists (select 1 from RecurringShipmentOffer og where og.shipment = g
+			                      and og.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			                      and og.expiresAt > :now)))
 			  and not exists (
 			    select 1 from UserBlock ub
 			    where ub.releasedAt is null
@@ -116,11 +122,18 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	@Query("select s.groupId from Shipment s where s.shipmentId = :id")
 	UUID findGroupIdById(@Param("id") Long id);
 
-	/** P3-3 묶음에서 지원받을 행 = findOpenRepresentatives 와 같은 규칙 (남은 행 중 번호가 가장 작은 것). 없으면 null */
+	/**
+	 * P3-3 묶음에서 지원받을 행 = findOpenRepresentatives 와 같은 규칙 (남은 행 중 번호가 가장 작은 것). 없으면 null.
+	 * P5-4: 정기 운송 우선 기사에게 제안 중인 행(PENDING · 기한 전)은 "남은 행"이 아님 — 안 빼면 제안이 걸린 1번 행이 대표로 뽑혀
+	 * 같은 묶음의 나머지 행까지 목록에서 사라지고 지원도 제안 중인 행으로 감
+	 */
 	@Query("""
 			select min(g.shipmentId) from Shipment g
 			where g.groupId = :groupId
 			  and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now
+			  and not exists (select 1 from RecurringShipmentOffer og where og.shipment = g
+			                  and og.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			                  and og.expiresAt > :now)
 			""")
 	Long findOpenIdInGroup(@Param("groupId") UUID groupId, @Param("now") LocalDateTime now);
 
