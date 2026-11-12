@@ -4,7 +4,7 @@ import { FOCUS } from '../common/ui'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, SIGNUP_CANDIDATES } from './demoAccounts'
 
 // 로그인 화면 양옆 시연용 판 (개발 서버에서만). 데이터는 demoAccounts.js
-// 판 제목 · 그룹 제목을 누르면 접고 펼침 (아코디언). 처음엔 모두 접힘, 접혀도 개수는 보임
+// 판 제목 · 그룹 제목을 누르면 접고 펼침 (아코디언). 처음엔 판은 펼치고 그룹은 접음, 접혀도 개수는 보임
 
 function Chevron({ open }) {
   return (
@@ -19,7 +19,7 @@ function Chevron({ open }) {
 }
 
 /** 판: 제목 줄을 누르면 설명 · 그룹 전체를 접음 */
-function Panel({ title, summary, desc, defaultOpen = false, children }) {
+function Panel({ title, summary, desc, defaultOpen = true, children }) {
   const [open, setOpen] = useState(defaultOpen)
   const id = useId()
   return (
