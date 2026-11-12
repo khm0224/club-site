@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { changeAssignment, getCurrentAssignments } from '../../api/assignmentApi'
+import { changeAssignment, getCurrentAssignments, getPendingAssignments } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, AssignmentBadge, CargoTag, Empty, FOCUS, InfoRow, LineIcon, Loading, MapLink, PageHead, RouteLines } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
-import { dateTime, dayLabel, driveTime, elapsedText, num, toMs, won } from '../../utils/format'
+import { agoText, areaShort, dateTime, dayLabel, driveTime, elapsedText, num, toMs, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 import VisitPanel from '../../components/driver/VisitPanel'
+import AssignmentDecision from '../../components/driver/AssignmentDecision'
 
 /*
  * 기사: 진행 중인 운송. 버튼 하나로 다음 단계(출발 → 상차 → 하차)로 넘깁니다.
@@ -17,6 +18,11 @@ import VisitPanel from '../../components/driver/VisitPanel'
  * 넓은 PC에선 카드 안을 두 칸으로 (왼쪽 할 일 / 오른쪽 경로 · 정보)
  * 데이터: getCurrentAssignments() / changeAssignment(id, step) 그대로
  * P4-5: 출발 뒤(DEPARTED · PICKED_UP)에는 버튼 하나 대신 지점 목록(VisitPanel)에서 지점마다 도착 · 완료
+ * P3-5: 맨 위 "수락 대기" 칸 (getPendingAssignments, 진행 중 목록과 같이 불러옴). 있을 때만 보임
+ *   카드 = 어디서 온 배차(지원 선정 · 회사 배차) · ○분 전 배차 · 경로(시도 시군구) · 상차 · 차량 · 운송비 + [배차 수락] [거절]
+ *   수락 대기 불러오기가 실패해도 진행 중 목록은 그대로, 칸 안에 조용한 한 줄 + 다시 시도
+ *   수락 뒤: 둘 다 다시 불러와 카드가 진행 중 목록으로 → 그 카드 제목으로 포커스 (없으면 페이지 제목)
+ *   거절 뒤: 다시 불러와 수락 대기 제목으로 포커스 (칸이 없어지면 페이지 제목)
  */
 // 키 = 배차 상태 (assignmentStatus). ver18: 확정 = ACCEPTED, 하차 완료 = DELIVERED (화주 완료 확인은 P4)
 const NEXT = {
@@ -43,6 +49,9 @@ const newestFirst = (arr) => [...(Array.isArray(arr) ? arr : [])].sort((a, b) =>
 const stepTime = (s) => (dayLabel(s).today ? dateTime(s).split(' ')[1] : dateTime(s))
 const headingId = (id) => `ongoing-h-${id}`
 const errorId = (id) => `ongoing-err-${id}`
+const pendingHeadingId = (id) => `pending-h-${id}`
+const SOURCE = { APPLICATION: '지원 선정', DIRECT: '회사 배차' }
+const DECISION_MSG = { accepted: '배차를 수락했어요. 진행 중으로 옮겼어요.', rejected: '배차를 거절했어요.' }
 
 export default function OngoingPage() {
   const [list, setList] = useState(null)
@@ -54,13 +63,18 @@ export default function OngoingPage() {
   const [statusMsg, setStatusMsg] = useState('') // 화면 낭독기 상태 줄
   const [busyId, setBusyId] = useState(null)
   const [updatedAt, setUpdatedAt] = useState(null)
-  const [focusReq, setFocusReq] = useState(null) // { target: shipmentAssignmentId | 'head' } 카드가 빠진 뒤 옮길 곳
+  const [focusReq, setFocusReq] = useState(null) // { target: shipmentAssignmentId | 'head' | 'pending' } 카드가 빠진 뒤 옮길 곳
+  const [pending, setPending] = useState([]) // 수락 대기 배차 (실패하면 마지막으로 받은 것 그대로)
+  const [pendingError, setPendingError] = useState(false) // 수락 대기 불러오기 실패 → 칸 안에 한 줄 + 다시 시도
+  const [pendingRetrying, setPendingRetrying] = useState(false)
+  const [now, setNow] = useState(() => Date.now()) // "○분 전 배차" (1분마다)
   const [confirm, confirmDialog] = useConfirm()
   const busyRef = useRef(null) // 자동 새로고침이 버튼 처리 중간에 끼어들지 않게
   const seqRef = useRef(0) // 요청 번호: 가장 마지막 요청의 응답만 화면에 씀
   const listRef = useRef(null) // 콜백 안에서 지금 목록을 읽기 위한 사본
   const aliveRef = useRef(true)
   const headRef = useRef(null)
+  const pendingHeadRef = useRef(null)
 
   const putList = useCallback((next) => {
     listRef.current = next
@@ -71,22 +85,27 @@ export default function OngoingPage() {
   // 반환: 새 목록, 실패했거나 더 새 요청에 밀렸으면 null
   const fetchList = useCallback(async () => {
     const seq = ++seqRef.current
-    try {
-      const res = await getCurrentAssignments()
-      if (!aliveRef.current || seq !== seqRef.current) return null
-      const next = newestFirst(res.data)
-      putList(next)
-      setUpdatedAt(stamp())
-      setLoadError('')
-      setStale(false)
-      return next
-    } catch (err) {
-      if (!aliveRef.current || seq !== seqRef.current) return null
+    // 수락 대기는 같이 불러오되 실패해도 진행 중 목록에는 영향 없음
+    const [cur, pend] = await Promise.allSettled([getCurrentAssignments(), getPendingAssignments()])
+    if (!aliveRef.current || seq !== seqRef.current) return null
+    if (pend.status === 'fulfilled') {
+      setPending(Array.isArray(pend.value.data) ? pend.value.data : [])
+      setPendingError(false)
+    } else {
+      setPendingError(true)
+    }
+    if (cur.status === 'rejected') {
       // 아직 목록이 없으면 안내 + 다시 불러오기, 이미 있으면 화면은 그대로 두고 연결 끊김 표시
-      if (listRef.current == null) setLoadError(errorMessage(err))
+      if (listRef.current == null) setLoadError(errorMessage(cur.reason))
       else setStale(true)
       return null
     }
+    const next = newestFirst(cur.value.data)
+    putList(next)
+    setUpdatedAt(stamp())
+    setLoadError('')
+    setStale(false)
+    return next
   }, [putList])
 
   useEffect(() => {
@@ -95,6 +114,11 @@ export default function OngoingPage() {
     Promise.resolve().then(fetchList)
     return () => { aliveRef.current = false }
   }, [fetchList])
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60000)
+    return () => clearInterval(t)
+  }, [])
 
   // 30초마다 조용히 새로고침, 탭이 다시 보이면 바로 한 번
   useEffect(() => {
@@ -123,7 +147,9 @@ export default function OngoingPage() {
   // 카드가 빠진 뒤: 다음 카드 제목으로, 없으면 이전 카드, 그것도 없으면 페이지 제목으로 포커스
   useEffect(() => {
     if (!focusReq) return
-    const el = focusReq.target === 'head' ? headRef.current : document.getElementById(headingId(focusReq.target))
+    const el = focusReq.target === 'head' ? headRef.current
+      : focusReq.target === 'pending' ? pendingHeadRef.current ?? headRef.current
+      : document.getElementById(headingId(focusReq.target)) ?? headRef.current
     el?.focus()
   }, [focusReq])
 
@@ -137,6 +163,29 @@ export default function OngoingPage() {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     el.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
   }, [actionError])
+
+  // 수락 대기 다시 시도 (진행 중 목록도 같이 새로 받음)
+  const retryPending = async () => {
+    setPendingRetrying(true)
+    await fetchList()
+    if (aliveRef.current) setPendingRetrying(false)
+  }
+
+  // 수락 · 거절 · 그사이 바뀜(409 · 404) 뒤: 둘 다 다시 불러오고 포커스 · 상태 줄
+  const onDecision = async (id, result, msg) => {
+    setActionError(null)
+    setPageError('')
+    await fetchList()
+    if (!aliveRef.current) return
+    if (result === 'stale') {
+      setStatusMsg('')
+      setPageError(msg || '배차 상태가 바뀌었어요. 목록을 새로 불러왔어요.')
+      setFocusReq({ target: 'pending' })
+      return
+    }
+    setStatusMsg(DECISION_MSG[result])
+    setFocusReq({ target: result === 'accepted' ? id : 'pending' })
+  }
 
   // ask: 확인 판 내용 (없으면 바로 실행)
   const run = async (d, step, label, ask) => {
@@ -209,8 +258,8 @@ export default function OngoingPage() {
           )}
         </Alert>
       )}
-      {list && list.length > 0 && updatedAt && (
-        <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
+      {list && (list.length > 0 || pending.length > 0) && updatedAt && (
+        <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-600">
           <span className="relative flex h-2 w-2" aria-hidden="true">
             {!stale && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />}
             <span className={`relative inline-flex h-2 w-2 rounded-full ${stale ? 'bg-slate-400' : 'bg-emerald-500'}`} />
@@ -219,9 +268,33 @@ export default function OngoingPage() {
           <button type="button" onClick={() => fetchList()} disabled={busyId != null} className={`rounded font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900 disabled:opacity-60 ${FOCUS}`}>새로고침</button>
         </p>
       )}
+      {(pending.length > 0 || pendingError) && (
+        <section aria-labelledby="pending-head" className="mb-6">
+          <h2 id="pending-head" ref={pendingHeadRef} tabIndex={-1} className={`mb-3 flex items-baseline gap-2 rounded text-[18px] font-bold text-slate-900 ${FOCUS}`}>
+            수락 대기
+            {pending.length > 0 && <span className="text-[15px] font-semibold tabular-nums text-slate-600">{pending.length}건</span>}
+          </h2>
+          {pendingError && (
+            <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-slate-600">
+              수락 대기 배차를 불러오지 못했어요.
+              <button type="button" onClick={retryPending} aria-busy={pendingRetrying || undefined} className={`inline-flex h-11 items-center rounded font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900 aria-busy:cursor-progress ${FOCUS}`}>
+                {pendingRetrying ? '불러오는 중…' : '다시 시도'}
+              </button>
+            </p>
+          )}
+          <div className="space-y-3">
+            {pending.map((p) => (
+              <PendingCard key={p.shipmentAssignmentId} p={p} now={now} onDone={(result, msg) => onDecision(p.shipmentAssignmentId, result, msg)} onBusy={(b) => { busyRef.current = b ? `pending-${p.shipmentAssignmentId}` : null }} />
+            ))}
+          </div>
+        </section>
+      )}
       {list && list.length > 0 && <TodaySummary list={list} />}
       {!list && !loadError && <Loading />}
-      {list && list.length === 0 && (
+      {list && list.length === 0 && pending.length > 0 && (
+        <p className="text-[15px] text-slate-600">수락하면 여기서 운행을 시작해요.</p>
+      )}
+      {list && list.length === 0 && pending.length === 0 && (
         <Empty title="진행 중인 운송이 없어요" desc="요청 찾기에서 지원할 요청을 골라 보세요."
           action={<Link to="/driver/open" className={`inline-flex h-11 items-center rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>요청 찾기</Link>} />
       )}
@@ -358,6 +431,40 @@ export default function OngoingPage() {
         })}
       </div>
     </>
+  )
+}
+
+/**
+ * 수락 대기 카드 한 장: 어디서 온 배차 · ○분 전 배차 / 경로(시도 시군구) / 상차 · 차량 / 운송비 + [배차 수락] [거절]
+ */
+function PendingCard({ p, now, onDone, onBusy }) {
+  const route = `${areaShort(p.pickupSido, p.pickupSigungu)} → ${areaShort(p.deliverySido, p.deliverySigungu)}`
+  const when = agoText(p.assignedAt, now, '배차')
+  return (
+    <article aria-labelledby={pendingHeadingId(p.shipmentAssignmentId)} className="rounded-lg border border-slate-200 bg-white px-5 py-4 sm:px-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[13px] text-slate-600">
+            {SOURCE[p.source] ?? '배차'}{p.companyName ? ` · ${p.companyName}` : ''}{when ? ` · ${when}` : ''}
+          </p>
+          <h3 id={pendingHeadingId(p.shipmentAssignmentId)} className="mt-1 text-[17px] font-bold leading-snug text-slate-900">{route}</h3>
+          <p className="mt-1 text-[14px] text-slate-600">
+            상차 <span className="tabular-nums">{dateTime(p.pickupAt)}</span>
+            {p.plateNumber && <> · 차량 <b className="font-semibold text-slate-800">{p.plateNumber}</b></>}
+          </p>
+        </div>
+        <p className="shrink-0 text-[20px] font-bold leading-tight tabular-nums text-slate-900">{won(p.estimatedFare)}</p>
+      </div>
+      <div className="mt-4">
+        <AssignmentDecision
+          assignmentId={p.shipmentAssignmentId}
+          summary={{ route, pickupAt: p.pickupAt, plateNumber: p.plateNumber, fare: p.estimatedFare }}
+          name={route}
+          onDone={onDone}
+          onBusy={onBusy}
+        />
+      </div>
+    </article>
   )
 }
 

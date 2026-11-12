@@ -16,6 +16,12 @@ export const getCurrentAssignments = () => api.get('/api/assignments/current')
 export const getAssignment = (id) => api.get(`/api/assignments/${id}`)
 // step: depart(출발) / pickup(상차) / complete(하차) / cancel(취소)
 export const changeAssignment = (id, step) => api.post(`/api/assignments/${id}/${step}`)
+// P3-5 내 수락 대기(PENDING) 배차 (배정 오래된 순) → PendingAssignmentItem[] (배차 칸 평평하게 + source: APPLICATION | DIRECT)
+export const getPendingAssignments = () => api.get('/api/assignments/pending')
+// P3-5 수락 → AssignmentResponse. 400 · 403 = 조건 실패(배차는 PENDING 그대로), 409 = 이미 수락 대기 아님, 404 = 내 배차 아님
+export const acceptAssignment = (id) => api.post(`/api/assignments/${id}/accept`)
+// P3-5 거절: reason 필수 (500자까지) → AssignmentResponse. 요청은 다시 REQUESTED, 선정 지원서는 CANCELLED
+export const rejectAssignment = (id, reason) => api.post(`/api/assignments/${id}/reject`, { reason })
 
 // ===== 화주 (COMPANY) =====
 // P3-4 지원자 목록: { status? } (없으면 전체, PENDING 먼저). 묶음 요청이면 묶음 전체 지원서 → ApplicantItem[]

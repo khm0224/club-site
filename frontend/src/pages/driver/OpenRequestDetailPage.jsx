@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { applyRequest, getOpenRequest, withdrawApplication } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, Empty, FOCUS, Loading, ShipmentBadge, SoonTag, buttonClass } from '../../components/common/ui'
-import { dateTime, driveTime, num, perKm, pickupSoon, cargoTypeLabel, driveMinutes, toMs, won } from '../../utils/format'
+import { areaShort, dateTime, driveTime, num, perKm, pickupSoon, cargoTypeLabel, driveMinutes, toMs, won } from '../../utils/format'
 import { RequestRouteCard, RequestCargoCard, RequestConditionsCard } from '../../components/company/RequestPlanPanels'
 import { useConfirm } from '../../components/common/useConfirm'
+import AssignmentDecision from '../../components/driver/AssignmentDecision'
 
 /*
  * 기사: 요청 상세 + 지원 (P3-3). eligibility 로 지원 가능 여부(canApply)를 미리 보여줍니다.
@@ -21,9 +22,18 @@ import { useConfirm } from '../../components/common/useConfirm'
  * - 처음 불러오기 실패: 오류 + 다시 불러오기 (+ 위 "요청 찾기" 링크는 늘 보임)
  * - 404 (M5: 마감 · 남의 배차 · 없는 번호를 서버가 구분하지 않음): "이미 마감되었거나 볼 수 없는 요청" + 요청 찾기 링크 (다시 불러오기 없음)
  *   지원하다가 404 가 와도 같은 안내로
+ * - P3-5 선정된 지원서의 배차(myApplication.assignmentStatus):
+ *   PENDING = "선정됐어요 · 배차를 수락해 주세요" + [배차 수락] [거절] (PC 판 · 휴대폰 아래 바). 수락 → 진행 중으로 이동, 거절 → 상세 다시 받음
+ *   ACCEPTED 이후 = "배차가 확정됐어요" + 진행 중에서 보기 (하차 · 완료 뒤면 운송 내역)
+ *   지원서 없이 회사가 직접 배차한 운송(blockedReason "내가 배차받은 운송입니다.") = "내가 배차받은 운송이에요" + 진행 중에서 확인하기
+ * - 지원 가능 여부(canApply)는 늘 서버 값. 지원 · 철회 · 지원 실패 뒤 다시 받기가 실패했을 때만 canApply: false 로 둠
  */
+const MY_ASSIGNMENT = '내가 배차받은 운송입니다.' // 서버 AcceptServiceImpl 과 같은 문장
+const CONFIRMED = ['ACCEPTED', 'DEPARTED', 'PICKED_UP']
+const FINISHED = ['DELIVERED', 'COMPLETED']
 export default function OpenRequestDetailPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const [confirm, confirmDialog] = useConfirm()
   // 불러온 결과를 id 와 같이 둠 → 주소의 id 가 바뀌면 이전 요청을 새 id 아래에 보여 주지 않음
   // gone = 서버 404 (마감 · 볼 수 없음)
@@ -96,11 +106,17 @@ export default function OpenRequestDetailPage() {
     }
   }
   // 다시 받기가 실패했을 때만: 받은 결과로 화면을 고쳐 둠 (버튼이 이전 상태로 남지 않게)
-  // 서버 규칙: canApply = canAccept && 내 진행 중 지원서 없음
-  const patch = (myApplication) => setLoaded((l) => (l.id === id && l.data ? {
-    ...l,
-    data: { ...l.data, myApplication, eligibility: l.data.eligibility && { ...l.data.eligibility, canApply: !myApplication && l.data.eligibility.canAccept } },
-  } : l))
+  // 지원 가능 여부는 화면에서 다시 계산하지 않음 (서버 EligibilityService 몫) → 모르면 canApply: false
+  // changes.myApplication 이 있으면 그 값으로 (null = 지원서 없어짐 → 이전 "이미 지원한 요청" 사유도 지움)
+  const patch = (changes = {}) => setLoaded((l) => {
+    if (l.id !== id || !l.data) return l
+    const el = l.data.eligibility
+    const clearReason = 'myApplication' in changes && !changes.myApplication
+    return {
+      ...l,
+      data: { ...l.data, ...changes, eligibility: el && { ...el, canApply: false, ...(clearReason ? { blockedReason: null } : {}) } },
+    }
+  })
   const showError = (msg) => {
     setActionError(msg)
     // 오류 안내로 스크롤 (움직임 줄이기면 바로) + 포커스. 휴대폰에선 안내가 화면 맨 아래에 있음
@@ -130,12 +146,14 @@ export default function OpenRequestDetailPage() {
       const res = await applyRequest(id)
       const a = res.data
       pendingFocus.current = 'status'
-      if ((await refresh()) === 'fail') patch({ shipmentApplicationId: a?.shipmentApplicationId, status: a?.status ?? 'PENDING', statusLabel: a?.statusLabel })
+      if ((await refresh()) === 'fail') patch({ myApplication: { shipmentApplicationId: a?.shipmentApplicationId, status: a?.status ?? 'PENDING', statusLabel: a?.statusLabel } })
       setNotice('지원했어요. 화주가 검토 중이에요.')
     } catch (err) {
       if (isGone(err)) { setLoaded(failed(id, err)); return } // 그사이 마감 → 마감 안내로
       // 409 이미 지원 · 400 지원 조건 · 지원 횟수 제한. 최신 상태 다시 보기 (실패해도 지원 오류는 그대로 둠)
-      if ((await refresh()) === 'gone') return
+      const r = await refresh()
+      if (r === 'gone') return
+      if (r === 'fail' && err?.response) patch() // 서버가 거절했는데 새 값을 못 받음 → 버튼만 막아 둠
       showError(errorMessage(err))
     } finally {
       setBusy(false)
@@ -160,7 +178,7 @@ export default function OpenRequestDetailPage() {
     try {
       await withdrawApplication(app.shipmentApplicationId)
       pendingFocus.current = 'afterWithdraw'
-      if ((await refresh()) === 'fail') patch(null)
+      if ((await refresh()) === 'fail') patch({ myApplication: null })
       setNotice('지원을 철회했어요.')
     } catch (err) {
       // 409: 검토 중인 지원서만 철회 가능 (그사이 선정 · 거절됨) → 최신 상태로
@@ -169,6 +187,23 @@ export default function OpenRequestDetailPage() {
     } finally {
       setWithdrawing(false)
     }
+  }
+
+  // 배차 수락 → 진행 중으로 / 거절 → 상세 다시 받기 (지원서는 CANCELLED, 요청은 다시 공개) / 그사이 바뀜 → 다시 받고 문구
+  const onDecision = async (result, msg) => {
+    setActionError('')
+    setNotice('')
+    if (result === 'accepted') { navigate('/driver/ongoing'); return }
+    if (result === 'rejected') {
+      pendingFocus.current = 'afterWithdraw' // 지원 버튼(누를 수 있으면) 또는 판 제목으로
+      const r = await refresh()
+      if (r === 'gone') return
+      if (r === 'fail') patch({ myApplication: null })
+      setNotice('배차를 거절했어요.')
+      return
+    }
+    if ((await refresh()) === 'gone') return
+    showError(msg || '배차 상태가 바뀌었어요. 다시 확인해 주세요.')
   }
 
   const back = (
@@ -212,7 +247,9 @@ export default function OpenRequestDetailPage() {
   // 순서는 서버 검사(EligibilityService.evaluate)와 같음: 상차 지남 → 인증 → 운행 → 면허 → 진행 중 3건 → 시간 겹침 → 차량
   // 새 칸(licenseValid · scheduleConflict · pickupPassed)은 예전 서버엔 없을 수 있어서 === 로만 봄
   const tooMany = !e.canApply && (e.blockedReason ?? '').startsWith('진행 중인 운송이')
-  const blocked = !open ? '이미 배차된 요청이에요'
+  // 지원서 없이 나에게 온 배차 (회사 직접 배차 등, 알림에서 열었을 때)
+  const mineAssigned = !mine && !open && e.blockedReason === MY_ASSIGNMENT
+  const blocked = !open ? (mineAssigned ? '내가 배차받은 운송이에요' : '이미 배차된 요청이에요')
     : !elig ? '지원 조건을 확인하지 못했어요'
     : e.pickupPassed === true ? '상차 시각이 지났어요'
     : !e.verified ? '기사 인증이 필요해요'
@@ -234,7 +271,24 @@ export default function OpenRequestDetailPage() {
   const descId = 'apply-checks'
   const canGo = !mine && !blocked && open
   const heading = mine ? '내 지원' : canGo ? '지원할 수 있어요' : '지원 전에 확인해 주세요'
-  const statusText = mine?.status === 'SELECTED' ? '선정됐어요' : '지원했어요 · 화주가 검토 중이에요'
+  // 선정된 지원서의 배차 상태 (P3-5)
+  const asg = mine?.status === 'SELECTED' ? mine.assignmentStatus : null
+  const awaiting = asg === 'PENDING' && mine.shipmentAssignmentId != null
+  const confirmedTo = CONFIRMED.includes(asg) ? ['/driver/ongoing', '진행 중에서 보기'] : FINISHED.includes(asg) ? ['/driver/history', '운송 내역에서 보기'] : null
+  const statusText = awaiting ? '선정됐어요 · 배차를 수락해 주세요'
+    : confirmedTo ? '배차가 확정됐어요'
+    : mine?.status === 'SELECTED' ? '선정됐어요'
+    : '지원했어요 · 화주가 검토 중이에요'
+  const routeShort = `${areaShort(data.pickupSido, data.pickupSigungu)} → ${areaShort(data.deliverySido, data.deliverySigungu)}`
+  const decision = (layout) => (
+    <AssignmentDecision
+      assignmentId={mine.shipmentAssignmentId}
+      summary={{ route: routeShort, pickupAt: data.pickupAt, fare: data.estimatedFare }}
+      layout={layout}
+      onDone={onDecision}
+    />
+  )
+  const textLink = `inline-flex min-h-11 items-center rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`
 
   return (
     <div className="pb-28 lg:pb-0">
@@ -289,6 +343,7 @@ export default function OpenRequestDetailPage() {
                 {statusText}
               </p>
             )}
+            {confirmedTo && <Link to={confirmedTo[0]} className={`mt-1 ${textLink}`}>{confirmedTo[1]}</Link>}
             {!elig ? (
               <p id={descId} className="mt-3 text-[15px] text-slate-700">지원 조건을 확인하지 못했어요</p>
             ) : (
@@ -320,13 +375,14 @@ export default function OpenRequestDetailPage() {
             {/* PC: 카드 안 버튼 (지원 · 철회) + 누를 수 없을 때 이유 한 줄 */}
             <div className="hidden lg:block">
               {mine ? (
-                mine.status === 'PENDING' && (
+                mine.status === 'PENDING' ? (
                   <Button variant="outline" size="lg" className="mt-4 h-12 w-full" onClick={onWithdraw} busy={withdrawing}>{withdrawing ? '철회 중…' : '지원 철회'}</Button>
-                )
+                ) : awaiting && decision('full')
               ) : (
                 <>
                   <Button ref={applyPcRef} size="lg" className="mt-4 h-14 w-full text-[17px]" onClick={onApply} busy={busy} disabled={!!blocked} aria-describedby={blocked ? `apply-reason ${descId}` : descId}>{label}</Button>
                   {blocked && <p id="apply-reason" className="mt-2 text-[14px] text-slate-600">{blocked}</p>}
+                  {mineAssigned && <Link to="/driver/ongoing" className={textLink}>진행 중에서 확인하기</Link>}
                 </>
               )}
             </div>
@@ -336,7 +392,12 @@ export default function OpenRequestDetailPage() {
 
       {/* 휴대폰: 탭바 위에 고정된 운송비 + 지원(또는 철회) 버튼. 누를 수 없으면 이유 한 줄을 위에 */}
       <div className="fixed inset-x-0 bottom-16 z-10 border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
-        {!mine && blocked && <p id="apply-reason-m" className="mx-auto mb-2 max-w-5xl truncate text-[13px] text-slate-600">{blocked}</p>}
+        {!mine && blocked && (
+          <div className="mx-auto mb-1 flex max-w-5xl items-center justify-between gap-3">
+            <p id="apply-reason-m" className="min-w-0 truncate text-[13px] text-slate-600">{blocked}</p>
+            {mineAssigned && <Link to="/driver/ongoing" className={`shrink-0 ${textLink} text-[14px]`}>진행 중에서 확인하기</Link>}
+          </div>
+        )}
         {mine && <p className="mx-auto mb-2 max-w-5xl truncate text-[13px] font-semibold text-slate-800">{statusText}</p>}
         <div className="mx-auto flex max-w-5xl items-center gap-4">
           <div className="shrink-0">
@@ -344,7 +405,9 @@ export default function OpenRequestDetailPage() {
             <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{won(data.estimatedFare)}</p>
           </div>
           {mine ? (
-            mine.status === 'PENDING' && <Button variant="outline" size="lg" className="h-13 flex-1 text-[16px]" onClick={onWithdraw} busy={withdrawing}>{withdrawing ? '철회 중…' : '지원 철회'}</Button>
+            mine.status === 'PENDING' ? <Button variant="outline" size="lg" className="h-13 flex-1 text-[16px]" onClick={onWithdraw} busy={withdrawing}>{withdrawing ? '철회 중…' : '지원 철회'}</Button>
+              : awaiting ? decision('bar')
+              : confirmedTo && <Link to={confirmedTo[0]} className={`${buttonClass('outline', 'lg')} h-13 flex-1 text-[16px]`}>{confirmedTo[1]}</Link>
           ) : (
             <Button ref={applyMobileRef} size="lg" className="h-13 flex-1 text-[16px]" onClick={onApply} busy={busy} disabled={!!blocked} aria-describedby={blocked ? `apply-reason-m ${descId}` : descId}>{label}</Button>
           )}
