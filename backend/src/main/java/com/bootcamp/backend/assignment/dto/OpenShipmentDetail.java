@@ -52,11 +52,11 @@ public record OpenShipmentDetail(
 	 * pickupPassed = 상차 시각이 지남 (M1).
 	 * blockedReason = 검사 순서상 첫 실패 메시지 (진행 중 3건 초과도 여기로만 알림), 통과면 null.
 	 *   공개 요청에 내 진행 중 지원서가 있으면 "이미 지원한 요청입니다." 가 우선.
-	 * canAccept = 공개 상태(REQUESTED) + 모든 검사 통과 (1차 바로 수락은 P3-5 에서 없앰, 화면 호환용으로 남김).
-	 * canApply = canAccept 이고 내 진행 중 지원서가 없음 (P3-3 지원).
+	 * canApply = 공개 상태(REQUESTED) + 모든 검사 통과 + 내 진행 중 지원서가 없음 (P3-3 지원).
+	 *   (1차 바로 수락 칸 canAccept 는 P3-6a 에서 뺌, 화면은 canApply 만 씀)
 	 */
 	public record Eligibility(boolean verified, boolean drivable, boolean hasSuitableVehicle,
-			String suitablePlateNumber, boolean canAccept, boolean licenseValid, boolean scheduleConflict,
+			String suitablePlateNumber, boolean licenseValid, boolean scheduleConflict,
 			boolean pickupPassed, String blockedReason, boolean canApply) {
 	}
 

@@ -237,6 +237,113 @@ API가 없는 단계라 JUnit으로 확인해요. DB 없이 돌아가요.
 
 (선택) 인증 안 한 기사로 1번 Body를 보내면 `403` 기사 인증을 완료해야 차량을 등록할 수 있습니다.
 
+### 리프트 · 적재함 크기 (P3-7, 2026-11-10)
+
+등록 Body에 `"hasLift":true,"cargoLengthCm":420,"cargoWidthCm":210,"cargoHeightCm":200`을 더 붙일 수 있어요 (모두 선택, 안 보내면 리프트 없음 · 크기 없음). 응답과 `GET /api/vehicles/me`에도 같은 4칸이 내려와요. 고칠 때는 `PATCH /api/vehicles/{vehicleId}/details` (최직영 토큰, 쿠키 로그인이면 `X-XSRF-TOKEN` 헤더도). **보낸 값으로 통째로 바꿔요** — 빼면 삭제.
+
+| # | Body | 기대 결과 |
+|---|---|---|
+| 10 | `{"hasLift":true,"cargoLengthCm":420.5,"cargoWidthCm":210,"cargoHeightCm":200}` | `200`, 네 칸이 바뀐 차 |
+| 11 | `{"hasLift":false,"cargoLengthCm":400}` | `200`, 리프트 `false`, 길이만 400, 폭 · 높이 `null` |
+| 12 | `{}` | `200`, 시드 상태로 (리프트 없음 · 크기 `null`) |
+| 13 | `{"cargoHeightCm":401}` | `400` 적재함 높이는 400cm 이하여야 합니다. (길이 1~2000, 폭 1~300, 높이 1~400) |
+| 14 | 김지입 토큰으로 최직영의 `vehicleId` | `403` 내 차량만 수정할 수 있습니다. |
+
+차종 · 톤수 · 번호는 기관 확인을 거친 값이라 이 API로 못 바꿔요.
+
+### 소속 기사 승인 · 거절 (P3-8, 2026-11-10)
+
+운송사(회사) ADMIN이 쓰는 API예요. 시드의 `hwaju@test.com`(이화주물산, 인증 완료, ADMIN)으로 로그인해요. 기사 인증이 승인되면 소속이 바로 `ACTIVE`가 되므로 앱 안에서는 `PENDING`이 안 생겨요 → **먼저 Supabase SQL Editor에서 신청 한 건을 만들어요.** 시드 기사(choi · kim)는 쓰지 말고, 새로 가입한 기사 이메일을 넣어요.
+
+```sql
+WITH m AS (
+  INSERT INTO company_members (user_id, company_id, affiliation_type, status, requested_at)
+  SELECT u.user_id, c.company_id, 'DIRECT', 'PENDING', now()
+  FROM users u, companies c
+  WHERE u.email = '새기사@test.com' AND c.business_number = '4567890121'
+  RETURNING company_member_id)
+INSERT INTO company_member_roles (company_member_id, role)
+SELECT company_member_id, 'DRIVER' FROM m;
+```
+
+| # | 요청 (hwaju 토큰) | 기대 결과 |
+|---|---|---|
+| 15 | `GET /api/companies/me/members` | `200`, 방금 넣은 기사가 `PENDING`으로 (`?status=ACTIVE` · `REJECTED` · `LEFT`도 가능, 잘못된 값은 `400`) |
+| 16 | `POST /api/companies/me/members/{companyMemberId}/approve` (Body none) | `200`, `ACTIVE`. DB에 `approved_at` · `joined_at` · `approved_by_user_id`(hwaju) |
+| 17 | 16번을 한 번 더 | `409` 이미 처리된 신청입니다. |
+| 18 | `POST .../{id}/reject` Body `{"reason":""}` | `400` 거절 사유를 입력해 주세요. |
+| 19 | `POST .../{id}/reject` Body `{"reason":"소속 확인이 안 됩니다"}` (다른 `PENDING` 건) | `200`, `REJECTED` + 사유 |
+| 20 | 기사 토큰(최직영 등)으로 `GET /api/companies/me/members` | `403` 권한이 없습니다. |
+| 21 | 인증 전 회사 화주 토큰으로 같은 요청 | `403` 회사 인증이 끝난 뒤에 이용할 수 있습니다. |
+| 22 | 다른 회사 ADMIN 토큰으로 이 회사의 `{id}` approve | `404` 소속 신청을 찾을 수 없습니다. |
+
+쿠키 로그인이면 POST에는 `X-XSRF-TOKEN` 헤더도 필요해요. 화면은 hwaju로 로그인 → 사이드바 **소속 기사**(`/company/members`).
+
+### 정기 배송 규칙 (P5-1, 2026-11-10)
+
+hwaju 토큰으로 해요 (POST · PATCH는 `X-XSRF-TOKEN` 또는 Bearer). 원본 요청 번호는 `GET /api/requests`로 본 `shipmentId`예요.
+
+| # | 요청 | 기대 결과 |
+|---|---|---|
+| 23 | `POST /api/recurring` `{"templateShipmentId":<번호>,"repeatDays":["fri","TUE"],"pickupTime":"09:00","startDate":"<내일>","endDate":"<두 달 뒤>","excludedCargoConfirmed":true}` | **`201`**, `repeatDays: ["TUE","FRI"]`, `repeatDaysLabel: "화 · 금"`, `ACTIVE`, `vehicleCount: 1` |
+| 24 | 같은 Body에서 `"excludedCargoConfirmed":false` | `400` 위험물 · 정밀 장비 · 해외 운송 화물이 아닌지 확인해 주세요. |
+| 25 | `"repeatDays":[]` / `["FUNDAY"]` | `400` 반복 요일을 한 개 이상… / 요일 값이 올바르지 않습니다. |
+| 26 | `startDate`가 어제 / `endDate`가 시작일보다 앞 / 기간 367일 초과 / `vehicleCount` 0 · 11 | `400` (각각 서버 문구) |
+| 27 | `GET /api/recurring` | 내 규칙 목록 |
+| 28 | `PATCH /api/recurring/{id}` `{"repeatDays":["MON","SAT"],"pickupTime":"10:00","startDate":"<처음과 같게>","endDate":"…","vehicleCount":3}` | `200`, 통째로 바뀜 (`preferredDriverId`를 빼면 `null`) |
+| 29 | `POST /api/recurring/{id}/pause` → `/resume` → `/end` (Body none) | 각각 `200` (`PAUSED` → `ACTIVE` → `ENDED`). 같은 요청을 한 번 더 / 종료 뒤 resume · pause · PATCH는 `409` |
+| 30 | 다른 화주 토큰으로 이 규칙 pause · 이 요청으로 만들기 | `403` / 기사 토큰은 `403`, 토큰 없음 `401`, 없는 번호 `404` |
+
+화면은 hwaju로 로그인 → 요청 상세의 **[정기 배송으로 설정]** → 저장하면 `/company/recurring`.
+
+### 정기 배송 자동 생성 (P5-2, 2026-11-10)
+
+요청은 **규칙을 만들거나 고치거나 다시 시작한 직후 오늘~3일 뒤 날짜가 바로 만들어지고**, 그 뒤는 새벽 3시 10분(한국 시간)에 서버가 알아서 만들어요. 그래서 이 관리자 API는 시연이나 빠진 날 채우기용 보조예요. 직접 돌려 보려면 **관리자(`admin@test.com`, 비밀번호 `password123`)로 로그인**해서 직접 돌려요 (화주 · 기사는 `403`).
+
+| # | 요청 (admin 토큰) | 기대 결과 |
+|---|---|---|
+| 31 | `POST /api/admin/recurring/generate?date=<YYYY-MM-DD>` (Body none) | `200` `{"created":N,"skipped":M,"failed":0}` — 그 날짜의 회차를 만듦 |
+| 32 | `POST /api/admin/recurring/generate` (날짜 없이) | 오늘 · 내일 · 모레 · 3일 뒤를 모두 확인. 이미 만든 날은 건너뜀 (`skipped`) |
+| 33 | 31번을 한 번 더 | `created: 0` — 중복으로 안 만들어짐 |
+
+확인 순서: ① hwaju로 규칙을 만들어요 (요일은 **내일이나 모레가 되는 요일**, 시작일 = 내일). ② admin으로 로그인해 32번. ③ hwaju로 다시 로그인해 `GET /api/requests`(또는 화면 **전체 요청**)에 상차일이 그 날짜인 새 요청이 생겼는지 봐요. 대수를 3으로 했으면 3건이 같은 `group_id`로 만들어져요. 날짜가 요일에 안 맞거나 상차까지 1시간이 안 남으면 안 만들어져요.
+- 이 Postman 요청은 **쿠키 로그인이면 `X-XSRF-TOKEN` 헤더가 필요**해요 (또는 Bearer). admin으로 로그인하면 쿠키가 admin 것으로 바뀌니 화면은 다시 로그인하세요.
+
+### 정기 배송 날짜 예외 (P5-3, 2026-11-11)
+
+hwaju 토큰으로 해요 (POST · DELETE는 `X-XSRF-TOKEN` 또는 Bearer). `{id}` = 규칙의 `recurringId`, 날짜 칸은 모두 `YYYY-MM-DD`예요.
+
+| # | 요청 | 기대 결과 |
+|---|---|---|
+| 34 | `POST /api/recurring/{id}/exceptions` `{"serviceDate":"<반복 요일인 날>","exceptionType":"SKIP","reason":"설 연휴"}` | **`201`**, `exceptionType: SKIP`, `applied: false`. 그날은 새벽 생성에서 빠짐 |
+| 35 | 같은 날짜로 한 번 더 | `409` 그 날짜에는 이미 예외가 있습니다. |
+| 36 | `{"serviceDate":"<반복 요일이 아닌 날>","exceptionType":"EXTRA","pickupTime":"14:00","vehicleCount":2}` | `201` (그날 14:00 · 2대로 생성) |
+| 37 | `{"serviceDate":"<반복 요일>","exceptionType":"OVERRIDE","pickupTime":"07:30"}` | `201` (대수는 규칙 값). `pickupTime` · `vehicleCount` 둘 다 없으면 `400` |
+| 38 | `SKIP`에 `pickupTime` 넣기 / 반복 요일이 아닌 날 `SKIP` · `OVERRIDE` / 반복 요일인 날 `EXTRA` / 어제 날짜 | 각각 `400` (서버 문구) |
+| 39 | **이미 요청이 만들어진 날**(생성 실행 뒤)에 `SKIP` | `201`, `applied: true`. 그날 요청이 모두 취소됨 (`GET /api/requests` 에서 취소 내역). 한 건이라도 배차가 시작됐으면 `409` |
+| 40 | 이미 만들어진 날에 `OVERRIDE` · `EXTRA` | `409` 이미 요청이 만들어진 날입니다. |
+| 41 | `GET /api/recurring/{id}/exceptions` / `DELETE /api/recurring/{id}/exceptions/{exceptionId}` | 목록 / 아직 반영 안 된 예외는 `200`, 반영된 것(`applied: true`)은 `409` |
+| 42 | 종료한 규칙에 등록 · 삭제 / 남의 규칙 / 기사 토큰 | `409` / `403` / `403` (일시 중지 규칙은 등록 가능) |
+
+화면은 hwaju로 로그인 → **정기 배송** → 규칙 카드의 **날짜 예외**를 펼쳐요.
+
+### 정기 운송 우선 기사 제안 (P5-4, 2026-11-11)
+
+규칙에 **우선 기사**가 있으면, 자동 생성이 만든 **첫 번째 요청**을 그 기사에게 먼저 제안해요 (기한: 24시간, 단 상차 1시간 전까지). 시드 `choi@test.com`(5톤 카고 차량)을 우선 기사로 쓰면 편해요. 우선 기사는 규칙을 만들 때 **"이번 기사에게 우선 배정"** 체크(요청에 배차된 기사가 있을 때)나 `POST /api/recurring`의 `preferredDriverId`로 정해요.
+
+| # | 요청 | 기대 결과 |
+|---|---|---|
+| 43 | admin으로 `POST /api/admin/recurring/generate?date=<날짜>` (P5-2와 같음) | `created: 1` 이상 |
+| 44 | choi 토큰으로 `GET /api/offers/me` | 방금 만든 요청이 제안으로 보임 (`offerId`, `expiresAt`) |
+| 45 | **다른 기사**(kim 등) 토큰으로 `GET /api/requests/open?size=50` | 그 요청이 **없음** (제안 중이라 가려짐). 같은 회차의 나머지 순번은 보임 |
+| 46 | kim 토큰으로 `POST /api/requests/{shipmentId}/accept` | `409` 정기 운송 우선 기사에게 먼저 제안 중인 요청입니다. |
+| 47 | choi 토큰으로 `POST /api/offers/{offerId}/accept` (Body none) | **`200`**, `shipmentAssignmentId`. 요청이 `ASSIGNED`, 제안이 `ACCEPTED`. (알림 `RECURRING_OFFER`는 제안이 만들어질 때 choi에게 이미 가 있음 — 알림함 화면은 P6) |
+| 48 | (다른 제안으로) choi 토큰 `POST /api/offers/{offerId}/reject` | `200`, 요청이 일반 공개 목록에 나타남 (45번 목록에 보임) |
+| 49 | 47 · 48을 한 번 더 / 남의 제안 번호 | `409` 이미 처리된 제안입니다. / `403` |
+| 50 | 화주 토큰으로 `GET /api/offers/me` | `403`, 토큰 없음 `401` |
+
+기한이 지난 제안은 5분마다 `EXPIRED`로 닫히고, 닫히기 전에도 이미 공개 목록에 나타나요. 화면은 choi로 로그인 → 사이드바 **정기 제안**(`/driver/offers`)에서 [수락하기] · [거절].
+
 ---
 
 ## 8단계: 승인 전 기능 잠금 ✅

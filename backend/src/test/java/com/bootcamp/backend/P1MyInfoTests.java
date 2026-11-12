@@ -33,6 +33,37 @@ class P1MyInfoTests extends Ver18SpringTest {
 	}
 
 	@Test
+	void 연락처가_저장된_계정은_다른_번호로_인증해도_연락처가_바뀌지_않는다() throws Exception {
+		String email = phoneVerifiedUser("p1-me-ownphone");
+		String token = login(email);
+
+		// 연락처를 바꾸면 인증이 풀림 (명의 번호 6666 → 6665)
+		Res changed = update(token, "박화주", email, "010-6666-6665");
+		assertEquals(200, changed.status(), changed.body());
+		assertEquals("false", field(changed.body(), "phoneVerified"));
+
+		// 인증 화면에서 명의 번호(6666)를 넣어도 다른 번호라서 막힘 — 인증도 안 되고 연락처도 안 바뀜
+		Res other = post("/api/verifications/phone/request", "{\"phone\":\"" + PHONE + "\"}", token);
+		assertEquals(400, other.status(), other.body());
+		assertEquals("내 정보에 등록된 연락처(010-6666-6665)와 다른 번호입니다. 번호를 바꾸려면 내 정보에서 연락처를 먼저 수정해 주세요.",
+				field(other.body(), "message"));
+		String me = get("/api/users/me", token).body();
+		assertEquals("010-6666-6665", field(me, "phone"), "연락처 그대로");
+		assertEquals("false", field(me, "phoneVerified"), "인증도 안 됨");
+
+		// 저장된 번호(6665)는 기관에 없는 번호라 인증할 수 없음
+		Res unknown = post("/api/verifications/phone/request", "{\"phone\":\"010-6666-6665\"}", token);
+		assertEquals(404, unknown.status(), unknown.body());
+
+		// 연락처를 명의 번호로 되돌리면 그 번호는 "내 번호"라서 더 이상 번호 불일치로 막히지 않음.
+		// (방금 인증번호를 받았으므로 재요청 60초 대기 429 가 나오지만, 그건 번호 확인을 통과한 뒤의 규칙)
+		assertEquals(200, update(token, "박화주", email, PHONE).status());
+		Res back = post("/api/verifications/phone/request", "{\"phone\":\"" + PHONE + "\"}", token);
+		assertEquals(429, back.status(), back.body());
+		assertEquals("60초 후에 다시 요청할 수 있습니다.", field(back.body(), "message"));
+	}
+
+	@Test
 	void 이름을_바꾸면_본인인증_초기화() throws Exception {
 		String email = phoneVerifiedUser("p1-me-name");
 		String token = login(email);

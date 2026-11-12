@@ -14,6 +14,4 @@ public interface AssignmentService {
 	List<AssignmentResponse> getCurrent(Long userId);
 
 	AssignmentResponse getDetail(Long userId, Long assignmentId);
-
-	AssignmentResponse cancel(Long userId, Long assignmentId, String reason);
 }

@@ -12,6 +12,7 @@ import PasswordChangeSection from '../../components/account/PasswordChangeSectio
 import ProfileEditSection from '../../components/account/ProfileEditSection'
 import WithdrawSection from '../../components/account/WithdrawSection'
 import { useVehicleRuns } from '../../components/driver/useVehicleRuns'
+import VehicleDetailsRow from '../../components/driver/VehicleDetailsRow'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num, shortAddr, won } from '../../utils/format'
 
@@ -25,6 +26,7 @@ import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num, shortAddr, won 
  *   처음: 내 정보 + 차량은 꼭 필요, 인증 정보는 실패해도 화면은 그림(해당 줄 "-")
  *   처음 실패 → 오류 + 다시 불러오기. 검증 · 상태 바꾼 뒤엔 차량만 다시 (실패해도 조용히)
  *   검증 · 상태 바꾸기 실패는 그 차량 줄 안에, 맨 위 오류는 불러오기 실패만
+ * 차량마다 리프트 · 적재함 크기 한 줄 + [수정] (VehicleDetailsRow, P3-7)
  */
 const WORK_TYPE_LABEL = { DIRECT: '직영', JIIP: '지입', INDIVIDUAL: '개인', MIXED: '혼합' }
 const STATUS_OPTIONS = Object.entries(VEHICLE_STATUS).map(([value, s]) => ({ value, label: s.label }))
@@ -215,6 +217,7 @@ export default function VehiclesPage() {
           savingId={savingId}
           onVerify={onVerify}
           onStatus={onStatus}
+          onDetailsSaved={fetchVehicles}
           onProfileSaved={onProfileSaved}
         />
       ) : (
@@ -234,7 +237,7 @@ export default function VehiclesPage() {
   )
 }
 
-function Content({ me, vehicles, verification, tab, setParams, added, runs, headRef, rowError, verifyingId, savingId, onVerify, onStatus, onProfileSaved }) {
+function Content({ me, vehicles, verification, tab, setParams, added, runs, headRef, rowError, verifyingId, savingId, onVerify, onStatus, onDetailsSaved, onProfileSaved }) {
   const drv = me.driver ?? {} // 기사 정보가 비어 와도 화면이 깨지지 않게
   const usable = vehicles?.filter((v) => v.status === 'AVAILABLE' && v.verificationStatus === 'APPROVED').length ?? 0
   const approved = me.verificationStatus === 'APPROVED'
@@ -326,6 +329,8 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
                       </div>
                     </div>
                     {v.verificationStatus !== 'APPROVED' && <p className="mt-1 text-[13px] text-slate-600">승인 전 차량으로는 요청을 수락할 수 없어요.</p>}
+                    {/* 리프트 · 적재함 크기 (P3-7) — 승인 여부와 상관없이 고칠 수 있음 */}
+                    <VehicleDetailsRow vehicle={v} onSaved={onDetailsSaved} />
                     <Segment label="상태 바꾸기" manual disabled={saving} value={v.status} onChange={(s) => onStatus(v, s)} options={STATUS_OPTIONS} className="mt-3" labelClassName="text-[13px] font-medium text-slate-600" />
                     {/* 검증 · 상태 바꾸기 실패는 이 줄 안에 */}
                     <Alert live className="mt-2">{rowError?.id === v.vehicleId && rowError.msg}</Alert>

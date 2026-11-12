@@ -23,6 +23,8 @@ import NotificationBell from '../notification/NotificationBell'
 const MENU = [
   { to: '/driver/open', label: '요청 찾기', icon: DRIVER_ICON.open, group: '일감' },
   { to: '/driver/applications', label: '내 지원', icon: DRIVER_ICON.applications, group: '일감' },
+  // P5-4 정기 운송 우선 기사 제안 (받은 제안 수락 · 거절). 아래 탭바는 5칸이라 PC 사이드바에만 — 휴대폰 진입 자리는 khm 과 정할 것
+  { to: '/driver/offers', label: '정기 제안', short: '제안', icon: 'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3', group: '일감', desktopOnly: true },
   { to: '/driver/ongoing', label: '진행 중', icon: DRIVER_ICON.ongoing, group: '일감' },
   { to: '/driver/history', label: '운송 내역', icon: DRIVER_ICON.history, group: '기록' },
   // P6-1 정산 내역: 아래 탭바는 5칸이라 PC 사이드바에만 (휴대폰은 운송 내역 화면 위 링크로)

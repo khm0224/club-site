@@ -63,7 +63,7 @@ public class Vehicle {
 	@Column(nullable = false, precision = 5, scale = 2)
 	private BigDecimal tonnage;
 
-	/** 적재함 길이 · 폭 · 높이 (cm, 선택). 입력 화면은 P3-7 */
+	/** 적재함 길이 · 폭 · 높이 (cm, 선택) */
 	@Column(precision = 8, scale = 2)
 	private BigDecimal cargoLengthCm;
 
@@ -73,7 +73,7 @@ public class Vehicle {
 	@Column(precision = 8, scale = 2)
 	private BigDecimal cargoHeightCm;
 
-	/** 리프트(파워게이트) 장착 여부 (3-3). 요청의 requires_lift 와 비교는 P3-2 */
+	/** 리프트(파워게이트) 장착 여부 (3-3, P3-7). 요청의 requires_lift 와 비교는 P3-2 */
 	@ColumnDefault("false")
 	@Column(name = "has_lift", nullable = false)
 	private boolean lift;
@@ -142,6 +142,15 @@ public class Vehicle {
 	public void changeSpec(VehicleType vehicleType, BigDecimal tonnage) {
 		this.vehicleType = vehicleType;
 		this.tonnage = tonnage;
+	}
+
+	/** 리프트 · 적재함 크기 (P3-7). 크기는 null = 입력 안 함 */
+	public void changeDetails(boolean lift, BigDecimal cargoLengthCm, BigDecimal cargoWidthCm,
+			BigDecimal cargoHeightCm) {
+		this.lift = lift;
+		this.cargoLengthCm = cargoLengthCm;
+		this.cargoWidthCm = cargoWidthCm;
+		this.cargoHeightCm = cargoHeightCm;
 	}
 
 	public void approve() {

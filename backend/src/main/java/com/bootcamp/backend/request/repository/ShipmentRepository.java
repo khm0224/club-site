@@ -59,6 +59,8 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	 * P6 차단 (B5): 보는 기사(viewerUserId)와 화주 사이에 진행 중 차단이 있으면(어느 쪽이 차단했든) 빠짐.
 	 *   where 와 countQuery 에 같은 조건. Java 에서 결과를 걸러 내면 쪽 크기 · 전체 건수가 틀어지므로 쿼리 안에서 거름.
 	 *   viewerUserId 가 null 이면 비교가 모두 거짓 → 거르지 않음.
+	 * 공개 목록 (P5-4): 배차 대기(REQUESTED)이면서, 정기 운송 우선 기사에게 제안 중(PENDING · 기한 전)인 요청은 뺀 것.
+	 * 제안이 거절 · 만료되면 (또는 기한이 지나면) 자동으로 목록에 나타남
 	 */
 	@EntityGraph(attributePaths = "senderCompany")
 	@Query(value = """
@@ -73,6 +75,11 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			    where ub.releasedAt is null
 			      and ((ub.blockerUser.userId = :viewerUserId and ub.blockedUser = s.senderUser)
 			        or (ub.blockedUser.userId = :viewerUserId and ub.blockerUser = s.senderUser)))
+			  and not exists (
+			    select 1 from RecurringShipmentOffer o
+			    where o.shipment = s
+			      and o.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			      and o.expiresAt > :now)
 			""", countQuery = """
 			select count(s) from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
@@ -85,6 +92,11 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			    where ub.releasedAt is null
 			      and ((ub.blockerUser.userId = :viewerUserId and ub.blockedUser = s.senderUser)
 			        or (ub.blockedUser.userId = :viewerUserId and ub.blockerUser = s.senderUser)))
+			  and not exists (
+			    select 1 from RecurringShipmentOffer o
+			    where o.shipment = s
+			      and o.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			      and o.expiresAt > :now)
 			""")
 	Page<Shipment> findOpenRepresentatives(@Param("now") LocalDateTime now,
 			@Param("viewerUserId") Long viewerUserId, Pageable pageable);
@@ -115,9 +127,8 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	/**
 	 * P3-4 묶음 잠금 기준 행: 같은 group_id 에서 번호가 가장 작은 행 (상태 무관 → 묶음이 끝날 때까지 바뀌지 않음).
 	 * 선정은 이 행을 먼저 FOR UPDATE 로 잠가 같은 묶음의 선정끼리 차례로 처리 → "남은 행이 없으면 나머지 거절"(10번 #2)이 엇갈리지 않게.
-	 * P3-5 기사 거절(AssignmentDecisionServiceImpl.reject)도 이 기준 행을 먼저 잠근 뒤 행을 다시 엶 (기준 행 → 대상 행 → 배차 → 지원서).
-	 * TODO(P3-6 배차 취소): 묶음 행을 다시 REQUESTED 로 여는 코드도 반드시 이 기준 행을 먼저 잠근 뒤 진행할 것
-	 *   (잠금 순서: 기준 행 → 대상 행 → 지원서 → 기사 → 차량).
+	 * P3-5 기사 거절 · P3-6 배차 취소(기사 · 회사, AssignmentDecisionServiceImpl.endAndReopen)도 이 기준 행을 먼저 잠근 뒤
+	 * 행을 다시 엶 (기준 행 → 대상 행 → 배차 → 지원서). 묶음 행을 다시 REQUESTED 로 여는 코드는 모두 이 순서를 따를 것.
 	 */
 	@Query("select min(s.shipmentId) from Shipment s where s.groupId = :groupId")
 	Long findAnchorIdInGroup(@Param("groupId") UUID groupId);
@@ -144,4 +155,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
 	@Query("select s from Shipment s where s.shipmentId = :id")
 	Optional<Shipment> findByIdForUpdate(@Param("id") Long id);
+
+	/** 정기 배송 회차가 만든 요청들을 순번 순서로 잠금 조회 (P5-3: 이미 만든 날을 쉬는 날로 바꿀 때 한 트랜잭션에서 처리) */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select s from Shipment s where s.recurringRunId = :runId order by s.recurringSlotNo")
+	List<Shipment> findByRecurringRunIdForUpdate(@Param("runId") Long runId);
 }

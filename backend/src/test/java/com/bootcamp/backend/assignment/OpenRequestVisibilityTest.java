@@ -129,7 +129,7 @@ class OpenRequestVisibilityTest extends Ver18SpringTest {
 		booking(s, me, myVehicle, "ACCEPTED");
 		var detail = acceptService.getOpenDetail(me.userId(), s);
 		assertEquals(s, detail.shipment().shipmentId());
-		assertFalse(detail.eligibility().canAccept());
+		assertFalse(detail.eligibility().canApply());
 		assertEquals("내가 배차받은 운송입니다.", detail.eligibility().blockedReason());
 	}
 

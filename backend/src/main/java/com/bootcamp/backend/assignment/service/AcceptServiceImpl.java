@@ -120,19 +120,18 @@ public class AcceptServiceImpl implements AcceptService {
 		EligibilityResult r = eligibilityService.evaluate(driver, shipment, null);
 
 		boolean open = shipment.getStatus() == ShipmentStatus.REQUESTED;
-		boolean canAccept = open && r.eligible();
+		boolean canApply = open && r.eligible();
 		String blockedReason = open ? r.blockedReason() : access == Access.MINE ? MY_ASSIGNMENT : ALREADY_TAKEN;
 
 		// P3-3: 이 요청(묶음이면 묶음 전체)에 내 진행 중 지원서가 있으면 공개 요청에서는 그 이유가 우선
 		ShipmentApplication myActive = applicationRepository.findMyActive(driver.getDriverId(), shipment)
 				.orElse(null);
-		boolean canApply = canAccept;
 		if (myActive != null && access == Access.OPEN) {
 			canApply = false;
 			blockedReason = ApplicationServiceImpl.DUPLICATE;
 		}
 		var eligibility = new OpenShipmentDetail.Eligibility(r.verified(), r.drivable(), r.vehicle().isPresent(),
-				r.vehicle().map(Vehicle::getPlateNumber).orElse(null), canAccept, r.licenseValid(),
+				r.vehicle().map(Vehicle::getPlateNumber).orElse(null), r.licenseValid(),
 				r.scheduleConflict(), r.pickupPassed(), blockedReason, canApply);
 		// 권한 확인 후 경로·배정 화물만 조회합니다. 다른 차량의 상세나 담당자는 공개하지 않습니다.
         var members = shipment.getGroupId() == null ? List.of(shipment)

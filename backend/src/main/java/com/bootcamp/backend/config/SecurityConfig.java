@@ -90,6 +90,14 @@ public class SecurityConfig {
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				// 운송 요청 · 회사 (B)
 				.requestMatchers("/api/requests/**").hasRole("COMPANY")
+				// 운송사 ADMIN 의 소속 기사 승인 · 거절 (P3-8). 회사 ADMIN 역할은 서비스에서 확인
+				.requestMatchers("/api/companies/**").hasRole("COMPANY")
+				// 정기 배송 규칙 (P5, 화주)
+				.requestMatchers("/api/recurring/**").hasRole("COMPANY")
+				// 정기 운송 우선 기사 제안 (P5-4, 기사)
+				.requestMatchers("/api/offers/**").hasRole("DRIVER")
+				// 관리자 (P5-2 정기 배송 생성 실행)
+				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.anyRequest().authenticated());
 
 		http.exceptionHandling(ex -> ex

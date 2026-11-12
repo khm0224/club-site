@@ -3,6 +3,7 @@ package com.bootcamp.backend.vehicle.service;
 import java.util.List;
 
 import com.bootcamp.backend.vehicle.dto.VehicleCreateRequest;
+import com.bootcamp.backend.vehicle.dto.VehicleDetailsRequest;
 import com.bootcamp.backend.vehicle.dto.VehicleResponse;
 import com.bootcamp.backend.vehicle.entity.VehicleStatus;
 
@@ -18,4 +19,7 @@ public interface VehicleService {
 	VehicleResponse verify(Long userId, Long vehicleId);
 
 	void changeStatus(Long userId, Long vehicleId, VehicleStatus status);
+
+	/** 리프트 · 적재함 크기 수정 (P3-7). 보낸 값으로 통째로 바꿈 */
+	VehicleResponse changeDetails(Long userId, Long vehicleId, VehicleDetailsRequest request);
 }

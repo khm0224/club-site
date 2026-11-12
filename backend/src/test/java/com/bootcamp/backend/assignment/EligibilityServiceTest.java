@@ -40,6 +40,7 @@ import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.vehicle.repository.VehicleRepository;
 
 import jakarta.persistence.EntityManager;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * P3-2 수락 조건 검사 (M1 · M2 · M4 · 차종 · 차량 이중 배차).
@@ -74,6 +75,8 @@ class EligibilityServiceTest extends Ver18SpringTest {
 	AssignmentDecisionService decisionService;
 	@Autowired
 	AssignmentCreator assignmentCreator;
+	@Autowired
+	JsonMapper jsonMapper;
 
 	private EligibilityService service;
 	private DriverRef me;
@@ -318,14 +321,15 @@ class EligibilityServiceTest extends Ver18SpringTest {
 		vehicle(d, "CARGO", FIVE, false);
 		long s = shipment(LocalDateTime.now(SEOUL).plusDays(5).truncatedTo(ChronoUnit.HOURS), "REQUESTED");
 
-		OpenShipmentDetail.Eligibility e = acceptService.getOpenDetail(d.userId(), s).eligibility();
+		OpenShipmentDetail detail = acceptService.getOpenDetail(d.userId(), s);
+		OpenShipmentDetail.Eligibility e = detail.eligibility();
 		assertTrue(e.verified());
 		assertTrue(e.drivable());
 		assertTrue(e.hasSuitableVehicle());
 		assertFalse(e.licenseValid());
 		assertFalse(e.scheduleConflict());
 		assertFalse(e.pickupPassed());
-		assertFalse(e.canAccept());
+		assertNull(detail.myApplication()); // 진행 중 지원서 없음 → canApply = 공개 + 검사 결과 (예전 canAccept 자리)
 		assertFalse(e.canApply());
 		assertEquals("면허 유효기간이 지났습니다. 면허 정보를 갱신해 주세요.", e.blockedReason());
 	}
@@ -336,11 +340,16 @@ class EligibilityServiceTest extends Ver18SpringTest {
 		vehicle(d, "CARGO", FIVE, false);
 		long s = shipment(LocalDateTime.now(SEOUL).plusDays(5).truncatedTo(ChronoUnit.HOURS), "REQUESTED");
 
-		OpenShipmentDetail.Eligibility e = acceptService.getOpenDetail(d.userId(), s).eligibility();
+		OpenShipmentDetail detail = acceptService.getOpenDetail(d.userId(), s);
+		OpenShipmentDetail.Eligibility e = detail.eligibility();
 		assertTrue(e.licenseValid());
-		assertTrue(e.canAccept());
+		assertNull(detail.myApplication()); // 진행 중 지원서 없음 → canApply = 공개 + 검사 결과 (예전 canAccept 자리)
 		assertTrue(e.canApply());
 		assertNull(e.blockedReason());
+		// 1차 바로 수락 칸(canAccept)은 응답에서 빠짐 (화면은 canApply 만 씀)
+		String json = jsonMapper.writeValueAsString(e);
+		assertFalse(json.contains("canAccept"), json);
+		assertTrue(json.contains("\"canApply\":true"), json);
 	}
 
 	// ===== 도우미 =====
