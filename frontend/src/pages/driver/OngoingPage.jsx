@@ -6,6 +6,7 @@ import { Alert, Button, AssignmentBadge, CargoTag, Empty, FOCUS, InfoRow, LineIc
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { dateTime, dayLabel, driveTime, elapsedText, num, toMs, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
+import VisitPanel from '../../components/driver/VisitPanel'
 
 /*
  * 기사: 진행 중인 운송. 버튼 하나로 다음 단계(출발 → 상차 → 하차)로 넘깁니다.
@@ -15,12 +16,11 @@ import { useConfirm } from '../../components/common/useConfirm'
  * 맨 위 "오늘 할 일" 요약 띠: 진행 중 건수 · 오늘 상차 · 다음 일정 · 운송비 합계 (받아 온 목록으로 계산, 추가 호출 없음)
  * 넓은 PC에선 카드 안을 두 칸으로 (왼쪽 할 일 / 오른쪽 경로 · 정보)
  * 데이터: getCurrentAssignments() / changeAssignment(id, step) 그대로
+ * P4-5: 출발 뒤(DEPARTED · PICKED_UP)에는 버튼 하나 대신 지점 목록(VisitPanel)에서 지점마다 도착 · 완료
  */
 // 키 = 배차 상태 (assignmentStatus). ver18: 확정 = ACCEPTED, 하차 완료 = DELIVERED (화주 완료 확인은 P4)
 const NEXT = {
   ACCEPTED: { step: 'depart', label: '출발하기', desc: '상차지로 출발할 때 눌러 주세요.' },
-  DEPARTED: { step: 'pickup', label: '상차 완료', desc: '짐을 다 실었으면 눌러 주세요.' },
-  PICKED_UP: { step: 'complete', label: '하차 완료', desc: '하차지에 짐을 내렸으면 눌러 주세요.' },
 }
 const STEPS = [['ACCEPTED', '수락', 'acceptedAt'], ['DEPARTED', '출발', 'departedAt'], ['PICKED_UP', '상차', 'pickedUpAt'], ['DELIVERED', '하차', 'deliveredAt']]
 // 다음 단계 아래에 쓰는 지금 하는 일
@@ -284,6 +284,12 @@ export default function OngoingPage() {
               <Alert live className="mx-4 mt-5 sm:mx-6">
                 {actionError?.id === d.shipmentAssignmentId && <span id={errorId(d.shipmentAssignmentId)} className="block scroll-mt-20">{actionError.msg}</span>}
               </Alert>
+
+              {/* 출발 뒤: 지점별 도착 · 완료 (P4-5) */}
+              {(d.assignmentStatus === 'DEPARTED' || d.assignmentStatus === 'PICKED_UP') && (
+                <VisitPanel assignmentId={d.shipmentAssignmentId} onChanged={fetchList} />
+              )}
+              {d.assignmentStatus !== 'ACCEPTED' && <p className="mx-4 mt-2 text-center text-[13px] text-slate-500 sm:mx-6">출발 후에는 배차를 취소할 수 없어요.</p>}
 
               {/* 지금 할 일 */}
               {next && (

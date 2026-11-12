@@ -6,6 +6,7 @@ import { Alert, AppTitle, Button, AssignmentBadge, FOCUS, Loading, Plate, Sheet,
 import { RequestRouteCard, RequestCargoCard, RequestConditionsCard, RequestRecruitmentCard } from '../../components/company/RequestPlanPanels'
 import { dateTime, dayLabel, driveMinutes, driveTime, elapsedText, num, perKm, shortAddr, temperatureLabel, toMs, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
+import TripProgressCard from '../../components/company/TripProgressCard'
 
 /*
  * 요청 상세 (화주) — 화주가 궁금한 순서대로
@@ -221,6 +222,7 @@ function RequestDetail({ id }) {
         <div className="space-y-4">
           <RequestRecruitmentCard data={data} />
           <FeeCard data={data} parts={feeParts} />
+          <TripProgressCard shipmentId={data.shipmentId} status={data.status} onChanged={reload} />
           <DriverCard data={data} now={now} />
           <CancelCard data={data} busy={busy} error={cancelError} onCancel={onCancel} />
         </div>
