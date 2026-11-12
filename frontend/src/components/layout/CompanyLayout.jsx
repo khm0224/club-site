@@ -117,8 +117,8 @@ export default function CompanyLayout() {
     </nav>
   )
 
-  // 인증 전이면 버튼은 그대로 두되 자물쇠 + 아래 한 줄 안내 (눌러도 등록 화면에서 인증 안내가 나옴)
-  const locked = me != null && me.verificationStatus !== 'APPROVED'
+  // 인증 전 · 본인인증만 풀림이면 버튼은 그대로 두되 자물쇠 + 아래 한 줄 안내 (눌러도 등록 화면에서 인증 안내가 나옴)
+  const locked = me != null && (me.verificationStatus !== 'APPROVED' || needsReverify(me))
   const newBtn = (
     <div>
       <Link
@@ -190,7 +190,7 @@ export default function CompanyLayout() {
             <VerifyBanner status={me.verificationStatus} to="/company/verify" what="운송 요청을 등록" />
           )}
           {/* 승인은 그대로인데 이름 · 연락처를 바꿔 본인인증만 풀린 경우 (회사 화주) */}
-          {needsReverify(me) && pathname !== '/company/verify' && <VerifyBanner reverify to="/company/verify" />}
+          {needsReverify(me) && pathname !== '/company/verify' && <VerifyBanner reverify to="/company/verify" what="운송 요청을 등록" />}
           {/* 화면을 옮길 때 사이드바는 그대로 두고 본문만 불러오기 표시 */}
           {/* 본문에서 에러가 나도 메뉴는 그대로, 본문만 휴게소 안내 (화면을 옮기면 다시 그림) */}
           <ErrorBoundary key={pathname} home="/company"><Suspense fallback={<Loading />}><Outlet context={{ me, reloadMe }} /></Suspense></ErrorBoundary>

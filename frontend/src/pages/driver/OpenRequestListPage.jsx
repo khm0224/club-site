@@ -9,7 +9,7 @@ import { useRadioKeys } from '../../components/common/useRadioKeys'
 import OrderCard from '../../components/driver/OrderCard'
 import OrderTable from '../../components/driver/OrderTable'
 import ViewSwitch from '../../components/common/ViewSwitch'
-import { useLayoutMe } from '../../components/verification/useLayoutMe'
+import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { asPage, cargoTypeLabel, dateTime, num, perKm, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
@@ -75,7 +75,8 @@ export default function OpenRequestListPage() {
   const apiSort = sort === 'perkm' ? 'latest' : sort
   // me: undefined = 불러오는 중, null = 실패 → 둘 다 잠그지 않고 서버 응답에 맡김
   const { me, reloadMe } = useLayoutMe()
-  const locked = me != null && me.verificationStatus !== 'APPROVED'
+  // 인증 전 · 본인인증만 풀림(이름 · 연락처 변경) 둘 다 서버가 지원을 막음 → 카드는 "인증 후 지원"
+  const locked = me != null && (me.verificationStatus !== 'APPROVED' || needsReverify(me))
   const [vehicles, setVehicles] = useState(null) // null = 불러오는 중 · 실패 → 차량 판단은 하지 않음
   const [vehiclesFailed, setVehiclesFailed] = useState(false) // 실패는 페이지 오류 대신 카드의 "내 차" 줄에 한 줄로
   const [drivableNow, setDrivableNow] = useState(null) // 스위치를 누른 직후 값 (레이아웃 me 가 다시 올 때까지)
@@ -88,12 +89,12 @@ export default function OpenRequestListPage() {
     return () => { alive = false }
   }, [])
   const usableCars = (vehicles ?? []).filter((v) => v.verificationStatus === 'APPROVED' && v.status === 'AVAILABLE')
-  // 이 공고에 내가 지원할 수 있는지: ok | off(운행만 꺼짐) | vehicle(맞는 차 없음) | verify(인증 전) | unknown(내 정보 실패) | null(불러오는 중)
+  // 이 공고에 내가 지원할 수 있는지: ok | off(운행만 꺼짐) | vehicle(맞는 차 없음) | verify(인증 전, reverify = 본인인증만 풀림) | unknown(내 정보 실패) | null(불러오는 중)
   // carError: 차량 목록을 못 불러옴 → 차량 판단 없이 지원은 열어 두고 서버에 맡김
   const fitOf = (r) => {
     if (me === undefined) return null
     if (me === null) return { state: 'unknown' }
-    if (locked) return { state: 'verify' }
+    if (locked) return { state: 'verify', reverify: needsReverify(me) }
     const car = vehicles ? usableCars.find((v) => (!r.requiredVehicleType || v.vehicleType === r.requiredVehicleType) && (r.requiredTonnage == null || Number(v.tonnage) >= Number(r.requiredTonnage))) : undefined
     if (vehicles && !car) return { state: 'vehicle' }
     return { state: drivable === false ? 'off' : 'ok', car, carError: vehiclesFailed }

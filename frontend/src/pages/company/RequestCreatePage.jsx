@@ -4,7 +4,7 @@ import { createRequest, estimateFee } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Dropdown, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
-import { useLayoutMe } from '../../components/verification/useLayoutMe'
+import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, packagingCountUnit, orNull, phoneFormat, won } from '../../utils/format'
 import { saveRecentAddresses } from '../../utils/recentAddress'
 
@@ -383,6 +383,19 @@ function RequestCreateForm() {
 
   // 미인증이면 폼 대신 안내 (서버도 403). me 를 못 불러왔으면(null) 폼을 보여주고 서버 응답에 맡김
   if (me === undefined) return <Loading />
+  // 승인은 그대로인데 이름 · 연락처를 바꿔서 본인인증만 풀림 → 다시 할 때까지 등록 불가 (서버도 403)
+  if (needsReverify(me)) {
+    return (
+      <>
+        <AppTitle title="운송 요청" />
+        <VerifyRequired
+          title="본인인증을 다시 해야 운송 요청을 등록할 수 있어요"
+          desc="이름이나 연락처가 바뀌어서 휴대폰 본인인증이 풀렸어요. 바뀐 번호로 다시 인증해 주세요."
+          to="/company/verify"
+        />
+      </>
+    )
+  }
   if (me && me.verificationStatus !== 'APPROVED') {
     return (
       <>

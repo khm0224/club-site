@@ -185,9 +185,9 @@ class OpenRequestVisibilityTest extends Ver18SpringTest {
 	private DriverRef driver() {
 		int n = SEQ.incrementAndGet();
 		Long userId = jdbc.queryForObject("""
-				insert into users (email, password_hash, name, is_driver, terms_agreed_at, terms_version,
+				insert into users (email, password_hash, name, phone, phone_verified_at, is_driver, terms_agreed_at, terms_version,
 				                   privacy_agreed_at, privacy_version, created_at)
-				select ?, password_hash, ?, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
+				select ?, password_hash, ?, phone, phone_verified_at, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
 				from users where email = 'choi@test.com'
 				returning user_id""", Long.class, "p31-" + n + "@test.com", "기사" + n);
 		Long driverId = jdbc.queryForObject("""

@@ -542,9 +542,9 @@ class DirectAssignmentServiceTest extends Ver18SpringTest {
 		int n = SEQ.incrementAndGet();
 		String name = String.format("직배기사%05d", n); // 이름순 = 만든 순
 		Long userId = jdbc.queryForObject("""
-				insert into users (email, password_hash, name, is_driver, terms_agreed_at, terms_version,
+				insert into users (email, password_hash, name, phone, phone_verified_at, is_driver, terms_agreed_at, terms_version,
 				                   privacy_agreed_at, privacy_version, created_at)
-				select ?, password_hash, ?, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
+				select ?, password_hash, ?, phone, phone_verified_at, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
 				from users where email = 'choi@test.com'
 				returning user_id""", Long.class, "p35b-" + n + "@test.com", name);
 		Long driverId = jdbc.queryForObject("""
@@ -586,9 +586,9 @@ class DirectAssignmentServiceTest extends Ver18SpringTest {
 	private long member(long companyId, String role) {
 		int n = SEQ.incrementAndGet();
 		Long userId = jdbc.queryForObject("""
-				insert into users (email, password_hash, name, is_requester, terms_agreed_at, terms_version,
+				insert into users (email, password_hash, name, phone, phone_verified_at, is_requester, terms_agreed_at, terms_version,
 				                   privacy_agreed_at, privacy_version, created_at)
-				select ?, password_hash, ?, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
+				select ?, password_hash, ?, phone, phone_verified_at, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
 				from users where email = 'hwaju@test.com'
 				returning user_id""", Long.class, "p35b-m" + n + "@test.com", "담당자" + n);
 		Long memberId = jdbc.queryForObject("""

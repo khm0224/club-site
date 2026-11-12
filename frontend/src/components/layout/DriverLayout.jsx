@@ -126,7 +126,7 @@ export default function DriverLayout() {
             <VerifyBanner status={me.verificationStatus} to="/driver/verify" what="차량을 등록하고 요청에 지원" />
           )}
           {/* 승인은 그대로인데 이름 · 연락처를 바꿔 본인인증만 풀린 경우 */}
-          {needsReverify(me) && pathname !== '/driver/verify' && <VerifyBanner reverify to="/driver/verify" />}
+          {needsReverify(me) && pathname !== '/driver/verify' && <VerifyBanner reverify to="/driver/verify" what="요청에 지원 · 수락" />}
           {/* 화면을 옮길 때 메뉴는 그대로 두고 본문만 불러오기 표시 */}
           {/* 본문에서 에러가 나도 메뉴는 그대로, 본문만 휴게소 안내 (화면을 옮기면 다시 그림) */}
           <ErrorBoundary key={pathname} home="/driver/open"><Suspense fallback={<Loading />}><Outlet context={{ me, reloadMe }} /></Suspense></ErrorBoundary>

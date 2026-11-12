@@ -31,6 +31,8 @@ class P5WithdrawalTests extends P5TestBase {
 		String userId = one("select user_id from users where email = '" + email + "'");
 		String companyId = one("select company_id from company_members where user_id = " + userId);
 		execute("update companies set verification_status = 'APPROVED', verified_at = now() where company_id = " + companyId);
+		// 실제 흐름처럼 본인인증도 끝난 상태 (회사 인증은 본인인증 뒤에만 가능, 풀리면 규칙 · 요청이 막힘)
+		execute("update users set phone_verified_at = now() where user_id = " + userId);
 		long template = templateWithStopsAndItems(userId, companyId); // 취소 상태라 탈퇴를 막지 않음
 
 		LocalDate d = today.plusDays(2);

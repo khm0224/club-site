@@ -167,7 +167,7 @@ function MyCar({ fit }) {
   const line = 'flex h-6 min-w-0 items-center gap-1.5 text-[14px]'
   if (!fit) return <p className={`${line} text-slate-500`}>내 차 확인 중…</p>
   if (fit.state === 'unknown') return <p className={`${line} text-slate-500`}>-</p>
-  if (fit.state === 'verify') return <p className={`${line} text-slate-600`}>기사 인증을 마치면 내 차로 갈 수 있는지 보여요</p>
+  if (fit.state === 'verify') return <p className={`${line} text-slate-600`}>{fit.reverify ? '본인인증을 다시 하면 지원할 수 있어요' : '기사 인증을 마치면 내 차로 갈 수 있는지 보여요'}</p>
   if (fit.state === 'vehicle') {
     return (
       <p className={`${line} font-bold text-rose-700`}>

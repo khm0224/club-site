@@ -27,7 +27,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * P3-2 수락 조건 검사. 지원(P3-3) · 선정(P3-4) · 기사의 배차 수락(P3-5) · 정기 우선 제안(P5)이 모두 이 함수를 씁니다.
  * 검사 순서 (첫 실패가 사유):
- * 1. M1 상차 시각 ≤ 지금  2. 기사 인증 승인 (403)  3. 배차 가능 상태  4. M2 면허 유효기간 < 오늘
+ * 1. M1 상차 시각 ≤ 지금  2. 기사 인증 승인 (403)  2-1. 본인인증 유지 (403, 이름 · 연락처 변경으로 풀림)
+ * 3. 배차 가능 상태  4. M2 면허 유효기간 < 오늘
  * 5. M4 진행 중 배차(PENDING · ACCEPTED · DEPARTED · PICKED_UP) 3건 이상  6. M4 상차 시각 ±3시간 안에 내 진행 중 배차
  * 7. 차량: 내 차 + 배정된 회사 차 중 승인 · 운행 가능 · 톤수 · 차종 대체 · 리프트 · ±3시간 안에 그 차의 진행 중 배차 없음
  * 검사 중인 요청 자신에 걸린 배차(P3-5 의 내 PENDING 배차)는 건수 · 충돌에서 뺍니다.
@@ -44,6 +45,7 @@ public class EligibilityService {
 
 	static final String PICKUP_PASSED = "상차 시각이 지난 요청입니다.";
 	static final String NOT_VERIFIED = "기사 인증을 완료해야 요청을 수락할 수 있습니다.";
+	static final String NEEDS_REVERIFY = "이름이나 연락처가 바뀌어 본인인증을 다시 해야 요청을 수락할 수 있습니다.";
 	static final String NOT_DRIVABLE = "배차 가능 상태를 켜야 수락할 수 있습니다.";
 	static final String LICENSE_EXPIRED = "면허 유효기간이 지났습니다. 면허 정보를 갱신해 주세요.";
 	static final String TOO_MANY = "진행 중인 운송이 " + MAX_ACTIVE + "건이라 더 수락할 수 없습니다.";
@@ -60,7 +62,10 @@ public class EligibilityService {
 		LocalDateTime pickupAt = shipment.getPickupAt();
 
 		boolean pickupPassed = !pickupAt.isAfter(now);
-		boolean verified = driver.isApproved();
+		// 인증 = 기사 승인 + 본인인증 유지. 승인 뒤 이름 · 연락처를 바꾸면 본인인증만 풀림(P1-7) → 다시 할 때까지 수락 불가
+		boolean approved = driver.isApproved();
+		boolean phoneVerified = driver.getUser().isPhoneVerified();
+		boolean verified = approved && phoneVerified;
 		boolean drivable = driver.isDrivable();
 		LocalDate expiry = driver.getLicenseExpiryDate();
 		boolean licenseValid = expiry != null && !expiry.isBefore(today);
@@ -73,8 +78,10 @@ public class EligibilityService {
 		Block block = null;
 		if (pickupPassed) {
 			block = new Block(HttpStatus.BAD_REQUEST, PICKUP_PASSED);
-		} else if (!verified) {
+		} else if (!approved) {
 			block = new Block(HttpStatus.FORBIDDEN, NOT_VERIFIED);
+		} else if (!phoneVerified) {
+			block = new Block(HttpStatus.FORBIDDEN, NEEDS_REVERIFY);
 		} else if (!drivable) {
 			block = new Block(HttpStatus.BAD_REQUEST, NOT_DRIVABLE);
 		} else if (!licenseValid) {

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getMyRequests, getSummary } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Empty, FOCUS, FOCUS_IN, Loading, Sheet, ShipmentBadge, SoonTag, StatusIcon, VehicleTag, buttonClass } from '../../components/common/ui'
-import { useLayoutMe } from '../../components/verification/useLayoutMe'
+import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { STATUS_COLOR, dateTime, num, pickupSoon, shortAddr, vehicleLabel, won } from '../../utils/format'
 
 /*
@@ -34,7 +34,8 @@ export default function DashboardPage() {
   const [retrying, setRetrying] = useState(false)
   const navigate = useNavigate()
   const { me } = useLayoutMe()
-  const locked = me != null && me.verificationStatus !== 'APPROVED' // 인증 전: 빈 화면 안내를 "인증하고 요청하기"로
+  const reverify = needsReverify(me) // 승인은 그대로, 본인인증만 풀림 → 다시 할 때까지 요청 등록 불가
+  const locked = me != null && (me.verificationStatus !== 'APPROVED' || reverify) // 인증 전: 빈 화면 안내를 "인증하고 요청하기"로
   const [notice, setNotice] = useState('') // 화면 안 알림 띠
   const [perm, setPerm] = useState(() => (CAN_NOTIFY ? Notification.permission : 'denied'))
   const prev = useRef(null) // 직전 숫자 (바뀜 비교용). null = 아직 한 번도 못 불러옴
@@ -215,7 +216,7 @@ export default function DashboardPage() {
             <Empty
               bare
               title="신청한 운송이 없어요"
-              desc={locked ? (me.company ? '본인인증과 사업자 인증을 마치면 바로 운송을 요청할 수 있어요.' : '본인인증만 마치면 바로 운송을 요청할 수 있어요.') : '주소와 차종만 넣으면 요금이 바로 나와요.'}
+              desc={reverify ? '본인인증을 다시 하면 바로 운송을 요청할 수 있어요.' : locked ? (me.company ?'본인인증과 사업자 인증을 마치면 바로 운송을 요청할 수 있어요.' : '본인인증만 마치면 바로 운송을 요청할 수 있어요.') : '주소와 차종만 넣으면 요금이 바로 나와요.'}
               action={
                 locked ? (
                   <Link to="/company/verify" className={buttonClass('primary')}>

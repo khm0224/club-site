@@ -59,6 +59,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ShipmentServiceImpl implements ShipmentService {
 
+	static final String NEEDS_REVERIFY = "이름이나 연락처가 바뀌어 본인인증을 다시 해야 운송 요청을 등록할 수 있습니다.";
+
 	private final ShipmentRepository shipmentRepository;
 	private final ShipmentStopRepository shipmentStopRepository;
 	private final ShipmentCargoItemRepository shipmentCargoItemRepository;
@@ -114,7 +116,11 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.map(m -> m.getCompany())
 				.orElse(null);
 
-		// 인증 잠금: 회사 화주 = 회사 사업자 인증, 개인 화주(소속 회사 없음) = 본인인증
+		// 인증 잠금: 회사 화주 = 회사 사업자 인증 + 본인인증 유지, 개인 화주(소속 회사 없음) = 본인인증
+		// 회사가 승인된 뒤 이름 · 연락처를 바꾸면 본인인증만 풀림(P1-7) → 다시 할 때까지 등록 불가
+		if (company != null && company.isApproved() && !sender.isPhoneVerified()) {
+			throw BusinessException.forbidden(NEEDS_REVERIFY);
+		}
 		boolean verified = company != null ? company.isApproved() : sender.isPhoneVerified();
 		if (!verified) {
 			throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");

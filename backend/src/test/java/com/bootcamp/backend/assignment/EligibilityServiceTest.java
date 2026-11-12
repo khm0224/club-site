@@ -112,6 +112,19 @@ class EligibilityServiceTest extends Ver18SpringTest {
 	}
 
 	@Test
+	void 승인된_기사도_본인인증이_풀리면_403() {
+		// 이름 · 연락처를 바꾸면 기사 승인은 그대로, 본인인증만 풀림 (P1-7)
+		jdbc.update("update users set phone_verified_at = null where user_id = ?", me.userId());
+		long s = shipment(PICKUP, "REQUESTED");
+		BusinessException e = blocked(s, null);
+		assertEquals(HttpStatus.FORBIDDEN, e.getStatus());
+		assertEquals("이름이나 연락처가 바뀌어 본인인증을 다시 해야 요청을 수락할 수 있습니다.", e.getMessage());
+
+		EligibilityResult r = service.evaluate(driver(me), shipmentEntity(s), null);
+		assertFalse(r.verified(), "상세 화면의 인증 항목도 미완료");
+	}
+
+	@Test
 	void 배차_가능_꺼짐은_400_기존_메시지() {
 		jdbc.update("update drivers set is_drivable = false where driver_id = ?", me.driverId());
 		BusinessException e = blocked(shipment(PICKUP, "REQUESTED"), null);
@@ -379,9 +392,9 @@ class EligibilityServiceTest extends Ver18SpringTest {
 	private DriverRef driver(LocalDate licenseExpiry) {
 		int n = SEQ.incrementAndGet();
 		Long userId = jdbc.queryForObject("""
-				insert into users (email, password_hash, name, is_driver, terms_agreed_at, terms_version,
+				insert into users (email, password_hash, name, phone, phone_verified_at, is_driver, terms_agreed_at, terms_version,
 				                   privacy_agreed_at, privacy_version, created_at)
-				select ?, password_hash, ?, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
+				select ?, password_hash, ?, phone, phone_verified_at, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
 				from users where email = 'choi@test.com'
 				returning user_id""", Long.class, "p32-" + n + "@test.com", "기사" + n);
 		Long driverId = jdbc.queryForObject("""

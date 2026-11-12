@@ -219,9 +219,9 @@ class P3BlockFilterTest extends Ver18SpringTest {
 	private long driverUser(String prefix) {
 		int n = SEQ.incrementAndGet();
 		return jdbc.queryForObject("""
-				insert into users (email, password_hash, name, is_driver, terms_agreed_at, terms_version,
+				insert into users (email, password_hash, name, phone, phone_verified_at, is_driver, terms_agreed_at, terms_version,
 				                   privacy_agreed_at, privacy_version, created_at)
-				select ?, password_hash, ?, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
+				select ?, password_hash, ?, phone, phone_verified_at, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
 				from users where email = 'choi@test.com'
 				returning user_id""", Long.class, "p6b3-" + n + "-" + UUID.randomUUID() + "@test.com",
 				String.format("%s%05d", prefix, n)); // 이름순 = 만든 순
@@ -273,9 +273,9 @@ class P3BlockFilterTest extends Ver18SpringTest {
 	private long member(String role) {
 		int n = SEQ.incrementAndGet();
 		Long userId = jdbc.queryForObject("""
-				insert into users (email, password_hash, name, is_requester, terms_agreed_at, terms_version,
+				insert into users (email, password_hash, name, phone, phone_verified_at, is_requester, terms_agreed_at, terms_version,
 				                   privacy_agreed_at, privacy_version, created_at)
-				select ?, password_hash, ?, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
+				select ?, password_hash, ?, phone, phone_verified_at, true, terms_agreed_at, terms_version, privacy_agreed_at, privacy_version, localtimestamp
 				from users where email = 'hwaju@test.com'
 				returning user_id""", Long.class, "p6b3-m" + n + "-" + UUID.randomUUID() + "@test.com", "담당자" + n);
 		Long memberId = jdbc.queryForObject("""

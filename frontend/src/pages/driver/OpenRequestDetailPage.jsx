@@ -7,6 +7,7 @@ import { areaShort, dateTime, driveTime, num, perKm, pickupSoon, cargoTypeLabel,
 import { RequestRouteCard, RequestCargoCard, RequestConditionsCard } from '../../components/company/RequestPlanPanels'
 import { useConfirm } from '../../components/common/useConfirm'
 import AssignmentDecision from '../../components/driver/AssignmentDecision'
+import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 
 /*
  * 기사: 요청 상세 + 지원 (P3-3). eligibility 로 지원 가능 여부(canApply)를 미리 보여줍니다.
@@ -33,6 +34,7 @@ const CONFIRMED = ['ACCEPTED', 'DEPARTED', 'PICKED_UP']
 const FINISHED = ['DELIVERED', 'COMPLETED']
 export default function OpenRequestDetailPage() {
   const { id } = useParams()
+  const { me } = useLayoutMe() // 인증 항목이 "미완료"일 때 기사 인증 전인지 · 본인인증만 풀렸는지 구분용
   const navigate = useNavigate()
   const [confirm, confirmDialog] = useConfirm()
   // 불러온 결과를 id 와 같이 둠 → 주소의 id 가 바뀌면 이전 요청을 새 id 아래에 보여 주지 않음
@@ -247,12 +249,14 @@ export default function OpenRequestDetailPage() {
   // 순서는 서버 검사(EligibilityService.evaluate)와 같음: 상차 지남 → 인증 → 운행 → 면허 → 진행 중 3건 → 시간 겹침 → 차량
   // 새 칸(licenseValid · scheduleConflict · pickupPassed)은 예전 서버엔 없을 수 있어서 === 로만 봄
   const tooMany = !e.canApply && (e.blockedReason ?? '').startsWith('진행 중인 운송이')
+  // 서버 verified = 기사 승인 + 본인인증 유지. 승인은 그대로인데 이름 · 연락처를 바꿔 본인인증만 풀린 경우
+  const reverifyOnly = !e.verified && needsReverify(me)
   // 지원서 없이 나에게 온 배차 (회사 직접 배차 등, 알림에서 열었을 때)
   const mineAssigned = !mine && !open && e.blockedReason === MY_ASSIGNMENT
   const blocked = !open ? (mineAssigned ? '내가 배차받은 운송이에요' : '이미 배차된 요청이에요')
     : !elig ? '지원 조건을 확인하지 못했어요'
     : e.pickupPassed === true ? '상차 시각이 지났어요'
-    : !e.verified ? '기사 인증이 필요해요'
+    : !e.verified ? (reverifyOnly ? '본인인증을 다시 해야 해요' : '기사 인증이 필요해요')
     : !e.drivable ? '운행이 꺼져 있어요'
     : e.licenseValid === false ? '면허 갱신이 필요해요'
     : tooMany ? '진행 중인 운송이 꽉 찼어요'
@@ -350,7 +354,7 @@ export default function OpenRequestDetailPage() {
               <>
                 <ul id={descId} className={`${mine ? 'mt-4 border-t border-slate-100 pt-4' : 'mt-3'} space-y-2.5 text-[15px]`}>
                   {e.pickupPassed === true && <Check ok={false} text="상차 시각이 지난 요청이에요" />}
-                  <Check ok={e.verified} text={e.verified ? '기사 인증을 마쳤어요' : '기사 인증이 필요해요'} />
+                  <Check ok={e.verified} text={e.verified ? '기사 인증을 마쳤어요' : reverifyOnly ? '이름이나 연락처가 바뀌어 본인인증을 다시 해야 해요' : '기사 인증이 필요해요'} />
                   <Check ok={e.drivable} text={e.drivable ? '운행 가능 상태예요' : '운행이 꺼져 있어요. 요청 찾기 맨 위에서 켤 수 있어요'} />
                   {e.licenseValid !== undefined && (
                     <Check ok={e.licenseValid} text={e.licenseValid ? '면허 유효기간이 남아 있어요' : '면허 유효기간이 지났어요. 기사 인증에서 면허를 갱신해 주세요'} />
@@ -359,7 +363,7 @@ export default function OpenRequestDetailPage() {
                   <Check ok={e.hasSuitableVehicle} text={!e.hasSuitableVehicle ? '조건에 맞는 승인된 운행 가능 차량이 없어요' : e.suitablePlateNumber ? `조건에 맞는 차량 ${e.suitablePlateNumber}` : '조건에 맞는 차량이 있어요'} />
                 </ul>
                 {!mine && (!e.verified || e.licenseValid === false ? (
-                  <Link to="/driver/verify" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>{!e.verified ? '기사 인증하러 가기' : '면허 갱신하러 가기'}</Link>
+                  <Link to="/driver/verify" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>{!e.verified ? (reverifyOnly ? '본인인증 다시 하러 가기' : '기사 인증하러 가기') : '면허 갱신하러 가기'}</Link>
                 ) : (!e.hasSuitableVehicle || !e.drivable) && (
                   <Link to={!e.hasSuitableVehicle ? '/driver/vehicles/new' : '/driver/open'} className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>
                     {!e.hasSuitableVehicle ? '맞는 차량 등록하러 가기' : '운행 상태 켜러 가기'}

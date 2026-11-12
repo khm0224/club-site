@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -15,58 +16,86 @@ import com.bootcamp.backend.support.Ver18SpringTest;
 
 class ShipmentStopIntegrationTest extends Ver18SpringTest {
 
+	private static final String REQUEST = """
+			{
+			  "pickupAddress": "경기 평택시 포승읍 평택항로 100",
+			  "pickupZonecode": "17711",
+			  "pickupSido": "경기",
+			  "pickupSigungu": "평택시",
+			  "pickupLat": 36.9921,
+			  "pickupLng": 127.1129,
+			  "pickupContactName": "박상차",
+			  "pickupContactPhone": "010-4000-0001",
+			  "pickupAt": "2099-01-01T09:00:00",
+			  "deliveryAddress": "서울 성동구 성수이로 50",
+			  "deliveryZonecode": "04790",
+			  "deliverySido": "서울",
+			  "deliverySigungu": "성동구",
+			  "deliveryLat": 37.5446,
+			  "deliveryLng": 127.0557,
+			  "deliveryContactName": "최하차",
+			  "deliveryContactPhone": "010-4000-0002",
+			  "deliveryDueAt": "2099-01-01T12:00:00",
+			  "cargoType": "GENERAL_GOODS",
+			  "cargoPackagingType": "PALLET",
+			  "cargoQuantity": 2,
+			  "cargoWeightKg": 500,
+			  "cargoTemperature": "AMBIENT",
+			  "excludedCargoConfirmed": true,
+			  "requiredVehicleType": "CARGO",
+			  "requiredTonnage": 5.0,
+			  "distanceKm": 80,
+			  "paymentMethod": "RECEIPT",
+			  "stops": [
+			    {
+			      "stopType": "DROPOFF",
+			      "address": "경기 수원시 영통구 광교로 145",
+			      "detailAddress": "3번 게이트",
+			      "zonecode": "16229",
+			      "sido": "경기",
+			      "sigungu": "수원시 영통구",
+			      "lat": 37.2954,
+			      "lng": 127.0461,
+			      "contactName": "김경유",
+			      "contactPhone": "010-4000-0003",
+			      "scheduledAt": "2099-01-01T10:00:00"
+			    }
+			  ]
+			}
+			""";
+
+	@Test
+	void 승인된_회사_화주도_본인인증이_풀리면_요청_등록_403() throws Exception {
+		String token = login("hwaju@test.com");
+		// 이름 · 연락처를 바꾸면 회사 승인은 그대로, 본인인증만 풀림 (P1-7). 끝나면 시드 값으로 되돌림
+		setHwajuPhoneVerified(false);
+		try {
+			Res response = post("/api/requests", REQUEST, token);
+			assertEquals(403, response.status(), response.body());
+			assertEquals("이름이나 연락처가 바뀌어 본인인증을 다시 해야 운송 요청을 등록할 수 있습니다.",
+					field(response.body(), "message"));
+		} finally {
+			setHwajuPhoneVerified(true);
+		}
+	}
+
+	private static void setHwajuPhoneVerified(boolean verified) throws Exception {
+		try (var connection = Ver18Database.get().getPostgresDatabase().getConnection();
+				var statement = connection.prepareStatement("""
+						update users set phone_verified_at = case when ? then localtimestamp - interval '19 days' end
+						where email = 'hwaju@test.com'
+						""")) {
+			statement.setBoolean(1, verified);
+			statement.executeUpdate();
+		}
+	}
+
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
 	void 운송_요청을_등록하면_경유지가_저장된다(boolean withCargoItems) throws Exception {
 		String token = login("hwaju@test.com");
 
-		String request = """
-				{
-				  "pickupAddress": "경기 평택시 포승읍 평택항로 100",
-				  "pickupZonecode": "17711",
-				  "pickupSido": "경기",
-				  "pickupSigungu": "평택시",
-				  "pickupLat": 36.9921,
-				  "pickupLng": 127.1129,
-				  "pickupContactName": "박상차",
-				  "pickupContactPhone": "010-4000-0001",
-				  "pickupAt": "2099-01-01T09:00:00",
-				  "deliveryAddress": "서울 성동구 성수이로 50",
-				  "deliveryZonecode": "04790",
-				  "deliverySido": "서울",
-				  "deliverySigungu": "성동구",
-				  "deliveryLat": 37.5446,
-				  "deliveryLng": 127.0557,
-				  "deliveryContactName": "최하차",
-				  "deliveryContactPhone": "010-4000-0002",
-				  "deliveryDueAt": "2099-01-01T12:00:00",
-				  "cargoType": "GENERAL_GOODS",
-				  "cargoPackagingType": "PALLET",
-				  "cargoQuantity": 2,
-				  "cargoWeightKg": 500,
-				  "cargoTemperature": "AMBIENT",
-				  "excludedCargoConfirmed": true,
-				  "requiredVehicleType": "CARGO",
-				  "requiredTonnage": 5.0,
-				  "distanceKm": 80,
-				  "paymentMethod": "RECEIPT",
-				  "stops": [
-				    {
-				      "stopType": "DROPOFF",
-				      "address": "경기 수원시 영통구 광교로 145",
-				      "detailAddress": "3번 게이트",
-				      "zonecode": "16229",
-				      "sido": "경기",
-				      "sigungu": "수원시 영통구",
-				      "lat": 37.2954,
-				      "lng": 127.0461,
-				      "contactName": "김경유",
-				      "contactPhone": "010-4000-0003",
-				      "scheduledAt": "2099-01-01T10:00:00"
-				    }
-				  ]
-				}
-				""";
+		String request = REQUEST;
 
 		if (withCargoItems) {
 			// 화물 목록에서 요약과 경유지 유형을 계산하는 등록 형식입니다.

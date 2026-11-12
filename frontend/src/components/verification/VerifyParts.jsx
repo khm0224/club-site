@@ -21,7 +21,7 @@ export function VerifyBanner({ status, to, what, reverify = false }) {
   const rejected = !reverify && status === 'REJECTED'
   const title = reverify ? '본인인증을 다시 해 주세요' : rejected ? '인증이 거절됐어요' : '아직 인증 전이에요'
   const desc = reverify
-    ? '이름이나 연락처가 바뀌어서 휴대폰 본인인증이 풀렸어요. 바뀐 번호로 다시 인증해 주세요.'
+    ? `이름이나 연락처가 바뀌어서 휴대폰 본인인증이 풀렸어요. ${what ? `다시 인증해야 ${what}할 수 있어요.` : '바뀐 번호로 다시 인증해 주세요.'}`
     : rejected ? `사유를 확인하고 고쳐서 다시 신청하면 ${what}할 수 있어요.` : `인증을 마쳐야 ${what}할 수 있어요. 몇 분이면 끝나요.`
   const action = reverify ? '본인인증 하기' : rejected ? '다시 신청하기' : '지금 인증하기'
   const c = rejected
