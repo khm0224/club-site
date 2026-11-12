@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { getMyAssignments } from '../../api/assignmentApi'
+import { getAssignmentRating, getMyAssignments, rateShipper } from '../../api/assignmentApi'
+import RatingPanel from '../../components/common/RatingPanel'
 import { errorMessage } from '../../api/axios'
 import { Alert, AssignmentBadge, Button, CargoTag, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, RouteLines, StatusIcon, Tabs } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
@@ -343,8 +344,17 @@ function Detail({ d, id }) {
         <Item label="받는 분">{d.deliveryContactName ?? '-'}{d.deliveryContactPhone && <span className="ml-1.5 font-medium tabular-nums text-slate-700">{d.deliveryContactPhone}</span>}</Item>
         <Item label="요청 사항" className="sm:col-span-2 xl:col-span-3">{d.notes || '-'}</Item>
       </dl>
+      {/* P6-3 화주 완료 확인 뒤: 화주 평가 */}
+      {d.assignmentStatus === 'COMPLETED' && <RatingBox id={d.shipmentAssignmentId} />}
     </div>
   )
+}
+
+// 펼칠 때마다 새 함수가 되지 않게 배차 번호로 고정
+function RatingBox({ id }) {
+  const load = useCallback(() => getAssignmentRating(id), [id])
+  const submit = useCallback((body) => rateShipper(id, body), [id])
+  return <RatingPanel load={load} submit={submit} className="mt-4" />
 }
 
 function Item({ label, className = '', children }) {

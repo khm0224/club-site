@@ -22,3 +22,7 @@ export const getVisits = (id) => api.get(`/api/assignments/${id}/visits`)
 export const arriveVisit = (id, executionId) => api.post(`/api/assignments/${id}/visits/${executionId}/arrive`)
 // body { receiverName?(하차 지점 필수), memo?, operations?: [{ cargoItemId, operationType, weightKg, quantity }] } (비우면 계획 그대로)
 export const completeVisit = (id, executionId, body = {}) => api.post(`/api/assignments/${id}/visits/${executionId}/complete`, body)
+
+// P6-3 평가 (기사 → 화주): 상태 { canRate, targetName, mine, received } / 남기기 { score 1~5, comment? }
+export const getAssignmentRating = (id) => api.get(`/api/assignments/${id}/rating`)
+export const rateShipper = (id, body) => api.post(`/api/assignments/${id}/rating`, body)
