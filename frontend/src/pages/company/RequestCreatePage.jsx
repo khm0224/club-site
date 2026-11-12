@@ -23,7 +23,7 @@ const EMPTY = {
 // 휴대폰 번호 11자리 (010-0000-0000)
 const PHONE_RE = /^01\d-\d{4}-\d{4}$/
 const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
-const MAX_STOPS = 2
+const MAX_STOPS = 1
 
 function CountStepper({ label, value, min, max, onChange, unit, prefix = '' }) {
   return (
@@ -413,7 +413,13 @@ function RequestCreateForm() {
             </p>
           )}
 
-          <Step n="1" title="어디서 어디로 보내나요?">
+          <Step n="1" title="어디서 어디로 보내나요?" action={
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900">
+              왕복 운송
+              <input type="checkbox" checked={roundTrip} onChange={(event) => setRoundTrip(event.target.checked)}
+                className={`size-4 accent-indigo-700 ${FOCUS}`} />
+            </label>
+          }>
             <div className="space-y-2">
             {places.map(([prefix, label], index) => (
               <div key={prefix} className="relative pl-11">
@@ -429,15 +435,26 @@ function RequestCreateForm() {
                 </span>
                 {prefix.startsWith('stop') && (
                   <button type="button" aria-label={`${label} 삭제`} onClick={() => removeStop(prefix)}
-                    className="absolute right-[7.25rem] top-3 z-10 h-10 rounded-md px-2 text-sm text-slate-600 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                    className="absolute right-[7.25rem] top-4 z-10 h-10 rounded-md px-2 text-sm text-slate-600 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-indigo-600">
                     삭제
                   </button>
                 )}
                 <details className="group rounded-xl border border-slate-200 bg-white">
-                  <summary className="flex cursor-pointer list-none items-start justify-between gap-2 rounded-xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-slate-900">{label}</span>
-                      <span className="block break-words text-sm text-slate-600">{form[prefix + 'Address'] || '주소를 선택해 주세요'}</span>
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-4 focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
+                    <span className="flex min-w-0 flex-1 flex-col gap-3 xl:flex-row xl:items-center xl:gap-5">
+                      <span className="shrink-0 font-semibold text-slate-900 xl:border-r xl:border-slate-200 xl:pr-5">{label}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block break-words text-sm ${form[prefix + 'Address'] ? 'font-semibold text-slate-900' : 'text-slate-600'}`}>
+                          {form[prefix + 'Address'] || '주소를 선택해 주세요'}
+                        </span>
+                        {form[prefix + 'DetailAddress'] && <span className="mt-1 block break-words text-sm text-slate-600">{form[prefix + 'DetailAddress']}</span>}
+                      </span>
+                      {(form[prefix + 'ContactName'] || form[prefix + 'ContactPhone']) && (
+                        <span className="min-w-0 break-words text-sm text-slate-900 xl:border-l xl:border-slate-200 xl:pl-5">
+                          <span className="text-slate-600">담당자 </span>
+                          {form[prefix + 'ContactName'] || '이름 미입력'} · {form[prefix + 'ContactPhone'] || '연락처 미입력'}
+                        </span>
+                      )}
                     </span>
                     <span className={`inline-flex h-10 w-24 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700 ${prefix.startsWith('stop') ? 'ml-12' : ''}`}>
                       <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span>
@@ -598,6 +615,45 @@ function RequestCreateForm() {
                 )}
               </div>
             ))}
+            {roundTrip && (
+              <div className="relative pl-11">
+                <span aria-hidden="true" className="absolute -top-6 left-4 h-12 w-0.5 bg-indigo-200" />
+                <span aria-hidden="true" className="absolute left-0 top-3 grid size-8 place-items-center rounded-full bg-slate-900 text-white">↩</span>
+                <details className="group rounded-xl border border-slate-200 bg-white">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-slate-900">복귀지 · 처음 상차지</span>
+                      <span className="block break-words text-sm text-slate-600">{form.pickupAddress || '처음 상차지 주소를 선택해 주세요'}</span>
+                    </span>
+                    <span className="inline-flex h-10 w-24 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700">
+                      <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span>
+                      상세 정보
+                    </span>
+                  </summary>
+                  <div className="space-y-3 border-t border-slate-100 p-4">
+                    <p className="text-sm text-slate-600">처음 상차지로 돌아와요. 상차지 정보를 변경하면 복귀지에도 자동으로 반영돼요.</p>
+                    <div className="flex flex-col gap-4 rounded-lg bg-slate-100 px-4 py-4 text-sm text-slate-900 xl:flex-row xl:items-center">
+                      <span className="shrink-0 font-semibold xl:border-r xl:border-slate-300 xl:pr-5">복귀지</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words font-semibold">{form.pickupAddress || '처음 상차지 주소를 선택해 주세요'}</p>
+                        {form.pickupDetailAddress && <p className="mt-1 break-words text-slate-600">{form.pickupDetailAddress}</p>}
+                      </div>
+                      <p className="break-words xl:border-l xl:border-slate-300 xl:pl-5">
+                        <span className="text-slate-600">담당자 </span>
+                        {form.pickupContactName || '이름 미입력'} · {form.pickupContactPhone || '연락처 미입력'}
+                      </p>
+                      <p className="flex shrink-0 items-center gap-2 text-slate-600">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+                        </svg>
+                        처음 상차지 정보와 자동 연동
+                      </p>
+                    </div>
+                    <ReturnCargoEditor places={places.slice(1)} />
+                  </div>
+                </details>
+              </div>
+            )}
               <div className="relative pl-11">
                 <span aria-hidden="true" className="absolute -top-6 left-4 h-12 w-0.5 bg-indigo-200" />
                 <span aria-hidden="true" className="absolute left-0 top-3 grid size-8 place-items-center rounded-full bg-indigo-100 text-indigo-700">
@@ -634,13 +690,6 @@ function RequestCreateForm() {
               onClick={addStop}>
               <span aria-hidden="true">+</span> 경유지 추가
             </Button>
-            <div>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900">
-                왕복 운송
-                <input type="checkbox" checked={roundTrip} onChange={(event) => setRoundTrip(event.target.checked)}
-                  className={`size-4 accent-indigo-700 ${FOCUS}`} />
-              </label>
-            </div>
           </Step>
 
           <Step n="2" title="어떤 차로 보내나요?">
@@ -743,13 +792,72 @@ function RequestCreateForm() {
 }
 
 /** 질문형 단계 판: 왼쪽 번호 + 제목 */
-function Step({ n, title, children }) {
+function ReturnCargoEditor({ places }) {
+  const [enabled, setEnabled] = useState(false)
+  const [items, setItems] = useState([{ id: 0, place: 'delivery', name: '', packaging: '', quantity: '', weight: '' }])
+  const nextId = useRef(1)
+  const change = (id, field, value) => setItems((previous) => previous.map((item) => item.id === id ? { ...item, [field]: value } : item))
+  const add = () => {
+    const id = nextId.current++
+    setItems((previous) => [...previous, { id, place: 'delivery', name: '', packaging: '', quantity: '', weight: '' }])
+  }
+  return (
+    <section className="mt-5 space-y-4 border-t border-slate-200 pt-5" aria-label="회수 품목">
+      <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-4">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold text-indigo-950">
+          <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} className={`size-4 accent-indigo-700 ${FOCUS}`} />
+          돌아올 때 회수할 물품이 있어요
+        </label>
+        <p className="mt-1 text-sm text-slate-600">빈 팔레트, 반품, 회사 비품 등을 싣고 처음 상차지로 돌아와요.</p>
+      </div>
+      {enabled ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h3 className="font-semibold text-slate-900">회수 품목</h3><p className="mt-1 text-sm text-slate-600">어디서 무엇을 회수하나요? 하차지는 복귀지로 고정돼요.</p></div>
+            <Button type="button" variant="outline" onClick={add}>+ 회수 품목 추가</Button>
+          </div>
+          {items.map((item, index) => (
+            <div key={item.id} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2">
+                <h4 className="text-sm font-semibold text-slate-900">회수 품목 {index + 1}</h4>
+                {items.length > 1 && <Button type="button" variant="outline" aria-label={`회수 품목 ${index + 1} 삭제`} onClick={() => setItems((previous) => previous.filter((row) => row.id !== item.id))}>삭제</Button>}
+              </div>
+              <div className="grid gap-4 p-4 sm:grid-cols-2">
+                <Field label="회수 장소">
+                  <select className={`w-full ${CARGO_SELECT_BUTTON}`} value={places.some(([id]) => id === item.place) ? item.place : 'delivery'} onChange={(event) => change(item.id, 'place', event.target.value)}>
+                    {places.map(([id, label]) => <option key={id} value={id}>{id === 'delivery' ? '최종 납품지' : label}</option>)}
+                  </select>
+                </Field>
+                <Field label="품목명"><Input value={item.name} onChange={(event) => change(item.id, 'name', event.target.value)} placeholder="예) 빈 팔레트, 반품 상자, 회사 비품" maxLength={150} /></Field>
+                <Field label="포장 형태">
+                  <select className={`w-full ${CARGO_SELECT_BUTTON}`} value={item.packaging} onChange={(event) => change(item.id, 'packaging', event.target.value)}>
+                    <option value="">포장 형태 선택</option>
+                    {PACKAGING_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="수량"><Input type="number" min="1" step="1" value={item.quantity} onChange={(event) => change(item.id, 'quantity', event.target.value)} placeholder="예) 10" /></Field>
+                  <Field label="총 무게 (kg)"><Input type="number" min="0.01" step="0.01" value={item.weight} onChange={(event) => change(item.id, 'weight', event.target.value)} placeholder="예) 150" /></Field>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <p className="text-sm text-slate-600">회수할 물품이 없으면 빈차로 복귀해요.</p>}
+    </section>
+  )
+}
+
+function Step({ n, title, action, children }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white px-5 py-5 sm:px-6">
-      <h2 className="flex items-center gap-3 text-[17px] font-bold text-slate-900">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-slate-900 text-[13px] font-bold tabular-nums text-white" aria-hidden="true">{n}</span>
-        {title}
-      </h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="flex items-center gap-3 text-[17px] font-bold text-slate-900">
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-slate-900 text-[13px] font-bold tabular-nums text-white" aria-hidden="true">{n}</span>
+          {title}
+        </h2>
+        {action}
+      </div>
       <div className="mt-5 space-y-4">{children}</div>
     </section>
   )

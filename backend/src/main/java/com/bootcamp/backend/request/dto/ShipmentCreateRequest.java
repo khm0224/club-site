@@ -100,9 +100,9 @@ public class ShipmentCreateRequest {
 
 	private String deliveryMemo;
 
-	// 경유지 목록
+	// 사용자 입력 경유지 목록. 왕복 납품지의 내부 매핑은 입력 검증 이후 별도로 처리합니다.
 	@NotNull
-	@Size(max = 2, message = "경유지는 최대 2곳까지 등록할 수 있습니다.")
+	@Size(max = 1, message = "추가 경유지는 최대 1곳까지 등록할 수 있습니다.")
 	private List<@NotNull @Valid ShipmentStopRequest> stops = List.of();
 	
 	// 화물별 상차 지점과 경유지별 하차 계획
