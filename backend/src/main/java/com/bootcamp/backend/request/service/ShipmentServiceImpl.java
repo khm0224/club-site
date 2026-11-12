@@ -89,6 +89,10 @@ public class ShipmentServiceImpl implements ShipmentService {
 		if (req.getDeliveryDueAt() != null && req.getDeliveryDueAt().isBefore(req.getPickupAt())) {
 			throw BusinessException.badRequest("도착 희망 시각은 상차 희망 시각 이후여야 합니다.");
 		}
+		// 경유지가 있으면 1대씩 등록합니다 (11-12 팀 결정 D1). 정기 배송 자동 생성의 행마다 복사는 그대로입니다.
+		if (!req.getStops().isEmpty() && req.getVehicleCount() > 1) {
+			throw BusinessException.badRequest("경유지가 있는 요청은 1대씩 등록해 주세요.");
+		}
 
 		LocalDateTime previousAt = req.getPickupAt();
 		

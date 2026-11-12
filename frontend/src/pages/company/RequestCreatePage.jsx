@@ -7,8 +7,8 @@ import CargoPanel from '../../components/company/request-form/CargoPanel'
 import RoutePanel from '../../components/company/request-form/RoutePanel'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
-import { unloadPlan } from '../../utils/cargoPlan'
-import { CARGO_TYPES, PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
+import { unloadPlan, vehicleAdvice } from '../../utils/cargoPlan'
+import { CARGO_TYPES, PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, num, orNull, phoneFormat, vehicleLabel, won } from '../../utils/format'
 import { saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
@@ -28,14 +28,47 @@ const PHONE_RE = /^01\d-\d{4}-\d{4}$/
 const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
 const MAX_STOPS = 2
 
+// −/+ 버튼: 흰 바탕 테두리형, 누를 수 없으면 공통 비활성 모양(slate-200 바탕 · slate-600 글자, design.md 2.1 · 3.5)
+const STEPPER_BUTTON = `size-8 rounded-md bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600 disabled:ring-0 disabled:hover:bg-slate-200 ${FOCUS}`
+
 function CountStepper({ label, value, min, max, onChange, unit, prefix = '' }) {
   return (
     <div role="group" aria-label={label} className="flex h-11 items-center justify-between rounded-lg border border-slate-300 px-2">
       <button type="button" aria-label={label + ' 줄이기'} disabled={value <= min} onClick={() => onChange(value - 1)}
-        className={`size-8 rounded-md bg-indigo-50 text-indigo-700 disabled:opacity-40 ${FOCUS}`}>−</button>
+        className={STEPPER_BUTTON}>−</button>
       <output className="font-semibold tabular-nums">{prefix}{value}{unit}</output>
       <button type="button" aria-label={label + ' 늘리기'} disabled={value >= max} onClick={() => onChange(value + 1)}
-        className={`size-8 rounded-md bg-indigo-50 text-indigo-700 disabled:opacity-40 ${FOCUS}`}>+</button>
+        className={STEPPER_BUTTON}>+</button>
+    </div>
+  )
+}
+
+/*
+ * 3번 칸 맨 위 차량 추천 (cargoPlan.vehicleAdvice). 입력마다 읽히지 않게 role 없는 문단.
+ * tonnage · split 일 때만 [추천대로 채우기], 25톤으로도 안 되는 두 경우는 안내만
+ */
+function VehicleAdvice({ advice, onApply }) {
+  if (!advice) return null
+  let title
+  let detail = null
+  if (advice.kind === 'tonnage') {
+    title = `추천: ${advice.tonnage}톤 이상${advice.vehicleType ? ` · ${vehicleLabel(advice.vehicleType)}` : ''}`
+    detail = `1대에 실리는 최대 무게 ${num(advice.kg)} kg 기준이에요. 부피가 크면 한 단계 큰 차를 골라 주세요.`
+  } else if (advice.kind === 'split') {
+    title = `1대에 다 실을 수 없어요. ${advice.count}대 이상으로 나눠 주세요.`
+  } else if (advice.kind === 'unsplittable') {
+    title = '1대에 실을 수 없는 화물이 있어요. 화물을 나눠 따로 등록해 주세요.'
+  } else {
+    title = '25톤을 넘어요. 화물을 나눠 따로 등록해 주세요.'
+  }
+  const canApply = advice.kind === 'tonnage' || advice.kind === 'split'
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-l-2 border-slate-900 pl-3">
+      <div className="min-w-0">
+        <p className="text-[15px] font-semibold text-slate-900 tabular-nums">{title}</p>
+        {detail && <p className="mt-0.5 text-[13px] text-slate-600 tabular-nums">{detail}</p>}
+      </div>
+      {canApply && <Button type="button" variant="outline" size="sm" onClick={onApply}>추천대로 채우기</Button>}
     </div>
   )
 }
@@ -161,10 +194,13 @@ function RequestCreateForm() {
     setProvidedCount((previous) => count > 1 ? 0 : Math.min(previous, count))
   }
   const nextStopId = useRef(1)
+  // 경유지가 있으면 1대씩 등록 (서버도 400). 트럭마다 경로가 다르면 요청을 따로 만듭니다.
+  const hasStops = stopIds.length > 0
 
   const addStop = () => {
     const id = `stop${nextStopId.current++}`
     setStopIds((ids) => ids.length < MAX_STOPS ? [...ids, id] : ids)
+    if (vehicleCount > 1) changeVehicleCount(1)
   }
 
   const removeStop = (id) => {
@@ -187,6 +223,18 @@ function RequestCreateForm() {
   }
   // 버튼형 선택(드롭다운·선택 버튼)도 같은 onChange 로 보낸다
   const pick = (name) => (value) => onChange({ target: { name, value } })
+
+  // 차량 추천: 1대가 실어야 하는 최대 무게 기준. 자동으로 덮어쓰지 않고 [추천대로 채우기]를 눌렀을 때만 바꿉니다.
+  const advice = vehicleAdvice(cargoItems, stopIds, vehicleCount, form.cargoTemperature)
+  const applyAdvice = () => {
+    if (advice.kind === 'split') changeVehicleCount(advice.count)
+    pick('requiredTonnage')(advice.tonnage)
+    // 차종은 지금 값이 온도에 안 맞을 때만 (냉장은 냉동탑차도 가능)
+    const current = form.requiredVehicleType
+    if (advice.vehicleType === 'REFRIGERATED' && current !== 'REFRIGERATED' && current !== 'FREEZER') pick('requiredVehicleType')('REFRIGERATED')
+    if (advice.vehicleType === 'FREEZER' && current !== 'FREEZER') pick('requiredVehicleType')('FREEZER')
+  }
+  const tonnageShort = advice !== null && advice.kg > Number(form.requiredTonnage) * 1000
 
   const searchAddress = async (prefix) => {
     setAddressSearchLoading(true)
@@ -394,17 +442,22 @@ function RequestCreateForm() {
           </Step>
 
           <Step n="3" title="어떤 차로 보내나요?">
+            <VehicleAdvice advice={advice} onApply={applyAdvice} />
             <div className="grid gap-4 border-b border-slate-200 pb-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <p className="text-sm font-semibold">모집 기사 수</p>
-                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={100} onChange={changeVehicleCount} unit="명" />
-                {vehicleCount > 1 && <p className="text-xs text-slate-600">입력한 전체 화물을 포장 수량 기준으로 균등 배분해요. 남는 수량은 앞 차량부터 나누며, 배분 후 차량별 적재 한도를 확인해요.</p>}
+                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={hasStops ? 1 : 100} onChange={changeVehicleCount} unit="명" />
+                {hasStops ? (
+                  <p className="text-[13px] text-slate-600">경유지가 있는 요청은 1대씩 등록해요. 트럭마다 경로가 다르면 따로 등록해 주세요.</p>
+                ) : vehicleCount > 1 && (
+                  <p className="text-[13px] text-slate-600">입력한 전체 화물을 포장 수량 기준으로 균등 배분해요. 남는 수량은 앞 차량부터 나누며, 배분 후 차량별 적재 한도를 확인해요.</p>
+                )}
               </div>
               <div className="space-y-2">
                 <p className="text-sm font-semibold">회사 제공 가능 차량</p>
                 <CountStepper label="회사 제공 가능 차량" value={providedCount} min={0} max={vehicleCount > 1 ? 0 : 1}
                   onChange={setProvidedCount} unit="대" prefix="최대 " />
-                <p className="text-xs text-slate-500">{vehicleCount > 1 ? '여러 대 요청의 회사 차량 제공은 준비 중이에요. 지금은 기사 차량으로 모집해요.' : '회사에서 제공할 수 있는 최대 대수예요. 고정 할당이 아닙니다.'}</p>
+                <p className="text-[13px] text-slate-600">{vehicleCount > 1 ? '여러 대 요청의 회사 차량 제공은 준비 중이에요. 지금은 기사 차량으로 모집해요.' : '회사에서 제공할 수 있는 최대 대수예요. 고정 할당이 아닙니다.'}</p>
               </div>
             </div>
             <Segment label="필요 차종" value={form.requiredVehicleType} onChange={pick('requiredVehicleType')} options={VEHICLE_OPTIONS} className="[&>p]:text-sm [&>p]:font-medium" />
@@ -427,6 +480,12 @@ function RequestCreateForm() {
                   )
                 })}
               </div>
+              {/* 등록은 막지 않음 (서버가 400). 입력마다 읽히지 않게 role 없음 */}
+              {tonnageShort && (
+                <p className="mt-2 text-[13px] text-rose-700 tabular-nums">
+                  선택한 {form.requiredTonnage}톤으로는 실을 수 없어요.{advice.kind === 'tonnage' && ` ${advice.tonnage}톤 이상을 골라 주세요.`}
+                </p>
+              )}
             </div>
             <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900">
               <input type="checkbox" checked={sharedLoad} onChange={(event) => setSharedLoad(event.target.checked)}
