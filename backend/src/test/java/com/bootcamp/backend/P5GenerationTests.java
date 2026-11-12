@@ -210,6 +210,45 @@ class P5GenerationTests extends P5TestBase {
 	}
 
 	@Test
+	void 본인인증이_풀린_개인_화주는_규칙도_못_만들고_요청도_안_만들어지며_다시_인증하면_이어진다() throws Exception {
+		String email = "p5-personal-" + System.nanoTime() + "@test.com";
+		Res signup = post("/api/auth/signup/personal", "{\"email\":\"" + email + "\",\"password\":\"password123\","
+				+ "\"name\":\"개인화주\",\"agreeTerms\":true,\"agreePrivacy\":true}", null);
+		assertEquals(201, signup.status(), signup.body());
+		String userId = one("select user_id from users where email = '" + email + "'");
+		String phone = String.format("010-%04d-%04d", Math.floorMod(System.nanoTime(), 10000), Math.floorMod(System.nanoTime() / 7, 10000));
+		execute("update users set phone = '" + phone + "', phone_verified_at = now() where user_id = " + userId);
+		long template = templateWithStopsAndItems(userId, null);
+
+		LocalDate d1 = today.plusDays(2);
+		LocalDate d2 = today.plusDays(3);
+		String token = login(email);
+		String rule = createRule(token, template, "[\"" + dow(d1) + "\",\"" + dow(d2) + "\"]", "09:00", today.plusDays(1), today.plusDays(30), 1);
+		try {
+			generation.generate(d1);
+			assertEquals("1", one("select count(*) from recurring_shipment_runs where recurring_id = " + rule), "인증이 유지되면 만들어짐");
+
+			// 이름 · 연락처를 바꿔 본인인증이 풀린 상태 (P1-7)
+			execute("update users set phone_verified_at = null where user_id = " + userId);
+			generation.generate(d2);
+			assertEquals("1", one("select count(*) from recurring_shipment_runs where recurring_id = " + rule),
+					"인증이 풀린 동안은 그 날짜를 건너뜀 (요청 등록이 막히는 것과 같은 조건)");
+			Res blocked = post("/api/recurring", "{\"templateShipmentId\":" + template + ",\"repeatDays\":[\"" + dow(d1) + "\"],"
+					+ "\"pickupTime\":\"09:00\",\"startDate\":\"" + today.plusDays(1) + "\",\"endDate\":\"" + today.plusDays(30)
+					+ "\",\"excludedCargoConfirmed\":true}", token);
+			assertEquals(403, blocked.status(), blocked.body());
+			assertEquals("인증을 완료해야 정기 배송을 만들 수 있습니다.", field(blocked.body(), "message"));
+
+			// 다시 인증하면 규칙은 그대로 이어서 만들어짐
+			execute("update users set phone_verified_at = now() where user_id = " + userId);
+			generation.generate(d2);
+			assertEquals("2", one("select count(*) from recurring_shipment_runs where recurring_id = " + rule), "다시 인증하면 이어서 만듦");
+		} finally {
+			purge(rule, template);
+		}
+	}
+
+	@Test
 	void 새벽_확인_범위에_오늘이_들어간다() throws Exception {
 		// 전날 낮에 만든 규칙의 첫 운행일이 "오늘 새벽"에 빠지지 않게. 오늘 상차가 지금부터 1시간 안이면 만들지 않으므로 늦은 밤에는 건너뜀
 		org.junit.jupiter.api.Assumptions.assumeTrue(java.time.LocalTime.now().isBefore(java.time.LocalTime.of(21, 0)));

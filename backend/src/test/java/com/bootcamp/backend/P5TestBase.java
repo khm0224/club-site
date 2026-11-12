@@ -45,9 +45,11 @@ abstract class P5TestBase extends Ver18SpringTest {
 				+ " where table_schema = 'public' and table_name = 'shipments' and column_name <> 'shipment_id'");
 		long id = Long.parseLong(one("insert into shipments (" + cols + ") select " + cols + " from shipments where shipment_id = "
 				+ seed + " returning shipment_id"));
+		// 요청자를 바꿀 때: 회사가 있으면 회사 요청, 없으면 개인 요청 (chk_shipment_requester)
 		execute("update shipments set title = '[P5 틀 복사본]', status = 'CANCELLED'"
 				+ (senderUserId == null ? "" : ", sender_user_id = " + senderUserId + ", created_by_user_id = " + senderUserId
-						+ ", sender_company_id = " + senderCompanyId) + " where shipment_id = " + id);
+						+ ", sender_company_id = " + senderCompanyId + ", request_type = '"
+						+ (senderCompanyId == null ? "PERSONAL" : "COMPANY") + "'") + " where shipment_id = " + id);
 		long stop = Long.parseLong(one("insert into shipment_stops (shipment_id, seq, stop_type, address, zonecode, sido, sigungu,"
 				+ " lat, lng, contact_name, contact_phone, scheduled_at) select " + id + ", 1, 'DROPOFF', '경기 안성시 공도읍 1', '17500',"
 				+ " '경기', '안성시', 37.0, 127.2, '경유담당', '010-1111-2222', pickup_at + interval '2 hours' from shipments"

@@ -65,12 +65,12 @@ public class RecurringRunCreator {
 			return false;
 		}
 
-		// 원본 요청 권한 확인: 요청자가 아직 이용 중이고, 회사 요청이면 회사 인증이 유지돼야 함
+		// 원본 요청자 확인: 계정이 이용 중이고 인증이 유지돼야 함 (회사 요청 = 회사 인증, 개인 요청 = 본인인증. 요청 등록과 같은 조건)
+		// 안 맞으면 규칙은 그대로 두고 그 날짜만 건너뜀 → 다시 인증하면 다음 확인 때부터 이어서 만들어짐
 		// 규칙이 들고 있는 원본은 지연 로딩 프록시 — Shipment.recurringCopy 가 필드를 직접 읽으므로 실제 객체로 풀어서 씀
 		Shipment template = Hibernate.unproxy(rule.getTemplateShipment(), Shipment.class);
-		if (template.getSenderUser().getStatus() != UserStatus.ACTIVE
-				|| (template.getSenderCompany() != null && !template.getSenderCompany().isApproved())) {
-			log.warn("정기 배송 {} 회차를 만들지 않음: 원본 요청자를 쓸 수 없음", recurringId);
+		if (!RecurringEligibility.canRequest(template)) {
+			log.warn("정기 배송 {} {} 회차를 만들지 않음: 원본 요청자가 이용 중이 아니거나 인증이 풀림", recurringId, serviceDate);
 			return false;
 		}
 		LocalDateTime pickupAt = serviceDate.atTime(plan.pickupTime());

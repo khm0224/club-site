@@ -51,6 +51,9 @@ public class RecurringService {
 		if (!template.isOwnedBy(userId)) {
 			throw BusinessException.forbidden("내 요청만 정기 배송으로 설정할 수 있습니다.");
 		}
+		if (!RecurringEligibility.isVerified(template)) {
+			throw BusinessException.forbidden("인증을 완료해야 정기 배송을 만들 수 있습니다.");
+		}
 		if (!Boolean.TRUE.equals(req.excludedCargoConfirmed())) {
 			throw BusinessException.badRequest("위험물 · 정밀 장비 · 해외 운송 화물이 아닌지 확인해 주세요.");
 		}
