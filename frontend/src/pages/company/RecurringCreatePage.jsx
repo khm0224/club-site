@@ -62,7 +62,7 @@ export default function RecurringCreatePage() {
     if (form.days.length === 0) { setError('반복 요일을 한 개 이상 골라 주세요.'); return }
     setBusy(true)
     try {
-      await createRecurring({
+      const res = await createRecurring({
         templateShipmentId: Number(id),
         repeatDays: form.days,
         pickupTime: form.pickupTime,
@@ -72,7 +72,8 @@ export default function RecurringCreatePage() {
         preferredDriverId: form.preferDriver ? driver.driverId : null,
         excludedCargoConfirmed: form.confirmed,
       })
-      navigate('/company/recurring', { state: { created: '정기 배송을 만들었어요. 정해진 요일의 3일 전에 요청이 자동으로 등록돼요.' } })
+      // 서버 문구: "정기 배송을 만들었습니다. 오늘부터 3일 안에 해당하는 N일 치 요청을 바로 만들었습니다." (이후 날짜는 새벽에 자동)
+      navigate('/company/recurring', { state: { created: `${res?.message ?? '정기 배송을 만들었습니다.'} 그 뒤 날짜는 매일 새벽에 3일 앞까지 자동으로 만들어져요.` } })
     } catch (err) {
       setError(errorMessage(err))
       setBusy(false)

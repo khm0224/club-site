@@ -35,10 +35,11 @@ export default function RecurringListPage() {
     return () => { alive = false }
   }, [])
 
-  const act = async (r, fn, msg) => {
+  // msg = 화면 안내. 다시 시작은 서버가 "N일 치 요청을 바로 만들었습니다"를 알려 주므로 그 문구를 씀 (useServerMessage)
+  const act = async (r, fn, msg, useServerMessage = false) => {
     setBusyId(r.recurringId)
     setError('')
-    try { await fn(r.recurringId); setNotice(msg); await load() } catch (err) { setNotice(''); setError(errorMessage(err)) } finally { setBusyId(null) }
+    try { const res = await fn(r.recurringId); setNotice(useServerMessage && res?.message ? res.message : msg); await load() } catch (err) { setNotice(''); setError(errorMessage(err)) } finally { setBusyId(null) }
   }
   const onEnd = async (r) => {
     const ok = await confirm({
@@ -83,7 +84,7 @@ export default function RecurringListPage() {
                 </div>
                 <div className="flex gap-2">
                   {r.status === 'ACTIVE' && <Button variant="outline" className="h-10 px-4" onClick={() => act(r, pauseRecurring, '일시 중지했어요. 다시 시작하기 전까지 요청이 만들어지지 않아요.')} busy={busyId === r.recurringId}>일시 중지</Button>}
-                  {r.status === 'PAUSED' && <Button className="h-10 px-4" onClick={() => act(r, resumeRecurring, '다시 시작했어요.')} busy={busyId === r.recurringId}>다시 시작</Button>}
+                  {r.status === 'PAUSED' && <Button className="h-10 px-4" onClick={() => act(r, resumeRecurring, '다시 시작했어요.', true)} busy={busyId === r.recurringId}>다시 시작</Button>}
                   {r.status !== 'ENDED' && <Button variant="outline" className="h-10 px-4 text-rose-700" onClick={() => onEnd(r)} disabled={busyId === r.recurringId}>종료</Button>}
                 </div>
               </div>

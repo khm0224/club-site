@@ -210,6 +210,21 @@ class P5GenerationTests extends P5TestBase {
 	}
 
 	@Test
+	void 새벽_확인_범위에_오늘이_들어간다() throws Exception {
+		// 전날 낮에 만든 규칙의 첫 운행일이 "오늘 새벽"에 빠지지 않게. 오늘 상차가 지금부터 1시간 안이면 만들지 않으므로 늦은 밤에는 건너뜀
+		org.junit.jupiter.api.Assumptions.assumeTrue(java.time.LocalTime.now().isBefore(java.time.LocalTime.of(21, 0)));
+		long template = templateWithStopsAndItems(null, null);
+		String rule = createRule(login("hwaju@test.com"), template, "[\"" + dow(today) + "\"]", "23:30", today, today.plusDays(30), 1);
+		try {
+			generation.generateUpcoming(today);
+			assertEquals(today.toString(), one("select min(service_date)::text from recurring_shipment_runs where recurring_id = " + rule),
+					"오늘 회차도 만들어짐");
+		} finally {
+			purge(rule, template);
+		}
+	}
+
+	@Test
 	void 관리자만_생성을_바로_돌릴_수_있고_날짜를_주면_그날만() throws Exception {
 		LocalDate date = today.plusDays(2);
 		long template = templateWithStopsAndItems(null, null);
