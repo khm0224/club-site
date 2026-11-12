@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { CargoTag, FOCUS, MapLink, Sheet, ShipmentBadge } from '../common/ui'
-import { cargoTypeLabel, num, packagingLabel, paymentLabel, temperatureLabel, vehicleLabel, won } from '../../utils/format'
+import { cargoTypeLabel, num, packagingLabel, packagingCountUnit, packagingQuantitySummary, paymentLabel, temperatureLabel, vehicleLabel, won } from '../../utils/format'
 
 const PILL = 'inline-flex items-center rounded-md bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-700'
 const WORK = { PICKUP: '상차', DROPOFF: '하차', BOTH: '상차 · 하차' }
@@ -59,17 +59,17 @@ export function RequestCargoCard({ data }) {
     <Sheet title="개별 화물 · 이 차량 배정분" right={<span className={PILL}>차량 1대 기준</span>} bodyClassName="px-5 py-3">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[540px] text-left text-sm">
-          <caption className="sr-only">현재 차량의 화물별 포장·상하차 지점·수량·무게</caption>
+          <caption className="sr-only">현재 차량의 화물별 운송 온도·상하차 지점·수량·무게</caption>
           <thead className="bg-violet-50/70 text-xs text-slate-600"><tr>
-            {['화물', '포장', '상차 → 하차', '수량', '무게'].map((label, index) => <th key={label} scope="col" className={`px-3 py-2 font-semibold ${index > 2 ? 'text-right' : ''}`}>{label}</th>)}
+            {['화물', '온도', '상차 → 하차', '수량', '무게'].map((label, index) => <th key={label} scope="col" className={`px-3 py-2 font-semibold ${index === 4 ? 'text-right' : index === 1 || index === 2 ? 'text-center' : ''}`}>{label}</th>)}
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
             {items.map((item) => (
               <tr key={item.cargoItemId}>
                 <td className="px-3 py-3 font-medium">{item.name}{item.description && <p className="mt-1 text-xs font-normal text-slate-500">{item.description}</p>}</td>
-                <td className="px-3 py-3">{packagingLabel(item.quantityUnit)}</td>
-                <td className="px-3 py-3 text-slate-600">{pointLabel(item.pickupStopId, '최초 상차지')} → {pointLabel(item.deliveryStopId, '최종 하차지')}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{num(item.quantity)}개</td>
+                <td className="px-3 py-3 text-center">{temperatureLabel(data.cargoTemperature)}</td>
+                <td className="px-3 py-3 text-center text-slate-600">{pointLabel(item.pickupStopId, '최초 상차지')} → {pointLabel(item.deliveryStopId, '최종 하차지')}</td>
+                <td className="px-3 py-3 text-left tabular-nums">{num(item.quantity)} {packagingCountUnit(item.quantityUnit)}</td>
                 <td className="px-3 py-3 text-right tabular-nums">{num(item.weightKg, 'kg')}</td>
               </tr>
             ))}
@@ -79,7 +79,7 @@ export function RequestCargoCard({ data }) {
       {!items.length && <p className="py-4 text-sm text-slate-600">이 요청에는 개별 화물 내역이 없습니다. 기존 화물 요약: {cargoTypeLabel(data.cargoType)} · {packagingLabel(data.cargoPackagingType)}</p>}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 text-sm">
         <p className="text-slate-600">최대 동시 적재량 <b className="font-semibold text-slate-900">{data.maxOnboardWeightKg != null ? num(data.maxOnboardWeightKg, 'kg') : '—'}</b></p>
-        <p className="font-semibold">총 운송량 <span className="ml-2 text-base text-violet-700">{num(data.cargoQuantity)}개 · {num(data.cargoWeightKg, 'kg')}</span></p>
+        <p className="font-semibold">총 운송량 <span className="ml-2 text-base text-violet-700">{packagingQuantitySummary(items.length ? items : [{ quantity: data.cargoQuantity, quantityUnit: data.cargoPackagingType }])} · {num(data.cargoWeightKg, 'kg')}</span></p>
       </div>
     </Sheet>
   )
