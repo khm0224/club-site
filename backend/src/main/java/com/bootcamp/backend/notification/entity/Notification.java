@@ -1,6 +1,7 @@
 package com.bootcamp.backend.notification.entity;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.user.entity.User;
@@ -64,15 +65,23 @@ public class Notification {
 		n.title = title;
 		n.body = body;
 		n.shipment = shipment;
-		n.createdAt = LocalDateTime.now();
+		n.createdAt = now();
 		return n;
 	}
 
 	/** 읽음 처리 (P6). 이미 읽었으면 그대로 */
 	public void markRead() {
 		if (readAt == null) {
-			readAt = LocalDateTime.now();
+			readAt = now();
 		}
+	}
+
+	/**
+	 * DB(timestamp)가 저장하는 마이크로초까지만. 윈도우의 LocalDateTime.now() 는 소수점 7자리라,
+	 * 자르지 않으면 이번 응답의 시각(.4396788)과 저장 뒤 다시 읽은 시각(.439679)이 달라짐
+	 */
+	private static LocalDateTime now() {
+		return LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 	public boolean isRead() {
