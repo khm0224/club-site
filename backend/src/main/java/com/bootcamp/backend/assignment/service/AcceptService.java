@@ -4,7 +4,7 @@ import com.bootcamp.backend.assignment.dto.OpenShipmentDetail;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.assignment.dto.OpenShipmentListItem;
 
-/** 배차 · 기사 (C): 공개 요청 목록 · 상세 · 수락 */
+/** 배차 · 기사 (C): 공개 요청 목록 · 상세 (배차 수락 · 거절은 AssignmentDecisionService) */
 public interface AcceptService {
 
 	/** viewerUserId = 보는 기사의 회원 번호. 이 사람과 차단 관계인 화주의 요청은 빠짐 (P6-4) */
@@ -16,6 +16,4 @@ public interface AcceptService {
 	}
 
 	OpenShipmentDetail getOpenDetail(Long userId, Long shipmentId);
-
-	Long accept(Long userId, Long shipmentId);
 }

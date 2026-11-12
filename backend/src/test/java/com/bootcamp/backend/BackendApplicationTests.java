@@ -118,16 +118,28 @@ class BackendApplicationTests extends Ver18SpringTest {
 
 	@Test
 	@Order(7)
-	void 바로_수락부터_하차까지_상태와_이력이_같이_바뀐다() throws Exception {
+	void 지원_선정_수락부터_하차까지_상태와_이력이_같이_바뀐다() throws Exception {
+		// 시드① = 이화주물산 회사 요청 (보낸 사람 hwaju = ADMIN), 카고 5톤 → 최직영의 회사 차(카고 5톤)로 갈 수 있음
+		String id = seedShipmentId("[시드①]%");
 		String driver = login("choi@test.com");
-		String id = field(get("/api/requests/open?sort=pickup", driver).body(), "shipmentId");
+		String shipper = login("hwaju@test.com");
 
-		Res accept = post("/api/requests/" + id + "/accept", null, driver);
-		assertEquals(200, accept.status(), accept.body());
-		String assignmentId = field(accept.body(), "shipmentAssignmentId");
+		Res apply = post("/api/requests/" + id + "/applications", "{}", driver);
+		assertEquals(201, apply.status(), apply.body());
+		String applicationId = field(apply.body(), "shipmentApplicationId");
 
-		Res again = post("/api/requests/" + id + "/accept", null, driver);
+		Res select = post("/api/applications/" + applicationId + "/select", "{}", shipper);
+		assertEquals(200, select.status(), select.body());
+		String assignmentId = field(select.body(), "shipmentAssignmentId");
+
+		Res again = post("/api/applications/" + applicationId + "/select", "{}", shipper);
 		assertEquals(409, again.status(), "이미 배차된 요청: " + again.body());
+
+		Res accept = post("/api/assignments/" + assignmentId + "/accept", null, driver);
+		assertEquals(200, accept.status(), accept.body());
+		assertEquals("ACCEPTED", field(accept.body(), "assignmentStatus"));
+		Res acceptAgain = post("/api/assignments/" + assignmentId + "/accept", null, driver);
+		assertEquals(409, acceptAgain.status(), "수락 대기가 아님: " + acceptAgain.body());
 
 		assertEquals("DEPARTED", field(post("/api/assignments/" + assignmentId + "/depart", null, driver).body(), "assignmentStatus"));
 		assertEquals("PICKED_UP", field(post("/api/assignments/" + assignmentId + "/pickup", null, driver).body(), "assignmentStatus"));
@@ -135,7 +147,7 @@ class BackendApplicationTests extends Ver18SpringTest {
 		assertEquals("DELIVERED", field(delivered.body(), "assignmentStatus"));
 		assertEquals("DELIVERED", field(delivered.body(), "status"));
 
-		// 이력: 요청 REQUESTED(시드) → ASSIGNED → PICKED_UP → DELIVERED, 배차 ACCEPTED → DEPARTED → PICKED_UP → DELIVERED
+		// 이력: 요청 REQUESTED(시드) → ASSIGNED → PICKED_UP → DELIVERED, 배차 PENDING(선정) → ACCEPTED(기사 수락) → DEPARTED → PICKED_UP → DELIVERED
 		try (var c = com.bootcamp.backend.support.Ver18Database.get().getPostgresDatabase().getConnection();
 				var st = c.prepareStatement("select target_type || ':' || coalesce(from_status, '-') || '>' || to_status"
 						+ " from shipment_status_histories where shipment_id = ? order by history_id")) {
@@ -145,9 +157,19 @@ class BackendApplicationTests extends Ver18SpringTest {
 			while (rs.next()) {
 				rows.add(rs.getString(1));
 			}
-			assertEquals(java.util.List.of("SHIPMENT:->REQUESTED", "SHIPMENT:REQUESTED>ASSIGNED", "ASSIGNMENT:->ACCEPTED",
-					"ASSIGNMENT:ACCEPTED>DEPARTED", "ASSIGNMENT:DEPARTED>PICKED_UP", "SHIPMENT:ASSIGNED>PICKED_UP",
+			assertEquals(java.util.List.of("SHIPMENT:->REQUESTED", "SHIPMENT:REQUESTED>ASSIGNED", "ASSIGNMENT:->PENDING",
+					"ASSIGNMENT:PENDING>ACCEPTED", "ASSIGNMENT:ACCEPTED>DEPARTED", "ASSIGNMENT:DEPARTED>PICKED_UP", "SHIPMENT:ASSIGNED>PICKED_UP",
 					"ASSIGNMENT:PICKED_UP>DELIVERED", "SHIPMENT:PICKED_UP>DELIVERED"), rows);
+		}
+	}
+
+	private static String seedShipmentId(String titlePattern) throws java.sql.SQLException {
+		try (var c = com.bootcamp.backend.support.Ver18Database.get().getPostgresDatabase().getConnection();
+				var st = c.prepareStatement("select shipment_id from shipments where title like ?")) {
+			st.setString(1, titlePattern);
+			var rs = st.executeQuery();
+			rs.next();
+			return String.valueOf(rs.getLong(1));
 		}
 	}
 

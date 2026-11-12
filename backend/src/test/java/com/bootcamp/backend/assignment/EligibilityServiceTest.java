@@ -23,13 +23,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bootcamp.backend.assignment.dto.OpenShipmentDetail;
+import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.assignment.service.AcceptService;
+import com.bootcamp.backend.assignment.service.AssignmentCreator;
+import com.bootcamp.backend.assignment.service.AssignmentDecisionService;
 import com.bootcamp.backend.assignment.service.EligibilityResult;
 import com.bootcamp.backend.assignment.service.EligibilityService;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
+import com.bootcamp.backend.support.TestAssignments;
 import com.bootcamp.backend.support.Ver18SpringTest;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
@@ -40,7 +44,7 @@ import jakarta.persistence.EntityManager;
 /**
  * P3-2 수락 조건 검사 (M1 · M2 · M4 · 차종 · 차량 이중 배차).
  * 각 테스트는 트랜잭션 안에서 SQL 로 기사 · 차량 · 요청을 만들고 끝나면 되돌림 → 시드 개수를 세는 다른 테스트에 영향 없음.
- * 시각 검사는 고정 시계(2030-11-10 09:00 서울)로 만든 EligibilityService 로, accept() · 상세는 실제 Clock 빈으로.
+ * 시각 검사는 고정 시계(2030-11-10 09:00 서울)로 만든 EligibilityService 로, 배차 수락(P3-5) · 상세는 실제 Clock 빈으로.
  */
 @Transactional
 class EligibilityServiceTest extends Ver18SpringTest {
@@ -66,6 +70,10 @@ class EligibilityServiceTest extends Ver18SpringTest {
 	DriverRepository driverRepository;
 	@Autowired
 	AcceptService acceptService;
+	@Autowired
+	AssignmentDecisionService decisionService;
+	@Autowired
+	AssignmentCreator assignmentCreator;
 
 	private EligibilityService service;
 	private DriverRef me;
@@ -261,15 +269,16 @@ class EligibilityServiceTest extends Ver18SpringTest {
 		assertEquals(myVehicle, r.vehicle().orElseThrow().getVehicleId());
 	}
 
-	// ===== AcceptServiceImpl 연결 (실제 Clock 빈) =====
+	// ===== 기사 배차 수락 연결 (P3-5, 실제 Clock 빈) =====
 
 	@Test
-	void 바로_수락은_배차_ACCEPTED_요청_ASSIGNED_이력_2행() {
+	void 배차_수락은_ACCEPTED_요청_ASSIGNED_이력_3행() {
 		DriverRef d = driver(LocalDate.now(SEOUL).plusYears(3));
 		long v = vehicle(d, "CARGO", FIVE, false);
 		long s = shipment(LocalDateTime.now(SEOUL).plusDays(5).truncatedTo(ChronoUnit.HOURS), "REQUESTED");
+		long assignmentId = pendingAssignment(s, d, v);
 
-		Long assignmentId = acceptService.accept(d.userId(), s);
+		decisionService.accept(d.userId(), assignmentId);
 		em.flush();
 
 		assertEquals("ACCEPTED", jdbc.queryForObject(
@@ -278,19 +287,29 @@ class EligibilityServiceTest extends Ver18SpringTest {
 				"select vehicle_id from shipment_assignments where shipment_assignment_id = ?", Long.class, assignmentId));
 		assertEquals("ASSIGNED",
 				jdbc.queryForObject("select status from shipments where shipment_id = ?", String.class, s));
-		assertEquals(List.of("SHIPMENT:REQUESTED>ASSIGNED", "ASSIGNMENT:->ACCEPTED"), jdbc.queryForList(
-				"select target_type || ':' || coalesce(from_status, '-') || '>' || to_status"
+		assertEquals(List.of("SHIPMENT:REQUESTED>ASSIGNED", "ASSIGNMENT:->PENDING", "ASSIGNMENT:PENDING>ACCEPTED"),
+				jdbc.queryForList("select target_type || ':' || coalesce(from_status, '-') || '>' || to_status"
 						+ " from shipment_status_histories where shipment_id = ? order by history_id",
-				String.class, s));
+						String.class, s));
 	}
 
 	@Test
-	void 바로_수락도_면허_만료면_막힌다() {
+	void 배차_수락도_면허_만료면_막힌다() {
 		DriverRef d = driver(LocalDate.now(SEOUL).minusDays(1));
-		vehicle(d, "CARGO", FIVE, false);
+		long v = vehicle(d, "CARGO", FIVE, false);
 		long s = shipment(LocalDateTime.now(SEOUL).plusDays(5).truncatedTo(ChronoUnit.HOURS), "REQUESTED");
-		BusinessException e = assertThrows(BusinessException.class, () -> acceptService.accept(d.userId(), s));
+		long assignmentId = pendingAssignment(s, d, v);
+		BusinessException e = assertThrows(BusinessException.class,
+				() -> decisionService.accept(d.userId(), assignmentId));
 		assertEquals("면허 유효기간이 지났습니다. 면허 정보를 갱신해 주세요.", e.getMessage());
+	}
+
+	/** 회사 직접 배차 모양의 PENDING 배차 (만든 사람 = 요청 보낸 사람) */
+	private long pendingAssignment(long shipmentId, DriverRef d, long vehicleId) {
+		long sender = jdbc.queryForObject("select sender_user_id from shipments where shipment_id = ?", Long.class,
+				shipmentId);
+		return TestAssignments.create(em, assignmentCreator, shipmentId, d.driverId(), vehicleId, null, sender,
+				AssignmentStatus.PENDING);
 	}
 
 	@Test

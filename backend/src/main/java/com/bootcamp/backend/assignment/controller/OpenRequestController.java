@@ -1,11 +1,8 @@
 package com.bootcamp.backend.assignment.controller;
 
-import java.util.Map;
-
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,7 +16,7 @@ import com.bootcamp.backend.assignment.dto.OpenShipmentListItem;
 
 import lombok.RequiredArgsConstructor;
 
-/** 기사: 공개 요청 목록 · 상세 · 수락 (DRIVER 전용). 수락은 P3 가 지원 · 선정으로 대체 */
+/** 기사: 공개 요청 목록 · 상세 (DRIVER 전용). 지원은 ApplicationController, 배차 수락 · 거절은 AssignmentDecisionController */
 @RestController
 @RequestMapping("/api/requests")
 @RequiredArgsConstructor
@@ -40,12 +37,5 @@ public class OpenRequestController {
 	public ApiResponse<OpenShipmentDetail> openDetail(@AuthenticationPrincipal LoginUser loginUser,
 			@PathVariable(name = "shipmentId") Long shipmentId) {
 		return ApiResponse.ok(acceptService.getOpenDetail(loginUser.userId(), shipmentId));
-	}
-
-	@PostMapping("/{shipmentId}/accept")
-	public ApiResponse<Map<String, Long>> accept(@AuthenticationPrincipal LoginUser loginUser,
-			@PathVariable(name = "shipmentId") Long shipmentId) {
-		return ApiResponse.ok(Map.of("shipmentAssignmentId", acceptService.accept(loginUser.userId(), shipmentId)),
-				"요청을 수락했습니다.");
 	}
 }

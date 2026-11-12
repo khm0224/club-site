@@ -2,8 +2,12 @@ package com.bootcamp.backend.assignment.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -16,7 +20,9 @@ import com.bootcamp.backend.assignment.dto.ApplyRequest;
 import com.bootcamp.backend.assignment.dto.MyApplicationItem;
 import com.bootcamp.backend.assignment.entity.ShipmentApplication;
 import com.bootcamp.backend.assignment.entity.ShipmentApplicationStatus;
+import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
+import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.notification.entity.NotificationType;
@@ -32,7 +38,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * P3-3 기사 지원 · 철회 · 내 지원 목록.
- * 지원 트랜잭션의 잠금 순서는 늘 요청 행(FOR SHARE) → 기사 행(FOR UPDATE). 1차 바로 수락 · P3-4 선정과 같은 순서.
+ * 지원 트랜잭션의 잠금 순서는 늘 요청 행(FOR SHARE) → 기사 행(FOR UPDATE). P3-4 선정 · P3-5 배차 수락과 같은 방향.
  */
 @Service
 @Transactional
@@ -53,6 +59,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
 	private final ShipmentRepository shipmentRepository;
 	private final ShipmentApplicationRepository applicationRepository;
+	private final ShipmentAssignmentRepository assignmentRepository;
 	private final DriverRepository driverRepository;
 	private final EligibilityService eligibilityService;
 	private final NotificationService notificationService;
@@ -126,7 +133,19 @@ public class ApplicationServiceImpl implements ApplicationService {
 				Sort.by(Sort.Order.desc("appliedAt"), Sort.Order.desc("shipmentApplicationId")));
 		var result = status == null ? applicationRepository.findByDriver_DriverId(driver.getDriverId(), pageable)
 				: applicationRepository.findByDriver_DriverIdAndStatus(driver.getDriverId(), status, pageable);
-		return PageResponse.of(result, MyApplicationItem::from);
+
+		// P3-5: SELECTED 지원서의 배차 번호 · 상태 (이 쪽의 지원서들을 쿼리 1번으로)
+		List<Long> selectedIds = result.getContent().stream()
+				.filter(a -> a.getStatus() == ShipmentApplicationStatus.SELECTED)
+				.map(ShipmentApplication::getShipmentApplicationId).toList();
+		Map<Long, ShipmentAssignment> byApplication = selectedIds.isEmpty() ? Map.of()
+				: assignmentRepository
+						.findByShipmentApplication_ShipmentApplicationIdInAndStatusNotIn(selectedIds,
+								ShipmentAssignment.CLOSED_WITHOUT_RUN)
+						.stream().collect(Collectors.toMap(a -> a.getShipmentApplication().getShipmentApplicationId(),
+								Function.identity(), (x, y) -> x));
+		return PageResponse.of(result,
+				a -> MyApplicationItem.from(a, byApplication.get(a.getShipmentApplicationId())));
 	}
 
 	/**
@@ -175,8 +194,8 @@ public class ApplicationServiceImpl implements ApplicationService {
 		return m;
 	}
 
-	/** 알림에 쓸 요청 이름: 제목, 없으면 경로 "경기 평택시 → 서울 성동구" */
-	private static String displayTitle(Shipment s) {
+	/** 알림에 쓸 요청 이름: 제목, 없으면 경로 "경기 평택시 → 서울 성동구" (P3-4 선정 · 거절 알림도 씀) */
+	static String displayTitle(Shipment s) {
 		if (s.getTitle() != null && !s.getTitle().isBlank()) {
 			return s.getTitle();
 		}

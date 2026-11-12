@@ -1,7 +1,9 @@
 package com.bootcamp.backend.assignment.dto;
 
+import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentApplication;
 import com.bootcamp.backend.assignment.entity.ShipmentApplicationStatus;
+import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.request.dto.ShipmentSummary;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -23,7 +25,7 @@ public record OpenShipmentDetail(
 	 * pickupPassed = 상차 시각이 지남 (M1).
 	 * blockedReason = 검사 순서상 첫 실패 메시지 (진행 중 3건 초과도 여기로만 알림), 통과면 null.
 	 *   공개 요청에 내 진행 중 지원서가 있으면 "이미 지원한 요청입니다." 가 우선.
-	 * canAccept = 공개 상태(REQUESTED) + 모든 검사 통과 (1차 바로 수락).
+	 * canAccept = 공개 상태(REQUESTED) + 모든 검사 통과 (1차 바로 수락은 P3-5 에서 없앰, 화면 호환용으로 남김).
 	 * canApply = canAccept 이고 내 진행 중 지원서가 없음 (P3-3 지원).
 	 */
 	public record Eligibility(boolean verified, boolean drivable, boolean hasSuitableVehicle,
@@ -31,15 +33,27 @@ public record OpenShipmentDetail(
 			boolean pickupPassed, String blockedReason, boolean canApply) {
 	}
 
-	public record MyApplication(Long shipmentApplicationId, ShipmentApplicationStatus status, String statusLabel) {
+	/**
+	 * shipmentAssignmentId · assignmentStatus = 지원서가 SELECTED 일 때 그 지원서로 만든 배차 (P3-5: PENDING 이면 수락 · 거절),
+	 * 그 밖에는 null
+	 */
+	public record MyApplication(Long shipmentApplicationId, ShipmentApplicationStatus status, String statusLabel,
+			Long shipmentAssignmentId, AssignmentStatus assignmentStatus) {
 
-		public static MyApplication from(ShipmentApplication a) {
-			return a == null ? null
-					: new MyApplication(a.getShipmentApplicationId(), a.getStatus(), a.getStatus().getLabel());
+		public static MyApplication from(ShipmentApplication a, ShipmentAssignment assignmentOrNull) {
+			if (a == null) {
+				return null;
+			}
+			ShipmentAssignment asg = a.getStatus() == ShipmentApplicationStatus.SELECTED ? assignmentOrNull : null;
+			return new MyApplication(a.getShipmentApplicationId(), a.getStatus(), a.getStatus().getLabel(),
+					asg == null ? null : asg.getShipmentAssignmentId(), asg == null ? null : asg.getStatus());
 		}
 	}
 
-	public static OpenShipmentDetail of(Shipment s, Eligibility eligibility, ShipmentApplication myActiveOrNull) {
-		return new OpenShipmentDetail(ShipmentSummary.from(s), eligibility, MyApplication.from(myActiveOrNull));
+	/** myAssignmentOrNull = myActiveOrNull 이 SELECTED 일 때 그 지원서의 배차 (REJECTED · CANCELLED 제외) */
+	public static OpenShipmentDetail of(Shipment s, Eligibility eligibility, ShipmentApplication myActiveOrNull,
+			ShipmentAssignment myAssignmentOrNull) {
+		return new OpenShipmentDetail(ShipmentSummary.from(s), eligibility,
+				MyApplication.from(myActiveOrNull, myAssignmentOrNull));
 	}
 }

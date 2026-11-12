@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { cancelRequest, estimateFee, getRequest } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, AppTitle, Button, AssignmentBadge, CargoTag, FOCUS, Loading, MapLink, Plate, Sheet, ShipmentBadge, VehicleTag } from '../../components/common/ui'
+import { Alert, AppTitle, Button, AssignmentBadge, FOCUS, Loading, Plate, Sheet, ShipmentBadge } from '../../components/common/ui'
+import { RequestRouteCard, RequestCargoCard, RequestConditionsCard, RequestRecruitmentCard } from '../../components/company/RequestPlanPanels'
 import { dateTime, dayLabel, driveMinutes, driveTime, elapsedText, num, perKm, shortAddr, temperatureLabel, toMs, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 
@@ -46,6 +47,10 @@ export default function RequestDetailPage() {
 }
 
 function RequestDetail({ id }) {
+  const location = useLocation()
+  // 등록 직후의 서버 응답을 안내용으로 사용합니다. 다른 요청 상세에는 이전 성공 메시지를 표시하지 않습니다.
+  const registration = location.state?.registration
+  const justRegistered = registration?.shipmentIds?.includes(Number(id))
   const [confirm, confirmDialog] = useConfirm()
   const [data, setData] = useState(null)
   const [error, setError] = useState('') // 처음 불러오기 · 직접 누른 새로고침 실패만
@@ -186,45 +191,36 @@ function RequestDetail({ id }) {
       {/* 직접 누른 새로고침 실패만 여기 (취소 실패는 취소 칸 안) */}
       <Alert live className="mb-4">{error}</Alert>
 
+      {justRegistered && (
+        <section role="status" className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
+          <p className="font-semibold">모집 {registration.vehicleCount}명 · 차량별 요청 {registration.shipmentIds.length}건 등록이 완료되었습니다.</p>
+          <p className="mt-1">아래 상세는 현재 선택한 차량 1대의 화물과 운임입니다.</p>
+        </section>
+      )}
+
       {/* ① 지금 상황 + ② 타임라인 */}
       <Sheet className="mb-4">
         <NowBar data={data} now={now} arriveMs={arriveMs} dueMs={dueMs} overDue={overDue} updatedAt={updatedAt} onReload={reload} />
         {!canceled && <Timeline data={data} arriveMs={arriveMs} />}
       </Sheet>
 
-      {/* 세 칸: [경로 · 화물] [운송비] [기사 · 취소] — 1920 PC에서 높이가 고르게 */}
-      <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        <div className="space-y-4">
-          <Sheet title="경로" bodyClassName="px-5 py-4">
-            <ol className="space-y-4">
-              <Stop mark="상" tone="bg-blue-600" label="상차" sub={`상차 · ${when(data.pickupAt)}`} addr={data.pickupAddress} />
-              <Stop mark="하" tone="bg-rose-600" label="하차" sub={`하차 · 기한 ${when(data.deliveryDueAt)}`} addr={data.deliveryAddress} />
-            </ol>
-            <dl className="mt-4 divide-y divide-slate-100 border-t border-slate-100 text-[15px]">
-              <Row label="거리">{num(data.distanceKm, 'km')}</Row>
-              <Row label="운행 시간">{driveTime(data.distanceKm) ?? '-'}</Row>
-              <Row label="받는 분">
-                {data.deliveryContactName ? (
-                  <>
-                    {data.deliveryContactName}
-                    {data.deliveryContactPhone && <a href={`tel:${data.deliveryContactPhone}`} className={`ml-2 rounded font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>{data.deliveryContactPhone}</a>}
-                  </>
-                ) : '-'}
-              </Row>
-            </dl>
-          </Sheet>
+      {/* 입력된 예정·기한과 거리 기반 도착 예상은 의미가 다르므로 별도 카드로 구분합니다. */}
+      <dl className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <TimeCell label="예정 상차" value={when(data.pickupAt)} />
+        <TimeCell label="도착 예상 (약)" value={arriveMs != null && !canceled ? whenMs(arriveMs) : '—'} warn={overDue} />
+        <TimeCell label="하차 기한" value={when(data.deliveryDueAt)} />
+      </dl>
 
-          <Sheet title="화물 · 차량" bodyClassName="px-5 py-2">
-            <dl className="divide-y divide-slate-100 text-[15px]">
-              <Row label="품목"><CargoTag type={data.cargoType} temperature={data.cargoTemperature} fragile={data.fragile} size="sm" /></Row>
-              <Row label="무게">{num(data.cargoWeightKg, 'kg')}</Row>
-              <Row label="필요 차량"><VehicleTag type={data.requiredVehicleType} label={vehicleLabel(data.requiredVehicleType)} ton={num(data.requiredTonnage, '톤')} /></Row>
-              <Row label="요청 사항">{data.notes || '-'}</Row>
-            </dl>
-          </Sheet>
-        </div>
-        <FeeCard data={data} parts={feeParts} />
+      {/* 경로·화물은 넓게, 모집·운임·기사는 옆에 배치하고 좁은 화면에서는 한 열로 표시합니다. */}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(320px,1fr)]">
         <div className="space-y-4">
+          <RequestRouteCard data={data} when={when} driveTime={driveTime} />
+          <RequestCargoCard data={data} />
+          <RequestConditionsCard data={data} />
+        </div>
+        <div className="space-y-4">
+          <RequestRecruitmentCard data={data} />
+          <FeeCard data={data} parts={feeParts} />
           <DriverCard data={data} now={now} />
           <CancelCard data={data} busy={busy} error={cancelError} onCancel={onCancel} />
         </div>
@@ -278,7 +274,7 @@ function NowBar({ data, now, arriveMs, dueMs, overDue, updatedAt, onReload }) {
 
   return (
     <div className="border-b border-slate-100">
-      <div className="grid items-center gap-5 px-6 py-5 xl:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="px-5 py-4">
         <div className="flex min-w-0 items-center gap-4">
           <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-lg ${tone}`} aria-hidden="true">
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -286,17 +282,11 @@ function NowBar({ data, now, arriveMs, dueMs, overDue, updatedAt, onReload }) {
             </svg>
           </span>
           <div className="min-w-0">
-            <p className="text-[20px] font-bold leading-tight text-slate-900"><span role="status">{head}</span>{extra}</p>
-            <p className="mt-1 text-[15px] text-slate-600">{sub}</p>
+            <p className="text-[18px] font-bold leading-tight text-slate-900"><span role="status">{head}</span><span className="text-sm font-normal text-slate-500">{extra}</span></p>
+            <p className="mt-1 text-[13px] text-slate-600">{sub}</p>
           </div>
         </div>
 
-        {/* 시각 세 칸: 폭 고정 → 요청마다 같은 자리 */}
-        <dl className="grid grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200">
-          <TimeCell label="상차 예정" value={when(data.pickupAt)} />
-          <TimeCell label="도착 예상 (약)" value={arriveMs != null && data.status !== 'CANCELLED' ? whenMs(arriveMs) : '-'} warn={overDue} />
-          <TimeCell label="하차 기한" value={when(data.deliveryDueAt)} />
-        </dl>
       </div>
 
       {(warn || overDue) && (
@@ -322,7 +312,7 @@ function NowBar({ data, now, arriveMs, dueMs, overDue, updatedAt, onReload }) {
 
 function TimeCell({ label, value, warn = false }) {
   return (
-    <div className="w-[176px] px-4 py-3">
+    <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-5 py-3">
       <dt className="text-[13px] font-semibold text-slate-500">{label}</dt>
       <dd className={`mt-0.5 whitespace-nowrap text-[17px] font-bold tabular-nums ${warn ? 'text-rose-700' : 'text-slate-900'}`}>{value}</dd>
     </div>
@@ -346,7 +336,7 @@ function Timeline({ data, arriveMs }) {
   const curIdx = steps.reduce((a, s, i) => (s.at ? i : a), 0)
 
   return (
-    <ol className="grid grid-cols-5 px-4 pb-6 pt-8" aria-label="진행 단계">
+    <ol className="grid grid-cols-5 px-3 pb-3 pt-6 sm:px-5" aria-label="진행 단계">
       {steps.map((s, i) => {
         const done = !!s.at
         const cur = i === curIdx && !finished
@@ -464,9 +454,9 @@ function FeeCard({ data, parts }) {
   const round = parts?.total != null ? parts.total - sum : 0
   const same = parts?.total == null || parts.total === data.estimatedFare
   return (
-    <Sheet title="운송비" right={unit && <span className="text-[13px] tabular-nums text-slate-500">km당 약 {won(unit)}</span>} bodyClassName="px-5 py-4">
+    <Sheet title="운송비" right={<span className="rounded-md bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-700">차량 1대 기준</span>} bodyClassName="px-5 py-4">
       <p className="text-[30px] font-bold leading-tight tabular-nums text-slate-900">{won(data.estimatedFare)}</p>
-      <p className="mt-1 text-[13px] text-slate-600">요청할 때 확정된 금액이에요. 나중에 붙는 추가 요금 없어요.</p>
+      <p className="mt-1 text-[13px] text-slate-600">등록 시 계산된 이 차량의 예상 운임{unit ? ` · km당 약 ${won(unit)}` : ''}</p>
       {rows && (
         <dl className="mt-4 border-t border-slate-100 pt-3 text-[14px]">
           {/* 줄마다 dt(항목 + 근거 보조 글자) · dd(금액)만. dt 안을 같은 76px 칸으로 나눠 보이는 자리는 그대로 */}
@@ -529,30 +519,3 @@ function CancelCard({ data, busy, error, onCancel }) {
   )
 }
 
-/* ───────────── 공통 줄 ───────────── */
-function Stop({ mark, tone, label, sub, addr }) {
-  const w = (addr ?? '-').split(' ')
-  return (
-    <li className="flex items-start gap-3">
-      <span className={`mt-[22px] grid h-[22px] w-[22px] shrink-0 place-items-center rounded text-[12px] font-bold text-white ${tone}`} aria-hidden="true">{mark}</span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold text-slate-500">{sub}</p>
-        <p className="mt-1 text-[16px] leading-snug">
-          <span className="sr-only">{label}지 </span>
-          <b className="font-bold text-slate-900">{w.slice(0, 2).join(' ')}</b>
-          {w.length > 2 && <span className="text-slate-600"> {w.slice(2).join(' ')}</span>}
-        </p>
-      </div>
-      <span className="mt-[18px]"><MapLink addr={addr} /></span>
-    </li>
-  )
-}
-
-function Row({ label, children }) {
-  return (
-    <div className="flex justify-between gap-4 py-2.5">
-      <dt className="shrink-0 text-slate-600">{label}</dt>
-      <dd className="text-right font-medium text-slate-900">{children ?? '-'}</dd>
-    </div>
-  )
-}

@@ -81,6 +81,20 @@ class ShipmentStopIntegrationTest extends Ver18SpringTest {
 		Res response = post("/api/requests", request, token);
 		assertEquals(201, response.status(), response.body());
 		long shipmentId = Long.parseLong(field(response.body(), "shipmentId"));
+		// 목록은 최신 요청부터 반환합니다. 실제 저장한 경유지 수가 태그용 응답에도 반영되어야 합니다.
+		Res list = get("/api/requests?size=50", token);
+		assertEquals(200, list.status(), list.body());
+		assertEquals(String.valueOf(shipmentId), field(list.body(), "shipmentId"));
+		assertEquals("1", field(list.body(), "stopCount"));
+
+		// 상세 화면도 저장한 경유지와 화물을 반환해야 하며 다른 화주는 조회할 수 없습니다.
+		Res detail = get("/api/requests/" + shipmentId, token);
+		assertEquals(200, detail.status(), detail.body());
+		assertTrue(detail.body().contains("\"detailAddress\":\"3번 게이트\""), detail.body());
+		assertTrue(detail.body().contains("\"contactName\":\"김경유\""), detail.body());
+		assertEquals(withCargoItems ? 2 : 0, count(detail.body(), "\"cargoItemId\":"));
+		assertEquals("0", field(detail.body(), "confirmedVehicleCount"));
+		assertEquals(403, get("/api/requests/" + shipmentId, login("park@test.com")).status());
 
 		// 방금 등록한 운송 요청에 연결된 경유지만 조회합니다.
 		try (var connection = Ver18Database.get().getPostgresDatabase().getConnection();

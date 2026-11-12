@@ -102,11 +102,62 @@ public class ShipmentApplication {
 
 	/** 기사 철회: PENDING → WITHDRAWN (WITHDRAWN ⇔ withdrawn_at) */
 	public void withdraw(LocalDateTime now) {
-		if (status != ShipmentApplicationStatus.PENDING) {
-			throw new IllegalStateException("검토 중인 지원서만 철회할 수 있습니다.");
-		}
+		requirePending("철회");
 		this.status = ShipmentApplicationStatus.WITHDRAWN;
 		this.withdrawnAt = now;
 		this.updatedAt = now;
+	}
+
+	/**
+	 * P3-4 묶음 선정: 지원서가 걸린 행이 이미 배차됐으면 남은 행으로 옮김 (같은 묶음 안에서만, PENDING 일 때만).
+	 * 배차 복합 FK (지원서, 요청, 기사, 차량) 때문에 배차 INSERT 전에 이 변경이 DB 에 들어가야 함 (AssignmentCreator 가 flush)
+	 */
+	public void moveTo(Shipment openRow) {
+		requirePending("옮기기");
+		if (shipment.getGroupId() == null || !shipment.getGroupId().equals(openRow.getGroupId())) {
+			throw new IllegalStateException("같은 묶음의 행으로만 옮길 수 있습니다.");
+		}
+		this.shipment = openRow;
+	}
+
+	/** P3-4 선정: PENDING → SELECTED + 확정 차량 (chk_selected_application_vehicle) + 검토자 */
+	public void select(Vehicle confirmed, User reviewer, LocalDateTime now) {
+		requirePending("선정");
+		this.vehicle = java.util.Objects.requireNonNull(confirmed, "선정에는 차량이 필요합니다.");
+		this.status = ShipmentApplicationStatus.SELECTED;
+		review(reviewer, now);
+	}
+
+	/** P3-4 거절 (화주 직접 · 다른 기사 선정으로 자동): PENDING → REJECTED + 사유 + 검토자 */
+	public void reject(String reason, User reviewer, LocalDateTime now) {
+		requirePending("거절");
+		this.status = ShipmentApplicationStatus.REJECTED;
+		this.rejectionReason = reason;
+		review(reviewer, now);
+	}
+
+	/**
+	 * 선정으로 만든 배차가 끝남 (P3-5 기사 거절 · P3-6 배차 취소): SELECTED → CANCELLED + cancelled_at (chk_application_cancelled_at).
+	 * 확정 차량은 그대로 둠 (CANCELLED 도 차량 필수, chk_selected_application_vehicle). 같은 기사가 다시 가려면 새 지원서
+	 */
+	public void cancel(LocalDateTime now) {
+		if (status != ShipmentApplicationStatus.SELECTED) {
+			throw new IllegalStateException("선정된 지원서만 취소할 수 있습니다.");
+		}
+		this.status = ShipmentApplicationStatus.CANCELLED;
+		this.cancelledAt = now;
+		this.updatedAt = now;
+	}
+
+	private void review(User reviewer, LocalDateTime now) {
+		this.reviewedByUser = reviewer;
+		this.reviewedAt = now;
+		this.updatedAt = now;
+	}
+
+	private void requirePending(String action) {
+		if (status != ShipmentApplicationStatus.PENDING) {
+			throw new IllegalStateException("검토 중인 지원서만 " + action + "할 수 있습니다.");
+		}
 	}
 }

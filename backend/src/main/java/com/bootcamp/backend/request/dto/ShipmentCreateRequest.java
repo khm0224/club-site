@@ -16,6 +16,8 @@ import com.bootcamp.backend.vehicle.entity.VehicleType;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -135,6 +137,12 @@ public class ShipmentCreateRequest {
 	private boolean excludedCargoConfirmed;
 
 	// ===== 차량 =====
+	/** 모집 기사 수(기사 1명당 차량 1대). 생략한 기존 요청은 1명으로 처리합니다. */
+	@NotNull
+	@Min(value = 1, message = "모집 기사 수는 1명 이상이어야 합니다.")
+	@Max(value = 100, message = "한 번에 모집할 수 있는 기사 수는 최대 100명입니다.")
+	private Integer vehicleCount = 1;
+
 	/** null = 차종 무관 */
 	private VehicleType requiredVehicleType;
 

@@ -110,8 +110,8 @@ public class ShipmentAssignment {
 	}
 
 	/**
-	 * 바로 확정된 배차 (ACCEPTED): 지원서 선정 · 정기 운송 우선 제안 수락 (기사가 이미 원한 것, 2차_내용 0-3 제안)
-	 * + 1차 "바로 수락" (P3 가 지원 → 선정으로 바꿀 때까지 임시).
+	 * 바로 확정된 배차 (ACCEPTED): 정기 운송 우선 제안 수락(P5, 기사가 이미 원한 것)용.
+	 * 지원서 선정 · 회사 직접 배차는 여기가 아님 → 10번 #1 결정대로 PENDING (pending(…)) 후 기사가 수락 (accept(), P3-5).
 	 * shipments REQUESTED → ASSIGNED.
 	 */
 	public static ShipmentAssignment accepted(Shipment shipment, Assignee assignee, ShipmentApplication application,
@@ -121,9 +121,18 @@ public class ShipmentAssignment {
 		return a;
 	}
 
-	/** 회사 직접 배차 (PENDING → 기사 수락 · 거절, P3-5). shipments REQUESTED → ASSIGNED */
+	/** 회사 직접 배차 (지원서 없음, PENDING → 기사 수락 · 거절, P3-5). shipments REQUESTED → ASSIGNED */
 	public static ShipmentAssignment pending(Shipment shipment, Assignee assignee, User assignedBy) {
-		return create(shipment, assignee, null, assignedBy, AssignmentStatus.PENDING);
+		return pending(shipment, assignee, null, assignedBy);
+	}
+
+	/**
+	 * P3-4 지원서 선정 배차 (PENDING, 10번 #1: 기사가 수락해야 ACCEPTED). application = SELECTED 로 바꾼 지원서.
+	 * DB 복합 FK 로 지원서와 요청 · 기사 · 차량이 같아야 함. shipments REQUESTED → ASSIGNED
+	 */
+	public static ShipmentAssignment pending(Shipment shipment, Assignee assignee, ShipmentApplication application,
+			User assignedBy) {
+		return create(shipment, assignee, application, assignedBy, AssignmentStatus.PENDING);
 	}
 
 	private static ShipmentAssignment create(Shipment shipment, Assignee assignee, ShipmentApplication application,

@@ -25,7 +25,7 @@ import com.bootcamp.backend.vehicle.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 
 /**
- * P3-2 수락 조건 검사. 1차 바로 수락 · 지원(P3-3) · 선정(P3-4) · 직접 배차 수락(P3-5) · 정기 우선 제안(P5)이 모두 이 함수를 씁니다.
+ * P3-2 수락 조건 검사. 지원(P3-3) · 선정(P3-4) · 기사의 배차 수락(P3-5) · 정기 우선 제안(P5)이 모두 이 함수를 씁니다.
  * 검사 순서 (첫 실패가 사유):
  * 1. M1 상차 시각 ≤ 지금  2. 기사 인증 승인 (403)  3. 배차 가능 상태  4. M2 면허 유효기간 < 오늘
  * 5. M4 진행 중 배차(PENDING · ACCEPTED · DEPARTED · PICKED_UP) 3건 이상  6. M4 상차 시각 ±3시간 안에 내 진행 중 배차
