@@ -169,6 +169,7 @@ export default function MyAssignmentsPage() {
         title={TITLE[filter]}
         count={data?.filter === filter ? num(data.totalElements) : null}
         desc={`${DESC[filter]}${filter === 'COMPLETED' && showStrip ? ' 이번 달 운송비 합계는 바로 아래에 있어요.' : ''}`}
+        right={<Link to="/driver/settlements" className={`rounded text-[14px] font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 ${FOCUS}`}>정산 내역 보기</Link>}
       />
 
       {/* 합계 결과만 화면 낭독기에 한 번 (띠 전체를 aria-live 로 두지 않음) */}

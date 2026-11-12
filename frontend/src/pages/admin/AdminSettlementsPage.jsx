@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import { useNavigate } from 'react-router-dom'
+import { changeSettlement, changeSettlementFare, getAdminSettlements } from '../../api/settlementApi'
+import { errorMessage } from '../../api/axios'
+import { logoutMe } from '../../api/userApi'
+import { logout } from '../../store/userSlice'
+import { Alert, Button, Empty, FOCUS, Loading, Logo, Pagination, SettlementBadge } from '../../components/common/ui'
+import { asPage, dateTime, SETTLEMENT_STATUS, won } from '../../utils/format'
+
+/*
+ * P6-1 관리자 정산 목록 (최소 기능, 플랫폼 관리자만)
+ * - 상태 필터 → 목록 → 줄마다 지금 할 수 있는 버튼만: 확정 / 지급 / 보류(사유) / 취소(사유) / 운임 고치기(확정 전)
+ * - 규칙은 서버가 검사 (확정 전 지급 · 확정 후 금액 수정 · 사유 없는 보류 · 취소는 거절) → 실패 문구를 그대로 보여 줌
+ */
+const FILTERS = [['', '전체'], ...Object.entries(SETTLEMENT_STATUS).map(([k, v]) => [k, v.label])]
+
+export default function AdminSettlementsPage() {
+  const user = useSelector((s) => s.user)
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+  const [status, setStatus] = useState('PENDING')
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [busyId, setBusyId] = useState(null)
+
+  const load = useCallback(async (s, p) => {
+    try {
+      const res = await getAdminSettlements({ status: s || undefined, page: p, size: 20 })
+      setData(asPage(res.data))
+      setError('')
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }, [])
+
+  useEffect(() => { Promise.resolve().then(() => load(status, page)) }, [load, status, page])
+
+  const run = async (row, fn) => {
+    setBusyId(row.settlementId)
+    setError('')
+    try {
+      await fn()
+      await load(status, page)
+    } catch (err) {
+      setError(`정산 ${row.settlementId}: ${errorMessage(err)}`)
+    } finally {
+      setBusyId(null)
+    }
+  }
+  const withReason = (row, action, label) => {
+    const reason = window.prompt(`${label} 사유를 입력해 주세요.`)
+    if (reason == null) return
+    run(row, () => changeSettlement(row.settlementId, action, reason))
+  }
+  const editFare = (row) => {
+    const v = window.prompt('바꿀 운임(원)을 입력해 주세요.', String(Math.round(Number(row.fareAmount))))
+    if (v == null) return
+    run(row, () => changeSettlementFare(row.settlementId, Number(v.replace(/[^0-9.]/g, ''))))
+  }
+  const onLogout = () => logoutMe().catch(() => {}).finally(() => { dispatch(logout()); navigate('/') })
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-8">
+        <span className="flex items-center gap-3"><Logo /><b className="text-[15px] text-slate-700">관리자 · 정산</b></span>
+        <span className="flex items-center gap-3 text-[14px] text-slate-600">{user?.name}
+          <button type="button" onClick={onLogout} className={`rounded px-2 py-1 font-semibold hover:text-slate-900 ${FOCUS}`}>로그아웃</button>
+        </span>
+      </header>
+      <main className="mx-auto max-w-[1200px] px-4 py-6 sm:px-8">
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="정산 상태">
+          {FILTERS.map(([k, label]) => (
+            <button key={k || 'ALL'} type="button" aria-pressed={status === k} onClick={() => { setStatus(k); setPage(1) }}
+              className={`h-9 rounded-full px-4 text-[14px] font-semibold ${FOCUS} ${status === k ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-300 hover:bg-slate-100'}`}>{label}</button>
+          ))}
+        </div>
+        <Alert live className="mb-4">{error}</Alert>
+        {!data && !error && <Loading />}
+        {data && data.content.length === 0 && <Empty title="해당하는 정산이 없어요" />}
+        {data && data.content.length > 0 && (
+          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+            <table className="w-full min-w-[960px] text-[14px]">
+              <thead className="bg-slate-50 text-left text-[13px] text-slate-500">
+                <tr><th className="px-3 py-2">번호</th><th className="px-3 py-2">운송</th><th className="px-3 py-2">기사 · 지급처</th><th className="px-3 py-2 text-right">운임</th><th className="px-3 py-2 text-right">수수료</th><th className="px-3 py-2 text-right">지급액</th><th className="px-3 py-2">상태</th><th className="px-3 py-2">처리</th></tr>
+              </thead>
+              <tbody>
+                {data.content.map((r) => {
+                  const busy = busyId === r.settlementId
+                  const s = r.status
+                  return (
+                    <tr key={r.settlementId} className="border-t border-slate-100 align-top">
+                      <td className="px-3 py-2 tabular-nums">{r.settlementId}</td>
+                      <td className="px-3 py-2"><p className="font-semibold text-slate-900">{r.shipmentTitle}</p><p className="text-[12px] text-slate-500">운송번호 {r.shipmentId} · {dateTime(r.createdAt)}</p></td>
+                      <td className="px-3 py-2">{r.driverName}<p className="text-[12px] text-slate-500">{r.payeeName ?? '기사 개인'}</p></td>
+                      <td className="px-3 py-2 text-right tabular-nums">{won(r.fareAmount)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{won(r.commissionAmount)}<p className="text-[12px] text-slate-500">{Math.round(Number(r.commissionRate) * 1000) / 10}%</p></td>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{won(r.driverPayoutAmount)}</td>
+                      <td className="px-3 py-2"><SettlementBadge status={s} />
+                        {r.holdReason && <p className="mt-1 text-[12px] text-rose-700">{r.holdReason}</p>}
+                        {r.cancelReason && <p className="mt-1 text-[12px] text-slate-500">{r.cancelReason}</p>}
+                        {r.paidAt && <p className="mt-1 text-[12px] text-slate-500">지급 {dateTime(r.paidAt)}</p>}
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {(s === 'PENDING' || s === 'ON_HOLD') && <Button size="sm" busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'confirm'))}>확정</Button>}
+                          {s === 'CONFIRMED' && <Button size="sm" busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'pay'))}>지급</Button>}
+                          {(s === 'PENDING' || s === 'ON_HOLD') && <Button size="sm" variant="outline" disabled={busy} onClick={() => editFare(r)}>운임 고치기</Button>}
+                          {(s === 'PENDING' || s === 'CONFIRMED') && <Button size="sm" variant="outline" disabled={busy} onClick={() => withReason(r, 'hold', '보류')}>보류</Button>}
+                          {s !== 'PAID' && s !== 'CANCELLED' && <Button size="sm" variant="ghost" disabled={busy} onClick={() => withReason(r, 'cancel', '취소')}>취소</Button>}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={setPage} />}
+      </main>
+    </div>
+  )
+}

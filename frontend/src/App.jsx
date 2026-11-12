@@ -29,6 +29,8 @@ const MyAssignmentsPage = lazy(() => import('./pages/driver/MyAssignmentsPage'))
 const VehiclesPage = lazy(() => import('./pages/driver/VehiclesPage'))
 const VehicleRegisterPage = lazy(() => import('./pages/driver/VehicleRegisterPage'))
 const DriverVerifyPage = lazy(() => import('./pages/driver/VerifyPage'))
+const SettlementsPage = lazy(() => import('./pages/driver/SettlementsPage'))
+const AdminSettlementsPage = lazy(() => import('./pages/admin/AdminSettlementsPage'))
 
 export default function App() {
   return (
@@ -63,10 +65,17 @@ export default function App() {
           <Route path="applications" element={<MyApplicationsPage />} />
           <Route path="ongoing" element={<OngoingPage />} />
           <Route path="history" element={<MyAssignmentsPage />} />
+          <Route path="settlements" element={<SettlementsPage />} />
           <Route path="vehicles" element={<VehiclesPage />} />
           <Route path="vehicles/new" element={<VehicleRegisterPage />} />
           <Route path="verify" element={<DriverVerifyPage />} />
         </Route>
+      </Route>
+
+      {/* ===== 플랫폼 관리자 (정산, P6-1) ===== */}
+      <Route element={<ProtectedRoute role="ADMIN" />}>
+        <Route path="/admin" element={<Navigate to="/admin/settlements" replace />} />
+        <Route path="/admin/settlements" element={<AdminSettlementsPage />} />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />
