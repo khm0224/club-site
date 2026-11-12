@@ -172,6 +172,8 @@ function RequestCreateForm() {
     }))
   }
   const [roundTrip, setRoundTrip] = useState(false)
+  const [returnCargoEnabled, setReturnCargoEnabled] = useState(false)
+  const [returnCargoItems, setReturnCargoItems] = useState([{ id: 0, place: 'delivery', name: '', packaging: '', quantity: '', weight: '' }])
   const [sharedLoad, setSharedLoad] = useState(copied?.loadType === 'SHARED_ALLOWED')
   const [coordinates, setCoordinates] = useState({})
   const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 하차지']]
@@ -649,7 +651,7 @@ function RequestCreateForm() {
                         처음 상차지 정보와 자동 연동
                       </p>
                     </div>
-                    <ReturnCargoEditor places={places.slice(1)} />
+                    <ReturnCargoEditor places={places.slice(1)} enabled={returnCargoEnabled} setEnabled={setReturnCargoEnabled} items={returnCargoItems} setItems={setReturnCargoItems} />
                   </div>
                 </details>
               </div>
@@ -661,21 +663,7 @@ function RequestCreateForm() {
                     <path d="M4 11h16v9H4zM9 15h6M12 3v5m-3-2 3 3 3-3" />
                   </svg>
                 </span>
-                <section aria-labelledby="unload-list-title" className="overflow-hidden rounded-xl border border-indigo-100 bg-white">
-                  <div className="border-b border-indigo-100 bg-indigo-50 px-4 py-3">
-                    <h3 id="unload-list-title" className="font-semibold text-indigo-950">하차 목록</h3>
-                    <p className="mt-0.5 text-sm text-slate-600">경유지와 최종 하차지에서 내릴 화물을 확인하는 곳이에요.</p>
-                  </div>
-                  <div className="p-4">
-                    <div className="space-y-4">
-                      {plannedUnloads.some((visit) => visit.quantity > 0) ? places.slice(1).map(([id, name]) => {
-                        const items = plannedUnloads.filter((visit) => visit.id === id && visit.quantity > 0)
-                          .map((visit) => ({ ...visit, id: visit.item.id }))
-                        return items.length > 0 && <div key={id}><h4 className="mb-2 text-sm font-semibold">{name}</h4><UnloadItems items={items} /></div>
-                      }) : <UnloadItems items={[]} />}
-                    </div>
-                  </div>
-                </section>
+                <DeliverySummary places={places} unloads={plannedUnloads} returns={roundTrip && returnCargoEnabled ? returnCargoItems : []} />
               </div>
             </div>
             {addressSearchError && <Alert>{addressSearchError}</Alert>}
@@ -792,14 +780,55 @@ function RequestCreateForm() {
 }
 
 /** 질문형 단계 판: 왼쪽 번호 + 제목 */
-function ReturnCargoEditor({ places }) {
-  const [enabled, setEnabled] = useState(false)
-  const [items, setItems] = useState([{ id: 0, place: 'delivery', name: '', packaging: '', quantity: '', weight: '' }])
-  const nextId = useRef(1)
+function DeliverySummary({ places, unloads, returns }) {
+  const deliveries = unloads.filter((row) => row.quantity > 0)
+  const collections = returns.filter((row) => row.name.trim())
+  const weight = (rows) => rows.reduce((sum, row) => sum + (Number(row.weight) || 0), 0)
+  const kg = (value) => `${value.toLocaleString('ko-KR', { maximumFractionDigits: 2 })} kg`
+  const groups = places.slice(1).map(([id, label]) => ({
+    id, label, rows: deliveries.filter((row) => row.id === id).map((row) => ({ ...row, key: row.item.id })),
+  })).filter((group) => group.rows.length)
+  if (collections.length) groups.push({ id: 'return', label: '복귀지', rows: collections.map((row) => ({
+    ...row, key: row.id, note: `${places.find(([id]) => id === row.place)?.[1] || '최종 하차지'}에서 회수`,
+  })) })
+  return (
+    <section aria-labelledby="unload-list-title" className="space-y-5 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h3 id="unload-list-title" className="font-bold text-slate-900">하차 및 회수 내역</h3><p className="mt-1 text-sm text-slate-600">장소별로 내릴 화물과 복귀 시 회수할 물품을 확인하세요.</p></div>
+        <span className="rounded-md border border-indigo-100 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-950">납품 품목 {deliveries.length}건 · 회수 품목 {collections.length}건</span>
+      </div>
+      {groups.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">표시할 하차 화물이 없어요.</p>}
+      {groups.map((group) => (
+        <div key={group.id} className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="flex items-center gap-2 font-semibold text-slate-900"><span aria-hidden="true" className="size-2 rounded-full bg-indigo-700" />{group.label}{group.id === 'return' && <span className="rounded border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-xs text-indigo-800">회수 물품 하차</span>}</h4>
+            <span className="font-semibold tabular-nums text-slate-900">{kg(weight(group.rows))}</span>
+          </div>
+          {group.id === 'return' && <p className="text-sm text-slate-600">처음 상차지에서 회수 물품을 내려요.</p>}
+          <div className="overflow-hidden rounded-lg border border-slate-200">
+            <table className="hidden w-full table-fixed text-left text-sm sm:table">
+              <caption className="sr-only">{group.label} 하차 품목</caption>
+              <thead className="bg-slate-100 text-slate-700"><tr><th className="w-[44%] px-4 py-2 font-medium">품목</th><th className="px-3 py-2 font-medium">포장</th><th className="px-3 py-2 text-right font-medium">수량</th><th className="px-4 py-2 text-right font-medium">총무게</th></tr></thead>
+              <tbody className="divide-y divide-slate-200">{group.rows.map((row) => (
+                <tr key={row.key}><td className="break-words px-4 py-2 font-medium text-slate-900">{row.name}{row.note && <span className="mt-1 block text-xs font-normal text-slate-600">{row.note}</span>}</td><td className="px-3 py-2 text-slate-600">{PACKAGING_TYPES.find((option) => option.value === row.packaging)?.label || '미선택'}</td><td className="px-3 py-2 text-right tabular-nums text-slate-600">{row.quantity ? `${Number(row.quantity).toLocaleString()}${packagingCountUnit(row.packaging)}` : '미입력'}</td><td className="px-4 py-2 text-right tabular-nums text-slate-900">{row.weight ? kg(Number(row.weight)) : '미입력'}</td></tr>
+              ))}</tbody>
+            </table>
+            <div className="divide-y divide-slate-200 sm:hidden">{group.rows.map((row) => <div key={row.key} className="space-y-1 p-3 text-sm"><p className="break-words font-semibold">{row.name}</p>{row.note && <p className="text-xs text-slate-600">{row.note}</p>}<p className="text-slate-600">{PACKAGING_TYPES.find((option) => option.value === row.packaging)?.label || '포장 미선택'} · {row.quantity || '수량 미입력'}{row.quantity ? packagingCountUnit(row.packaging) : ''} · {row.weight ? kg(Number(row.weight)) : '무게 미입력'}</p></div>)}</div>
+          </div>
+        </div>
+      ))}
+      <div className="grid gap-4 rounded-lg bg-indigo-50 p-4 sm:grid-cols-2">
+        <p className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-700">납품 화물 <strong className="text-xl tabular-nums text-slate-900">{kg(weight(deliveries))}</strong></p>
+        <p className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-700 sm:border-l sm:border-indigo-200 sm:pl-4">회수 물품 <strong className="text-xl tabular-nums text-slate-900">{kg(weight(collections))}</strong></p>
+      </div>
+    </section>
+  )
+}
+
+function ReturnCargoEditor({ places, enabled, setEnabled, items, setItems }) {
   const change = (id, field, value) => setItems((previous) => previous.map((item) => item.id === id ? { ...item, [field]: value } : item))
   const add = () => {
-    const id = nextId.current++
-    setItems((previous) => [...previous, { id, place: 'delivery', name: '', packaging: '', quantity: '', weight: '' }])
+    setItems((previous) => [...previous, { id: Math.max(-1, ...previous.map((item) => item.id)) + 1, place: 'delivery', name: '', packaging: '', quantity: '', weight: '' }])
   }
   return (
     <section className="mt-5 space-y-4 border-t border-slate-200 pt-5" aria-label="회수 품목">
@@ -844,6 +873,9 @@ function ReturnCargoEditor({ places }) {
           ))}
         </div>
       ) : <p className="text-sm text-slate-600">회수할 물품이 없으면 빈차로 복귀해요.</p>}
+      <div className="flex justify-end">
+        <Button type="button" onClick={closeDetails}>확인</Button>
+      </div>
     </section>
   )
 }
