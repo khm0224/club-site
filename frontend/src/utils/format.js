@@ -259,6 +259,19 @@ export const elapsedText = (ms) => {
   const h = Math.floor(m / 60)
   return m % 60 ? `${h}시간 ${m % 60}분` : `${h}시간`
 }
+// 일어난 시각: 하루 안이면 "12분 전 지원" · "방금 지원", 그보다 오래면 "11.9 14:02 지원" (word = 지원 · 배차 …)
+export const agoText = (at, now, word) => {
+  const t = toMs(at)
+  if (t == null) return null
+  const ms = Math.max(0, now - t)
+  if (ms >= 86400000) return `${dateTime(at)} ${word}`
+  const e = elapsedText(ms)
+  return e === '방금' ? `방금 ${word}` : `${e} 전 ${word}`
+}
+// 시도 + 시군구: "경기도 이천시" → "경기 이천시", "서울특별시 강남구" → "서울 강남구", "전라남도 순천시" → "전남 순천시"
+const SIDO_SHORT = { 충청북도: '충북', 충청남도: '충남', 전라북도: '전북', 전라남도: '전남', 경상북도: '경북', 경상남도: '경남' }
+const shortSido = (s) => (s ? SIDO_SHORT[s] ?? s.replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, '') : '')
+export const areaShort = (sido, sigungu) => [shortSido(sido), sigungu].filter(Boolean).join(' ') || '-'
 // 배차 대기인데 상차가 3시간 안으로 다가왔는지 (이미 지났어도 true)
 export const pickupSoon = (status, pickupAt) => {
   if (status !== 'REQUESTED') return false
