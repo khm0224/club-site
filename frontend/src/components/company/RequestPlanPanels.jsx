@@ -61,14 +61,14 @@ export function RequestCargoCard({ data }) {
         <table className="w-full min-w-[540px] text-left text-sm">
           <caption className="sr-only">현재 차량의 화물별 운송 온도·상하차 지점·수량·무게</caption>
           <thead className="bg-violet-50/70 text-xs text-slate-600"><tr>
-            {['화물', '온도', '상차 → 하차', '수량', '무게'].map((label, index) => <th key={label} scope="col" className={`px-3 py-2 font-semibold ${index === 4 ? 'text-right' : ''}`}>{label}</th>)}
+            {['화물', '온도', '상차 → 하차', '수량', '무게'].map((label, index) => <th key={label} scope="col" className={`px-3 py-2 font-semibold ${index === 4 ? 'text-right' : index === 1 || index === 2 ? 'text-center' : ''}`}>{label}</th>)}
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
             {items.map((item) => (
               <tr key={item.cargoItemId}>
                 <td className="px-3 py-3 font-medium">{item.name}{item.description && <p className="mt-1 text-xs font-normal text-slate-500">{item.description}</p>}</td>
-                <td className="px-3 py-3">{temperatureLabel(data.cargoTemperature)}</td>
-                <td className="px-3 py-3 text-slate-600">{pointLabel(item.pickupStopId, '최초 상차지')} → {pointLabel(item.deliveryStopId, '최종 하차지')}</td>
+                <td className="px-3 py-3 text-center">{temperatureLabel(data.cargoTemperature)}</td>
+                <td className="px-3 py-3 text-center text-slate-600">{pointLabel(item.pickupStopId, '최초 상차지')} → {pointLabel(item.deliveryStopId, '최종 하차지')}</td>
                 <td className="px-3 py-3 text-left tabular-nums">{num(item.quantity)} {packagingCountUnit(item.quantityUnit)}</td>
                 <td className="px-3 py-3 text-right tabular-nums">{num(item.weightKg, 'kg')}</td>
               </tr>
