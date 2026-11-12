@@ -35,6 +35,7 @@ import com.bootcamp.backend.request.repository.ShipmentRepository.GroupCount;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
+import com.bootcamp.backend.user.service.UserBlockService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -43,7 +44,7 @@ import lombok.RequiredArgsConstructor;
  * P3-2: 상세가 EligibilityService 로 M1(상차 시각) · M2(면허) · M4(건수 · 일정 충돌 · 차량 이중 배차) · 차종 대체 · 리프트를 보여줌.
  * P3-1: 목록은 M1(상차 전) + 묶음(group_id) 1줄, 상세는 M5(공개 또는 내 배차만, 아니면 404).
  * 배차는 지원(P3-3) → 선정(P3-4, PENDING) → 기사 수락(P3-5, AssignmentDecisionService)으로만 생김 (1차 바로 수락은 P3-5 에서 없앰).
- * 남은 것: P6 차단 필터 (findOpenRepresentatives · hiddenByBlock 의 TODO).
+ * P6 차단: 목록은 findOpenRepresentatives, 상세는 hiddenByBlock.
  */
 @Service
 @Transactional
@@ -66,20 +67,21 @@ public class AcceptServiceImpl implements AcceptService {
 	private final ShipmentApplicationRepository applicationRepository;
 	private final DriverRepository driverRepository;
 	private final EligibilityService eligibilityService;
+	private final UserBlockService userBlockService;
 	private final Clock clock;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순) */
 	@Override
 	@Transactional(readOnly = true)
-	public PageResponse<OpenShipmentListItem> getOpenList(String sort, int page, int size) {
+	public PageResponse<OpenShipmentListItem> getOpenList(Long viewerUserId, String sort, int page, int size) {
 		Sort order = switch (sort == null ? "latest" : sort) {
 			case "fare", "fee" -> Sort.by("estimatedFare").descending();
 			case "pickup" -> Sort.by("pickupAt").ascending();
 			default -> Sort.by("shipmentId").descending();
 		};
 		LocalDateTime now = LocalDateTime.now(clock);
-		// M1 + 묶음 1줄. P6 차단 필터는 이 쿼리 안에 들어감 (findOpenRepresentatives 의 TODO)
-		var result = shipmentRepository.findOpenRepresentatives(now,
+		// M1 + 묶음 1줄 + P6 차단 (보는 기사 ↔ 화주 차단이면 빠짐, 쿼리 안에서)
+		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId,
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
 
 		Set<UUID> groupIds = result.getContent().stream().map(Shipment::getGroupId).filter(Objects::nonNull)
@@ -174,12 +176,12 @@ public class AcceptServiceImpl implements AcceptService {
 	}
 
 	/**
-	 * TODO(P6 차단 B5): 이 기사와 요청 화주 사이에 차단 관계가 있으면 true → 공개 요청이라도 상세 404.
+	 * P6 차단 (B5): 이 기사와 요청 화주 사이에 진행 중 차단이 있으면(어느 쪽이 차단했든) true → 공개 요청이라도 상세 404.
 	 * 내가 이미 배차받은 운송은 차단과 상관없이 계속 보임 (canView 의 두 번째 조건).
 	 * 목록 쪽 차단은 여기가 아니라 ShipmentRepository.findOpenRepresentatives 쿼리 안에서 거름.
 	 */
 	private boolean hiddenByBlock(Driver driver, Shipment shipment) {
-		return false;
+		return userBlockService.isBlockedBetween(driver.getUser().getUserId(), shipment.getSenderUser().getUserId());
 	}
 
 	private Driver getDriver(Long userId) {

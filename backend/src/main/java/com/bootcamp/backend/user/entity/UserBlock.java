@@ -16,8 +16,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 차단 - user_blocks (4-2 B5). 칸 선언만, 차단 · 해제와 목록 · 지원 · 선정에서 거르기는 P6.
- * 진행 중 차단(released_at NULL)은 상대별 1건 (ux_user_block_active). 자기 차단 불가.
+ * 차단 - user_blocks (4-2 B5). 차단 · 해제 · 확인은 UserBlockService (P6-4).
+ * 진행 중 차단(released_at NULL)은 상대별 1건 (ux_user_block_active). 자기 차단 불가 (chk_block_not_self).
+ * 해제해도 행을 지우지 않고 released_at 만 기록 → 다시 차단하면 새 행.
  */
 @Entity
 @Table(name = "user_blocks")
@@ -47,4 +48,24 @@ public class UserBlock {
 
 	/** NULL = 차단 중 */
 	private LocalDateTime releasedAt;
+
+	public static UserBlock of(User blocker, User blocked, String reason, LocalDateTime now) {
+		UserBlock b = new UserBlock();
+		b.blockerUser = blocker;
+		b.blockedUser = blocked;
+		b.reason = reason;
+		b.createdAt = now;
+		return b;
+	}
+
+	/** 해제 (이미 해제됐으면 그대로) */
+	public void release(LocalDateTime now) {
+		if (releasedAt == null) {
+			releasedAt = now;
+		}
+	}
+
+	public boolean isActive() {
+		return releasedAt == null;
+	}
 }

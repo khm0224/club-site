@@ -32,6 +32,7 @@ import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
+import com.bootcamp.backend.user.service.UserBlockService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -62,6 +63,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 	private final DriverRepository driverRepository;
 	private final EligibilityService eligibilityService;
 	private final NotificationService notificationService;
+	private final UserBlockService userBlockService;
 	private final Clock clock;
 
 	/**
@@ -82,7 +84,8 @@ public class ApplicationServiceImpl implements ApplicationService {
 
 		Shipment shipment = lockTarget(shipmentId, now)
 				.filter(s -> s.isOpenAt(now))
-				// TODO(P6 차단 B5): 차단 관계면 여기서도 404 (AcceptServiceImpl.hiddenByBlock 과 같은 판단)
+				// P6 차단 (B5): 화주와 차단 관계면 여기서도 404 (AcceptServiceImpl.hiddenByBlock 과 같은 판단)
+				.filter(s -> !userBlockService.isBlockedBetween(userId, s.getSenderUser().getUserId()))
 				.orElseThrow(() -> BusinessException.notFound(NOT_FOUND));
 
 		Driver driver = driverRepository.findByUserIdForUpdateTimeout(userId)
