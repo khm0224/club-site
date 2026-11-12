@@ -14,8 +14,11 @@ export const getMyApplications = (params) => api.get('/api/applications/me', { p
 export const getMyAssignments = (params) => api.get('/api/assignments', { params })
 export const getCurrentAssignments = () => api.get('/api/assignments/current')
 export const getAssignment = (id) => api.get(`/api/assignments/${id}`)
-// step: depart(출발) / pickup(상차) / complete(하차) / cancel(취소)
+// step: depart(출발) / pickup(상차) / complete(하차). 취소는 사유가 필요해서 cancelAssignment 로
 export const changeAssignment = (id, step) => api.post(`/api/assignments/${id}/${step}`)
+// P3-6b 기사 출발 전 취소 (ACCEPTED 만): reason 필수 (500자까지) → AssignmentResponse. 요청은 다시 REQUESTED
+// 409 = 수락 대기(거절로) · 이미 출발 · 끝남, 404 = 내 배차 아님
+export const cancelAssignment = (id, reason) => api.post(`/api/assignments/${id}/cancel`, { reason })
 // P3-5 내 수락 대기(PENDING) 배차 (배정 오래된 순) → PendingAssignmentItem[] (배차 칸 평평하게 + source: APPLICATION | DIRECT)
 export const getPendingAssignments = () => api.get('/api/assignments/pending')
 // P3-5 수락 → AssignmentResponse. 400 · 403 = 조건 실패(배차는 PENDING 그대로), 409 = 이미 수락 대기 아님, 404 = 내 배차 아님
@@ -34,6 +37,10 @@ export const rejectApplication = (id, reason) => api.post(`/api/applications/${i
 export const getAssignableDrivers = (id) => api.get(`/api/requests/${id}/assignable-drivers`)
 // P3-5b 직접 배차: body { driverId, vehicleId? } → 201 DirectAssignResponse (배차 PENDING, 기사 수락 필요)
 export const assignDriver = (id, body) => api.post(`/api/requests/${id}/assignments`, body)
+// P3-6b 회사 쪽 배차 취소 (출발 전 PENDING · ACCEPTED): reason 필수 (500자까지) → AssignmentResponse
+// 403 = 권한 없음(REQUESTER 등), 409 = 이미 출발 · 상태 바뀜
+export const cancelCompanyAssignment = (shipmentId, assignmentId, reason) =>
+  api.post(`/api/requests/${shipmentId}/assignments/${assignmentId}/cancel`, { reason })
 
 // P4-4 운행 지점: 순서대로 (최초 상차지 → 경유지 → 최종 하차지). current = 지금 처리할 지점
 export const getVisits = (id) => api.get(`/api/assignments/${id}/visits`)

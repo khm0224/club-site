@@ -134,7 +134,7 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 	}
 
 	/**
-	 * P3-6a 기사 취소 (POST /api/assignments/{id}/cancel). 사유는 컨트롤러가 기본 문구로 채움 (P3-6b 화면 전까지 호환)
+	 * P3-6a 기사 취소 (POST /api/assignments/{id}/cancel). 사유 필수 (P3-6b, 본문 없으면 null → 400)
 	 * a. 사유 다듬기 (필수 · 500자) → 값 조회 (내 배차만, 아니면 404)
 	 * b~d. endAndReopen: ACCEPTED 만 — PENDING 은 거절로 (409), 출발 뒤 · 끝난 배차는 409
 	 * e. 화주 알림 ASSIGNMENT_CANCELLED (사유 + 다시 공개 여부, M1)
