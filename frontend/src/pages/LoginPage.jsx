@@ -8,6 +8,8 @@ import { loginSuccess } from '../store/userSlice'
 import { homeOf } from '../utils/routes'
 import { Alert, Button, Field, Input, FOCUS } from '../components/common/ui'
 import PublicHeader from '../components/layout/PublicHeader'
+import { ExistingAccounts, SignupCandidates } from '../components/auth/DemoAccountPanels'
+import { DEMO_PASSWORD } from '../components/auth/demoAccounts'
 
 /**
  * 로그인 뒤 돌아갈 곳 (ProtectedRoute 가 넘긴 from).
@@ -37,6 +39,9 @@ const REQUIRED = [
 const SAVED_EMAIL = 'savedEmail'
 const SAVED_EMAIL_OPT = { path: '/', maxAge: 60 * 60 * 24 * 30, sameSite: 'lax', secure: window.location.protocol === 'https:' }
 
+// 시연용 계정 판: 개발 서버(npm run dev)에서만 보임 — 빌드한 화면에는 없음
+const DEMO = import.meta.env.DEV
+
 export default function LoginPage() {
   const [cookies, setCookie, removeCookie] = useCookies([SAVED_EMAIL])
   // 저장된 이메일이 있으면 칸을 채우고 체크도 켜 둠
@@ -46,6 +51,7 @@ export default function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState({}) // 칸 오류 (빈 칸) → 칸 아래 한 줄
   const [error, setError] = useState('') // 서버 오류 (비밀번호 틀림 등) → 분홍 Alert
   const [loading, setLoading] = useState(false)
+  const [demoOpen, setDemoOpen] = useState(false) // 좁은 화면: 시연용 계정 판 펼침 (넓은 화면은 양옆에 늘 보임)
   const emailRef = useRef(null)
   const passwordRef = useRef(null)
   const dispatch = useDispatch()
@@ -62,6 +68,14 @@ export default function LoginPage() {
       delete rest[name]
       setFieldErrors(rest)
     }
+  }
+
+  // 시연용 계정을 누르면 두 칸을 채우고 비밀번호 칸으로 → Enter 한 번이면 로그인 (자동 로그인은 안 함)
+  const fillDemo = (email) => {
+    setForm({ email, password: DEMO_PASSWORD })
+    setFieldErrors({})
+    setError('')
+    passwordRef.current?.focus()
   }
 
   const onSubmit = async (e) => {
@@ -96,7 +110,9 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-white">
       <PublicHeader />
-      <main className="mx-auto w-full max-w-[22.5rem] px-4 pb-16 pt-14 sm:pt-20">
+      {/* 넓은 화면(xl): 왼쪽 만들어 둔 계정 · 가운데 로그인 · 오른쪽 가입 가능한 계정. 읽는 순서는 로그인 먼저 */}
+      <div className="mx-auto w-full max-w-[90rem] px-4 xl:grid xl:grid-cols-[1fr_22.5rem_1fr] xl:gap-12 xl:px-8">
+      <main className="mx-auto w-full max-w-[22.5rem] pb-16 pt-14 sm:pt-20 xl:col-start-2 xl:row-start-1">
         <h1 className="text-2xl font-bold text-slate-900">로그인</h1>
         <p className="mt-1.5 text-[15px] text-slate-600">화주, 기사 모두 가입한 이메일로 로그인해요.</p>
 
@@ -131,17 +147,41 @@ export default function LoginPage() {
           <Link to="/signup" className={`rounded font-semibold text-indigo-700 underline-offset-4 hover:underline ${FOCUS}`}>회원가입</Link>
         </p>
 
-        {import.meta.env.DEV && (
-          // 시연용 계정 (docs/웹테스트.md · postman테스트.md 로 ver2 DB 에 만든 계정). 개발 서버에서만 보임
-          <div className="mt-8 rounded-lg bg-page px-4 py-3 text-xs leading-relaxed text-slate-600">
-            <p>시연용 계정 · 비밀번호는 모두 <b className="font-semibold text-slate-800">password123</b></p>
-            <ul className="mt-1.5 space-y-0.5">
-              <li>기사: choi@test.com (직영) · kim@test.com (지입) · new@test.com (인증 전)</li>
-              <li>화주: hwaju@test.com (회사) · park@test.com (개인)</li>
-            </ul>
+        {/* 좁은 화면: 버튼으로 펼침 → 두 판을 아래에 세로로 */}
+        {DEMO && (
+          <div className="mt-8 xl:hidden">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              aria-expanded={demoOpen}
+              aria-controls="demo-accounts"
+              onClick={() => setDemoOpen((v) => !v)}
+            >
+              {demoOpen ? '시연용 계정 닫기' : '시연용 계정 보기'}
+            </Button>
+            {demoOpen && (
+              <div id="demo-accounts" className="mt-3 space-y-4">
+                <ExistingAccounts picked={form.email} onPick={fillDemo} />
+                <SignupCandidates />
+              </div>
+            )}
           </div>
         )}
       </main>
+
+      {/* 넓은 화면: 양옆에 늘 보임 */}
+      {DEMO && (
+        <>
+          <aside className="hidden pb-16 pt-14 sm:pt-20 xl:col-start-1 xl:row-start-1 xl:block xl:w-full xl:max-w-sm xl:justify-self-end">
+            <ExistingAccounts picked={form.email} onPick={fillDemo} />
+          </aside>
+          <aside className="hidden pb-16 pt-14 sm:pt-20 xl:col-start-3 xl:row-start-1 xl:block xl:w-full xl:max-w-sm xl:justify-self-start">
+            <SignupCandidates />
+          </aside>
+        </>
+      )}
+      </div>
     </div>
   )
 }
