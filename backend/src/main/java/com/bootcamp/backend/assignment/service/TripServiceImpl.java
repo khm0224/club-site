@@ -41,6 +41,7 @@ import com.bootcamp.backend.request.entity.StopType;
 import com.bootcamp.backend.request.repository.ShipmentCargoItemRepository;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.request.repository.ShipmentStopRepository;
+import com.bootcamp.backend.settlement.service.SettlementService;
 import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.repository.UserRepository;
 
@@ -78,6 +79,7 @@ public class TripServiceImpl implements TripService {
 	private final UserRepository userRepository;
 	private final StatusHistoryService statusHistoryService;
 	private final NotificationService notificationService;
+	private final SettlementService settlementService;
 	private final Clock clock;
 
 	// ===== 기사 =====
@@ -172,7 +174,8 @@ public class TripServiceImpl implements TripService {
 					+ assignment.getStatus().getLabel() + ")");
 		}
 		changeStatus(assignment, userId, ShipmentAssignment::complete);
-		// P6-1 정산 생성은 여기서 이어 붙임 (COMPLETED 가 된 같은 트랜잭션)
+		// P6-1 정산 1건 생성 (COMPLETED 가 된 같은 트랜잭션 → 정산이 실패하면 완료 확인도 되돌아감)
+		settlementService.createFor(assignment);
 
 		notificationService.send(assignment.getDriver().getUser().getUserId(),
 				NotificationType.SHIPMENT_STATUS_CHANGED, "화주가 운송 완료를 확인했습니다",

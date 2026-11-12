@@ -25,6 +25,8 @@ const MENU = [
   { to: '/driver/applications', label: '내 지원', icon: DRIVER_ICON.applications, group: '일감' },
   { to: '/driver/ongoing', label: '진행 중', icon: DRIVER_ICON.ongoing, group: '일감' },
   { to: '/driver/history', label: '운송 내역', icon: DRIVER_ICON.history, group: '기록' },
+  // P6-1 정산 내역: 아래 탭바는 5칸이라 PC 사이드바에만 (휴대폰은 운송 내역 화면 위 링크로)
+  { to: '/driver/settlements', label: '정산 내역', icon: DRIVER_ICON.settlements, group: '기록', desktopOnly: true },
   { to: '/driver/vehicles', label: '차량 · 내 정보', short: '내 정보', icon: DRIVER_ICON.me, group: '내 정보' },
 ]
 const GROUPS = ['일감', '기록', '내 정보']
@@ -131,7 +133,7 @@ export default function DriverLayout() {
 
       {/* 휴대폰 아래 탭바: 높이 64px, 지금 화면은 잉크색 + 위쪽 막대 */}
       <nav aria-label="기사 아래 메뉴" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {MENU.map((m) => (
+        {MENU.filter((m) => !m.desktopOnly).map((m) => (
           <NavLink
             key={m.to}
             to={m.to}

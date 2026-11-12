@@ -5,5 +5,7 @@ export const DRIVER_ICON = {
   applications: 'M9 3h6v3H9zM9 4.5H6v16h12v-16h-3M9 13.5l2 2 4-4',
   ongoing: 'M2 5h12v11H2zM14 9h4l3 4v3h-7M7 19.5a2 2 0 100-4 2 2 0 000 4zM17 19.5a2 2 0 100-4 2 2 0 000 4z',
   history: 'M9 6h11M9 12h11M9 18h11M5 6h.01M5 12h.01M5 18h.01',
+  // 정산 내역: 지갑 (P6-1)
+  settlements: 'M3 7h16a2 2 0 012 2v8a2 2 0 01-2 2H3zM3 7l12-3v3M16 13h.01',
   me: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
 }

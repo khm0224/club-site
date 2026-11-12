@@ -85,6 +85,9 @@ public class SecurityConfig {
 				.hasRole("COMPANY")
 				// 운송 진행 · 내역 (D)
 				.requestMatchers("/api/assignments/**").hasRole("DRIVER")
+				// 정산 (D, P6-1): 기사 내 정산 / 관리자 정산 관리
+				.requestMatchers("/api/settlements/**").hasRole("DRIVER")
+				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				// 운송 요청 · 회사 (B)
 				.requestMatchers("/api/requests/**").hasRole("COMPANY")
 				.anyRequest().authenticated());

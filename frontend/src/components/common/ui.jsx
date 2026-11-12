@@ -59,6 +59,7 @@ export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visi
 // overflow-hidden 판 안쪽 항목용: 링을 안쪽에 그려 판 가장자리에서 잘리지 않게
 export const FOCUS_IN = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600'
 const SIZE = {
+  sm: 'h-8 px-3 text-[13px]', // 표 안 작은 버튼 (관리자 정산 목록)
   md: 'h-10 px-4 text-sm', // 앱 화면 기본
   lg: 'h-12 px-5 text-base', // 메인 · 폼 제출
 }
