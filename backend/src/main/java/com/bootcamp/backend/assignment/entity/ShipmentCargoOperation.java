@@ -23,7 +23,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 화물 작업 - shipment_cargo_operations (5-3). 칸 선언만, 상 · 하차 수량 기록은 P4.
+ * 화물 작업 - shipment_cargo_operations (5-3). 지점 완료 때 실제 상 · 하차 양을 기록 (P4-4).
  * 지점 진행 1건 · 화물 항목 1개 · 상차/하차 1종류당 1행 (ux_cargo_operation_once). 나눠서 실으면 같은 행에 누적.
  */
 @Entity
@@ -67,4 +67,19 @@ public class ShipmentCargoOperation {
 
 	@Column(columnDefinition = "text")
 	private String memo;
+
+	public static ShipmentCargoOperation of(ShipmentStopExecution execution, ShipmentCargoItem cargoItem,
+			CargoOperationType type, BigDecimal weightKg, int quantity, User by, LocalDateTime now, String memo) {
+		ShipmentCargoOperation o = new ShipmentCargoOperation();
+		o.stopExecution = execution;
+		o.cargoItem = cargoItem;
+		o.shipment = execution.getShipment();
+		o.operationType = type;
+		o.weightKg = weightKg;
+		o.quantity = quantity;
+		o.performedAt = now;
+		o.performedByUser = by;
+		o.memo = memo;
+		return o;
+	}
 }

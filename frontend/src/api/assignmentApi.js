@@ -16,3 +16,9 @@ export const getCurrentAssignments = () => api.get('/api/assignments/current')
 export const getAssignment = (id) => api.get(`/api/assignments/${id}`)
 // step: depart(출발) / pickup(상차) / complete(하차) / cancel(취소)
 export const changeAssignment = (id, step) => api.post(`/api/assignments/${id}/${step}`)
+
+// P4-4 운행 지점: 순서대로 (최초 상차지 → 경유지 → 최종 하차지). current = 지금 처리할 지점
+export const getVisits = (id) => api.get(`/api/assignments/${id}/visits`)
+export const arriveVisit = (id, executionId) => api.post(`/api/assignments/${id}/visits/${executionId}/arrive`)
+// body { receiverName?(하차 지점 필수), memo?, operations?: [{ cargoItemId, operationType, weightKg, quantity }] } (비우면 계획 그대로)
+export const completeVisit = (id, executionId, body = {}) => api.post(`/api/assignments/${id}/visits/${executionId}/complete`, body)
