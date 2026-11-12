@@ -2,7 +2,6 @@ package com.bootcamp.backend.assignment.service;
 
 import java.util.EnumSet;
 import java.util.List;
-import java.util.function.Consumer;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -16,15 +15,14 @@ import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.response.PageResponse;
-import com.bootcamp.backend.history.service.StatusHistoryService;
-import com.bootcamp.backend.request.entity.ShipmentStatus;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * 기사 운행 내역 · 출발 전 취소. 출발 → 지점별 도착 · 완료 → 화주 완료 확인은 TripServiceImpl (P4-4).
+ * 기사 운행 내역. 출발 → 지점별 도착 · 완료 → 화주 완료 확인은 TripServiceImpl (P4-4).
+ * 출발 전 취소는 P3-6a 에서 AssignmentDecisionServiceImpl.cancelByDriver 로 옮김 (경로 POST /api/assignments/{id}/cancel 은 그대로).
  */
 @Service
 @Transactional
@@ -37,7 +35,6 @@ public class AssignmentServiceImpl implements AssignmentService {
 
 	private final ShipmentAssignmentRepository assignmentRepository;
 	private final DriverRepository driverRepository;
-	private final StatusHistoryService statusHistoryService;
 
 	/**
 	 * filter: ACTIVE(진행 중) / DELIVERED(하차 완료 · 화주 확인 대기) / COMPLETED(기사 입장의 완료 = 하차 완료 + 화주 확인 완료)
@@ -76,30 +73,6 @@ public class AssignmentServiceImpl implements AssignmentService {
 	@Transactional(readOnly = true)
 	public AssignmentResponse getDetail(Long userId, Long assignmentId) {
 		return AssignmentResponse.from(getMyAssignment(userId, assignmentId));
-	}
-
-	@Override
-	public AssignmentResponse cancel(Long userId, Long assignmentId, String reason) {
-		return change(userId, assignmentId, a -> a.cancel(reason), reason);
-	}
-
-	/**
-	 * 상태 변경은 ShipmentAssignment 메서드가 현재 상태를 확인하고 shipments 상태도 같이 바꿈.
-	 * 그 뒤 같은 트랜잭션에서 배차 이력 1행 + (요청 상태가 바뀌었으면) 요청 이력 1행.
-	 */
-	private AssignmentResponse change(Long userId, Long assignmentId, Consumer<ShipmentAssignment> action,
-			String reason) {
-		ShipmentAssignment assignment = getMyAssignment(userId, assignmentId);
-		AssignmentStatus assignmentBefore = assignment.getStatus();
-		ShipmentStatus shipmentBefore = assignment.getShipment().getStatus();
-
-		action.accept(assignment);
-
-		statusHistoryService.recordAssignment(assignment, assignmentBefore, userId, reason);
-		if (assignment.getShipment().getStatus() != shipmentBefore) {
-			statusHistoryService.recordShipment(assignment.getShipment(), shipmentBefore, userId, reason);
-		}
-		return AssignmentResponse.from(assignment);
 	}
 
 	private ShipmentAssignment getMyAssignment(Long userId, Long assignmentId) {

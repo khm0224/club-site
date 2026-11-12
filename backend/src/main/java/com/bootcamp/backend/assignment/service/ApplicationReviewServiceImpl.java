@@ -31,6 +31,7 @@ import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.repository.DriverRepository;
+import com.bootcamp.backend.user.service.UserBlockService;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
 import com.bootcamp.backend.vehicle.repository.VehicleRepository;
 
@@ -42,7 +43,7 @@ import lombok.RequiredArgsConstructor;
  * 권한 (10번 #12): 개인 요청 = 보낸 사람 본인. 회사 요청 = 보기는 보낸 사람 + 그 회사 ACTIVE 소속 누구나,
  *   선정 · 거절은 그 회사 ACTIVE 소속 중 ADMIN · DISPATCHER 만 (REQUESTER 는 보기만).
  * 선정 잠금 순서: (묶음이면 기준 행) → 대상 요청 행 → 지원서 → 기사 → 차량 → 자동 거절할 나머지 지원서.
- *   지원(요청 FOR SHARE → 기사) · 기사 배차 수락(요청 → 배차 → 기사 → 차량) · 기사 배차 거절(기준 행 → 요청 → 배차 → 지원서)
+ *   지원(요청 FOR SHARE → 기사) · 기사 배차 수락(요청 → 배차 → 기사 → 차량) · 기사 배차 거절 · 배차 취소(기준 행 → 요청 → 배차 → 지원서)
  *   · 회사 직접 배차(기준 행 → 요청 → 기사 → 차량 → 나머지 지원서) · 철회 · 거절(지원서 한 행만)과 거꾸로 잡는 곳이 없음.
  * 권한 · 행 잠금 · 자동 거절 · 조건 검사는 ReviewSupport (직접 배차와 같이 씀).
  */
@@ -76,6 +77,7 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 	private final ReviewSupport support;
 	private final NotificationService notificationService;
 	private final RatingService ratingService;
+	private final UserBlockService userBlockService;
 	private final EntityManager entityManager;
 	private final Clock clock;
 
@@ -97,7 +99,11 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 		UUID groupId = shipment.getGroupId();
 		List<ShipmentApplication> apps = groupId == null ? applicationRepository.findByShipment_ShipmentId(shipmentId)
 				: applicationRepository.findByShipment_GroupId(groupId);
-		// TODO(P6 차단 B5): 화주와 차단 관계인 기사의 지원서를 목록에서 뺄지 · 표시할지 (P6 필터 함수 연결)
+		// P6 차단 (B5): 요청 보낸 사람과 차단 관계(어느 쪽이 차단했든)인 기사의 지원서는 목록에서 뺌 → 선정도 404
+		Long senderUserId = shipment.getSenderUser().getUserId();
+		apps = apps.stream()
+				.filter(a -> !userBlockService.isBlockedBetween(a.getDriver().getUser().getUserId(), senderUserId))
+				.toList();
 
 		LocalDateTime now = LocalDateTime.now(clock);
 		Shipment moveTarget = groupId == null ? null
@@ -160,7 +166,10 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 
 		Driver driver = driverRepository.findByUserIdForUpdateTimeout(ref.getDriverUserId())
 				.orElseThrow(() -> BusinessException.notFound(APP_NOT_FOUND));
-		// TODO(P6 차단 B5): 화주와 차단 관계인 기사는 선정할 수 없게 (P6 필터 함수, ApplicationServiceImpl.apply 와 같은 판단)
+		// P6 차단 (B5): 보낸 사람과 차단 관계면 목록에서 숨긴 지원서와 같게 404 (기사 잠금 뒤, 아직 아무것도 안 바꿈)
+		if (userBlockService.isBlockedBetween(ref.getDriverUserId(), ref.getSenderUserId())) {
+			throw BusinessException.notFound(APP_NOT_FOUND);
+		}
 		Long wanted = vehicleIdOrNull != null ? vehicleIdOrNull
 				: application.getVehicle() == null ? null : application.getVehicle().getVehicleId();
 		Vehicle picked = support.eligible(driver, row, wanted);
