@@ -51,6 +51,5 @@
       "owner": { "type": "PERSON", "name": "박개인" }, "consignee": null },
     { "plate": "부산90바1122", "usage": "BUSINESS", "vehicleType": "CARGO", "tonnage": 8.0,
       "owner": { "type": "COMPANY", "businessNumber": "2208162517" }, "consignee": "김지입" }
-
   ]
 }
