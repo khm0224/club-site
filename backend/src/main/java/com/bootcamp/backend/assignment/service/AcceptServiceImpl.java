@@ -25,6 +25,7 @@ import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.response.PageResponse;
+import com.bootcamp.backend.recurring.service.RecurringOfferService;
 import com.bootcamp.backend.request.dto.ShipmentListItem;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
@@ -68,6 +69,7 @@ public class AcceptServiceImpl implements AcceptService {
 	private final DriverRepository driverRepository;
 	private final EligibilityService eligibilityService;
 	private final UserBlockService userBlockService;
+	private final RecurringOfferService recurringOfferService;
 	private final Clock clock;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순) */
@@ -122,6 +124,13 @@ public class AcceptServiceImpl implements AcceptService {
 		boolean open = shipment.getStatus() == ShipmentStatus.REQUESTED;
 		boolean canApply = open && r.eligible();
 		String blockedReason = open ? r.blockedReason() : access == Access.MINE ? MY_ASSIGNMENT : ALREADY_TAKEN;
+
+		// P5-4: 이 행에 정기 우선 제안이 걸려 있으면 다른 기사 · 우선 기사 모두 지원 불가 (우선 기사는 제안 화면에서 수락)
+		String offerReason = open ? recurringOfferService.driverBlockReason(shipment, userId) : null;
+		if (offerReason != null) {
+			canApply = false;
+			blockedReason = offerReason;
+		}
 
 		// P3-3: 이 요청(묶음이면 묶음 전체)에 내 진행 중 지원서가 있으면 공개 요청에서는 그 이유가 우선
 		ShipmentApplication myActive = applicationRepository.findMyActive(driver.getDriverId(), shipment)

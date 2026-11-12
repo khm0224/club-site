@@ -74,7 +74,6 @@ class AssignmentCancelServiceTest extends Ver18SpringTest {
 	private static final String REASON_REQUIRED = "취소 사유를 입력해 주세요.";
 	private static final String REASON_TOO_LONG = "취소 사유는 500자까지 쓸 수 있습니다.";
 	private static final String TOO_MANY = "이 요청에는 더 지원할 수 없습니다.";
-	private static final String DEFAULT_DRIVER_REASON = "기사가 출발 전 취소함";
 
 	@Autowired
 	JdbcTemplate jdbc;
@@ -435,27 +434,38 @@ class AssignmentCancelServiceTest extends Ver18SpringTest {
 		}
 	}
 
-	/** P3-6b 화면 전까지 호환: 진행 중 화면은 본문 없이 부름 → 기본 사유. 500자 넘으면 400 */
+	/** P3-6b: 기사 취소도 사유 필수 — 본문 없음 · 빈 사유 400, 500자 넘으면 400 (배차는 ACCEPTED 그대로), 사유를 쓰면 200 */
 	@Test
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
-	void 기사_취소_경로는_본문이_없으면_기본_사유_500자_넘으면_400() throws Exception {
+	void 기사_취소_경로는_본문이_없거나_빈_사유면_400_500자_넘으면_400_사유를_쓰면_취소() throws Exception {
 		long s = shipment(now().plusDays(3), "REQUESTED");
 		long s2 = shipment(now().plusDays(4), "REQUESTED");
 		try {
 			long id = new TransactionTemplate(txManager).execute(tx -> assignment(s, cd, AssignmentStatus.ACCEPTED));
 			long id2 = new TransactionTemplate(txManager).execute(tx -> assignment(s2, cd, AssignmentStatus.ACCEPTED));
 			String token = login(cd.email());
+			String before = shipmentStatus(s);
+
+			Res noBody = post("/api/assignments/" + id + "/cancel", null, token);
+			assertEquals(400, noBody.status(), noBody.body());
+			assertEquals(REASON_REQUIRED, field(noBody.body(), "message"));
+
+			Res blank = post("/api/assignments/" + id + "/cancel", "{\"reason\":\"   \"}", token);
+			assertEquals(400, blank.status(), blank.body());
+			assertEquals(REASON_REQUIRED, field(blank.body(), "message"));
 
 			Res tooLong = post("/api/assignments/" + id2 + "/cancel",
 					"{\"reason\":\"" + "가".repeat(501) + "\"}", token);
 			assertEquals(400, tooLong.status(), tooLong.body());
 			assertEquals(REASON_TOO_LONG, field(tooLong.body(), "message"));
+			assertEquals("ACCEPTED", assignmentCol(id, "status"));
 			assertEquals("ACCEPTED", assignmentCol(id2, "status"));
+			assertEquals(before, shipmentStatus(s));
 
-			Res r = post("/api/assignments/" + id + "/cancel", null, token);
+			Res r = post("/api/assignments/" + id + "/cancel", "{\"reason\":\"  차량 고장  \"}", token);
 			assertEquals(200, r.status(), r.body());
 			assertEquals("CANCELLED", assignmentCol(id, "status"));
-			assertEquals(DEFAULT_DRIVER_REASON, assignmentCol(id, "cancellation_reason"));
+			assertEquals("차량 고장", assignmentCol(id, "cancellation_reason"));
 			assertEquals("REQUESTED", shipmentStatus(s));
 		} finally {
 			cleanUp(List.of(s, s2));

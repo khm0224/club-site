@@ -336,7 +336,7 @@ hwaju 토큰으로 해요 (POST · DELETE는 `X-XSRF-TOKEN` 또는 Bearer). `{id
 | 43 | admin으로 `POST /api/admin/recurring/generate?date=<날짜>` (P5-2와 같음) | `created: 1` 이상 |
 | 44 | choi 토큰으로 `GET /api/offers/me` | 방금 만든 요청이 제안으로 보임 (`offerId`, `expiresAt`) |
 | 45 | **다른 기사**(kim 등) 토큰으로 `GET /api/requests/open?size=50` | 그 요청이 **없음** (제안 중이라 가려짐). 같은 회차의 나머지 순번은 보임 |
-| 46 | kim 토큰으로 `POST /api/requests/{shipmentId}/applications` (Body `{}`) | `404` 요청을 찾을 수 없습니다. (제안 중인 행은 지원 대상이 아니라 공개 목록에서 빠진 것과 같음. 옛 `…/accept` 는 dev 에서 없어짐) |
+| 46 | kim 토큰으로 `POST /api/requests/{shipmentId}/applications` (Body 없음) | `409` 정기 운송 우선 기사에게 먼저 제안 중인 요청입니다. 기한이 지나면 공개됩니다. |
 | 47 | choi 토큰으로 `POST /api/offers/{offerId}/accept` (Body none) | **`200`**, `shipmentAssignmentId`. 요청이 `ASSIGNED`, 제안이 `ACCEPTED`. (알림 `RECURRING_OFFER`는 제안이 만들어질 때 choi에게 이미 가 있음 — 알림함 화면은 P6) |
 | 48 | (다른 제안으로) choi 토큰 `POST /api/offers/{offerId}/reject` | `200`, 요청이 일반 공개 목록에 나타남 (45번 목록에 보임) |
 | 49 | 47 · 48을 한 번 더 / 남의 제안 번호 | `409` 이미 처리된 제안입니다. / `403` |

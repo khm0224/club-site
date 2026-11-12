@@ -54,8 +54,7 @@ public class AssignmentDecisionController {
 	}
 
 	/**
-	 * P3-6a 출발 전 취소 (ACCEPTED 만). 본문 { reason } (500자까지).
-	 * TODO(P3-6b): ReasonModal 화면이 나오면 사유 필수로 (지금은 진행 중 화면이 본문 없이 부름 → 기본 문구, 1차 호환).
+	 * P3-6a 출발 전 취소 (ACCEPTED 만). 본문 { reason } 필수 (500자까지, P3-6b) — 본문 없음 · 빈 사유 400 (회사 취소와 같은 문구).
 	 * @Valid 를 안 붙임: ReasonRequest 의 1000자 검사 대신 서비스의 500자 검사 하나만
 	 */
 	@PostMapping("/{assignmentId}/cancel")
@@ -63,6 +62,6 @@ public class AssignmentDecisionController {
 			@PathVariable(name = "assignmentId") Long assignmentId,
 			@RequestBody(required = false) ReasonRequest request) {
 		return ApiResponse.ok(decisionService.cancelByDriver(loginUser.userId(), assignmentId,
-				ReasonRequest.orDefault(request, "기사가 출발 전 취소함")), "배차가 취소되었습니다.");
+				request == null ? null : request.reason()), "배차가 취소되었습니다.");
 	}
 }

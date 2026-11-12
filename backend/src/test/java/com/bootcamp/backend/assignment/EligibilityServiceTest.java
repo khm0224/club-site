@@ -55,6 +55,7 @@ class EligibilityServiceTest extends Ver18SpringTest {
 	private static final LocalDateTime PICKUP = LocalDateTime.of(2030, 11, 12, 12, 0);
 	private static final BigDecimal FIVE = new BigDecimal("5.00");
 	private static final String VEHICLE_MSG = "요청 조건에 맞는 승인된 운행 가능 차량이 없습니다.";
+	private static final String CARRIER_MSG = "운송 사업체가 폐업 · 정지 상태라 이 차로는 운송할 수 없습니다.";
 	private static final AtomicInteger SEQ = new AtomicInteger();
 
 	@Autowired
@@ -260,6 +261,54 @@ class EligibilityServiceTest extends Ver18SpringTest {
 		assertEquals(other, eligible(s, null));
 	}
 
+	// ===== 운송 사업체 상태 (T3: 운송 수행 사업체가 ACTIVE 여야 함) =====
+
+	@Test
+	void 내_차인데_본인_사업체가_폐업이면_사업체_메시지() {
+		ownBusiness(me, "CLOSED");
+		BusinessException e = blocked(shipment(PICKUP, "REQUESTED"), null);
+		assertEquals(HttpStatus.BAD_REQUEST, e.getStatus());
+		assertEquals(CARRIER_MSG, e.getMessage());
+	}
+
+	@Test
+	void 내_차인데_본인_사업체가_정지면_사업체_메시지() {
+		ownBusiness(me, "SUSPENDED");
+		assertEquals(CARRIER_MSG, blocked(shipment(PICKUP, "REQUESTED"), myVehicle).getMessage());
+	}
+
+	@Test
+	void 회사_차인데_차_명의_회사가_폐업이면_사업체_메시지() {
+		DriverRef d = driver(LocalDate.of(2031, 1, 1));
+		companyVehicle(d, company("CLOSED"));
+		BusinessException e = blockedFor(d, shipment(PICKUP, "REQUESTED"), null);
+		assertEquals(HttpStatus.BAD_REQUEST, e.getStatus());
+		assertEquals(CARRIER_MSG, e.getMessage());
+	}
+
+	@Test
+	void 회사_차인데_차_명의_회사가_정지면_사업체_메시지() {
+		DriverRef d = driver(LocalDate.of(2031, 1, 1));
+		long v = companyVehicle(d, company("SUSPENDED"));
+		assertEquals(CARRIER_MSG, blockedFor(d, shipment(PICKUP, "REQUESTED"), v).getMessage());
+	}
+
+	@Test
+	void 본인_사업체가_폐업이어도_운영_중인_회사_차가_있으면_회사_차() {
+		ownBusiness(me, "CLOSED");
+		long companyCar = companyVehicle(me, company("ACTIVE"));
+		vehicle(me, "CARGO", FIVE, false); // 가장 최근 차(목록 첫 번째)를 내 차로 → 규칙이 없으면 이 차가 골라짐
+		assertEquals(companyCar, eligible(shipment(PICKUP, "REQUESTED"), null));
+		assertEquals(CARRIER_MSG, blocked(shipment(PICKUP, "REQUESTED"), myVehicle).getMessage());
+	}
+
+	@Test
+	void 폐업_회사_차가_어차피_조건에_안_맞으면_기존_차량_메시지() {
+		ownBusiness(me, "CLOSED");
+		jdbc.update("update vehicles set vehicle_type = 'BOX' where vehicle_id = ?", myVehicle);
+		assertEquals(VEHICLE_MSG, blocked(shipment(PICKUP, "REQUESTED"), null).getMessage());
+	}
+
 	// ===== evaluate (상세 화면) =====
 
 	@Test
@@ -374,6 +423,45 @@ class EligibilityServiceTest extends Ver18SpringTest {
 		Driver d = driver(me);
 		Shipment s = shipmentEntity(shipmentId);
 		return assertThrows(BusinessException.class, () -> service.assertEligible(d, s, vehicleId));
+	}
+
+	private BusinessException blockedFor(DriverRef ref, long shipmentId, Long vehicleId) {
+		Driver d = driver(ref);
+		Shipment s = shipmentEntity(shipmentId);
+		return assertThrows(BusinessException.class, () -> service.assertEligible(d, s, vehicleId));
+	}
+
+	/** 운송사 겸 사업체 한 곳 (상태만 정함) */
+	private long company(String status) {
+		int n = SEQ.incrementAndGet();
+		return jdbc.queryForObject("""
+				insert into companies (company_name, business_number, business_type, is_shipper, is_carrier, status,
+				                       verification_status, verified_at, created_at)
+				values (?, ?, 'SOLE_PROPRIETOR', false, true, ?, 'APPROVED', localtimestamp, localtimestamp)
+				returning company_id""", Long.class, "P32사업체" + n, "P32B" + n + "-" + System.nanoTime() % 100_000,
+				status);
+	}
+
+	/** 기사를 본인 사업체(이 상태) 운영자로 (chk_driver_business: 두 칸 같이) */
+	private void ownBusiness(DriverRef d, String status) {
+		jdbc.update("update drivers set operates_independently = true, independent_business_company_id = ? where driver_id = ?",
+				company(status), d.driverId());
+	}
+
+	/** 이 회사 명의 차 (CARGO 5톤) + 기사의 직영 소속 + 그 차를 기사에게 배정 */
+	private long companyVehicle(DriverRef d, long companyId) {
+		Long memberId = jdbc.queryForObject("""
+				insert into company_members (user_id, company_id, affiliation_type, status, requested_at, approved_at, joined_at)
+				values (?, ?, 'DIRECT', 'ACTIVE', localtimestamp, localtimestamp, localtimestamp)
+				returning company_member_id""", Long.class, d.userId(), companyId);
+		Long v = jdbc.queryForObject("""
+				insert into vehicles (owner_type, owner_company_id, plate_number, vehicle_type, tonnage, has_lift,
+				                      verification_status, verified_at, status, created_at)
+				values ('COMPANY', ?, ?, 'CARGO', ?, false, 'APPROVED', localtimestamp, 'AVAILABLE', localtimestamp)
+				returning vehicle_id""", Long.class, companyId, "P32회사차" + SEQ.incrementAndGet(), FIVE);
+		jdbc.update("insert into vehicle_assignments (vehicle_id, driver_id, company_member_id, assigned_at) values (?, ?, ?, localtimestamp)",
+				v, d.driverId(), memberId);
+		return v;
 	}
 
 	private long eligible(long shipmentId, Long vehicleId) {
