@@ -72,7 +72,8 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 
 	/**
 	 * a. 값 조회(엔티티 안 읽음) → 권한 (외부인 403 먼저: 개인 요청인지 알 수 없게) → 개인 요청 400 → 기사 선택 · 우리 회사 소속 400
-	 * b. 요청 행 FOR UPDATE (묶음이면 기준 행 먼저). 배차됐으면 묶음은 남은 가장 작은 행, 없으면 409
+	 * b. 요청 행 FOR UPDATE (묶음이면 기준 행 먼저). 배차됐으면 묶음은 남은 가장 작은 행, 없으면 409.
+	 *    그 행에 정기 우선 제안이 걸려 있으면 409 (P5-4, ReviewSupport.lockRow)
 	 * c. 기사 FOR UPDATE → 이 요청(묶음 전체)에 검토 중 지원서가 있으면 409 (지원과 같은 기사 행 잠금 뒤라 동시 지원과 엇갈리지 않음)
 	 * d. 조건 검사(쓸 차) → 그 차 FOR UPDATE + 새로 읽기 → 같은 차로 다시 검사. 실패는 화주에게 400 + 같은 메시지
 	 * e. 배차 PENDING (AssignmentCreator: 운송사 · 소속 → 배차 INSERT → 요청 ASSIGNED → 이력 2행)

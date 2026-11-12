@@ -60,7 +60,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	 *   where 와 countQuery 에 같은 조건. Java 에서 결과를 걸러 내면 쪽 크기 · 전체 건수가 틀어지므로 쿼리 안에서 거름.
 	 *   viewerUserId 가 null 이면 비교가 모두 거짓 → 거르지 않음.
 	 * 공개 목록 (P5-4): 배차 대기(REQUESTED)이면서, 정기 운송 우선 기사에게 제안 중(PENDING · 기한 전)인 요청은 뺀 것.
-	 * 제안이 거절 · 만료되면 (또는 기한이 지나면) 자동으로 목록에 나타남
+	 * 제안이 거절 · 만료되면 (또는 기한이 지나면) 자동으로 목록에 나타남.
+	 * 정기 회차는 늘 묶음이고 제안은 순번 1(묶음의 가장 작은 번호)에 걸리므로, 대표 행(min)도 제안 걸린 행을 빼고 고름
+	 * → 제안 걸린 행 때문에 묶음 전체가 숨지 않음 (findOpenIdInGroup 의 첫째 선택과 같은 규칙)
 	 */
 	@EntityGraph(attributePaths = "senderCompany")
 	@Query(value = """
@@ -69,7 +71,12 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			  and (s.groupId is null or s.shipmentId = (
 			    select min(g.shipmentId) from Shipment g
 			    where g.groupId = s.groupId
-			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now))
+			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now
+			      and not exists (
+			        select 1 from RecurringShipmentOffer po
+			        where po.shipment = g
+			          and po.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			          and po.expiresAt > :now)))
 			  and not exists (
 			    select 1 from UserBlock ub
 			    where ub.releasedAt is null
@@ -86,7 +93,12 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			  and (s.groupId is null or s.shipmentId = (
 			    select min(g.shipmentId) from Shipment g
 			    where g.groupId = s.groupId
-			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now))
+			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now
+			      and not exists (
+			        select 1 from RecurringShipmentOffer po
+			        where po.shipment = g
+			          and po.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			          and po.expiresAt > :now)))
 			  and not exists (
 			    select 1 from UserBlock ub
 			    where ub.releasedAt is null
@@ -116,13 +128,37 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	@Query("select s.groupId from Shipment s where s.shipmentId = :id")
 	UUID findGroupIdById(@Param("id") Long id);
 
-	/** P3-3 묶음에서 지원받을 행 = findOpenRepresentatives 와 같은 규칙 (남은 행 중 번호가 가장 작은 것). 없으면 null */
+	/**
+	 * P3-3 묶음에서 지원 · 선정 · 직접 배차가 쓸 행 = findOpenRepresentatives 와 같은 규칙 (남은 행 중 번호가 가장 작은 것).
+	 * P5-4: 정기 우선 제안이 걸린(PENDING · 기한 전) 행은 뒤로 — 제안 없는 남은 행이 있으면 그중 가장 작은 행,
+	 * 남은 행이 모두 제안 걸린 행이면 그 행 (부르는 쪽의 제안 검사가 409). 남은 행이 없으면 null.
+	 * (자동 거절의 "남은 행이 있나"도 이 함수: 제안 걸린 행은 기한이 지나면 다시 열릴 수 있어 남은 행으로 셈)
+	 */
+	default Long findOpenIdInGroup(UUID groupId, LocalDateTime now) {
+		Long free = findOpenIdInGroupWithoutOffer(groupId, now);
+		return free != null ? free : findAnyOpenIdInGroup(groupId, now);
+	}
+
+	/** 남은 행 중 제안 걸린 행을 뺀 가장 작은 번호 (findOpenIdInGroup 의 첫째 선택) */
+	@Query("""
+			select min(g.shipmentId) from Shipment g
+			where g.groupId = :groupId
+			  and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now
+			  and not exists (
+			    select 1 from RecurringShipmentOffer o
+			    where o.shipment = g
+			      and o.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			      and o.expiresAt > :now)
+			""")
+	Long findOpenIdInGroupWithoutOffer(@Param("groupId") UUID groupId, @Param("now") LocalDateTime now);
+
+	/** 남은 행 중 가장 작은 번호 (제안 여부 무관) */
 	@Query("""
 			select min(g.shipmentId) from Shipment g
 			where g.groupId = :groupId
 			  and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now
 			""")
-	Long findOpenIdInGroup(@Param("groupId") UUID groupId, @Param("now") LocalDateTime now);
+	Long findAnyOpenIdInGroup(@Param("groupId") UUID groupId, @Param("now") LocalDateTime now);
 
 	/**
 	 * P3-4 묶음 잠금 기준 행: 같은 group_id 에서 번호가 가장 작은 행 (상태 무관 → 묶음이 끝날 때까지 바뀌지 않음).

@@ -3,6 +3,7 @@ package com.bootcamp.backend.recurring.repository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -32,6 +33,21 @@ public interface RecurringShipmentOfferRepository extends JpaRepository<Recurrin
 			order by o.expiresAt, o.offerId
 			""")
 	List<RecurringShipmentOffer> findMyOpen(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+	/** 제안 수락 잠그기 전 값 조회 (엔티티를 읽지 않음 → 뒤의 잠금 조회가 옛 값을 돌려주지 않게) */
+	@Query("""
+			select o.shipment.shipmentId as shipmentId, o.shipment.groupId as groupId, o.driver.user.userId as driverUserId
+			from RecurringShipmentOffer o where o.offerId = :id
+			""")
+	Optional<AcceptRef> findAcceptRef(@Param("id") Long id);
+
+	interface AcceptRef {
+		Long getShipmentId();
+
+		UUID getGroupId();
+
+		Long getDriverUserId();
+	}
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select o from RecurringShipmentOffer o join fetch o.shipment where o.offerId = :id")
