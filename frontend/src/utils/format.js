@@ -167,6 +167,13 @@ export const COMPANY_ROLES = [
 ]
 export const companyRoleLabel = labelOf(COMPANY_ROLES)
 
+// 회사 소속 기사 형태 (AffiliationType)
+export const AFFILIATION_TYPES = [
+  { value: 'DIRECT', label: '직영' },
+  { value: 'JIIP', label: '지입' },
+]
+export const affiliationLabel = labelOf(AFFILIATION_TYPES)
+
 // 상태 표의 dot = 배지 앞 작은 점 색 (배지는 흰 바탕 + 옅은 테두리 + 점, ui.jsx Badge)
 // 인증 상태 — 화면용(GET /api/verifications/me, /api/users/me): NOT_SUBMITTED · REJECTED · APPROVED · SUSPENDED
 //            차량(vehicles.verificationStatus): NOT_APPROVED · APPROVED · SUSPENDED

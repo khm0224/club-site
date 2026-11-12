@@ -1,6 +1,6 @@
 import api from './axios'
 
-// 담당: 배차 · 운송 진행 (기사)
+// 담당: 배차 · 운송 진행 (기사 지원 · 수락, 화주 선정 · 직접 배차)
 export const getOpenRequests = (params) => api.get('/api/requests/open', { params })
 export const getOpenRequest = (id) => api.get(`/api/requests/open/${id}`)
 
@@ -16,3 +16,15 @@ export const getCurrentAssignments = () => api.get('/api/assignments/current')
 export const getAssignment = (id) => api.get(`/api/assignments/${id}`)
 // step: depart(출발) / pickup(상차) / complete(하차) / cancel(취소)
 export const changeAssignment = (id, step) => api.post(`/api/assignments/${id}/${step}`)
+
+// ===== 화주 (COMPANY) =====
+// P3-4 지원자 목록: { status? } (없으면 전체, PENDING 먼저). 묶음 요청이면 묶음 전체 지원서 → ApplicantItem[]
+export const getApplicants = (id, params) => api.get(`/api/requests/${id}/applications`, { params })
+// P3-4 선정: body { vehicleId? } (비우면 지원서의 차 → 없으면 조건에 맞는 차) → SelectResponse (배차 PENDING, 기사 수락 필요)
+export const selectApplication = (id, body = {}) => api.post(`/api/applications/${id}/select`, body)
+// P3-4 거절: reason 필수 (앞뒤 공백 제거, 500자까지) → 지원서
+export const rejectApplication = (id, reason) => api.post(`/api/applications/${id}/reject`, { reason })
+// P3-5b 직접 배차 후보 (회사 요청 · ADMIN · DISPATCHER 만. 권한 없음 403, 개인 요청 400) → AssignableDriverItem[]
+export const getAssignableDrivers = (id) => api.get(`/api/requests/${id}/assignable-drivers`)
+// P3-5b 직접 배차: body { driverId, vehicleId? } → 201 DirectAssignResponse (배차 PENDING, 기사 수락 필요)
+export const assignDriver = (id, body) => api.post(`/api/requests/${id}/assignments`, body)
