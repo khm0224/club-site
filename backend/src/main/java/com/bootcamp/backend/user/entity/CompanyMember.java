@@ -114,6 +114,25 @@ public class CompanyMember {
 		this.leftAt = LocalDateTime.now();
 	}
 
+	/** 소속 신청 승인 (P3-8). ACTIVE ⇒ approved_at · joined_at 필수 (chk_company_member_active). 상태 확인은 서비스에서 */
+	public void approve(User approver) {
+		LocalDateTime now = LocalDateTime.now();
+		this.status = MemberStatus.ACTIVE;
+		this.approvedByUser = approver;
+		this.approvedAt = now;
+		this.joinedAt = now;
+	}
+
+	/** 소속 신청 거절 (P3-8). REJECTED ⇒ 사유 필수 (chk_company_member_rejected) */
+	public void reject(String reason) {
+		this.status = MemberStatus.REJECTED;
+		this.rejectionReason = reason;
+	}
+
+	public boolean isPending() {
+		return status == MemberStatus.PENDING;
+	}
+
 	public boolean isActive() {
 		return status == MemberStatus.ACTIVE;
 	}

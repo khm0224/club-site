@@ -23,4 +23,7 @@ public interface ShipmentStopRepository extends JpaRepository<ShipmentStop, Long
 		Long getShipmentId();
 		long getStopCount();
 	}
+
+	/** 요청의 경유지 (순서대로) */
+	List<ShipmentStop> findByShipment_ShipmentIdOrderBySeq(Long shipmentId);
 }

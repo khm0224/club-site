@@ -25,4 +25,20 @@ public class VehicleCreateRequest {
 	@DecimalMin(value = "0.5", message = "톤수는 0.5 이상이어야 합니다.")
 	@DecimalMax(value = "25.0", message = "톤수는 25 이하여야 합니다.")
 	private BigDecimal tonnage;
+
+	/** 리프트(파워게이트) 장착 여부. 안 보내면 없음 */
+	private Boolean hasLift;
+
+	/** 적재함 길이 · 폭 · 높이 (cm, 선택) */
+	@DecimalMin(value = "1", message = "적재함 길이는 1cm 이상이어야 합니다.")
+	@DecimalMax(value = "2000", message = "적재함 길이는 2000cm 이하여야 합니다.")
+	private BigDecimal cargoLengthCm;
+
+	@DecimalMin(value = "1", message = "적재함 폭은 1cm 이상이어야 합니다.")
+	@DecimalMax(value = "300", message = "적재함 폭은 300cm 이하여야 합니다.")
+	private BigDecimal cargoWidthCm;
+
+	@DecimalMin(value = "1", message = "적재함 높이는 1cm 이상이어야 합니다.")
+	@DecimalMax(value = "400", message = "적재함 높이는 400cm 이하여야 합니다.")
+	private BigDecimal cargoHeightCm;
 }

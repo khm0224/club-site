@@ -59,4 +59,19 @@ public class RecurringShipmentException extends BaseTimeEntity {
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "created_by_user_id")
 	private User createdByUser;
+
+	/** 날짜 예외 만들기 (P5-3). 종류별 시각 · 대수 규칙(SKIP 은 둘 다 없음, OVERRIDE 는 하나 이상)은 서비스가 먼저 검사 (DB chk_exception_*) */
+	public static RecurringShipmentException create(RecurringShipment recurring, LocalDate serviceDate,
+			RecurringExceptionType exceptionType, LocalTime pickupTime, Integer vehicleCount, String reason,
+			User createdByUser) {
+		RecurringShipmentException e = new RecurringShipmentException();
+		e.recurring = recurring;
+		e.serviceDate = serviceDate;
+		e.exceptionType = exceptionType;
+		e.pickupTime = pickupTime;
+		e.vehicleCount = vehicleCount;
+		e.reason = reason;
+		e.createdByUser = createdByUser;
+		return e;
+	}
 }

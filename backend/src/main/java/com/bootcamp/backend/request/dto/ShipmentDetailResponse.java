@@ -57,14 +57,14 @@ public record ShipmentDetailResponse(
 	}
 
 	/** 배차 정보 (1차 DispatchInfo) */
-	public record AssignmentInfo(Long shipmentAssignmentId, AssignmentStatus status, String driverName,
+	public record AssignmentInfo(Long shipmentAssignmentId, AssignmentStatus status, Long driverId, String driverName,
 			String driverPhone, String plateNumber, VehicleType vehicleType, BigDecimal tonnage,
 			LocalDateTime assignedAt, LocalDateTime acceptedAt, LocalDateTime departedAt, LocalDateTime pickedUpAt,
 			LocalDateTime deliveredAt, LocalDateTime endedAt) {
 
 		public static AssignmentInfo from(ShipmentAssignment a) {
 			Vehicle v = a.getVehicle();
-			return new AssignmentInfo(a.getShipmentAssignmentId(), a.getStatus(),
+			return new AssignmentInfo(a.getShipmentAssignmentId(), a.getStatus(), a.getDriver().getDriverId(),
 					a.getDriver().getUser().getName(), a.getDriver().getUser().getPhone(),
 					v.getPlateNumber(), v.getVehicleType(), v.getTonnage(),
 					a.getAssignedAt(), a.getAcceptedAt(), a.getDepartedAt(), a.getPickedUpAt(), a.getDeliveredAt(),
