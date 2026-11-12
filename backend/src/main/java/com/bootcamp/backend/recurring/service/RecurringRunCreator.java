@@ -24,8 +24,6 @@ import com.bootcamp.backend.request.entity.ShipmentStop;
 import com.bootcamp.backend.request.repository.ShipmentCargoItemRepository;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.request.repository.ShipmentStopRepository;
-import com.bootcamp.backend.user.entity.UserStatus;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
