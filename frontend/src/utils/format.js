@@ -90,10 +90,33 @@ export const cargoTypeLabel = labelOf(CARGO_TYPES)
 export const PACKAGING_TYPES = [
   { value: 'PALLET', label: '팔레트' },
   { value: 'BOX', label: '박스' },
+  { value: 'BUNDLE', label: '묶음' },
+  { value: 'SACK', label: '포대' },
+  { value: 'TON_BAG', label: '톤백' },
+  { value: 'DRUM', label: '드럼통' },
+  { value: 'ROLL', label: '롤' },
+  { value: 'CRATE', label: '목재 상자' },
   { value: 'UNPACKED', label: '포장 없음' },
   { value: 'OTHER', label: '기타' },
 ]
 export const packagingLabel = labelOf(PACKAGING_TYPES)
+
+// 포장 이름과 수량 단위는 구분합니다. 포장 없음·기타는 '개'로 표시합니다.
+export const packagingCountUnit = (type) => ({
+  PALLET: '팔레트', BOX: '박스', BUNDLE: '묶음', SACK: '포대', TON_BAG: '톤백',
+  DRUM: '드럼통', ROLL: '롤', CRATE: '목재 상자', UNPACKED: '개', OTHER: '개',
+}[type] ?? '개')
+
+// 서로 다른 포장 단위는 합치지 않습니다. DB 값은 변경하지 않고 표시만 집계합니다.
+export const packagingQuantitySummary = (items) => {
+  const totals = new Map()
+  for (const item of items) {
+    if (item.quantity == null) continue
+    const unit = packagingCountUnit(item.quantityUnit)
+    totals.set(unit, (totals.get(unit) ?? 0) + Number(item.quantity))
+  }
+  return [...totals].map(([unit, quantity]) => `${num(quantity)} ${unit}`).join(' · ')
+}
 
 // 온도 (기본값 없음 → 화주가 꼭 고름)
 export const CARGO_TEMPERATURES = [

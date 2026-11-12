@@ -5,7 +5,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Dropdown, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
-import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, orNull, phoneFormat, won } from '../../utils/format'
+import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, packagingCountUnit, orNull, phoneFormat, won } from '../../utils/format'
 import { saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
@@ -47,7 +47,7 @@ function UnloadItems({ items }) {
       {items.map((item) => (
         <li key={item.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
           <span className="font-medium">{item.name}</span>
-          <span className="text-slate-600">{PACKAGING_OPTIONS.find(({ value }) => value === item.packaging)?.label} · {item.quantity || '—'}개 · {item.weight || '—'} kg</span>
+          <span className="text-slate-600">{PACKAGING_OPTIONS.find(({ value }) => value === item.packaging)?.label} · {item.quantity || '—'} {packagingCountUnit(item.packaging)} · {item.weight || '—'} kg</span>
         </li>
       ))}
     </ul>
@@ -555,7 +555,7 @@ function RequestCreateForm() {
                                  {PACKAGING_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                                </select>
                              </Field>
-                             <Field label="포장 수량" required>
+                             <Field label={`포장 수량 (${packagingCountUnit(item.packaging)})`} required>
                                <Input type="number" min="1" step="1" value={item.quantity} onChange={(e) => changeCargo(item.id, 'quantity', e.target.value)} required onInvalid={revealInvalidField} />
                              </Field>
                              <Field label="총 무게 (kg)" required>
@@ -576,7 +576,7 @@ function RequestCreateForm() {
                            <div className="space-y-2">
                              <p className="text-sm text-slate-600">내릴 수량을 입력하세요. 0이면 이곳에서 내리지 않아요.</p>
                              {plannedUnloads.filter((visit) => visit.id === places[index + 1][0] && visit.available > 0).map(({ id, item, available, quantity }) => (
-                               <Field key={item.id} label={`${item.name} · ${places.find(([placeId]) => placeId === item.from)?.[1]}에서 상차 (최대 ${available})`}>
+                               <Field key={item.id} label={`${item.name} · ${places.find(([placeId]) => placeId === item.from)?.[1]}에서 상차 (최대 ${available} ${packagingCountUnit(item.packaging)})`}>
                                  <Input type="number" min="0" max={available} step="1" value={quantity || ''} placeholder="0"
                                    onChange={(event) => changeCargo(item.id, 'unloads', {
                                      ...item.unloads,
