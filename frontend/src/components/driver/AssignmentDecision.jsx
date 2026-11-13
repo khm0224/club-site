@@ -1,10 +1,10 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { acceptAssignment, rejectAssignment } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button } from '../common/ui'
 import { useConfirm } from '../common/useConfirm'
 import { useReason } from '../common/useReason'
-import { dateTime, won } from '../../utils/format'
+import { dateTime, deadlinePassed, toMs, untilText, won } from '../../utils/format'
 
 /*
  * 기사: 수락 대기(PENDING) 배차의 [배차 수락] [거절] (P3-5). 진행 중 · 내 지원 · 요청 상세 세 곳이 같이 씀
@@ -16,17 +16,33 @@ import { dateTime, won } from '../../utils/format'
  * - layout: inline(목록 · 카드, 높이 44px, 휴대폰은 두 칸 꽉) / full(PC 판, 두 칸 꽉, 48px) / bar(휴대폰 아래 바, 두 칸, 48px)
  * - name: 목록에서 버튼 이름을 구분하는 말 (예: 경로) → "경기 이천시 → 서울 강남구 배차 수락"
  * - onBusy(true|false): 확인 · 사유 판이 열려 있거나 보내는 동안 true (부르는 쪽 자동 새로고침을 쉬게)
- * - 버튼은 disabled 를 쓰지 않음 (처리 중엔 busy) → 포커스가 버튼에 남음
+ * - 처리 중엔 disabled 가 아니라 busy → 포커스가 버튼에 남음
+ * - deadline(응답 기한, 10번 #16): 버튼 위 한 줄 "오늘 14:30까지 수락해 주세요" (카운트다운 없음).
+ *   기한이 지났는데 아직 자동 만료 전이면 두 버튼 disabled(공통 비활성 모양) + 같은 자리에 이유 "수락 기한이 지났어요" (design.md 3.5)
+ *   열어 둔 채 기한을 넘기면 그때 한 번 다시 그림
  */
 const STALE = [404, 409]
+const DAY_MS = 86400000
 
-export default function AssignmentDecision({ assignmentId, summary = {}, onDone, onBusy, layout = 'inline', name }) {
+export default function AssignmentDecision({ assignmentId, summary = {}, deadline, onDone, onBusy, layout = 'inline', name }) {
   const [confirm, confirmDialog] = useConfirm()
   const [askReason, reasonDialog] = useReason()
   const [accepting, setAccepting] = useState(false)
   const [error, setError] = useState('')
   const workingRef = useRef(false) // 두 번 누름 · 수락 중 거절 막기
   const errId = useId()
+  const lineId = useId()
+  const [now, setNow] = useState(() => Date.now())
+  // 기한이 지나는 순간(그 분이 끝날 때) 한 번만 다시 그림. 하루보다 먼 기한은 기다리지 않음
+  useEffect(() => {
+    const at = toMs(deadline)
+    if (at == null) return undefined
+    const wait = at + 60000 - Date.now()
+    if (wait > DAY_MS) return undefined
+    const id = setTimeout(() => setNow(Date.now()), Math.max(0, wait) + 50)
+    return () => clearTimeout(id)
+  }, [deadline])
+  const passed = deadline ? deadlinePassed(deadline, now) : false
 
   const begin = () => {
     if (workingRef.current) return false
@@ -96,22 +112,31 @@ export default function AssignmentDecision({ assignmentId, summary = {}, onDone,
   const big = layout !== 'inline'
   const h = big ? 'h-12' : 'h-11'
   const wrap = layout === 'inline' ? 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end'
-    : layout === 'full' ? 'mt-4 grid grid-cols-2 gap-2'
+    : layout === 'full' ? `${deadline ? '' : 'mt-4 '}grid grid-cols-2 gap-2`
     : 'grid flex-1 grid-cols-2 gap-2'
+  const lineClass = layout === 'inline' ? 'mb-2 sm:text-right' : layout === 'full' ? 'mb-2 mt-4' : 'mb-1 truncate'
   const label = (s) => (name ? `${name} ${s}` : undefined)
+  const describedBy = [deadline && lineId, error && errId].filter(Boolean).join(' ') || undefined
 
   return (
     <div className={layout === 'bar' ? 'min-w-0 flex-1' : layout === 'inline' ? 'w-full sm:w-auto' : ''}>
       {confirmDialog}
       {reasonDialog}
+      {/* 응답 기한 한 줄 (지났으면 버튼을 누를 수 없는 이유) */}
+      {deadline && (
+        <p id={lineId} className={`${lineClass} text-[13px] tabular-nums text-slate-600`}>
+          {passed ? '수락 기한이 지났어요' : `${untilText(deadline)}까지 수락해 주세요`}
+        </p>
+      )}
       <div className={wrap}>
         <Button
           size={big ? 'lg' : 'md'}
           className={`${h} ${big ? 'text-[16px]' : 'px-5 text-[15px]'}`}
           onClick={onAccept}
           busy={accepting}
+          disabled={passed}
           aria-label={label('배차 수락')}
-          aria-describedby={error ? errId : undefined}
+          aria-describedby={describedBy}
         >
           {accepting ? '수락 중…' : '배차 수락'}
         </Button>
@@ -120,8 +145,10 @@ export default function AssignmentDecision({ assignmentId, summary = {}, onDone,
           size={big ? 'lg' : 'md'}
           className={`${h} ${big ? 'text-[16px]' : 'px-5 text-[15px]'}`}
           onClick={onReject}
+          disabled={passed}
           aria-disabled={accepting || undefined}
           aria-label={label('배차 거절')}
+          aria-describedby={deadline ? lineId : undefined}
         >
           거절
         </Button>

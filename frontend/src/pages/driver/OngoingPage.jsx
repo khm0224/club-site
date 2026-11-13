@@ -486,7 +486,8 @@ export default function OngoingPage() {
 }
 
 /**
- * 수락 대기 카드 한 장: 어디서 온 배차 · ○분 전 배차 / 경로(시도 시군구) / 상차 · 차량 / 운송비 + [배차 수락] [거절]
+ * 수락 대기 카드 한 장: 어디서 온 배차 · ○분 전 배차 / 경로(시도 시군구) / 상차 · 차량 / 운송비
+ * + 응답 기한 한 줄 (10번 #16) + [배차 수락] [거절]
  */
 function PendingCard({ p, now, onDone, onBusy }) {
   const route = `${areaShort(p.pickupSido, p.pickupSigungu)} → ${areaShort(p.deliverySido, p.deliverySigungu)}`
@@ -510,6 +511,7 @@ function PendingCard({ p, now, onDone, onBusy }) {
         <AssignmentDecision
           assignmentId={p.shipmentAssignmentId}
           summary={{ route, pickupAt: p.pickupAt, plateNumber: p.plateNumber, fare: p.estimatedFare }}
+          deadline={p.acceptDeadline}
           name={route}
           onDone={onDone}
           onBusy={onBusy}

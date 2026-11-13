@@ -45,6 +45,8 @@ import lombok.RequiredArgsConstructor;
  *   선정(기준 행 → 요청 행 → 지원서 → 기사 → 차량)과 같은 방향이라 거꾸로 잡는 곳이 없음.
  *   기사 출발(P4, 배차 행만 잠금)과는 배차 행에서 차례가 정해짐.
  * 모두 요청 행을 먼저 잠그므로 같은 배차의 수락 · 거절 · 취소는 차례로 처리되고, 늦은 쪽은 잠근 뒤 다시 본 상태로 409.
+ * 10번 #16 응답 기한 (ShipmentAssignment.acceptDeadline, 계산 값): 지나면 수락 · 거절 409 "수락 기한이 지났습니다.",
+ *   자동 만료(expire, 시스템)도 같은 endAndReopen → 늦게 온 수락 · 거절과 차례로 처리되고, 잠근 뒤 PENDING 이 아니면 건너뜀.
  */
 @Service
 @Transactional
@@ -64,6 +66,8 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 	private static final String CANCEL_REASON_REQUIRED = "취소 사유를 입력해 주세요.";
 	private static final String CANCEL_REASON_TOO_LONG = "취소 사유는 500자까지 쓸 수 있습니다.";
 	private static final int REASON_MAX = 500;
+	private static final String DEADLINE_PASSED = "수락 기한이 지났습니다.";
+	private static final String EXPIRED_REASON = "수락 기한이 지나 자동으로 취소됐어요.";
 
 	private final ShipmentRepository shipmentRepository;
 	private final ShipmentAssignmentRepository assignmentRepository;
@@ -91,9 +95,10 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 	@Override
 	public AssignmentResponse accept(Long userId, Long assignmentId) {
 		DecisionRef ref = ref(userId, assignmentId);
+		LocalDateTime now = LocalDateTime.now(clock);
 		Shipment shipment = lockRow(ref.getShipmentId()); // 수락은 행을 다시 열지 않으므로 묶음 기준 행은 안 잠금
-		ShipmentAssignment assignment = lockAssignment(assignmentId,
-				s -> s == AssignmentStatus.PENDING ? null : NOT_PENDING_ACCEPT);
+		ShipmentAssignment assignment = lockAssignment(assignmentId, a -> pendingWithinDeadline(a, now,
+				NOT_PENDING_ACCEPT));
 
 		Driver driver = driverRepository.findByUserIdForUpdateTimeout(userId)
 				.orElseThrow(() -> BusinessException.forbidden(DRIVER_ONLY));
@@ -122,8 +127,9 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 	public AssignmentResponse reject(Long userId, Long assignmentId, String reason) {
 		String clean = cleanReason(reason, REJECT_REASON_REQUIRED, REJECT_REASON_TOO_LONG);
 		DecisionRef ref = ref(userId, assignmentId);
+		LocalDateTime now = LocalDateTime.now(clock);
 		Ended ended = endAndReopen(ref.getShipmentId(), ref.getGroupId(), assignmentId, userId, clean,
-				s -> s == AssignmentStatus.PENDING ? null : NOT_PENDING_REJECT, a -> a.reject(clean));
+				a -> pendingWithinDeadline(a, now, NOT_PENDING_REJECT), a -> a.reject(clean));
 
 		notificationService.send(ended.shipment().getSenderUser().getUserId(),
 				NotificationType.SHIPMENT_STATUS_CHANGED, "기사님이 배차를 거절했습니다",
@@ -144,8 +150,8 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 		String clean = cleanReason(reason, CANCEL_REASON_REQUIRED, CANCEL_REASON_TOO_LONG);
 		DecisionRef ref = ref(userId, assignmentId);
 		Ended ended = endAndReopen(ref.getShipmentId(), ref.getGroupId(), assignmentId, userId, clean,
-				s -> s == AssignmentStatus.ACCEPTED ? null
-						: s == AssignmentStatus.PENDING ? PENDING_REJECT_FIRST : BEFORE_DEPARTURE,
+				a -> a.getStatus() == AssignmentStatus.ACCEPTED ? null
+						: a.getStatus() == AssignmentStatus.PENDING ? PENDING_REJECT_FIRST : BEFORE_DEPARTURE,
 				a -> a.cancel(clean));
 
 		notificationService.send(ended.shipment().getSenderUser().getUserId(), NotificationType.ASSIGNMENT_CANCELLED,
@@ -170,7 +176,8 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 		support.requireReviewer(userId, Owner.of(ref), CANCEL_OUTSIDER, CANCEL_ROLE_ONLY);
 		String clean = cleanReason(reason, CANCEL_REASON_REQUIRED, CANCEL_REASON_TOO_LONG);
 		Ended ended = endAndReopen(ref.getShipmentId(), ref.getGroupId(), assignmentId, userId, clean,
-				s -> s == AssignmentStatus.PENDING || s == AssignmentStatus.ACCEPTED ? null : BEFORE_DEPARTURE,
+				a -> a.getStatus() == AssignmentStatus.PENDING || a.getStatus() == AssignmentStatus.ACCEPTED ? null
+						: BEFORE_DEPARTURE,
 				a -> a.cancel(clean));
 
 		notificationService.send(ended.assignment().getDriver().getUser().getUserId(),
@@ -180,7 +187,45 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 		return AssignmentResponse.from(ended.assignment());
 	}
 
-	/** 내 수락 대기 배차 (배정 오래된 순). source = 지원서 선정이면 APPLICATION, 아니면 DIRECT */
+	/**
+	 * 10번 #16 자동 만료 (actor = SYSTEM: 이력 변경자 null). 잠금 · 다시 여는 길은 거절 · 취소와 같은 endAndReopen.
+	 * a. 요청 · 묶음 조회 (없으면 건너뜀)
+	 * b~d. endAndReopen: 잠근 뒤 다시 봐서 PENDING 이고 기한이 지났을 때만 (그 사이 수락 · 거절됐으면 건너뜀)
+	 *      → 배차 CANCELLED + 사유, 요청 REQUESTED, 선정 배차면 지원서 CANCELLED, 이력 2행
+	 * e. 알림 ASSIGNMENT_CANCELLED: 기사 + 화주 (다시 공개 / 상차 시각이 지나 공개 안 됨, M1)
+	 */
+	@Override
+	public boolean expire(Long assignmentId, LocalDateTime now) {
+		DecisionRef ref = assignmentRepository.findExpiryRef(assignmentId).orElse(null);
+		if (ref == null) {
+			return false;
+		}
+		Ended ended;
+		try {
+			ended = endAndReopen(ref.getShipmentId(), ref.getGroupId(), assignmentId, null, EXPIRED_REASON,
+					a -> {
+						if (!a.isAcceptDeadlinePassed(now)) {
+							throw new NotExpirable();
+						}
+						return null;
+					}, a -> a.cancel(EXPIRED_REASON));
+		} catch (NotExpirable skipped) {
+			return false; // 이 메서드 안에서 잡으므로 트랜잭션은 rollback-only 가 되지 않음 (바뀐 것도 없음)
+		}
+
+		String title = "[" + ApplicationServiceImpl.displayTitle(ended.shipment()) + "] ";
+		notificationService.send(ended.assignment().getDriver().getUser().getUserId(),
+				NotificationType.ASSIGNMENT_CANCELLED, "배차가 취소되었습니다", title + "수락 기한이 지나 배차가 취소됐어요.",
+				ended.shipment().getShipmentId());
+		notificationService.send(ended.shipment().getSenderUser().getUserId(), NotificationType.ASSIGNMENT_CANCELLED,
+				"기사님이 기한 안에 수락하지 않았습니다",
+				title + (ended.reopenedToDrivers() ? "기사님이 기한 안에 수락하지 않아 다시 모집해요."
+						: "기사님이 기한 안에 수락하지 않아 배차가 취소됐어요. 상차 시각이 지나 기사에게 다시 공개하지 않았습니다."),
+				ended.shipment().getShipmentId());
+		return true;
+	}
+
+	/** 내 수락 대기 배차 (배정 오래된 순). source = 지원서 선정이면 APPLICATION, 아니면 DIRECT. + 응답 기한 */
 	@Override
 	@Transactional(readOnly = true)
 	public List<PendingAssignmentItem> getPending(Long userId) {
@@ -190,22 +235,37 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 				.findByDriver_DriverIdAndStatusInOrderByAssignedAtAsc(driver.getDriverId(),
 						EnumSet.of(AssignmentStatus.PENDING))
 				.stream()
-				.map(a -> new PendingAssignmentItem(AssignmentResponse.from(a),
-						a.getShipmentApplication() == null ? PendingAssignmentItem.Source.DIRECT
-								: PendingAssignmentItem.Source.APPLICATION))
+				.map(PendingAssignmentItem::from)
 				.toList();
+	}
+
+	/** 수락 · 거절: 잠근 뒤 PENDING 인지 (아니면 notPendingMessage) → 응답 기한 전인지 (지났으면 "수락 기한이 지났습니다.") */
+	private static String pendingWithinDeadline(ShipmentAssignment a, LocalDateTime now, String notPendingMessage) {
+		if (a.getStatus() != AssignmentStatus.PENDING) {
+			return notPendingMessage;
+		}
+		return a.isAcceptDeadlinePassed(now) ? DEADLINE_PASSED : null;
+	}
+
+	/** expire: 잠근 뒤 보니 만료할 게 아님 (이미 수락 · 거절 · 취소됐거나 기한 전) → 건너뜀 */
+	private static final class NotExpirable extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		NotExpirable() {
+			super(null, null, false, false);
+		}
 	}
 
 	/**
 	 * 거절 · 취소 공통 (배차를 끝내고 요청 행을 다시 REQUESTED 로). 권한 · 사유는 부르는 쪽이 이미 확인.
 	 * 1. (묶음이면 기준 행) → 요청 행 FOR UPDATE
-	 * 2. 배차 FOR UPDATE → 잠근 뒤의 상태로 conflictFor (null = 통과, 아니면 그 메시지로 409)
+	 * 2. 배차 FOR UPDATE → 잠근 뒤의 배차(상태 · 기한)로 conflictFor (null = 통과, 아니면 그 메시지로 409)
 	 * 3. 선정 배차면 지원서 FOR UPDATE
 	 * 4. end (배차 REJECTED · CANCELLED + ended_at + 사유, 요청 REQUESTED) → 지원서 SELECTED → CANCELLED + cancelled_at
-	 * 5. 이력 2행 (배차 · 요청, 같은 사유)
+	 * 5. 이력 2행 (배차 · 요청, 같은 사유). actorUserId = null 이면 시스템 (자동 만료, 10번 #16)
 	 */
 	private Ended endAndReopen(Long shipmentId, UUID groupId, Long assignmentId, Long actorUserId, String reason,
-			Function<AssignmentStatus, String> conflictFor, Consumer<ShipmentAssignment> end) {
+			Function<ShipmentAssignment, String> conflictFor, Consumer<ShipmentAssignment> end) {
 		Shipment shipment = lockForReopen(shipmentId, groupId);
 		ShipmentAssignment assignment = lockAssignment(assignmentId, conflictFor);
 		ShipmentApplication application = assignment.getShipmentApplication() == null ? null
@@ -245,11 +305,11 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 				.orElseThrow(() -> BusinessException.notFound(NOT_FOUND));
 	}
 
-	/** 배차 FOR UPDATE → 잠근 뒤 상태로 확인. conflictFor 가 메시지를 돌려주면 409 */
-	private ShipmentAssignment lockAssignment(Long assignmentId, Function<AssignmentStatus, String> conflictFor) {
+	/** 배차 FOR UPDATE → 잠근 뒤 배차로 확인. conflictFor 가 메시지를 돌려주면 409 */
+	private ShipmentAssignment lockAssignment(Long assignmentId, Function<ShipmentAssignment, String> conflictFor) {
 		ShipmentAssignment assignment = assignmentRepository.findByIdForUpdate(assignmentId)
 				.orElseThrow(() -> BusinessException.notFound(NOT_FOUND));
-		String conflict = conflictFor.apply(assignment.getStatus());
+		String conflict = conflictFor.apply(assignment);
 		if (conflict != null) {
 			throw BusinessException.conflict(conflict);
 		}

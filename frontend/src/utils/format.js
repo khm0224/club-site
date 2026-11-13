@@ -313,6 +313,23 @@ export const dayLabel = (s) => {
   const named = { 0: '오늘', 1: '내일', 2: '모레' }[diff]
   return { text: named ?? `${t.M}.${t.d} (${'일월화수목금토'[day.getDay()]})`, near: diff >= 0 && diff <= 1, today: diff === 0, past: diff < 0 }
 }
+// "~까지" 시각: "오늘 14:30" · "내일 09:00" · "11월 28일 14:30" (오늘 · 내일은 dayLabel 과 같은 계산)
+export const untilText = (s) => {
+  const t = parseTime(s)
+  if (!t) return null
+  const { text } = dayLabel(s)
+  return `${text === '오늘' || text === '내일' ? text : `${t.M}월 ${Number(t.d)}일`} ${t.h}:${t.mi}`
+}
+// 시각만 "14:30"
+export const hourMinute = (s) => {
+  const t = parseTime(s)
+  return t ? `${t.h}:${t.mi}` : '-'
+}
+// 수락 기한(10번 #16)이 지났는지: "14:30까지"는 14:30 그 분까지 포함 (서버는 초 단위로 확인 → 그 사이 409 는 다시 불러옴)
+export const deadlinePassed = (s, now = Date.now()) => {
+  const t = toMs(s)
+  return t != null && now >= t + 60000
+}
 // 상차 시각이 이미 지났는지 (배차 대기로 남은 오래된 요청 표시용)
 export const pickupPassed = (pickupAt) => {
   const t = toMs(pickupAt)
