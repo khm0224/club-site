@@ -22,14 +22,15 @@ public record ShipmentCargoItemRequest(
         @NotNull @Positive Integer quantity,
         @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal weightKg,
 
-        // 0은 최초 상차지, 1과 2는 요청의 stops 배열 순서입니다.
+        // 출발=0, 경유=1..N, 납품=N+1. 납품지 상차는 왕복에서만 허용합니다.
         @NotNull @Min(0) @Max(2) Integer pickupSeq,
 
-        // 경유지에서 내릴 수량입니다. 남은 수량은 서버가 최종 하차지에 배정합니다.
-        @NotNull @Size(max = 2) List<@NotNull @Valid UnloadRequest> unloads
+        // 왕복은 납품=N+1, 복귀=N+2도 지정 가능. 경로 유효성은 서버에서 검사합니다.
+        // 나머지는 납품지에 배정하며, 납품지에서 실은 회수품의 나머지는 복귀지에 배정합니다.
+        @NotNull @Size(max = 3) List<@NotNull @Valid UnloadRequest> unloads
 ) {
     public record UnloadRequest(
-            @NotNull @Min(1) @Max(2) Integer stopSeq,
+            @NotNull @Min(1) @Max(3) Integer stopSeq,
             @NotNull @Positive Integer quantity
     ) {
     	

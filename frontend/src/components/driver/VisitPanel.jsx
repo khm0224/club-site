@@ -145,14 +145,14 @@ function CompleteForm({ v, busy, onComplete }) {
     })
   }
 
-  const label = v.visitRole === 'PICKUP' ? '상차 완료' : v.visitRole === 'DELIVERY' ? '하차 완료' : '경유지 완료'
+  const label = v.visitRole === 'PICKUP' ? '상차 완료' : v.visitRole === 'RETURN' ? '복귀 완료' : v.visitRole === 'DELIVERY' ? '납품지 작업 완료' : '경유지 완료'
   const input = `h-10 w-full rounded-lg border border-slate-300 px-3 text-[15px] ${FOCUS}`
   return (
     <form onSubmit={submit} className="mt-3 space-y-3 rounded-lg bg-slate-50 p-3">
       {v.receiverRequired && (
         <label className="block text-[14px] font-semibold text-slate-700">
-          인수자 이름 <span className="text-rose-600">*</span>
-          <input value={receiver} onChange={(e) => setReceiver(e.target.value)} maxLength={100} className={`mt-1 ${input}`} placeholder="짐을 받은 분 이름" />
+          {v.visitRole === 'RETURN' ? '복귀 확인자 이름' : '인수자 이름'} <span className="text-rose-600">*</span>
+          <input value={receiver} onChange={(e) => setReceiver(e.target.value)} maxLength={100} className={`mt-1 ${input}`} placeholder={v.visitRole === 'RETURN' ? '회수품 인수 또는 복귀를 확인한 분 이름' : '짐을 받은 분 이름'} />
         </label>
       )}
       {rows.length > 0 && (

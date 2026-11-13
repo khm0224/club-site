@@ -16,8 +16,10 @@ export function RequestRouteCard({ data, when, driveTime, publicView = false }) 
     { key: 'pickup', label: '최초 상차지', address: data.pickupAddress, detailAddress: data.pickupDetailAddress,
       contactName: data.pickupContactName, contactPhone: data.pickupContactPhone, timeLabel: '상차 예정', at: data.pickupAt, memo: data.pickupMemo },
     ...stops.map((stop) => ({ ...stop, key: stop.stopId, label: `경유지 ${stop.seq}`, timeLabel: '경유 예정', at: stop.scheduledAt })),
-    { key: 'delivery', label: '최종 하차지', address: data.deliveryAddress, detailAddress: data.deliveryDetailAddress,
-      contactName: data.deliveryContactName, contactPhone: data.deliveryContactPhone, timeLabel: '하차 기한', at: data.deliveryDueAt, memo: data.deliveryMemo },
+    { key: 'delivery', label: '최종 목적지', address: data.deliveryAddress, detailAddress: data.deliveryDetailAddress,
+      contactName: data.deliveryContactName, contactPhone: data.deliveryContactPhone, timeLabel: data.tripType === 'ROUND_TRIP' ? '납품 예정' : '하차 기한', at: data.tripType === 'ROUND_TRIP' ? data.deliveryAt : data.deliveryDueAt, memo: data.deliveryMemo },
+    ...(data.tripType === 'ROUND_TRIP' ? [{ key: 'return', label: '복귀지 (출발지)', address: data.pickupAddress, detailAddress: data.pickupDetailAddress,
+      contactName: data.pickupContactName, contactPhone: data.pickupContactPhone, timeLabel: '복귀 기한', at: data.deliveryDueAt, memo: data.pickupMemo }] : []),
   ]
   return (
     <Sheet title={`운송 경로 (${points.length}개 지점)`} bodyClassName="px-5 py-1">
@@ -68,7 +70,7 @@ export function RequestCargoCard({ data }) {
               <tr key={item.cargoItemId}>
                 <td className="px-3 py-3 font-medium">{item.name}{item.description && <p className="mt-1 text-xs font-normal text-slate-500">{item.description}</p>}</td>
                 <td className="px-3 py-3 text-center">{temperatureLabel(data.cargoTemperature)}</td>
-                <td className="px-3 py-3 text-center text-slate-600">{pointLabel(item.pickupStopId, '최초 상차지')} → {pointLabel(item.deliveryStopId, '최종 하차지')}</td>
+                <td className="px-3 py-3 text-center text-slate-600">{pointLabel(item.pickupStopId, item.returnsToOrigin ? '최종 납품지' : '최초 상차지')} → {item.returnsToOrigin ? '복귀지 (출발지)' : pointLabel(item.deliveryStopId, '최종 하차지')}</td>
                 <td className="px-3 py-3 text-left tabular-nums">{num(item.quantity)} {packagingCountUnit(item.quantityUnit)}</td>
                 <td className="px-3 py-3 text-right tabular-nums">{num(item.weightKg, 'kg')}</td>
               </tr>
@@ -92,7 +94,7 @@ export function RequestConditionsCard({ data }) {
     ['혼적 허용', data.loadType === 'SHARED_ALLOWED' ? '허용' : data.loadType === 'EXCLUSIVE' ? '독차' : '—'],
     ['결제 방식', paymentLabel(data.paymentMethod)],
   ]
-  const handling = [data.fragile && '파손 주의', data.nonStackable && '위로 쌓기 금지', data.keepDry && '습기 주의', data.requiresLift && '리프트 필요', data.requiresDriverLoading && '기사 상하차 필요'].filter(Boolean)
+  const handling = [data.urgent && '긴급 운송', data.fragile && '파손 주의', data.nonStackable && '위로 쌓기 금지', data.keepDry && '습기 주의', data.requiresLift && '리프트 필요', data.requiresDriverLoading && '기사 상하차 필요'].filter(Boolean)
   return (
     <Sheet title="운송 조건" bodyClassName="px-5 py-4">
       <div className="mb-4"><CargoTag type={data.cargoType} temperature={data.cargoTemperature} fragile={data.fragile} size="sm" /></div>

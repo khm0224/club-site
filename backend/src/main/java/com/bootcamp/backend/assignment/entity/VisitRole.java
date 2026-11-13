@@ -4,7 +4,8 @@ package com.bootcamp.backend.assignment.entity;
 public enum VisitRole {
 	PICKUP("최초 상차지"),
 	STOP("경유지"),
-	DELIVERY("최종 하차지");
+	DELIVERY("최종 하차지"),
+	RETURN("복귀지 (출발지)");
 
 	private final String label;
 

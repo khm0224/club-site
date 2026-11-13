@@ -40,6 +40,7 @@ import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentCargoItem;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
 import com.bootcamp.backend.request.entity.StopType;
+import com.bootcamp.backend.request.entity.TripType;
 import com.bootcamp.backend.request.repository.ShipmentCargoItemRepository;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Company;
@@ -74,7 +75,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 	@Transactional(readOnly = true)
 	public FeeCalculator.Breakdown estimate(EstimateRequest req) {
 		return FeeCalculator.breakdown(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
-				req.getCargoTemperature(), req.isFragile());
+				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStopCount(), req.isUrgent());
 	}
 
 	/**
@@ -88,8 +89,23 @@ public class ShipmentServiceImpl implements ShipmentService {
 	/** 모집 인원만큼 요청을 만들고 같은 group_id로 묶습니다. 실패 시 클래스의 트랜잭션이 전체를 롤백합니다. */
 	@Override
 	public ShipmentCreateResponse createWithResult(Long userId, ShipmentCreateRequest req) {
+		boolean roundTrip = req.getTripType() == TripType.ROUND_TRIP;
+		if (roundTrip && req.getVehicleCount() != 1) {
+			throw BusinessException.badRequest("왕복 운송은 1대씩 등록해 주세요.");
+		}
+		if (roundTrip && req.getCargoItems().isEmpty()) {
+			throw BusinessException.badRequest("왕복 운송은 화물별 상·하차 계획을 입력해 주세요.");
+		}
+		if (req.getDeliveryAt() != null && (req.getDeliveryAt().isBefore(req.getPickupAt())
+				|| (req.getDeliveryDueAt() != null && req.getDeliveryAt().isAfter(req.getDeliveryDueAt())))) {
+			throw BusinessException.badRequest("납품 예정 시각은 상차 이후, 운송 완료 기한 이내여야 합니다.");
+		}
 		if (req.getDeliveryDueAt() != null && req.getDeliveryDueAt().isBefore(req.getPickupAt())) {
 			throw BusinessException.badRequest("도착 희망 시각은 상차 희망 시각 이후여야 합니다.");
+		}
+		// 경유지가 있으면 1대씩 등록합니다 (11-12 팀 결정 D1). 정기 배송 자동 생성의 행마다 복사는 그대로입니다.
+		if (!req.getStops().isEmpty() && req.getVehicleCount() > 1) {
+			throw BusinessException.badRequest("경유지가 있는 요청은 1대씩 등록해 주세요.");
 		}
 
 		LocalDateTime previousAt = req.getPickupAt();
@@ -126,8 +142,9 @@ public class ShipmentServiceImpl implements ShipmentService {
 			throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
 		}
 
+		// stopCount는 실제 사용자 경유지 수이며 납품지·복귀지는 포함하지 않습니다.
 		int fare = FeeCalculator.calculate(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
-				req.getCargoTemperature(), req.isFragile());
+				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStops().size(), req.isUrgent());
 
 		CargoPlan cargoPlan = req.getCargoItems().isEmpty() ? null : planCargo(req);
 		if (cargoPlan == null) {
@@ -158,6 +175,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private Shipment saveVehicleRequest(ShipmentCreateRequest req, User sender, Company company, int fare,
 			UUID groupId, CargoPlan cargoPlan, int vehicleIndex) {
 		Shipment shipment = Shipment.builder()
+				.tripType(req.getTripType())
 				.groupId(groupId)
 				.title(blankToNull(req.getTitle()))
 				.loadType(req.getLoadType())
@@ -225,7 +243,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 		
 		// 입력 순번→차량별 경유지 ID를 연결합니다. 배분된 작업이 없는 경유지는 이 차량에서 제외합니다.
 		// 거리·운임은 입력 공통 경로 기준을 유지하며 경로 최적화는 하지 않습니다.
-		ShipmentStop[] savedStops = new ShipmentStop[req.getStops().size() + 2];
+		// 납품지·복귀지는 경유지 참조가 null이며 각각 별도 순번을 가집니다.
+		ShipmentStop[] savedStops = new ShipmentStop[req.getStops().size() + 3];
 		int seq = 1;
 		for (int index = 0; index < req.getStops().size(); index++) {
 		    ShipmentStopRequest stop = req.getStops().get(index);
@@ -262,6 +281,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 						.weightKg(row.weightKg())
 						.pickupStop(savedStops[row.pickupSeq()])
 						.deliveryStop(savedStops[row.deliverySeq()])
+						.returnsToOrigin(row.deliverySeq() == req.getStops().size() + 2)
 						.createdAt(createdAt)
 						.build());
 			}
@@ -276,6 +296,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 
 	private static CargoPlan planCargo(ShipmentCreateRequest req) {
 		int finalSeq = req.getStops().size() + 1;
+		boolean roundTrip = req.getTripType() == TripType.ROUND_TRIP;
+		int endSeq = finalSeq + (roundTrip ? 1 : 0);
 		PackagingType unit = req.getCargoItems().getFirst().quantityUnit();
 		var rows = new ArrayList<CargoRow>();
 		long totalQuantity = 0;
@@ -285,7 +307,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 			if (item.quantityUnit() != unit) {
 				throw BusinessException.badRequest("한 운송 요청의 포장 단위는 같아야 합니다.");
 			}
-			if (item.pickupSeq() >= finalSeq) {
+			if (item.pickupSeq() >= endSeq) {
 				throw BusinessException.badRequest("화물의 상차 지점이 경로에 없습니다.");
 			}
 			totalQuantity += item.quantity();
@@ -301,8 +323,11 @@ public class ShipmentServiceImpl implements ShipmentService {
 					.sorted(Comparator.comparingInt(ShipmentCargoItemRequest.UnloadRequest::stopSeq)).toList();
 			for (var unload : unloads) {
 				int seq = unload.stopSeq();
-				if (seq >= finalSeq || seq <= previousSeq) {
+				if (seq > endSeq || (!roundTrip && seq == finalSeq) || seq <= previousSeq) {
 					throw BusinessException.badRequest("화물의 하차 지점 또는 순서를 확인해 주세요.");
+				}
+				if (roundTrip && item.pickupSeq() == 0 && seq == endSeq) {
+					throw BusinessException.badRequest("출발지에서 실은 납품 화물은 복귀 전에 모두 내려야 합니다.");
 				}
 				if (unload.quantity() > item.quantity() - allocated) {
 					throw BusinessException.badRequest("하차 수량이 남은 화물 수량을 초과합니다.");
@@ -316,7 +341,9 @@ public class ShipmentServiceImpl implements ShipmentService {
 				previousSeq = seq;
 			}
 			if (allocated < item.quantity()) {
-				rows.add(cargoRow(item, finalSeq, item.quantity() - allocated, item.weightKg().subtract(allocatedWeight)));
+				// C에서 실은 품목은 A로 복귀. 다른 상차품의 나머지는 C에서 하차합니다.
+				int destination = item.pickupSeq() == finalSeq ? endSeq : finalSeq;
+				rows.add(cargoRow(item, destination, item.quantity() - allocated, item.weightKg().subtract(allocatedWeight)));
 			}
 		}
 
@@ -376,11 +403,12 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private static CargoPlan summarizeCargo(ShipmentCreateRequest req, List<CargoRow> rows, PackagingType unit,
 			boolean checkCapacity, boolean requireStopWork) {
 		int finalSeq = req.getStops().size() + 1;
+		int endSeq = finalSeq + (req.getTripType() == TripType.ROUND_TRIP ? 1 : 0);
 		int totalQuantity = rows.stream().mapToInt(CargoRow::quantity).sum();
 		BigDecimal totalWeight = rows.stream().map(CargoRow::weightKg).reduce(BigDecimal.ZERO, BigDecimal::add);
 		var stopTypes = new ArrayList<StopType>();
 		BigDecimal maxOnboard = BigDecimal.ZERO;
-		for (int seq = 0; seq < finalSeq; seq++) {
+		for (int seq = 0; seq < endSeq; seq++) {
 			BigDecimal onboard = BigDecimal.ZERO;
 			boolean loads = false;
 			boolean unloads = false;
@@ -393,7 +421,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 				unloads |= row.deliverySeq() == seq;
 			}
 			maxOnboard = maxOnboard.max(onboard);
-			if (seq > 0) {
+			if (seq > 0 && seq < finalSeq) {
 				if (requireStopWork && !loads && !unloads) {
 					throw BusinessException.badRequest("경유지 " + seq + "에 상·하차 화물을 지정해 주세요.");
 				}

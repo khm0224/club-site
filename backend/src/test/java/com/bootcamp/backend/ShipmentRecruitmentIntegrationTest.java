@@ -16,8 +16,8 @@ import com.bootcamp.backend.support.Ver18SpringTest;
 class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
 
 	@Test
-	void 모집3명은_같은묶음의_요청3건으로_저장되고_하차총량이_보존된다() throws Exception {
-		Res response = post("/api/requests", request(3, 50, "200", 16, true), login("hwaju@test.com"));
+	void 모집3명은_같은묶음의_요청3건으로_저장되고_총량이_보존된다() throws Exception {
+		Res response = post("/api/requests", request(3, 50, "200", 0, false), login("hwaju@test.com"));
 		assertEquals(201, response.status(), response.body());
 		assertEquals("3", field(response.body(), "vehicleCount"));
 		assertTrue(response.body().contains("\"shipmentIds\""));
@@ -49,7 +49,7 @@ class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
 				}
 				assertFalse(rows.next());
 			}
-			// 경유지 하차 16개·64kg, 최종 하차 34개·136kg이 차량별 분할 후에도 그대로여야 합니다.
+			// 직행이므로 최종 하차 한 줄(50개 · 200kg)이 차량별 분할 후에도 그대로여야 합니다.
 			try (var cargo = connection.prepareStatement("""
 					select stop.seq, sum(i.quantity) as quantity, sum(i.weight_kg) as weight
 					from shipment_cargo_items i join shipments s using (shipment_id)
@@ -58,11 +58,10 @@ class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
 					""")) {
 				cargo.setObject(1, groupId);
 				try (var rows = cargo.executeQuery()) {
-					for (int quantity : new int[] {16, 34}) {
-						assertTrue(rows.next());
-						assertEquals(quantity, rows.getInt("quantity"));
-						assertEquals(0, BigDecimal.valueOf(quantity * 4).compareTo(rows.getBigDecimal("weight")));
-					}
+					assertTrue(rows.next());
+					assertNull(rows.getObject("seq"), "최종 하차지는 경유지 참조가 없습니다.");
+					assertEquals(50, rows.getInt("quantity"));
+					assertEquals(0, new BigDecimal("200").compareTo(rows.getBigDecimal("weight")));
 					assertFalse(rows.next());
 				}
 			}
@@ -80,19 +79,14 @@ class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
 	}
 
 	@Test
-	void 작업없는_차량의_경유지는_제외하고_실제하차_연결만_저장한다() throws Exception {
-		Res response = post("/api/requests", request(3, 3, "12", 1, true), login("hwaju@test.com"));
-		assertEquals(201, response.status(), response.body());
-		try (var connection = Ver18Database.get().getPostgresDatabase().getConnection();
-				var statement = connection.prepareStatement("""
-					select count(*) from shipment_stops stop join shipments s using (shipment_id) where s.group_id = ?
-					""")) {
-			statement.setObject(1, UUID.fromString(field(response.body(), "groupId")));
-			try (var rows = statement.executeQuery()) {
-				assertTrue(rows.next());
-				assertEquals(1, rows.getInt(1));
-			}
-		}
+	void 경유지가_있으면_여러대_등록을_거절한다() throws Exception {
+		String token = login("hwaju@test.com");
+		Res several = post("/api/requests", request(3, 3, "12", 1, true), token);
+		assertEquals(400, several.status(), several.body());
+		assertTrue(several.body().contains("경유지가 있는 요청은 1대씩 등록해 주세요."), several.body());
+
+		Res single = post("/api/requests", request(1, 3, "12", 1, true), token);
+		assertEquals(201, single.status(), single.body());
 	}
 
 	@ParameterizedTest

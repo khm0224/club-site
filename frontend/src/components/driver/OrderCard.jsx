@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import RouteAddress from './RouteAddress'
-import { CargoTag, FOCUS, VehicleIcon } from '../common/ui'
+import { CargoTag, FOCUS, UrgentTag, VehicleIcon } from '../common/ui'
 import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, perKm, toMs, vehicleLabel, won } from '../../utils/format'
 
 /*
@@ -43,7 +43,7 @@ export default function OrderCard({ r, fit, state = null, now, busy = false, dis
         {/* 1) 상 · 하 + 운송비 */}
         <div className="flex items-start justify-between gap-3">
           <ol className="min-w-0 space-y-1" aria-label="상차지 → 하차지">
-            <Place id={`${uid}-from`} mark="상" tone="bg-blue-600" full={r.pickupAddress} label="상차지" stopCount={r.stopCount} />
+            <Place id={`${uid}-from`} mark="상" tone="bg-blue-600" full={r.pickupAddress} label="상차지" stopCount={r.stopCount} urgent={r.urgent} />
             <Place id={`${uid}-to`} mark="하" tone="bg-rose-600" full={r.deliveryAddress} label="하차지" />
           </ol>
           <div className="shrink-0 text-right">
@@ -153,11 +153,11 @@ const dayCodes = (at, km) => {
   return { up, down: sameDay ? '당착' : '내착' }
 }
 
-function Place({ id, mark, tone, full, label, stopCount }) {
+function Place({ id, mark, tone, full, label, stopCount, urgent = false }) {
   return (
     <li className="flex min-w-0 items-center gap-2" title={full}>
       <span className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded text-[13px] font-bold text-white ${tone}`} aria-hidden="true">{mark}</span>
-      <span id={id} className="flex min-w-0 flex-1"><span className="sr-only">{label} </span><RouteAddress address={full} stopCount={stopCount} /></span>
+      <span id={id} className="flex min-w-0 flex-1"><span className="sr-only">{label} </span><RouteAddress address={full} stopCount={stopCount} tag={urgent && <UrgentTag />} /></span>
     </li>
   )
 }

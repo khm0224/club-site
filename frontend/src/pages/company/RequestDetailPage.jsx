@@ -269,7 +269,7 @@ function RequestDetail({ id }) {
       <dl className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <TimeCell label="예정 상차" value={when(data.pickupAt)} />
         <TimeCell label="도착 예상 (약)" value={arriveMs != null && !canceled ? whenMs(arriveMs) : '—'} warn={overDue} />
-        <TimeCell label="하차 기한" value={when(data.deliveryDueAt)} />
+        <TimeCell label={data.tripType === 'ROUND_TRIP' ? '복귀 기한' : '하차 기한'} value={when(data.deliveryDueAt)} />
       </dl>
 
       {/* 경로·화물은 넓게, 모집·운임·기사는 옆에 배치하고 좁은 화면에서는 한 열로 표시합니다. */}

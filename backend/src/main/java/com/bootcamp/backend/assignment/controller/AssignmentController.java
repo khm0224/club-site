@@ -93,12 +93,12 @@ public class AssignmentController {
 		return ApiResponse.ok(tripService.pickUp(loginUser.userId(), assignmentId), "상차 완료 처리되었습니다.");
 	}
 
-	/** 1차 버튼: 최종 하차지 도착 + 완료 → DELIVERED. 본문 { receiverName } 필수. 화주가 완료 확인하면 COMPLETED */
+	/** 간편 완료: 편도는 납품, 왕복은 복귀 지점 도착 + 완료. 앞 지점을 건너뛸 수 없습니다. */
 	@PostMapping("/{assignmentId}/complete")
 	public ApiResponse<AssignmentResponse> deliver(@AuthenticationPrincipal LoginUser loginUser,
 			@PathVariable(name = "assignmentId") Long assignmentId,
 			@Valid @RequestBody(required = false) VisitCompleteRequest request) {
 		return ApiResponse.ok(tripService.deliver(loginUser.userId(), assignmentId, request),
-				"하차 완료 처리되었습니다. 화주가 확인하면 운송이 완료됩니다.");
+				"운행 완료 처리되었습니다. 화주가 확인하면 운송이 완료됩니다.");
 	}
 }
