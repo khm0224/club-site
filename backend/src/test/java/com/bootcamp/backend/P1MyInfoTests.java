@@ -103,6 +103,28 @@ class P1MyInfoTests extends Ver18SpringTest {
 		assertEquals("사용할 수 없는 이메일입니다.", field(r.body(), "message"));
 	}
 
+	@Test
+	void 명의자가_다른_번호는_인증번호를_보내지_않고_횟수에도_안_넣는다() throws Exception {
+		// 연락처가 비어 있는 계정 (가입 때 안 넣음) → "등록된 번호만" 검사에 안 걸리는 경우
+		String email = "p1-me-otherphone-" + System.nanoTime() + "@test.com";
+		assertEquals(201, post("/api/auth/signup/personal", "{\"email\":\"" + email + "\",\"password\":\"password123\","
+				+ "\"name\":\"박화주\",\"agreeTerms\":true,\"agreePrivacy\":true}", null).status());
+		String token = login(email);
+
+		// 노개인 명의 번호: 문자(인증번호)를 보내기 전에 막힘
+		Res other = post("/api/verifications/phone/request", "{\"phone\":\"010-4101-0004\"}", token);
+		assertEquals(400, other.status(), other.body());
+		assertEquals("가입한 이름과 휴대폰 명의자가 다릅니다.", field(other.body(), "message"));
+		assertEquals("null", field(other.body(), "data"), "인증번호가 나가지 않음");
+
+		// 문자가 안 나갔으니 60초 대기 · 횟수에 안 들어감 → 바로 내 명의 번호로 받을 수 있음
+		Res mine = post("/api/verifications/phone/request", "{\"phone\":\"" + PHONE + "\"}", token);
+		assertEquals(200, mine.status(), mine.body());
+		Res ok = post("/api/verifications/phone/confirm",
+				"{\"phone\":\"" + PHONE + "\",\"code\":\"" + field(mine.body(), "demoCode") + "\"}", token);
+		assertEquals(200, ok.status(), ok.body());
+	}
+
 	private Res update(String token, String name, String email, String phone) throws Exception {
 		return patch("/api/users/me", "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"phone\":\"" + phone
 				+ "\"}", token);

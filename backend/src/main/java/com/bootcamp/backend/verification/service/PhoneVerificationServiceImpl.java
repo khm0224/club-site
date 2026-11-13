@@ -29,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 public class PhoneVerificationServiceImpl implements PhoneVerificationService {
 
 	private static final Duration TTL = Duration.ofMinutes(3);
+	static final String NAME_MISMATCH = "가입한 이름과 휴대폰 명의자가 다릅니다.";
 
 	private final IdentityVerifier identityVerifier;
 	private final UserRepository userRepository;
@@ -44,11 +45,16 @@ public class PhoneVerificationServiceImpl implements PhoneVerificationService {
 	@Override
 	public PhoneCodeResponse requestCode(Long userId, String phone) {
 		// 이미 연락처가 저장된 계정은 그 번호만 인증할 수 있음 (다른 번호로 인증되면서 연락처가 몰래 바뀌는 것을 막음)
-		requireOwnNumber(userRepository.findById(userId)
-				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다.")), phone);
-		// 번호 오타는 횟수 · 60초 대기에 넣지 않음 (문자가 나가지 않으니까)
-		if (identityVerifier.findName(phone).isEmpty()) {
-			throw BusinessException.notFound("등록되지 않은 휴대폰 번호입니다.");
+		User user = userRepository.findById(userId)
+				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
+		requireOwnNumber(user, phone);
+		// 번호 오타 · 명의자 다름은 횟수 · 60초 대기에 넣지 않음 (문자가 나가지 않으니까)
+		String ownerName = identityVerifier.findName(phone)
+				.orElseThrow(() -> BusinessException.notFound("등록되지 않은 휴대폰 번호입니다."));
+		// 명의자가 회원 이름과 다르면 문자를 보내지 않음. 안 막으면 연락처가 비어 있는 계정이 남의 번호로 인증번호를 받을 수 있음
+		// (확인 단계에서 막히긴 하지만 그 사람 휴대폰으로 문자가 나감). 실제 본인인증도 이름 · 번호를 먼저 맞춰 본 뒤 보냄
+		if (!Names.same(ownerName, user.getName())) {
+			throw BusinessException.badRequest(NAME_MISMATCH);
 		}
 		phoneCodeLimiter.acquireRequest(limitKey(userId));
 		String code = String.format("%06d", random.nextInt(1_000_000));
@@ -85,8 +91,8 @@ public class PhoneVerificationServiceImpl implements PhoneVerificationService {
 		requireOwnNumber(user, phone); // 인증번호를 받은 뒤 연락처가 바뀌었을 수도 있으므로 한 번 더
 		String ownerName = identityVerifier.findName(phone)
 				.orElseThrow(() -> BusinessException.notFound("등록되지 않은 휴대폰 번호입니다."));
-		if (!Names.same(ownerName, user.getName())) {
-			throw BusinessException.badRequest("가입한 이름과 휴대폰 명의자가 다릅니다.");
+		if (!Names.same(ownerName, user.getName())) { // 인증번호를 받은 뒤 이름을 바꿨을 수도 있으므로 한 번 더
+			throw BusinessException.badRequest(NAME_MISMATCH);
 		}
 		user.verifyPhone(phone);
 		return new PhoneConfirmResponse(true, ownerName);
