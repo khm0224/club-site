@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { CargoTag, FOCUS, ShipmentBadge, VehicleIcon } from '../common/ui'
+import { CargoTag, FOCUS, ShipmentBadge, UrgentTag, VehicleIcon } from '../common/ui'
 import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, toMs, vehicleLabel, won } from '../../utils/format'
 
 /*
@@ -64,7 +64,7 @@ function Progress({ status, compact = false }) {
 }
 
 /** 주소: 시 · 구 진하게, 나머지 옅게 */
-function Addr({ addr, mark, tone, label, stopCount }) {
+function Addr({ addr, mark, tone, label, stopCount, urgent = false }) {
   const w = (addr ?? '-').split(' ')
   return (
     <li className="flex min-w-0 items-center gap-2" title={addr}>
@@ -75,6 +75,7 @@ function Addr({ addr, mark, tone, label, stopCount }) {
         {w.length > 2 && <span className="text-slate-500"> {w.slice(2).join(' ')}</span>}
       </span>
       <StopCountTag count={stopCount} />
+      {urgent && <UrgentTag />}
     </li>
   )
 }
@@ -158,7 +159,7 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
               {/* 경로 + 진행 막대 / 확인 필요 */}
               <div className="mt-3 min-w-0 xl:mt-0">
                 <ol className="space-y-1">
-                  <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" stopCount={r.stopCount} />
+                  <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" stopCount={r.stopCount} urgent={r.urgent} />
                   <Addr addr={r.deliveryAddress} mark="하" tone="bg-rose-600" label="하차지" />
                 </ol>
                 {/* 진행 막대 · 취소 · 안내 어느 것이든 같은 높이 (줄마다 높이가 같게) */}
@@ -217,7 +218,7 @@ export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
         </div>
         <div className="mt-3 flex items-start justify-between gap-3">
           <ol className="min-w-0 space-y-1">
-            <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" stopCount={r.stopCount} />
+            <Addr addr={r.pickupAddress} mark="상" tone="bg-blue-600" label="상차지" stopCount={r.stopCount} urgent={r.urgent} />
             <Addr addr={r.deliveryAddress} mark="하" tone="bg-rose-600" label="하차지" />
           </ol>
           <p className={`shrink-0 text-[21px] font-extrabold leading-none tracking-tight tabular-nums ${off ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</p>

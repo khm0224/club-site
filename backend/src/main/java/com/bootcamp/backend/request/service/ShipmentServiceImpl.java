@@ -40,6 +40,7 @@ import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentCargoItem;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
 import com.bootcamp.backend.request.entity.StopType;
+import com.bootcamp.backend.request.entity.TripType;
 import com.bootcamp.backend.request.repository.ShipmentCargoItemRepository;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Company;
@@ -72,7 +73,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 	@Transactional(readOnly = true)
 	public FeeCalculator.Breakdown estimate(EstimateRequest req) {
 		return FeeCalculator.breakdown(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
-				req.getCargoTemperature(), req.isFragile());
+				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStopCount(), req.isUrgent());
 	}
 
 	/**
@@ -124,8 +125,9 @@ public class ShipmentServiceImpl implements ShipmentService {
 			throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
 		}
 
+		// 2단계: 등록은 아직 편도만 (왕복은 3단계에서 req.getTripType()). 경유 할증 · 긴급 할증 포함
 		int fare = FeeCalculator.calculate(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
-				req.getCargoTemperature(), req.isFragile());
+				req.getCargoTemperature(), req.isFragile(), TripType.ONE_WAY, req.getStops().size(), req.isUrgent());
 
 		CargoPlan cargoPlan = req.getCargoItems().isEmpty() ? null : planCargo(req);
 		if (cargoPlan == null) {

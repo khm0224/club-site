@@ -57,7 +57,7 @@ export default function SiteFooter() {
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-[13px] text-slate-600">100원 단위 올림, 그 외 추가 요금 없음</p>
+          <p className="mt-2 text-[13px] text-slate-600">100원 단위 올림, 표에 없는 요금 없음</p>
         </div>
       </div>
 

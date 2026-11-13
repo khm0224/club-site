@@ -303,6 +303,11 @@ export function SoonTag({ at }) {
   )
 }
 
+/** 긴급 요청 표시 (design.md 3.1: 흰 칩 + 색 점 + 글자) */
+export function UrgentTag() {
+  return <span className="inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[13px] font-semibold text-slate-800"><span className="size-1.5 rounded-full bg-rose-500" aria-hidden="true" />긴급</span>
+}
+
 /*
  * 경로 두 줄: 출발(채운 점) → 도착(빈 점), 시 · 구는 진하게 나머지 주소는 옅게
  * sub: 각 줄 위에 붙는 작은 글 (예: "상차 11.05 09:00"), action: 각 줄 오른쪽 (예: 길찾기 버튼)

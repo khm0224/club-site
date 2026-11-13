@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createRequest, estimateFee } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
@@ -168,6 +168,9 @@ function RequestCreateForm() {
     }))
   }
   const [roundTrip, setRoundTrip] = useState(false)
+  // 긴급: (기본 + 거리 + 톤수)의 20% 할증 + 기사 목록 맨 위 (서버가 계산 · 정렬)
+  const [urgent, setUrgent] = useState(false)
+  const urgentNoteId = useId()
   const [sharedLoad, setSharedLoad] = useState(copied?.loadType === 'SHARED_ALLOWED')
   const [coordinates, setCoordinates] = useState({})
   const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 하차지']]
@@ -196,6 +199,7 @@ function RequestCreateForm() {
   const nextStopId = useRef(1)
   // 경유지가 있으면 1대씩 등록 (서버도 400). 트럭마다 경로가 다르면 요청을 따로 만듭니다.
   const hasStops = stopIds.length > 0
+  const stopCount = stopIds.length // 경유 할증 (예상 운임)
 
   const addStop = () => {
     const id = `stop${nextStopId.current++}`
@@ -273,6 +277,8 @@ function RequestCreateForm() {
           requiredVehicleType: orNull(form.requiredVehicleType),
           cargoTemperature: orNull(form.cargoTemperature),
           fragile: false,
+          urgent,
+          stopCount,
         })
         setFee(res.data)
       } catch {
@@ -280,7 +286,7 @@ function RequestCreateForm() {
       }
     }, 400)
     return () => clearTimeout(t)
-  }, [distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature])
+  }, [distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature, urgent, stopCount])
 
   const onSubmit = async (e) => {
     e.preventDefault()
@@ -368,6 +374,7 @@ function RequestCreateForm() {
           .map((visit) => ({ stopSeq: stopIds.indexOf(visit.id) + 1, quantity: visit.quantity })),
       }))
       body.loadType = sharedLoad ? 'SHARED_ALLOWED' : 'EXCLUSIVE'
+      body.urgent = urgent
       body.distanceKm = distanceKm
       for (const prefix of ['pickup', 'delivery']) {
         const point = coordinates[form[prefix + 'Address']]
@@ -410,6 +417,9 @@ function RequestCreateForm() {
   const feeRows = fee && [
     ['기본 요금', fee.baseFee], ['거리 요금', fee.distanceFee], ['톤수 요금', fee.tonnageFee],
     ['차종 추가', fee.vehicleFee], ['화물 추가', fee.cargoFee],
+    ['경유 추가', fee.stopFee], ['긴급 추가', fee.urgentFee],
+    // 할인은 빼는 금액이라 음수로. 0 이면 -0 이 "-0원"으로 찍히지 않게 0 그대로
+    ['왕복 할인', fee.roundTripDiscount ? -fee.roundTripDiscount : 0],
   ]
 
   return (
@@ -460,7 +470,9 @@ function RequestCreateForm() {
                 <p className="text-[13px] text-slate-600">{vehicleCount > 1 ? '여러 대 요청의 회사 차량 제공은 준비 중이에요. 지금은 기사 차량으로 모집해요.' : '회사에서 제공할 수 있는 최대 대수예요. 고정 할당이 아닙니다.'}</p>
               </div>
             </div>
-            <Segment label="필요 차종" value={form.requiredVehicleType} onChange={pick('requiredVehicleType')} options={VEHICLE_OPTIONS} className="[&>p]:text-sm [&>p]:font-medium" />
+            {/* 6개라 좁은 화면에서는 3칸 × 2줄로 (한 radiogroup · 같은 방향키 동작), sm 부터 한 줄. 공통 Segment 는 그대로 */}
+            <Segment label="필요 차종" value={form.requiredVehicleType} onChange={pick('requiredVehicleType')} options={VEHICLE_OPTIONS}
+              className="[&>p]:text-sm [&>p]:font-medium [&>[role=radiogroup]]:grid-flow-row [&>[role=radiogroup]]:grid-cols-3 sm:[&>[role=radiogroup]]:grid-flow-col sm:[&>[role=radiogroup]]:grid-cols-none" />
             <div>
               <p id="tonnage-label" className="text-sm font-medium text-slate-700">필요 톤수</p>
               <div role="radiogroup" aria-labelledby="tonnage-label" className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-10">
@@ -499,6 +511,15 @@ function RequestCreateForm() {
               <Field label="상차 희망 시각" required><Input name="pickupAt" type="datetime-local" value={form.pickupAt} onChange={onChange} required /></Field>
               <Field label="도착 기한"><Input name="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} /></Field>
             </div>
+            {/* "다른 화물과 함께 운송 허용"과 같은 모양. 설명은 라벨 밖에 두고 aria-describedby 로 이어 이름은 "긴급 운송"만 */}
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-900">
+                <input type="checkbox" checked={urgent} onChange={(event) => setUrgent(event.target.checked)} aria-describedby={urgentNoteId}
+                  className={`size-4 accent-indigo-700 ${FOCUS}`} />
+                긴급 운송
+              </label>
+              <p id={urgentNoteId} className="mt-1 pl-6 text-[13px] text-slate-600">기본 · 거리 · 톤수 요금의 20%가 더해지고, 기사님 목록 맨 위에 보여요.</p>
+            </div>
             <Field label="결제 방식" required>
               <select className={`w-full ${CARGO_SELECT_BUTTON}`} name="paymentMethod" value={form.paymentMethod} onChange={onChange} required>
                 <option value="">결제 방식 선택</option>
@@ -530,7 +551,7 @@ function RequestCreateForm() {
                 ))}
               </dl>
             )}
-            <p className="mt-4 text-[13px] leading-relaxed text-slate-600">등록할 때 서버에서 같은 공식으로 다시 계산해요. 100원 단위 올림, 추가 요금 없음.</p>
+            <p className="mt-4 text-[13px] leading-relaxed text-slate-600">등록할 때 서버에서 같은 공식으로 다시 계산해요. 100원 단위로 올리고, 표에 없는 요금은 받지 않아요.</p>
             <Button type="submit" size="lg" className="mt-5 h-12 w-full text-[16px]" disabled={loading}>{loading ? '등록 중…' : '이 내용으로 요청 등록'}</Button>
           </Sheet>
         </div>
