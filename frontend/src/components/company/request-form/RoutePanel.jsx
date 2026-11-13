@@ -82,7 +82,7 @@ export default function RoutePanel({
                       <Button type="button" variant="outline" disabled={!canAddStop} onClick={onAddStop}>
                         <span aria-hidden="true">+</span> 경유지 추가
                       </Button>
-                      {!canAddStop && <p className="text-[13px] text-slate-600">경유지는 최대 2곳이에요.</p>}
+                      {!canAddStop && <p className="text-[13px] text-slate-600">경유지는 최대 1곳이에요.</p>}
                     </>
                   )}
                 </div>
