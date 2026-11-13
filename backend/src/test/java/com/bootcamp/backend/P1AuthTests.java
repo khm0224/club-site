@@ -166,10 +166,11 @@ class P1AuthTests extends Ver18SpringTest {
 		return post("/api/auth/login", "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}", null);
 	}
 
+	/** 이름 = REGISTERED_PHONE 명의자 (최직영). 명의자가 다르면 인증번호 요청부터 막히므로 S2 테스트가 이 이름이어야 함 */
 	private String signup(String prefix) throws Exception {
 		String email = prefix + "-" + System.nanoTime() + "@test.com";
 		Res r = post("/api/auth/signup/personal", "{\"email\":\"" + email + "\",\"password\":\"password123\","
-				+ "\"name\":\"P1테스트\",\"agreeTerms\":true,\"agreePrivacy\":true}", null);
+				+ "\"name\":\"최직영\",\"agreeTerms\":true,\"agreePrivacy\":true}", null);
 		assertEquals(201, r.status(), r.body());
 		return email;
 	}
