@@ -14,13 +14,14 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 /**
  * P3-3 내 지원 목록 한 줄: 지원서 칸(평평하게) + 요청 요약(shipment).
  * shipmentAssignmentId · assignmentStatus = 지원서가 SELECTED 일 때 그 지원서로 만든 배차 (P3-5: PENDING 이면 수락 · 거절),
- * 그 밖에는 null
+ * 그 밖에는 null. acceptDeadline = 그 배차가 PENDING 일 때 응답 기한 (10번 #16), 아니면 null
  */
 public record MyApplicationItem(
 		@JsonUnwrapped ApplicationResponse application,
 		ShipmentBrief shipment,
 		Long shipmentAssignmentId,
-		AssignmentStatus assignmentStatus) {
+		AssignmentStatus assignmentStatus,
+		LocalDateTime acceptDeadline) {
 
 	public record ShipmentBrief(Long shipmentId, String title, String pickupSido, String pickupSigungu,
 			String deliverySido, String deliverySigungu, LocalDateTime pickupAt, BigDecimal estimatedFare,
@@ -35,6 +36,6 @@ public record MyApplicationItem(
 				new ShipmentBrief(s.getShipmentId(), s.getTitle(), s.getPickupSido(), s.getPickupSigungu(),
 						s.getDeliverySido(), s.getDeliverySigungu(), s.getPickupAt(), s.getEstimatedFare(),
 						s.getRequiredVehicleType(), s.getRequiredTonnage()),
-				asg == null ? null : asg.getShipmentAssignmentId(), asg == null ? null : asg.getStatus());
+				asg == null ? null : asg.getShipmentAssignmentId(), asg == null ? null : asg.getStatus(), asg == null ? null : asg.acceptDeadline());
 	}
 }

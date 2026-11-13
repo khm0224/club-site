@@ -288,6 +288,7 @@ export default function OpenRequestDetailPage() {
     <AssignmentDecision
       assignmentId={mine.shipmentAssignmentId}
       summary={{ route: routeShort, pickupAt: data.pickupAt, fare: data.estimatedFare }}
+      deadline={mine.acceptDeadline}
       layout={layout}
       onDone={onDecision}
     />

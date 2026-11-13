@@ -167,6 +167,43 @@ class AssignmentCancelServiceTest extends Ver18SpringTest {
 				d1.driverId()));
 	}
 
+	/** P3 테스트 마지막 줄: 같은 기사가 다른 트럭으로 다시 가려면 새 지원서 → 새 배차의 트럭은 새 지원서의 트럭 */
+	@Test
+	void 트럭A로_선정_수락_후_취소하고_트럭B로_재지원해_선정되면_새_배차는_트럭B_예전_행은_CANCELLED_로_남는다() {
+		long truckA = v1;
+		long truckB = ownVehicle(d1);
+		long s = shipment(now().plusDays(3), "REQUESTED");
+
+		long firstApp = applicationService.apply(d1.userId(), s, new ApplyRequest(truckA, null))
+				.shipmentApplicationId();
+		long first = reviewService.select(dispatcher, firstApp, null).shipmentAssignmentId();
+		flushClear();
+		decisionService.accept(d1.userId(), first);
+		flushClear();
+		decisionService.cancelByDriver(d1.userId(), first, "트럭 A 정비");
+		flushClear();
+
+		long secondApp = applicationService.apply(d1.userId(), s, new ApplyRequest(truckB, null))
+				.shipmentApplicationId();
+		long second = reviewService.select(dispatcher, secondApp, null).shipmentAssignmentId();
+		flushClear();
+
+		assertNotEquals(firstApp, secondApp);
+		assertNotEquals(first, second);
+		assertEquals(String.valueOf(truckB), assignmentCol(second, "vehicle_id"));
+		assertEquals(String.valueOf(secondApp), assignmentCol(second, "shipment_application_id"));
+		assertEquals("PENDING", assignmentCol(second, "status"));
+		assertEquals(String.valueOf(truckB), appCol(secondApp, "vehicle_id"));
+		assertEquals("SELECTED", appCol(secondApp, "status"));
+
+		assertEquals("CANCELLED", assignmentCol(first, "status"));
+		assertEquals(String.valueOf(truckA), assignmentCol(first, "vehicle_id"));
+		assertEquals("트럭 A 정비", assignmentCol(first, "cancellation_reason"));
+		assertEquals("CANCELLED", appCol(firstApp, "status"));
+		assertEquals(String.valueOf(truckA), appCol(firstApp, "vehicle_id"));
+		assertEquals("ASSIGNED", shipmentStatus(s));
+	}
+
 	@Test
 	void 취소된_지원서도_같은_요청_지원_10번에_들어간다() {
 		long s = shipment(now().plusDays(3), "REQUESTED");

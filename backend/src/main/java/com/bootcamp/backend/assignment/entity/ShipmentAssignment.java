@@ -151,6 +151,34 @@ public class ShipmentAssignment {
 		return a;
 	}
 
+	/**
+	 * 10번 #16 수락 대기 배차의 응답 기한 (저장하지 않고 계산): min(배차 + 2시간, 상차 − 1시간),
+	 * 단 배차 + 30분보다 이르지 않고 상차 시각보다 늦지 않음. 기한 "지남" = 지금이 기한보다 뒤 (HH:mm 정각까지는 수락 가능)
+	 */
+	public static LocalDateTime acceptDeadline(LocalDateTime assignedAt, LocalDateTime pickupAt) {
+		LocalDateTime deadline = earlier(assignedAt.plusHours(2), pickupAt.minusHours(1));
+		LocalDateTime floor = assignedAt.plusMinutes(30);
+		if (deadline.isBefore(floor)) {
+			deadline = floor;
+		}
+		return earlier(deadline, pickupAt);
+	}
+
+	/** 수락 대기(PENDING)일 때만 응답 기한, 아니면 null (응답 칸 acceptDeadline) */
+	public LocalDateTime acceptDeadline() {
+		return status == AssignmentStatus.PENDING ? acceptDeadline(assignedAt, shipment.getPickupAt()) : null;
+	}
+
+	/** 수락 대기인데 응답 기한이 지났는지 (수락 · 거절 409, 자동 만료 대상) */
+	public boolean isAcceptDeadlinePassed(LocalDateTime now) {
+		LocalDateTime deadline = acceptDeadline();
+		return deadline != null && now.isAfter(deadline);
+	}
+
+	private static LocalDateTime earlier(LocalDateTime a, LocalDateTime b) {
+		return a.isBefore(b) ? a : b;
+	}
+
 	/** 기사 수락: PENDING → ACCEPTED */
 	public void accept() {
 		requireStatus(AssignmentStatus.PENDING, "수락");

@@ -66,6 +66,7 @@ class AssignmentDecisionServiceTest extends Ver18SpringTest {
 	private static final String NOT_FOUND = "배차를 찾을 수 없습니다.";
 	private static final String NOT_PENDING_ACCEPT = "수락 대기 중인 배차만 수락할 수 있습니다.";
 	private static final String NOT_PENDING_REJECT = "수락 대기 중인 배차만 거절할 수 있습니다.";
+	private static final String DEADLINE_PASSED = "수락 기한이 지났습니다.";
 
 	@Autowired
 	JdbcTemplate jdbc;
@@ -152,15 +153,41 @@ class AssignmentDecisionServiceTest extends Ver18SpringTest {
 		assertEquals(NOT_PENDING_REJECT, reject.getMessage());
 	}
 
+	/** 10번 #16: 기한은 상차 시각보다 늦지 않으므로 상차가 지났으면 늘 기한도 지남 → 409 (스케줄러가 닫음) */
 	@Test
-	void 상차_시각이_지났으면_수락_400_배차는_PENDING_그대로() {
+	void 상차_시각이_지났으면_수락_409_수락_기한_지남_배차는_PENDING_그대로() {
 		long s = shipment(now().minusHours(1), "REQUESTED");
 		long id = direct(s, d1, v1, AssignmentStatus.PENDING);
 
 		BusinessException e = assertThrows(BusinessException.class, () -> decisionService.accept(d1.userId(), id));
-		assertEquals(HttpStatus.BAD_REQUEST, e.getStatus());
-		assertEquals("상차 시각이 지난 요청입니다.", e.getMessage());
+		assertEquals(HttpStatus.CONFLICT, e.getStatus());
+		assertEquals(DEADLINE_PASSED, e.getMessage());
 		assertStillPending(s, id);
+	}
+
+	@Test
+	void 수락_기한이_지나면_수락_거절_모두_409_기한_전이면_수락된다() {
+		long s = shipment(now().plusDays(3), "REQUESTED");
+		long id = direct(s, d1, v1, AssignmentStatus.PENDING);
+		flushClear();
+		jdbc.update("update shipment_assignments set assigned_at = ? where shipment_assignment_id = ?",
+				now().minusHours(3), id); // 기한 = 배차 + 2시간 = 1시간 전
+
+		BusinessException accept = assertThrows(BusinessException.class, () -> decisionService.accept(d1.userId(), id));
+		assertEquals(HttpStatus.CONFLICT, accept.getStatus());
+		assertEquals(DEADLINE_PASSED, accept.getMessage());
+		BusinessException reject = assertThrows(BusinessException.class,
+				() -> decisionService.reject(d1.userId(), id, "사유"));
+		assertEquals(HttpStatus.CONFLICT, reject.getStatus());
+		assertEquals(DEADLINE_PASSED, reject.getMessage());
+		assertStillPending(s, id);
+
+		long s2 = shipment(now().plusDays(5), "REQUESTED");
+		long id2 = direct(s2, d1, v1, AssignmentStatus.PENDING);
+		flushClear();
+		jdbc.update("update shipment_assignments set assigned_at = ? where shipment_assignment_id = ?",
+				now().minusHours(1), id2); // 기한 = 1시간 뒤
+		assertEquals(AssignmentStatus.ACCEPTED, decisionService.accept(d1.userId(), id2).assignmentStatus());
 	}
 
 	@Test
@@ -240,23 +267,20 @@ class AssignmentDecisionServiceTest extends Ver18SpringTest {
 		assertEquals(ShipmentApplicationStatus.PENDING, again.status());
 	}
 
+	/** 10번 #16: 상차가 지났으면 수락 기한도 지남 → 거절도 409 (자동 만료가 닫고 화주에게 알림, AssignmentExpiryServiceTest) */
 	@Test
-	void 상차_시각이_지난_뒤_거절하면_REQUESTED_지만_공개되지_않고_화주_알림에_기한_지남() {
+	void 상차_시각이_지난_뒤_거절하면_409_수락_기한_지남_배차는_PENDING_그대로() {
 		long s = shipment(now().minusHours(1), "REQUESTED");
 		long a = selectedApp(s, d1, v1);
 		long id = TestAssignments.create(em, assignmentCreator, s, d1.driverId(), v1, a, hwaju,
 				AssignmentStatus.PENDING);
 
-		decisionService.reject(d1.userId(), id, "차량 고장");
-		flushClear();
-
-		assertEquals("REQUESTED", shipmentStatus(s));
-		assertEquals("CANCELLED", appStatus(a));
-		assertFalse(openIds().contains(s));
-		List<String> bodies = senderNotifications(s);
-		assertEquals(1, bodies.size());
-		assertTrue(bodies.get(0).contains("상차 시각이 지나 기사에게 다시 공개하지 않았습니다"), bodies.get(0));
-		assertFalse(bodies.get(0).contains("새 지원을 받습니다"), bodies.get(0));
+		BusinessException e = assertThrows(BusinessException.class,
+				() -> decisionService.reject(d1.userId(), id, "차량 고장"));
+		assertEquals(HttpStatus.CONFLICT, e.getStatus());
+		assertEquals(DEADLINE_PASSED, e.getMessage());
+		assertStillPending(s, id);
+		assertEquals("SELECTED", appStatus(a));
 	}
 
 	@Test

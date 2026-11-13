@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 화물_ver18.sql  (PostgreSQL)
--- 원본: docs/화물_ver18.dbml (2026-11-06 확정)
+-- 원본: db/화물_ver18.dbml (2026-11-06 확정)
 -- 만든 방법: @dbml/core 10.3.1 exporter.export(dbml, 'postgres') 결과 그대로
 --           + 맨 끝에 DBML 주석에 있던 부분 UNIQUE 인덱스 13개 (DBML이 WHERE 인덱스를 표현 못 함)
 -- 내용: 테이블 27 · CHECK 142 · 외래키 79 · 부분 UNIQUE 13 · lower(email) UNIQUE 1

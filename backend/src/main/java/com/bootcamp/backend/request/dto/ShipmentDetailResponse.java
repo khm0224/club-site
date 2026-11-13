@@ -56,11 +56,11 @@ public record ShipmentDetailResponse(
 		}
 	}
 
-	/** 배차 정보 (1차 DispatchInfo) */
+	/** 배차 정보 (1차 DispatchInfo). acceptDeadline = PENDING 일 때 기사 응답 기한 (10번 #16, 계산 값), 아니면 null */
 	public record AssignmentInfo(Long shipmentAssignmentId, AssignmentStatus status, Long driverId, String driverName,
 			String driverPhone, String plateNumber, VehicleType vehicleType, BigDecimal tonnage,
 			LocalDateTime assignedAt, LocalDateTime acceptedAt, LocalDateTime departedAt, LocalDateTime pickedUpAt,
-			LocalDateTime deliveredAt, LocalDateTime endedAt) {
+			LocalDateTime deliveredAt, LocalDateTime endedAt, LocalDateTime acceptDeadline) {
 
 		public static AssignmentInfo from(ShipmentAssignment a) {
 			Vehicle v = a.getVehicle();
@@ -68,7 +68,7 @@ public record ShipmentDetailResponse(
 					a.getDriver().getUser().getName(), a.getDriver().getUser().getPhone(),
 					v.getPlateNumber(), v.getVehicleType(), v.getTonnage(),
 					a.getAssignedAt(), a.getAcceptedAt(), a.getDepartedAt(), a.getPickedUpAt(), a.getDeliveredAt(),
-					a.getEndedAt());
+					a.getEndedAt(), a.acceptDeadline());
 		}
 	}
 

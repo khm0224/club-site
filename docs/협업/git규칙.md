@@ -103,7 +103,7 @@ git push -u origin feature/p2-shipment-form
 ## 4. PR (Pull Request)
 
 - **base 는 `dev`**, 제목은 3번 커밋 형식 (`feat(p2): 운송 요청 등록 화면 개편`)
-- 본문은 양식([.github/pull_request_template.md](../.github/pull_request_template.md))이 자동으로 뜸 → 빈칸 채우기
+- 본문은 양식([.github/pull_request_template.md](../../.github/pull_request_template.md))이 자동으로 뜸 → 빈칸 채우기
 - **올리기 전에 내 컴퓨터에서 확인** (CI 가 아직 없으므로 각자):
   - 백엔드를 바꿨으면 `backend` 에서 `./gradlew test` 통과 (내장 DB 로 ver18 + validate 까지 확인)
   - 프론트를 바꿨으면 `frontend` 에서 `npm run lint` · `npm run build` 통과
@@ -117,7 +117,7 @@ git push -u origin feature/p2-shipment-form
 1. 2차_내용 · 수정_단순의 규칙 · 오류 문구와 같은가
 2. 상태를 바꾸는 곳에 **상태 이력(`StatusHistoryService`) 기록**이 같은 트랜잭션에 있는가
 3. 남의 것을 건드리면 `403` (상세는 `404`) 인가 (4-4 T1)
-4. 화면 라벨을 [format.js](../frontend/src/utils/format.js) 가 아니라 화면에 직접 썼는가 (직접 쓰면 X)
+4. 화면 라벨을 [format.js](../../frontend/src/utils/format.js) 가 아니라 화면에 직접 썼는가 (직접 쓰면 X)
 5. 서버 로그에 `chk_…` · `ux_…` 제약 이름이 찍히는 흐름이 있는가 (= 서버 검사가 빠짐)
 
 ---
@@ -142,9 +142,9 @@ git push -u origin feature/p2-shipment-form
 
 | 파일 | 주인 | 메모 |
 |---|---|---|
-| [format.js](../frontend/src/utils/format.js) (라벨 · 코드 표) | A | 라벨 추가는 각자 해도 되지만 리뷰어 = 주인 |
-| `Shipment` 엔티티 · [RequestCreatePage](../frontend/src/pages/company/RequestCreatePage.jsx) · `FeeCalculator` | B | |
-| [RequestDetailPage](../frontend/src/pages/company/RequestDetailPage.jsx) (화주 요청 상세) | B | 다른 파트는 **하위 컴포넌트 파일을 따로 만들어** 끼우기 (C: 지원자 목록, A: 정기 배송 버튼, D: 운행 진행 · 평가) |
+| [format.js](../../frontend/src/utils/format.js) (라벨 · 코드 표) | A | 라벨 추가는 각자 해도 되지만 리뷰어 = 주인 |
+| `Shipment` 엔티티 · [RequestCreatePage](../../frontend/src/pages/company/RequestCreatePage.jsx) · `FeeCalculator` | B | |
+| [RequestDetailPage](../../frontend/src/pages/company/RequestDetailPage.jsx) (화주 요청 상세) | B | 다른 파트는 **하위 컴포넌트 파일을 따로 만들어** 끼우기 (C: 지원자 목록, A: 정기 배송 버튼, D: 운행 진행 · 평가) |
 | `ShipmentAssignment` 엔티티 · 배차 서비스 | C | 운행 단계 메서드(출발 · 상차 · 하차 · 완료 확인)는 D |
 | `SecurityConfig` · JWT · `application.properties` | A | 허용 경로 추가는 PR 에 적고 A 리뷰 |
 | `db/` 폴더 · DBML | 5번 규칙 | |
@@ -179,5 +179,5 @@ git push -u origin feature/p2-shipment-form
 | 다른 사람 브랜치 받아 보기 | `git fetch` → `git switch 브랜치이름` |
 
 - 충돌 표시(`<<<<<<<`)가 난 파일은 **둘 다 읽고** 맞는 쪽으로 고친 뒤 표시를 지움. 남의 코드를 모르면 그 사람에게 물어보기
-- 줄바꿈(CRLF/LF) 경고는 [.gitattributes](../.gitattributes) 가 자동으로 맞추므로 무시해도 됨
+- 줄바꿈(CRLF/LF) 경고는 [.gitattributes](../../.gitattributes) 가 자동으로 맞추므로 무시해도 됨
 - 비밀번호 · 키: 지금은 테스트 기간이라 `application.properties` 에 있음. **배포 전에 환경변수로 옮기고 키를 새로 바꿈** (2차_내용 M3)

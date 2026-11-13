@@ -6,7 +6,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, AssignmentBadge, FOCUS, Loading, Plate, Sheet, ShipmentBadge } from '../../components/common/ui'
 import { RequestRouteCard, RequestCargoCard, RequestConditionsCard, RequestRecruitmentCard } from '../../components/company/RequestPlanPanels'
 import { ApplicantsCard, DirectAssignCard } from '../../components/company/RequestApplicants'
-import { dateTime, dayLabel, driveMinutes, driveTime, elapsedText, num, perKm, shortAddr, temperatureLabel, toMs, vehicleLabel, won } from '../../utils/format'
+import { dateTime, dayLabel, driveMinutes, driveTime, elapsedText, hourMinute, num, perKm, shortAddr, temperatureLabel, toMs, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 import { useReason } from '../../components/common/useReason'
 import { cancelCompanyAssignment } from '../../api/assignmentApi'
@@ -481,7 +481,9 @@ function DriverCard({ data }) {
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-indigo-50 text-[17px] font-bold text-indigo-700" aria-hidden="true">{d.driverName?.slice(0, 1)}</span>
         <div className="min-w-0">
           <p className="text-[18px] font-bold text-slate-900">{d.driverName} 기사님</p>
-          <p className="text-[13px] text-slate-500">{pending ? `${when(d.assignedAt)} 배차 요청 · 수락 대기` : `${when(d.acceptedAt)} 수락`}</p>
+          <p className="text-[13px] tabular-nums text-slate-500">
+            {pending ? <>{when(d.assignedAt)} 배차 요청 · <span className="text-slate-600">기사님 응답 대기{d.acceptDeadline ? ` · ${hourMinute(d.acceptDeadline)}까지` : ''}</span></> : `${when(d.acceptedAt)} 수락`}
+          </p>
         </div>
       </div>
       {d.plateNumber && (

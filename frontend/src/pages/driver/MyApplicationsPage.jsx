@@ -270,6 +270,7 @@ function Row({ a, now, busy, onWithdraw, onDecision }) {
           <AssignmentDecision
             assignmentId={a.shipmentAssignmentId}
             summary={{ route: r, pickupAt: s.pickupAt, fare: s.estimatedFare }}
+            deadline={a.acceptDeadline}
             name={r}
             onDone={onDecision}
           />

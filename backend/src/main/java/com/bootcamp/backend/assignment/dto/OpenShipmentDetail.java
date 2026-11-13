@@ -62,10 +62,10 @@ public record OpenShipmentDetail(
 
 	/**
 	 * shipmentAssignmentId · assignmentStatus = 지원서가 SELECTED 일 때 그 지원서로 만든 배차 (P3-5: PENDING 이면 수락 · 거절),
-	 * 그 밖에는 null
+	 * 그 밖에는 null. acceptDeadline = 그 배차가 PENDING 일 때 응답 기한 (10번 #16), 아니면 null
 	 */
 	public record MyApplication(Long shipmentApplicationId, ShipmentApplicationStatus status, String statusLabel,
-			Long shipmentAssignmentId, AssignmentStatus assignmentStatus) {
+			Long shipmentAssignmentId, AssignmentStatus assignmentStatus, LocalDateTime acceptDeadline) {
 
 		public static MyApplication from(ShipmentApplication a, ShipmentAssignment assignmentOrNull) {
 			if (a == null) {
@@ -73,7 +73,7 @@ public record OpenShipmentDetail(
 			}
 			ShipmentAssignment asg = a.getStatus() == ShipmentApplicationStatus.SELECTED ? assignmentOrNull : null;
 			return new MyApplication(a.getShipmentApplicationId(), a.getStatus(), a.getStatus().getLabel(),
-					asg == null ? null : asg.getShipmentAssignmentId(), asg == null ? null : asg.getStatus());
+					asg == null ? null : asg.getShipmentAssignmentId(), asg == null ? null : asg.getStatus(), asg == null ? null : asg.acceptDeadline());
 		}
 	}
 

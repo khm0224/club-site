@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "generatedAt": "2026-11-09T12:00:00+09:00",
   "title": "Design System: 화물잇다",
-  "source": "docs/design.impeccable.real.md (2026-11-09 코드 기준 기록. 팀 규칙 docs/DESIGN.md는 덮어쓰지 않음. .impeccable/design.json은 그대로 둠)",
+  "source": "docs/디자인/design.impeccable.real.md (2026-11-09 코드 기준 기록. 팀 규칙 docs/DESIGN.md는 덮어쓰지 않음. .impeccable/design.json은 그대로 둠)",
   "extensions": {
     "colorMeta": {
       "waybill-ink": { "role": "primary", "displayName": "운송장 잉크", "canonical": "oklch(45.7% 0.24 277.023)", "tonalRamp": ["oklch(25.7% 0.09 281.288)", "oklch(35.9% 0.144 278.697)", "oklch(39.8% 0.195 277.366)", "oklch(45.7% 0.24 277.023)", "oklch(51.1% 0.262 276.966)", "oklch(58.5% 0.233 277.117)", "oklch(78.5% 0.115 274.713)", "oklch(96.2% 0.018 272.314)"] },

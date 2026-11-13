@@ -12,7 +12,7 @@
 2차부터 서버는 **ver18 DB에서만** 켜집니다. `ddl-auto=validate`라서 엔티티와 DB가 다르면 서버가 시작하지 않고, 1차 DB에 붙이면 거기서 멈추므로 1차 DB는 바뀌지 않습니다.
 
 1. **새 DB 준비** (둘 중 하나)
-   - **내 컴퓨터 (Docker)**: 프로젝트 맨 위에서 `docker compose up -d` → 처음 켤 때 [`db/화물_ver18.sql`](../db/화물_ver18.sql) + [`db/화물_ver18_seed.sql`](../db/화물_ver18_seed.sql)이 자동으로 들어감. 처음부터 다시: `docker compose down -v` 후 다시 `up -d`
+   - **내 컴퓨터 (Docker)**: 프로젝트 맨 위에서 `docker compose up -d` → 처음 켤 때 [`db/화물_ver18.sql`](../../db/화물_ver18.sql) + [`db/화물_ver18_seed.sql`](../../db/화물_ver18_seed.sql)이 자동으로 들어감. 처음부터 다시: `docker compose down -v` 후 다시 `up -d`
    - **새 Supabase 프로젝트**: SQL Editor에 `화물_ver18.sql` 전체를 붙여 넣고 Run → 이어서 `화물_ver18_seed.sql` Run. **1차 DB에는 실행하지 않습니다.**
 2. **IDE 실행 설정에 환경변수 4개** (설정 파일에는 쓰지 않음)
 
@@ -24,7 +24,7 @@
 | `JWT_SECRET` | 32자 이상 아무 무작위 문자열 | **필수** (M3, 기본값 없음 → 없으면 서버가 안 켜짐) |
 
 3. **확인**: 서버가 켜지면 `POST /api/auth/login` `{"email":"hwaju@test.com","password":"password123"}` → `200`
-   - 시드 계정 · 요청은 [`db/화물_ver18_seed.sql`](../db/화물_ver18_seed.sql) 맨 위 설명 (아래 "테스트 계정"과 같은 이메일 · 비밀번호 + `admin@test.com`, 1차 0~8단계를 모두 마친 상태)
+   - 시드 계정 · 요청은 [`db/화물_ver18_seed.sql`](../../db/화물_ver18_seed.sql) 맨 위 설명 (아래 "테스트 계정"과 같은 이메일 · 비밀번호 + `admin@test.com`, 1차 0~8단계를 모두 마친 상태)
 4. **Docker도 DB도 없이 확인만**: `backend` 폴더에서 `./gradlew test` → 테스트용 내장 PostgreSQL에 ver18 + 시드를 넣고 `validate`로 서버를 띄워 로그인 · 조회 API까지 확인 (`BackendApplicationTests`, `Ver18SchemaTest`)
 
 ### 0-2차-쿠키. 로그인 토큰이 쿠키로 바뀜 (P1-8 C3, 2026-11-10부터)

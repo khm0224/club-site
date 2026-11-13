@@ -98,6 +98,36 @@ public interface ShipmentAssignmentRepository extends JpaRepository<ShipmentAssi
 			""")
 	Optional<DecisionRef> findDecisionRef(@Param("id") Long id, @Param("userId") Long userId);
 
+	/** 10번 #16 자동 만료: 기사와 상관없이 배차의 요청 · 묶음 (잠그기 전, 엔티티를 읽지 않음) */
+	@Query("""
+			select s.shipmentId as shipmentId, s.groupId as groupId
+			from ShipmentAssignment a join a.shipment s
+			where a.shipmentAssignmentId = :id
+			""")
+	Optional<DecisionRef> findExpiryRef(@Param("id") Long id);
+
+	/** 10번 #16 자동 만료 후보 (기한은 저장하지 않으므로 넓게 고르고 서비스가 기한으로 거름) */
+	interface ExpiryCandidate {
+		Long getShipmentAssignmentId();
+
+		LocalDateTime getAssignedAt();
+
+		LocalDateTime getPickupAt();
+	}
+
+	/**
+	 * 기한(≥ 배차 + 30분, 단 상차 시각으로 깎임)이 지났을 수 있는 PENDING:
+	 * 배차된 지 30분이 지났거나(assignedBefore = 지금 − 30분) 상차 시각이 지난 행
+	 */
+	@Query("""
+			select a.shipmentAssignmentId as shipmentAssignmentId, a.assignedAt as assignedAt, s.pickupAt as pickupAt
+			from ShipmentAssignment a join a.shipment s
+			where a.status = :status and (a.assignedAt <= :assignedBefore or s.pickupAt <= :now)
+			order by a.shipmentAssignmentId
+			""")
+	List<ExpiryCandidate> findExpiryCandidates(@Param("status") AssignmentStatus status,
+			@Param("assignedBefore") LocalDateTime assignedBefore, @Param("now") LocalDateTime now);
+
 	/** 수락 · 거절: 배차 행 잠금 (요청 행을 잠근 뒤에 부름 → 잠근 뒤 다시 PENDING 인지 확인) */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
