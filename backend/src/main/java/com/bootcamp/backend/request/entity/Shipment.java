@@ -1,6 +1,7 @@
 package com.bootcamp.backend.request.entity;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -389,6 +390,46 @@ public class Shipment {
 		this.notes = notes;
 		this.status = ShipmentStatus.REQUESTED;
 		this.requestedAt = LocalDateTime.now();
+	}
+
+	/**
+	 * 정기 배송이 원본 요청(template)을 복사해 만드는 새 요청 (P5-2). 조건 · 주소 · 화물 · 차량 · 운임은 그대로,
+	 * 상차 시각은 회차 날짜 + 확정 시각, 하차 시각은 원본과 같은 간격으로 밀어서(shift) 복사.
+	 * 요청자는 원본의 요청자 그대로, 등록한 사람(createdBy) = 규칙을 만든 사람, 1-5 확인 기록 = 규칙의 값.
+	 * 묶음(groupId) · 규칙 · 회차 · 순번은 필수 (chk_shipment_recurrence_link)
+	 */
+	public static Shipment recurringCopy(Shipment t, UUID groupId, Long recurringId, Long recurringRunId, int slotNo,
+			User createdBy, LocalDateTime excludedCargoConfirmedAt, String excludedCargoNoticeVersion,
+			LocalDateTime pickupAt, Duration shift) {
+		Shipment s = Shipment.builder().title(t.title).loadType(t.loadType).vehicleProvisionType(t.vehicleProvisionType)
+				.groupId(groupId).tripType(t.tripType).requestType(t.requestType).senderUser(t.senderUser)
+				.senderCompany(t.senderCompany).createdByUser(createdBy).requestChannel(RequestChannel.OTHER)
+				.pickupLocationId(t.pickupLocationId).pickupZonecode(t.pickupZonecode).pickupSido(t.pickupSido)
+				.pickupSigungu(t.pickupSigungu).pickupLat(t.pickupLat).pickupLng(t.pickupLng)
+				.pickupAddress(t.pickupAddress).pickupDetailAddress(t.pickupDetailAddress)
+				.pickupContactName(t.pickupContactName).pickupContactPhone(t.pickupContactPhone)
+				.pickupMemo(t.pickupMemo).deliveryLocationId(t.deliveryLocationId)
+				.deliveryZonecode(t.deliveryZonecode).deliverySido(t.deliverySido)
+				.deliverySigungu(t.deliverySigungu).deliveryLat(t.deliveryLat).deliveryLng(t.deliveryLng)
+				.deliveryAddress(t.deliveryAddress).deliveryDetailAddress(t.deliveryDetailAddress)
+				.deliveryContactName(t.deliveryContactName).deliveryContactPhone(t.deliveryContactPhone)
+				.deliveryMemo(t.deliveryMemo).cargoType(t.cargoType).cargoDescription(t.cargoDescription)
+				.cargoPackagingType(t.cargoPackagingType).cargoQuantity(t.cargoQuantity)
+				.cargoWeightKg(t.cargoWeightKg).cargoVolumeM3(t.cargoVolumeM3).cargoTemperature(t.cargoTemperature)
+				.fragile(t.fragile).nonStackable(t.nonStackable).keepDry(t.keepDry)
+				.excludedCargoConfirmedAt(excludedCargoConfirmedAt)
+				.excludedCargoNoticeVersion(excludedCargoNoticeVersion).requiredVehicleType(t.requiredVehicleType)
+				.requiredTonnage(t.requiredTonnage).distanceKm(t.distanceKm).requiresLift(t.requiresLift)
+				.requiresDriverLoading(t.requiresDriverLoading).pickupAt(pickupAt)
+				.deliveryAt(t.deliveryAt == null ? null : t.deliveryAt.plus(shift))
+				.deliveryDueAt(t.deliveryDueAt == null ? null : t.deliveryDueAt.plus(shift))
+				.estimatedFare(t.estimatedFare).vatIncluded(t.vatIncluded).paymentMethod(t.paymentMethod)
+				.urgent(t.urgent).notes(t.notes).build();
+		s.maxOnboardWeightKg = t.maxOnboardWeightKg; // 경유지가 있는 원본의 구간별 최대 적재량 (P4)
+		s.recurringId = recurringId;
+		s.recurringRunId = recurringRunId;
+		s.recurringSlotNo = slotNo;
+		return s;
 	}
 
 	/** 경유지가 있을 때 화물 항목으로 계산한 구간별 최대 동시 적재량 (P4-1) */

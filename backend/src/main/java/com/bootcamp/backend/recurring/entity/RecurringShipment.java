@@ -83,4 +83,64 @@ public class RecurringShipment extends BaseTimeEntity {
 
 	@Column(nullable = false, length = 20)
 	private String excludedCargoNoticeVersion;
+
+	/** 새 규칙 (ACTIVE). 입력 검사는 서비스가 먼저 하고, DB CHECK 가 마지막 방어선. repeatDays 는 RecurringDays.normalize 결과 */
+	public static RecurringShipment create(Shipment template, String repeatDays, LocalTime pickupTime,
+			LocalDate startDate, LocalDate endDate, int vehicleCount, Driver preferredDriver, User createdByUser,
+			String excludedCargoNoticeVersion) {
+		RecurringShipment r = new RecurringShipment();
+		r.templateShipment = template;
+		r.repeatDays = repeatDays;
+		r.pickupTime = pickupTime;
+		r.startDate = startDate;
+		r.endDate = endDate;
+		r.vehicleCount = vehicleCount;
+		r.preferredDriver = preferredDriver;
+		r.status = RecurringStatus.ACTIVE;
+		r.createdByUser = createdByUser;
+		r.excludedCargoConfirmedAt = LocalDateTime.now();
+		r.excludedCargoNoticeVersion = excludedCargoNoticeVersion;
+		return r;
+	}
+
+	/** 앞으로 만들 회차의 조건 변경. 이미 만든 회차는 만들 때의 값(스냅샷)을 그대로 둠 */
+	public void changeSchedule(String repeatDays, LocalTime pickupTime, LocalDate startDate, LocalDate endDate,
+			int vehicleCount, Driver preferredDriver) {
+		this.repeatDays = repeatDays;
+		this.pickupTime = pickupTime;
+		this.startDate = startDate;
+		this.endDate = endDate;
+		this.vehicleCount = vehicleCount;
+		this.preferredDriver = preferredDriver;
+	}
+
+	/** 우선 기사가 탈퇴하는 등으로 지정이 의미 없어짐 → 우선 기사 없는 규칙으로 (이후 요청은 바로 공개) */
+	public void clearPreferredDriver() {
+		this.preferredDriver = null;
+	}
+
+	public void pause() {
+		this.status = RecurringStatus.PAUSED;
+	}
+
+	public void resume() {
+		this.status = RecurringStatus.ACTIVE;
+	}
+
+	/** 종료는 되돌릴 수 없음 */
+	public void end() {
+		this.status = RecurringStatus.ENDED;
+	}
+
+	public boolean isActive() {
+		return status == RecurringStatus.ACTIVE;
+	}
+
+	public boolean isEnded() {
+		return status == RecurringStatus.ENDED;
+	}
+
+	public boolean isOwnedBy(Long userId) {
+		return createdByUser.getUserId().equals(userId);
+	}
 }

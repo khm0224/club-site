@@ -19,6 +19,7 @@ import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.repository.CompanyMemberRepository;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.vehicle.dto.VehicleCreateRequest;
+import com.bootcamp.backend.vehicle.dto.VehicleDetailsRequest;
 import com.bootcamp.backend.vehicle.dto.VehicleResponse;
 import com.bootcamp.backend.vehicle.entity.OwnerType;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
@@ -86,11 +87,15 @@ public class VehicleServiceImpl implements VehicleService {
 			vehicle = placement.decision().ownerType() == OwnerType.USER
 					? Vehicle.ofDriver(driver.getUser(), plate, req.getVehicleType(), req.getTonnage())
 					: Vehicle.ofCompany(placement.company(), plate, req.getVehicleType(), req.getTonnage());
+			vehicle.changeDetails(Boolean.TRUE.equals(req.getHasLift()), req.getCargoLengthCm(), req.getCargoWidthCm(),
+					req.getCargoHeightCm());
 			vehicle.approve();
 			vehicleRepository.save(vehicle);
 		} else {
 			vehicle = existing;
 			vehicle.changeSpec(req.getVehicleType(), req.getTonnage());
+			vehicle.changeDetails(Boolean.TRUE.equals(req.getHasLift()), req.getCargoLengthCm(), req.getCargoWidthCm(),
+					req.getCargoHeightCm());
 			applyOwner(vehicle, driver, placement);
 		}
 		assignIfCompanyCar(vehicle, driver, placement);
@@ -124,6 +129,19 @@ public class VehicleServiceImpl implements VehicleService {
 			throw BusinessException.forbidden("내 차량만 변경할 수 있습니다.");
 		}
 		vehicle.changeStatus(status);
+	}
+
+	/** P3-7: 리프트 · 적재함 크기 수정. 승인 여부 · 상태와 상관없이 내 차(명의 또는 배정)면 가능 */
+	@Override
+	public VehicleResponse changeDetails(Long userId, Long vehicleId, VehicleDetailsRequest req) {
+		Vehicle vehicle = vehicleRepository.findByIdForUpdate(vehicleId)
+				.orElseThrow(() -> BusinessException.notFound("차량을 찾을 수 없습니다."));
+		if (!isMine(vehicle, userId)) {
+			throw BusinessException.forbidden("내 차량만 수정할 수 있습니다.");
+		}
+		vehicle.changeDetails(Boolean.TRUE.equals(req.getHasLift()), req.getCargoLengthCm(), req.getCargoWidthCm(),
+				req.getCargoHeightCm());
+		return VehicleResponse.from(vehicle);
 	}
 
 	// ===== 내부 =====

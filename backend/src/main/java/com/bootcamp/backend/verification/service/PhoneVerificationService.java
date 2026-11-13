@@ -9,6 +9,9 @@ public interface PhoneVerificationService {
 	/** 인증번호 발급. registry 에 없는 번호면 404 */
 	PhoneCodeResponse requestCode(Long userId, String phone);
 
-	/** 인증번호 확인 + 명의자 실명 = 가입 이름 → users.phone 갱신 + phone_verified_at 기록 */
+	/**
+	 * 인증번호 확인 + 명의자 실명 = 가입 이름 → phone_verified_at 기록 (+ 연락처가 아직 없던 계정은 users.phone 저장).
+	 * 이미 연락처가 있는 계정은 그 번호만 인증할 수 있음 (다른 번호면 400)
+	 */
 	PhoneConfirmResponse confirm(Long userId, String phone, String code);
 }

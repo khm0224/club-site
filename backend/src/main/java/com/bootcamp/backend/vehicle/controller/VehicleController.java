@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bootcamp.backend.common.response.ApiResponse;
 import com.bootcamp.backend.common.security.LoginUser;
 import com.bootcamp.backend.vehicle.dto.VehicleCreateRequest;
+import com.bootcamp.backend.vehicle.dto.VehicleDetailsRequest;
 import com.bootcamp.backend.vehicle.dto.VehicleResponse;
 import com.bootcamp.backend.vehicle.dto.VehicleStatusRequest;
 import com.bootcamp.backend.vehicle.service.VehicleService;
@@ -49,6 +50,14 @@ public class VehicleController {
 	public ApiResponse<VehicleResponse> verify(@AuthenticationPrincipal LoginUser loginUser,
 			@PathVariable(name = "vehicleId") Long vehicleId) {
 		return ApiResponse.ok(vehicleService.verify(loginUser.userId(), vehicleId), "차량 검증이 완료되었습니다.");
+	}
+
+	/** P3-7: 리프트 · 적재함 크기 수정 (차종 · 톤수 · 번호는 못 바꿈) */
+	@PatchMapping("/{vehicleId}/details")
+	public ApiResponse<VehicleResponse> changeDetails(@AuthenticationPrincipal LoginUser loginUser,
+			@PathVariable(name = "vehicleId") Long vehicleId,
+			@Valid @RequestBody VehicleDetailsRequest request) {
+		return ApiResponse.ok(vehicleService.changeDetails(loginUser.userId(), vehicleId, request), "수정되었습니다.");
 	}
 
 	@PatchMapping("/{vehicleId}/status")

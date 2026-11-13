@@ -34,6 +34,8 @@ public abstract class Ver18SpringTest {
 		registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
 		registry.add("spring.jpa.show-sql", () -> "false");
 		registry.add("app.jwt.secret", () -> "test-only-jwt-secret-0123456789-abcdefghij");
+		registry.add("app.recurring.scheduler-enabled", () -> "false"); // 정기 배송 새벽 생성은 테스트가 직접 부름
+		registry.add("app.recurring.generate-on-change", () -> "false"); // 규칙을 만든 직후 즉시 생성도 끔 (P5ImmediateTests 만 켬)
 	}
 
 	/** setCookies = 응답의 Set-Cookie 줄들 (없으면 빈 목록) */

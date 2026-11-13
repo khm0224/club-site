@@ -92,7 +92,7 @@ export function RequestConditionsCard({ data }) {
     ['혼적 허용', data.loadType === 'SHARED_ALLOWED' ? '허용' : data.loadType === 'EXCLUSIVE' ? '독차' : '—'],
     ['결제 방식', paymentLabel(data.paymentMethod)],
   ]
-  const handling = [data.fragile && '파손 주의', data.nonStackable && '위로 쌓기 금지', data.keepDry && '습기 주의', data.requiresLift && '리프트 필요', data.requiresDriverLoading && '기사 상하차 필요'].filter(Boolean)
+  const handling = [data.urgent && '긴급 운송', data.fragile && '파손 주의', data.nonStackable && '위로 쌓기 금지', data.keepDry && '습기 주의', data.requiresLift && '리프트 필요', data.requiresDriverLoading && '기사 상하차 필요'].filter(Boolean)
   return (
     <Sheet title="운송 조건" bodyClassName="px-5 py-4">
       <div className="mb-4"><CargoTag type={data.cargoType} temperature={data.cargoTemperature} fragile={data.fragile} size="sm" /></div>

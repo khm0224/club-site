@@ -19,12 +19,16 @@ const RequestListPage = lazy(() => import('./pages/company/RequestListPage'))
 const RequestDetailPage = lazy(() => import('./pages/company/RequestDetailPage'))
 const CompanyMyInfoPage = lazy(() => import('./pages/company/MyInfoPage'))
 const CompanyVerifyPage = lazy(() => import('./pages/company/VerifyPage'))
+const CompanyMembersPage = lazy(() => import('./pages/company/MembersPage'))
+const RecurringCreatePage = lazy(() => import('./pages/company/RecurringCreatePage'))
+const RecurringListPage = lazy(() => import('./pages/company/RecurringListPage'))
 
 const DriverLayout = lazy(() => import('./components/layout/DriverLayout'))
 const OpenRequestListPage = lazy(() => import('./pages/driver/OpenRequestListPage'))
 const OpenRequestDetailPage = lazy(() => import('./pages/driver/OpenRequestDetailPage'))
 const MyApplicationsPage = lazy(() => import('./pages/driver/MyApplicationsPage'))
 const OngoingPage = lazy(() => import('./pages/driver/OngoingPage'))
+const OffersPage = lazy(() => import('./pages/driver/OffersPage'))
 const MyAssignmentsPage = lazy(() => import('./pages/driver/MyAssignmentsPage'))
 const VehiclesPage = lazy(() => import('./pages/driver/VehiclesPage'))
 const VehicleRegisterPage = lazy(() => import('./pages/driver/VehicleRegisterPage'))
@@ -51,6 +55,9 @@ export default function App() {
           <Route path="requests/new" element={<RequestCreatePage />} />
           <Route path="requests" element={<RequestListPage />} />
           <Route path="requests/:id" element={<RequestDetailPage />} />
+          <Route path="requests/:id/recurring" element={<RecurringCreatePage />} />
+          <Route path="recurring" element={<RecurringListPage />} />
+          <Route path="members" element={<CompanyMembersPage />} />
           <Route path="me" element={<CompanyMyInfoPage />} />
           <Route path="verify" element={<CompanyVerifyPage />} />
         </Route>
@@ -63,6 +70,7 @@ export default function App() {
           <Route path="open" element={<OpenRequestListPage />} />
           <Route path="open/:id" element={<OpenRequestDetailPage />} />
           <Route path="applications" element={<MyApplicationsPage />} />
+          <Route path="offers" element={<OffersPage />} />
           <Route path="ongoing" element={<OngoingPage />} />
           <Route path="history" element={<MyAssignmentsPage />} />
           <Route path="settlements" element={<SettlementsPage />} />

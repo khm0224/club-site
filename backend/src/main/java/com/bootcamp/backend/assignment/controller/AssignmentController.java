@@ -16,7 +16,6 @@ import com.bootcamp.backend.assignment.dto.VisitCompleteRequest;
 import com.bootcamp.backend.assignment.dto.VisitItem;
 import com.bootcamp.backend.assignment.service.AssignmentService;
 import com.bootcamp.backend.assignment.service.TripService;
-import com.bootcamp.backend.common.dto.ReasonRequest;
 import com.bootcamp.backend.common.response.ApiResponse;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.common.security.LoginUser;
@@ -101,14 +100,5 @@ public class AssignmentController {
 			@Valid @RequestBody(required = false) VisitCompleteRequest request) {
 		return ApiResponse.ok(tripService.deliver(loginUser.userId(), assignmentId, request),
 				"하차 완료 처리되었습니다. 화주가 확인하면 운송이 완료됩니다.");
-	}
-
-	/** 출발 전 취소. 본문 { "reason": "..." } (사유 필수. 1차 화면처럼 본문이 없으면 기본 문구 → ReasonModal 은 P3) */
-	@PostMapping("/{assignmentId}/cancel")
-	public ApiResponse<AssignmentResponse> cancel(@AuthenticationPrincipal LoginUser loginUser,
-			@PathVariable(name = "assignmentId") Long assignmentId,
-			@Valid @RequestBody(required = false) ReasonRequest request) {
-		return ApiResponse.ok(assignmentService.cancel(loginUser.userId(), assignmentId,
-				ReasonRequest.orDefault(request, "기사가 출발 전 취소함")), "배차가 취소되었습니다.");
 	}
 }

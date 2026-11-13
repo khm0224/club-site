@@ -29,6 +29,7 @@ import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.repository.DriverRepository;
+import com.bootcamp.backend.user.service.UserBlockService;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
 import com.bootcamp.backend.vehicle.repository.VehicleRepository;
 
@@ -54,6 +55,7 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 	private static final String DRIVER_REQUIRED = "기사를 선택해 주세요.";
 	private static final String NOT_OUR_DRIVER = "우리 회사 소속 기사님만 직접 배차할 수 있습니다.";
 	private static final String APPLIED = "지원한 기사님은 지원자 목록에서 선정해 주세요.";
+	private static final String BLOCKED = "배차할 수 없는 기사님입니다.";
 
 	private final ShipmentRepository shipmentRepository;
 	private final ShipmentApplicationRepository applicationRepository;
@@ -64,12 +66,14 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 	private final AssignmentCreator assignmentCreator;
 	private final ReviewSupport support;
 	private final NotificationService notificationService;
+	private final UserBlockService userBlockService;
 	private final EntityManager entityManager;
 	private final Clock clock;
 
 	/**
 	 * a. 값 조회(엔티티 안 읽음) → 권한 (외부인 403 먼저: 개인 요청인지 알 수 없게) → 개인 요청 400 → 기사 선택 · 우리 회사 소속 400
-	 * b. 요청 행 FOR UPDATE (묶음이면 기준 행 먼저). 배차됐으면 묶음은 남은 가장 작은 행, 없으면 409
+	 * b. 요청 행 FOR UPDATE (묶음이면 기준 행 먼저). 배차됐으면 묶음은 남은 가장 작은 행, 없으면 409.
+	 *    그 행에 정기 우선 제안이 걸려 있으면 409 (P5-4, ReviewSupport.lockRow)
 	 * c. 기사 FOR UPDATE → 이 요청(묶음 전체)에 검토 중 지원서가 있으면 409 (지원과 같은 기사 행 잠금 뒤라 동시 지원과 엇갈리지 않음)
 	 * d. 조건 검사(쓸 차) → 그 차 FOR UPDATE + 새로 읽기 → 같은 차로 다시 검사. 실패는 화주에게 400 + 같은 메시지
 	 * e. 배차 PENDING (AssignmentCreator: 운송사 · 소속 → 배차 INSERT → 요청 ASSIGNED → 이력 2행)
@@ -93,7 +97,10 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 		if (applicationRepository.findPendingOf(driver.getDriverId(), row).isPresent()) {
 			throw BusinessException.conflict(APPLIED);
 		}
-		// TODO(P6 차단 B5): 화주와 차단 관계인 기사는 직접 배차할 수 없게 (P6 필터 함수, 선정 select 와 같은 자리 · 같은 판단)
+		// P6 차단 (B5): 보낸 사람과 차단 관계면 400 (후보 목록에서도 빠짐, 기사 잠금 뒤 · 아직 아무것도 안 바꿈)
+		if (userBlockService.isBlockedBetween(driverUserId, ref.getSenderUserId())) {
+			throw BusinessException.badRequest(BLOCKED);
+		}
 		Vehicle picked = support.eligible(driver, row, vehicleIdOrNull);
 		Vehicle vehicle = vehicleRepository.findByIdForUpdate(picked.getVehicleId())
 				.orElseThrow(() -> BusinessException.badRequest(EligibilityService.NO_VEHICLE));
@@ -133,9 +140,11 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 				: applicationRepository.findByShipment_GroupId(shipment.getGroupId());
 		Set<Long> applied = apps.stream().filter(a -> a.getStatus() == ShipmentApplicationStatus.PENDING)
 				.map(a -> a.getDriver().getDriverId()).collect(Collectors.toSet());
-		// TODO(P6 차단 B5): 화주와 차단 관계인 기사는 canAssign false (P6 필터 함수)
 
+		// P6 차단 (B5): 보낸 사람과 차단 관계(어느 쪽이 차단했든)인 기사는 후보에서 뺌
 		return dispatchRepository.findActiveCompanyDrivers(ref.getSenderCompanyId()).stream()
+				.filter(row -> !userBlockService.isBlockedBetween(row.getDriver().getUser().getUserId(),
+						ref.getSenderUserId()))
 				.map(row -> toItem(row, target, applied)).toList();
 	}
 

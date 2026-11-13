@@ -25,6 +25,7 @@ import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.response.PageResponse;
+import com.bootcamp.backend.recurring.service.RecurringOfferService;
 import com.bootcamp.backend.request.dto.ShipmentListItem;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
@@ -68,9 +69,10 @@ public class AcceptServiceImpl implements AcceptService {
 	private final DriverRepository driverRepository;
 	private final EligibilityService eligibilityService;
 	private final UserBlockService userBlockService;
+	private final RecurringOfferService recurringOfferService;
 	private final Clock clock;
 
-	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순) */
+	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순). 긴급 요청은 항상 먼저 */
 	@Override
 	@Transactional(readOnly = true)
 	public PageResponse<OpenShipmentListItem> getOpenList(Long viewerUserId, String sort, int page, int size) {
@@ -79,6 +81,8 @@ public class AcceptServiceImpl implements AcceptService {
 			case "pickup" -> Sort.by("pickupAt").ascending();
 			default -> Sort.by("shipmentId").descending();
 		};
+		// P4 2단계: 어느 정렬이든 긴급 요청을 먼저 (시나리오 K). 쿼리 본문 · 묶음 대표 행 · 쪽 나눔은 그대로
+		order = Sort.by(Sort.Order.desc("urgent")).and(order);
 		LocalDateTime now = LocalDateTime.now(clock);
 		// M1 + 묶음 1줄 + P6 차단 (보는 기사 ↔ 화주 차단이면 빠짐, 쿼리 안에서)
 		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId,
@@ -120,19 +124,25 @@ public class AcceptServiceImpl implements AcceptService {
 		EligibilityResult r = eligibilityService.evaluate(driver, shipment, null);
 
 		boolean open = shipment.getStatus() == ShipmentStatus.REQUESTED;
-		boolean canAccept = open && r.eligible();
+		boolean canApply = open && r.eligible();
 		String blockedReason = open ? r.blockedReason() : access == Access.MINE ? MY_ASSIGNMENT : ALREADY_TAKEN;
+
+		// P5-4: 이 행에 정기 우선 제안이 걸려 있으면 다른 기사 · 우선 기사 모두 지원 불가 (우선 기사는 제안 화면에서 수락)
+		String offerReason = open ? recurringOfferService.driverBlockReason(shipment, userId) : null;
+		if (offerReason != null) {
+			canApply = false;
+			blockedReason = offerReason;
+		}
 
 		// P3-3: 이 요청(묶음이면 묶음 전체)에 내 진행 중 지원서가 있으면 공개 요청에서는 그 이유가 우선
 		ShipmentApplication myActive = applicationRepository.findMyActive(driver.getDriverId(), shipment)
 				.orElse(null);
-		boolean canApply = canAccept;
 		if (myActive != null && access == Access.OPEN) {
 			canApply = false;
 			blockedReason = ApplicationServiceImpl.DUPLICATE;
 		}
 		var eligibility = new OpenShipmentDetail.Eligibility(r.verified(), r.drivable(), r.vehicle().isPresent(),
-				r.vehicle().map(Vehicle::getPlateNumber).orElse(null), canAccept, r.licenseValid(),
+				r.vehicle().map(Vehicle::getPlateNumber).orElse(null), r.licenseValid(),
 				r.scheduleConflict(), r.pickupPassed(), blockedReason, canApply);
 		// 권한 확인 후 경로·배정 화물만 조회합니다. 다른 차량의 상세나 담당자는 공개하지 않습니다.
         var members = shipment.getGroupId() == null ? List.of(shipment)

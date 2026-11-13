@@ -71,7 +71,7 @@ export default function MainPage() {
         <ul className={`${WRAP} grid gap-x-10 gap-y-7 py-10 sm:grid-cols-2 lg:grid-cols-4`}>
           {[
             { t: '요금 공식 공개', d: '거리, 톤수, 차종으로만 계산해요' },
-            { t: '추가 요금 없음', d: '요청할 때 본 금액 그대로예요' },
+            { t: '숨은 요금 없음', d: '요청할 때 본 금액 그대로예요' },
             { t: '기사 직접 수락', d: '차종과 톤수가 맞는 기사님만 수락해요' },
             { t: '진행 상황 공개', d: '단계는 바로, 위치는 5~10분마다 바뀌어요' },
           ].map((p) => (
@@ -125,6 +125,8 @@ export default function MainPage() {
                 ['냉장 · 냉동탑차 차량', `+${won(FEE.vehicle.REFRIGERATED)}`],
                 ['냉장·냉동 화물', `+${won(FEE.cargo.COLD)}`],
                 ['파손 주의 화물', `+${won(FEE.cargo.FRAGILE)}`],
+                ['경유지 1곳당', `+${won(FEE.stop)}`],
+                ['긴급 운송', `기본 · 거리 · 톤수 요금의 +${FEE.urgentPercent}%`],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-baseline justify-between gap-6 border-b border-slate-200 py-3">
                   <dt className="text-[16px] text-slate-700">{k}</dt>
@@ -132,7 +134,7 @@ export default function MainPage() {
                 </div>
               ))}
             </dl>
-            <p className="mt-4 text-[15px] text-slate-600">모두 더한 뒤 100원 단위로 올려요. 이 외의 추가 요금은 없어요.</p>
+            <p className="mt-4 text-[15px] text-slate-600">모두 더한 뒤 100원 단위로 올려요. 왕복은 거리 요금을 {FEE.roundTripDiscountPercent}% 깎고, 왕복의 실제 도착지에는 경유 추가가 붙지 않아요. 이 외의 추가 요금은 없어요.</p>
           </Reveal>
 
           <Reveal delay={120}>
@@ -226,7 +228,7 @@ export default function MainPage() {
                   </div>
                 ))}
                 <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-indigo-400/50 pt-3">
-                  <dt className="font-semibold text-white">추가 요금</dt>
+                  <dt className="font-semibold text-white">숨은 요금</dt>
                   <dd className="font-bold text-white">없음</dd>
                 </div>
               </dl>

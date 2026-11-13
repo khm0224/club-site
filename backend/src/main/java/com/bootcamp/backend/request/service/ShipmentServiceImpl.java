@@ -25,6 +25,7 @@ import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.common.policy.PolicyVersions;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.history.service.StatusHistoryService;
+import com.bootcamp.backend.recurring.service.RecurringOfferService;
 import com.bootcamp.backend.request.dto.DashboardSummary;
 import com.bootcamp.backend.request.dto.EstimateRequest;
 import com.bootcamp.backend.request.dto.ShipmentCargoItemRequest;
@@ -39,6 +40,7 @@ import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentCargoItem;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
 import com.bootcamp.backend.request.entity.StopType;
+import com.bootcamp.backend.request.entity.TripType;
 import com.bootcamp.backend.request.repository.ShipmentCargoItemRepository;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Company;
@@ -65,12 +67,13 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private final UserRepository userRepository;
 	private final CompanyMemberRepository companyMemberRepository;
 	private final StatusHistoryService statusHistoryService;
+	private final RecurringOfferService recurringOfferService;
 
 	@Override
 	@Transactional(readOnly = true)
 	public FeeCalculator.Breakdown estimate(EstimateRequest req) {
 		return FeeCalculator.breakdown(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
-				req.getCargoTemperature(), req.isFragile());
+				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStopCount(), req.isUrgent());
 	}
 
 	/**
@@ -86,6 +89,10 @@ public class ShipmentServiceImpl implements ShipmentService {
 	public ShipmentCreateResponse createWithResult(Long userId, ShipmentCreateRequest req) {
 		if (req.getDeliveryDueAt() != null && req.getDeliveryDueAt().isBefore(req.getPickupAt())) {
 			throw BusinessException.badRequest("도착 희망 시각은 상차 희망 시각 이후여야 합니다.");
+		}
+		// 경유지가 있으면 1대씩 등록합니다 (11-12 팀 결정 D1). 정기 배송 자동 생성의 행마다 복사는 그대로입니다.
+		if (!req.getStops().isEmpty() && req.getVehicleCount() > 1) {
+			throw BusinessException.badRequest("경유지가 있는 요청은 1대씩 등록해 주세요.");
 		}
 
 		LocalDateTime previousAt = req.getPickupAt();
@@ -118,8 +125,9 @@ public class ShipmentServiceImpl implements ShipmentService {
 			throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
 		}
 
+		// 2단계: 등록은 아직 편도만 (왕복은 3단계에서 req.getTripType()). 경유 할증 · 긴급 할증 포함
 		int fare = FeeCalculator.calculate(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
-				req.getCargoTemperature(), req.isFragile());
+				req.getCargoTemperature(), req.isFragile(), TripType.ONE_WAY, req.getStops().size(), req.isUrgent());
 
 		CargoPlan cargoPlan = req.getCargoItems().isEmpty() ? null : planCargo(req);
 		if (cargoPlan == null) {
@@ -463,6 +471,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 		ShipmentStatus before = shipment.getStatus();
 		shipment.cancelByRequester();
 		statusHistoryService.recordShipment(shipment, before, userId, reason);
+		recurringOfferService.cancelPendingFor(shipmentId); // P5-4: 정기 운송 우선 기사에게 걸려 있던 제안도 같이 닫음
 	}
 
 	@Override

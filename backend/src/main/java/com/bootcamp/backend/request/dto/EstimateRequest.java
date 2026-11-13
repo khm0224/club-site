@@ -3,6 +3,7 @@ package com.bootcamp.backend.request.dto;
 import java.math.BigDecimal;
 
 import com.bootcamp.backend.request.entity.CargoTemperature;
+import com.bootcamp.backend.request.entity.TripType;
 import com.bootcamp.backend.vehicle.entity.VehicleType;
 
 import lombok.Getter;
@@ -17,4 +18,8 @@ public class EstimateRequest {
 	private VehicleType requiredVehicleType;
 	private CargoTemperature cargoTemperature;
 	private boolean fragile;
+	// P4 2단계: 안 보내면 false · 0 · null(편도) → 지금과 같은 금액
+	private boolean urgent;
+	private int stopCount;
+	private TripType tripType;
 }

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { changeAssignment, getCurrentAssignments, getPendingAssignments } from '../../api/assignmentApi'
+import { cancelAssignment, changeAssignment, getCurrentAssignments, getPendingAssignments } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, AssignmentBadge, CargoTag, Empty, FOCUS, InfoRow, LineIcon, Loading, MapLink, PageHead, RouteLines } from '../../components/common/ui'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import { agoText, areaShort, dateTime, dayLabel, driveTime, elapsedText, num, toMs, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
+import { useReason } from '../../components/common/useReason'
 import VisitPanel from '../../components/driver/VisitPanel'
 import AssignmentDecision from '../../components/driver/AssignmentDecision'
 
@@ -16,7 +17,7 @@ import AssignmentDecision from '../../components/driver/AssignmentDecision'
  * 30초마다 조용히 다시 불러옴(화주 취소 등 반영). 탭이 안 보이거나 버튼 처리 중이면 쉼, 화면에 돌아오면 바로 한 번
  * 맨 위 "오늘 할 일" 요약 띠: 진행 중 건수 · 오늘 상차 · 다음 일정 · 운송비 합계 (받아 온 목록으로 계산, 추가 호출 없음)
  * 넓은 PC에선 카드 안을 두 칸으로 (왼쪽 할 일 / 오른쪽 경로 · 정보)
- * 데이터: getCurrentAssignments() / changeAssignment(id, step) 그대로
+ * 데이터: getCurrentAssignments() / changeAssignment(id, step) 그대로, 출발 전 취소만 cancelAssignment(id, reason) (사유 판, P3-6b)
  * P4-5: 출발 뒤(DEPARTED · PICKED_UP)에는 버튼 하나 대신 지점 목록(VisitPanel)에서 지점마다 도착 · 완료
  * P3-5: 맨 위 "수락 대기" 칸 (getPendingAssignments, 진행 중 목록과 같이 불러옴). 있을 때만 보임
  *   카드 = 어디서 온 배차(지원 선정 · 회사 배차) · ○분 전 배차 · 경로(시도 시군구) · 상차 · 차량 · 운송비 + [배차 수락] [거절]
@@ -69,6 +70,7 @@ export default function OngoingPage() {
   const [pendingRetrying, setPendingRetrying] = useState(false)
   const [now, setNow] = useState(() => Date.now()) // "○분 전 배차" (1분마다)
   const [confirm, confirmDialog] = useConfirm()
+  const [askReason, reasonDialog] = useReason()
   const busyRef = useRef(null) // 자동 새로고침이 버튼 처리 중간에 끼어들지 않게
   const seqRef = useRef(0) // 요청 번호: 가장 마지막 요청의 응답만 화면에 씀
   const listRef = useRef(null) // 콜백 안에서 지금 목록을 읽기 위한 사본
@@ -202,6 +204,11 @@ export default function OngoingPage() {
     const before = listRef.current ?? []
     let failMsg = null
     try { await changeAssignment(id, step) } catch (err) { failMsg = errorMessage(err) }
+    await settleStep(id, step, before, failMsg)
+  }
+
+  // 버튼 처리 뒤 공통 (run · cancelRun): busyRef 가 잡힌 채로 들어와서 여기서 풂
+  const settleStep = async (id, step, before, failMsg) => {
     // 성공이든 실패든 서버 상태로 다시 맞춤 (실패 이유가 화주 취소 등일 수 있어서)
     let next = await fetchList()
     if (!aliveRef.current) return
@@ -232,9 +239,53 @@ export default function OngoingPage() {
     }
   }
 
+  /*
+   * P3-6b 출발 전 배차 취소: 사유 판 안에서 서버를 부름 (실패 문구는 판 안, 판은 열린 채)
+   * 보내는 순간부터 run 과 같은 잠금(busyRef · seq · busyId) → 성공하면 settleStep 으로 카드가 빠지고 포커스 이동
+   * 실패한 뒤 판을 닫으면 조용히 다시 불러옴 (화주 취소 등으로 바뀌었을 수 있어서). 카드가 사라졌으면 제목으로 포커스
+   */
+  const cancelRun = async (d) => {
+    if (busyRef.current != null) return
+    const id = d.shipmentAssignmentId
+    let before = null
+    let failed = false
+    const res = await askReason({
+      title: '배차를 취소할까요?',
+      desc: '화주에게 사유가 전달되고 요청은 다른 기사님께 다시 열려요.',
+      label: '취소 사유',
+      okLabel: '배차 취소',
+      cancelLabel: '돌아가기',
+      danger: true,
+      onSubmit: async (reason) => {
+        if (busyRef.current != null && busyRef.current !== id) throw Object.assign(new Error('busy'), { response: { data: { message: '다른 처리가 끝난 뒤 다시 눌러 주세요.' } } })
+        busyRef.current = id
+        seqRef.current++ // 이미 떠난 자동 새로고침 응답은 버림
+        setBusyId(id)
+        setActionError(null)
+        setPageError('')
+        setStatusMsg('배차 취소 처리 중…')
+        before = listRef.current ?? []
+        try {
+          return await cancelAssignment(id, reason)
+        } catch (err) {
+          failed = true
+          busyRef.current = null
+          setBusyId(null)
+          setStatusMsg('')
+          throw err
+        }
+      },
+    })
+    if (res) { await settleStep(id, 'cancel', before, null); return }
+    if (!failed || busyRef.current != null) return
+    const next = await fetchList()
+    if (aliveRef.current && next && !next.some((x) => x.shipmentAssignmentId === id)) setFocusReq({ target: 'head' })
+  }
+
   return (
     <>
       {confirmDialog}
+      {reasonDialog}
       <PageHead
         icon={<LineIcon d={DRIVER_ICON.ongoing} />}
         tile="bg-sky-100 text-sky-700"
@@ -380,8 +431,8 @@ export default function OngoingPage() {
                     {busy ? '처리 중…' : next.label}
                   </button>
                   {d.assignmentStatus === 'ACCEPTED' && (
-                    <button type="button" className="mt-3 w-full rounded text-[14px] font-semibold text-indigo-100 underline underline-offset-4 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-700 aria-disabled:opacity-60" aria-disabled={busy || undefined}
-                      onClick={() => { if (!busy) run(d, 'cancel', '배차 취소', { title: '배차를 취소할까요?', desc: '이 요청은 다시 다른 기사님께 공개돼요.', okLabel: '배차 취소', cancelLabel: '돌아가기', danger: true }) }}>배차 취소</button>
+                    <button type="button" className="mt-1 h-11 w-full rounded text-[14px] font-semibold text-indigo-100 underline underline-offset-4 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-700 aria-disabled:opacity-60" aria-disabled={busy || undefined}
+                      onClick={() => { if (!busy) cancelRun(d) }}>배차 취소</button>
                   )}
                   {d.assignmentStatus !== 'ACCEPTED' && <p className="mt-2 text-center text-[13px] text-indigo-200">출발 후에는 배차를 취소할 수 없어요.</p>}
                 </div>

@@ -195,7 +195,11 @@ public class ShipmentAssignment {
 		shipment.complete();
 	}
 
-	/** 출발 전 취소: PENDING · ACCEPTED → CANCELLED (사유 필수), shipments → REQUESTED. 취소 가능 단계는 10번 #3 에서 확정 */
+	/**
+	 * 출발 전 취소: PENDING · ACCEPTED → CANCELLED (사유 필수), shipments → REQUESTED. 10번 #3 = 출발 전까지만.
+	 * 여기는 "출발 전" 불변식만 지킴. 누가 어느 상태를 취소할 수 있는지 (기사 = ACCEPTED 만, 회사 = PENDING · ACCEPTED)는
+	 * AssignmentDecisionServiceImpl 이 잠근 뒤 먼저 확인 (409)
+	 */
 	public void cancel(String reason) {
 		if (status != AssignmentStatus.PENDING && status != AssignmentStatus.ACCEPTED) {
 			throw BusinessException.badRequest("출발 전에만 취소할 수 있습니다.");

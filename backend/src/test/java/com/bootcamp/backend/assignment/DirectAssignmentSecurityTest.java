@@ -22,6 +22,19 @@ class DirectAssignmentSecurityTest extends Ver18SpringTest {
 	}
 
 	@Test
+	void 기사는_회사_배차_취소를_부를_수_없다_403_화주는_서비스까지_404() throws Exception {
+		String driver = login("choi@test.com");
+		assertEquals(403, post("/api/requests" + MISSING + "/assignments" + MISSING + "/cancel",
+				"{\"reason\":\"x\"}", driver).status());
+
+		String company = login("hwaju@test.com");
+		Res cancel = post("/api/requests" + MISSING + "/assignments" + MISSING + "/cancel", "{\"reason\":\"x\"}",
+				company);
+		assertEquals(404, cancel.status(), cancel.body());
+		assertEquals("배차를 찾을 수 없습니다.", field(cancel.body(), "message"));
+	}
+
+	@Test
 	void 화주는_직접_배차_후보_목록_경로까지_들어간다() throws Exception {
 		String company = login("hwaju@test.com");
 		Res assign = post("/api/requests" + MISSING + "/assignments", "{\"driverId\":1}", company);

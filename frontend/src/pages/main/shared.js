@@ -11,17 +11,27 @@ export const FEE = {
   perTon: 20000,
   vehicle: { CARGO: 0, BOX: 0, WING_BODY: 10000, REFRIGERATED: 30000, FREEZER: 30000 },
   cargo: { NORMAL: 0, COLD: 20000, FRAGILE: 15000 },
+  // P4 2단계: 경유지 1곳당 · 긴급(기본 + 거리 − 왕복 할인 + 톤수의 %) · 왕복(거리 요금의 % 할인)
+  stop: 20000,
+  urgentPercent: 20,
+  roundTripDiscountPercent: 20,
 }
 
-/** FeeCalculator.java와 같은 공식 (표시용 예시 계산). 합계는 100원 단위 올림 */
-export function calcFee({ km, ton, vehicle = 'CARGO', cargo = 'NORMAL' }) {
+/**
+ * FeeCalculator.java와 같은 공식 (표시용 예시 계산). 합계는 100원 단위 올림
+ * 왕복의 경유지 1(실제 납품처)은 경유 할증 없음, 긴급은 차종 · 화물 할증에는 붙지 않음
+ */
+export function calcFee({ km, ton, vehicle = 'CARGO', cargo = 'NORMAL', stops = 0, urgent = false, roundTrip = false }) {
   const base = FEE.base
   const distance = Math.round(km * FEE.perKm)
   const tonnage = Math.round(Number(ton) * FEE.perTon)
   const vehicleFee = FEE.vehicle[vehicle] ?? 0
   const cargoFee = FEE.cargo[cargo] ?? 0
-  const sum = base + distance + tonnage + vehicleFee + cargoFee
-  return { base, distance, tonnage, vehicleFee, cargoFee, total: Math.ceil(sum / 100) * 100 }
+  const roundTripDiscount = roundTrip ? Math.round(distance * FEE.roundTripDiscountPercent / 100) : 0
+  const stopFee = FEE.stop * Math.max(0, Math.max(0, stops) - (roundTrip ? 1 : 0))
+  const urgentFee = urgent ? Math.round((base + distance - roundTripDiscount + tonnage) * FEE.urgentPercent / 100) : 0
+  const sum = base + distance + tonnage + vehicleFee + cargoFee + stopFee + urgentFee - roundTripDiscount
+  return { base, distance, tonnage, vehicleFee, cargoFee, stopFee, urgentFee, roundTripDiscount, total: Math.ceil(sum / 100) * 100 }
 }
 
 export const TONNAGE_OPTIONS = ['1', '2.5', '5'].map((t) => ({ value: t, label: `${t}톤` }))

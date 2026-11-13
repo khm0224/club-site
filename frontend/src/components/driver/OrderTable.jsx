@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import RouteAddress from './RouteAddress'
-import { CargoTag, FOCUS, VehicleIcon } from '../common/ui'
+import { CargoTag, FOCUS, UrgentTag, VehicleIcon } from '../common/ui'
 import { cargoTypeLabel, dayLabel, driveTime, elapsedText, isColdVehicle, num, perKm, toMs, vehicleLabel, won } from '../../utils/format'
 
 /*
@@ -33,7 +33,7 @@ export default function OrderTable({ rows, fitOf, stateOf = () => null, now, bus
             <li key={r.shipmentId} className={`px-5 py-4 transition-colors motion-reduce:transition-none xl:px-6 ${COLS} xl:items-center ${state === 'gone' ? 'bg-slate-50' : 'hover:bg-slate-50/70'}`}>
               {/* 출발 → 도착 (시 · 구) + 거리 · 운행 시간 */}
               <div className={`min-w-0 ${dim}`}>
-                <Places from={r.pickupAddress} to={r.deliveryAddress} stopCount={r.stopCount} />
+                <Places from={r.pickupAddress} to={r.deliveryAddress} stopCount={r.stopCount} urgent={r.urgent} />
                 {r.distanceKm != null && <p className="mt-1.5 pl-6 text-[13px] tabular-nums text-slate-500">{num(r.distanceKm, 'km')}{drive ? ` · ${drive}` : ''}</p>}
               </div>
 
@@ -131,19 +131,19 @@ const COLS = 'xl:grid xl:grid-cols-[minmax(220px,1.4fr)_minmax(180px,1.25fr)_min
 /** 출발 → 도착: "경기 이천" 처럼 시 · 구만 두 줄 (전체 주소는 마우스를 올리면). 점 = 출발(채움) · 도착(빈 원) */
 const shortPlace = (a) => (a ?? '-').split(' ').slice(0, 2).map((w, i) => (i === 1 && w.length > 2 ? w.replace(/[시구군]$/, '') : w)).join(' ')
 
-function PlaceRow({ full, label, hollow = false, stopCount }) {
+function PlaceRow({ full, label, hollow = false, stopCount, urgent = false }) {
   return (
     <li className="flex min-w-0 items-center gap-3" title={full}>
       <span className={`h-3 w-3 shrink-0 rounded-full ${hollow ? 'border-[2.5px] border-indigo-600 bg-white' : 'bg-indigo-600'}`} aria-hidden="true" />
-      <span className="sr-only">{label} </span><RouteAddress address={full} stopCount={stopCount} />
+      <span className="sr-only">{label} </span><RouteAddress address={full} stopCount={stopCount} tag={urgent && <UrgentTag />} />
     </li>
   )
 }
 
-function Places({ from, to, stopCount }) {
+function Places({ from, to, stopCount, urgent = false }) {
   return (
     <ol className="space-y-1.5" aria-label="출발 → 도착">
-      <PlaceRow full={from} label="출발" stopCount={stopCount} />
+      <PlaceRow full={from} label="출발" stopCount={stopCount} urgent={urgent} />
       <PlaceRow full={to} label="도착" hollow />
     </ol>
   )

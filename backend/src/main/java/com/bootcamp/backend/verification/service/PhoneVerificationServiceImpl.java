@@ -43,6 +43,9 @@ public class PhoneVerificationServiceImpl implements PhoneVerificationService {
 
 	@Override
 	public PhoneCodeResponse requestCode(Long userId, String phone) {
+		// 이미 연락처가 저장된 계정은 그 번호만 인증할 수 있음 (다른 번호로 인증되면서 연락처가 몰래 바뀌는 것을 막음)
+		requireOwnNumber(userRepository.findById(userId)
+				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다.")), phone);
 		// 번호 오타는 횟수 · 60초 대기에 넣지 않음 (문자가 나가지 않으니까)
 		if (identityVerifier.findName(phone).isEmpty()) {
 			throw BusinessException.notFound("등록되지 않은 휴대폰 번호입니다.");
@@ -79,6 +82,7 @@ public class PhoneVerificationServiceImpl implements PhoneVerificationService {
 
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
+		requireOwnNumber(user, phone); // 인증번호를 받은 뒤 연락처가 바뀌었을 수도 있으므로 한 번 더
 		String ownerName = identityVerifier.findName(phone)
 				.orElseThrow(() -> BusinessException.notFound("등록되지 않은 휴대폰 번호입니다."));
 		if (!Names.same(ownerName, user.getName())) {
@@ -86,6 +90,18 @@ public class PhoneVerificationServiceImpl implements PhoneVerificationService {
 		}
 		user.verifyPhone(phone);
 		return new PhoneConfirmResponse(true, ownerName);
+	}
+
+	/**
+	 * 본인인증은 "내 연락처"를 확인하는 것. 계정에 연락처가 이미 있으면 같은 번호여야 하고(번호를 바꾸려면 내 정보 수정에서 —
+	 * 바꾸면 인증이 초기화됨), 아직 없는 계정(가입 때 안 넣음)만 인증하면서 그 번호가 연락처로 저장됨
+	 */
+	private static void requireOwnNumber(User user, String phone) {
+		String saved = user.getPhone();
+		if (saved != null && !saved.isBlank() && !digits(saved).equals(digits(phone))) {
+			throw BusinessException.badRequest("내 정보에 등록된 연락처(" + saved
+					+ ")와 다른 번호입니다. 번호를 바꾸려면 내 정보에서 연락처를 먼저 수정해 주세요.");
+		}
 	}
 
 	private static String limitKey(Long userId) {

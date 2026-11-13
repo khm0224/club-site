@@ -15,6 +15,7 @@ import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository.
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.notification.entity.NotificationType;
 import com.bootcamp.backend.notification.service.NotificationService;
+import com.bootcamp.backend.recurring.service.RecurringOfferService;
 import com.bootcamp.backend.request.entity.RequestType;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
@@ -47,6 +48,7 @@ class ReviewSupport {
 	private final CompanyMemberRepository companyMemberRepository;
 	private final EligibilityService eligibilityService;
 	private final NotificationService notificationService;
+	private final RecurringOfferService recurringOfferService;
 	private final EntityManager entityManager;
 
 	/** 요청자 칸 (권한 판단) */
@@ -105,8 +107,16 @@ class ReviewSupport {
 	/**
 	 * 배차할 요청 행을 잠가서 돌려줌. 묶음은 기준 행(번호가 가장 작은 행, 상태 무관)을 먼저 잠가 같은 묶음 처리끼리 차례로.
 	 * 그 행이 REQUESTED 면 그 행 (상차가 지났으면 뒤의 조건 검사가 400). 배차됐으면 묶음은 남은 가장 작은 행, 없으면 409
+	 * (남은 행은 정기 우선 제안이 없는 행을 먼저 고름, findOpenIdInGroup). 고른 행에 제안이 걸려 있으면 409 (P5-4)
 	 */
 	Shipment lockRow(Long shipmentId, UUID groupId, LocalDateTime now) {
+		Shipment row = lockOpenRow(shipmentId, groupId, now);
+		// P5-4: 잠근 행에 정기 우선 제안이 걸려 있으면 409 (기한 지난 제안은 닫고 통과). 요청 행 → 제안 순서
+		recurringOfferService.requireNoActiveOffer(row);
+		return row;
+	}
+
+	private Shipment lockOpenRow(Long shipmentId, UUID groupId, LocalDateTime now) {
 		if (groupId != null) {
 			shipmentRepository.findByIdForUpdate(shipmentRepository.findAnchorIdInGroup(groupId));
 		}

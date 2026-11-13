@@ -6,12 +6,15 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.bootcamp.backend.user.entity.CompanyMember;
 import com.bootcamp.backend.user.entity.CompanyRole;
 import com.bootcamp.backend.user.entity.MemberStatus;
+
+import jakarta.persistence.LockModeType;
 
 public interface CompanyMemberRepository extends JpaRepository<CompanyMember, Long> {
 
@@ -40,6 +43,20 @@ public interface CompanyMemberRepository extends JpaRepository<CompanyMember, Lo
 
 	/** 이 회사에 나 말고 다른 사람의 소속(이 상태)이 있는지 (기사 본인 사업자 중복 검사, 5단계 5번) */
 	boolean existsByCompany_CompanyIdAndStatusAndUser_UserIdNot(Long companyId, MemberStatus status, Long userId);
+
+	/** P3-8: 이 회사의 기사(DRIVER 역할) 소속 목록. 최근 신청 순 */
+	@Query("""
+			select m from CompanyMember m join fetch m.user join m.roles r
+			where m.company.companyId = :companyId and m.status = :status and r = :role
+			order by m.requestedAt desc, m.companyMemberId desc
+			""")
+	List<CompanyMember> findByCompanyAndStatusAndRole(@Param("companyId") Long companyId,
+			@Param("status") MemberStatus status, @Param("role") CompanyRole role);
+
+	/** P3-8: 승인 · 거절 때 행 잠금 (두 관리자가 동시에 같은 신청을 처리하지 못하게) */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select m from CompanyMember m where m.companyMemberId = :id")
+	Optional<CompanyMember> findByIdForUpdate(@Param("id") Long id);
 
 	/** 이 회사의 특정 역할(하나라도 가진) · 상태 소속 목록 (회사 인증 통과 시 인증 못 한 담당자 내보내기) */
 	List<CompanyMember> findDistinctByCompany_CompanyIdAndStatusAndRolesIn(Long companyId, MemberStatus status,
