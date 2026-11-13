@@ -65,9 +65,9 @@ class FeeCalculatorTest {
 	}
 
 	@Test
-	void 왕복은_거리요금을_20퍼센트_깎고_경유지1은_할증하지_않는다() {
-		// 50,000 + 100km(150,000) − 할인 30,000 + 5톤(100,000), 경유지 1(실제 납품처)은 할증 없음
-		Breakdown b = fee("100", "5", VehicleType.CARGO, CargoTemperature.AMBIENT, TripType.ROUND_TRIP, 1, false);
+	void 왕복은_거리요금을_20퍼센트_깎고_납품지는_경유지에_포함하지_않는다() {
+		// 납품지 C는 별도이므로 사용자 경유지가 없으면 stopCount=0입니다.
+		Breakdown b = fee("100", "5", VehicleType.CARGO, CargoTemperature.AMBIENT, TripType.ROUND_TRIP, 0, false);
 		assertEquals(270_000, b.total());
 		assertEquals(30_000, b.roundTripDiscount());
 		assertEquals(0, b.stopFee());
@@ -75,8 +75,8 @@ class FeeCalculatorTest {
 	}
 
 	@Test
-	void 왕복의_두번째_경유지는_할증한다() {
-		Breakdown b = fee("100", "5", VehicleType.CARGO, CargoTemperature.AMBIENT, TripType.ROUND_TRIP, 2, false);
+	void 왕복의_사용자_경유지는_할증한다() {
+		Breakdown b = fee("100", "5", VehicleType.CARGO, CargoTemperature.AMBIENT, TripType.ROUND_TRIP, 1, false);
 		assertEquals(290_000, b.total());
 		assertEquals(20_000, b.stopFee());
 	}
@@ -100,7 +100,7 @@ class FeeCalculatorTest {
 	@Test
 	void 긴급과_왕복이_겹치면_할인된_거리요금에_붙는다() {
 		// (50,000 + 150,000 − 30,000 + 100,000) × 20% = 54,000
-		Breakdown b = fee("100", "5", VehicleType.CARGO, CargoTemperature.AMBIENT, TripType.ROUND_TRIP, 1, true);
+		Breakdown b = fee("100", "5", VehicleType.CARGO, CargoTemperature.AMBIENT, TripType.ROUND_TRIP, 0, true);
 		assertEquals(324_000, b.total());
 		assertEquals(54_000, b.urgentFee());
 		assertEquals(30_000, b.roundTripDiscount());

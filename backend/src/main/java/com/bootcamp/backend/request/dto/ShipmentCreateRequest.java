@@ -11,6 +11,7 @@ import com.bootcamp.backend.request.entity.CargoType;
 import com.bootcamp.backend.request.entity.LoadType;
 import com.bootcamp.backend.request.entity.PackagingType;
 import com.bootcamp.backend.request.entity.PaymentMethod;
+import com.bootcamp.backend.request.entity.TripType;
 import com.bootcamp.backend.request.entity.VehicleProvisionType;
 import com.bootcamp.backend.vehicle.entity.VehicleType;
 
@@ -37,6 +38,10 @@ public class ShipmentCreateRequest {
 
 	@Size(max = 255, message = "공고 제목은 255자 이하로 입력해 주세요.")
 	private String title;
+
+	/** 생략하면 기존 요청과 동일하게 편도 처리합니다. */
+	@NotNull(message = "운송 구분을 선택해 주세요.")
+	private TripType tripType = TripType.ONE_WAY;
 
 	// ===== 상차지 (주소 검색 결과) =====
 	private Long pickupLocationId;

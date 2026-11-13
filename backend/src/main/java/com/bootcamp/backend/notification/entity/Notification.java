@@ -1,6 +1,7 @@
 package com.bootcamp.backend.notification.entity;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.user.entity.User;
@@ -71,7 +72,8 @@ public class Notification {
 	/** 읽음 처리 (P6). 이미 읽었으면 그대로 */
 	public void markRead() {
 		if (readAt == null) {
-			readAt = LocalDateTime.now();
+			// PostgreSQL timestamp의 마이크로초 정밀도에 맞춰 첫 응답과 재조회 값을 일치시킵니다.
+			readAt = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
 		}
 	}
 

@@ -86,9 +86,9 @@ class FareSurchargeIntegrationTest extends Ver18SpringTest {
 				 "stopCount":1,"tripType":"ROUND_TRIP"}
 				""", null);
 		assertEquals(200, roundTrip.status(), roundTrip.body());
-		// 왕복: 거리 120,000 의 20% 할인, 경유지 1(실제 납품처)은 할증 없음 → 270,000 − 24,000
-		assertEquals("246000", field(roundTrip.body(), "total"));
+		// 왕복: 거리 할인 24,000원, 사용자 경유지 1곳 할증 20,000원
+		assertEquals("266000", field(roundTrip.body(), "total"));
 		assertEquals("24000", field(roundTrip.body(), "roundTripDiscount"));
-		assertEquals("0", field(roundTrip.body(), "stopFee"));
+		assertEquals("20000", field(roundTrip.body(), "stopFee"));
 	}
 }

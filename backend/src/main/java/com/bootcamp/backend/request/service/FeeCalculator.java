@@ -23,7 +23,7 @@ public final class FeeCalculator {
 	public static final int REFRIGERATED_EXTRA = 30_000; // 냉장 · 냉동탑차 (1차 금액, 10번 #5 에서 확정)
 	public static final int COLD_CARGO_EXTRA = 20_000; // 온도: 냉장 · 냉동 (10번 #6 에서 확정)
 	public static final int FRAGILE_CARGO_EXTRA = 15_000; // 취급 주의: 파손
-	public static final int STOP_EXTRA = 20_000; // 경유지 1곳당 (왕복의 경유지 1 = 실제 납품처는 제외, 10번 #8)
+	public static final int STOP_EXTRA = 20_000; // 사용자 경유지 1곳당. 별도 납품지·복귀지는 제외.
 	public static final int URGENT_RATE_PERCENT = 20; // 긴급: (기본 + 거리 − 왕복 할인 + 톤수)의 20% (10번 #7)
 	public static final int ROUND_TRIP_DISCOUNT_PERCENT = 20; // 왕복: 거리 요금의 20% 할인 (10번 #8)
 
@@ -77,8 +77,8 @@ public final class FeeCalculator {
 
 		// 왕복: 전체 구간 거리에 복귀가 들어 있으므로 거리 요금의 20% 할인 = "편도 × 2 × 0.8"
 		int roundTripDiscount = roundTrip ? percent(distanceFee, ROUND_TRIP_DISCOUNT_PERCENT) : 0;
-		// 왕복의 경유지 1은 원래 도착지(실제 납품처)라 할증하지 않음
-		int chargeableStops = Math.max(0, Math.max(0, stopCount) - (roundTrip ? 1 : 0));
+		// 실제 사용자 경유지만 받습니다. 납품지는 stopCount에 포함되지 않습니다.
+		int chargeableStops = Math.max(0, stopCount);
 		int stopFee = STOP_EXTRA * chargeableStops;
 		// 긴급은 차종 · 화물 할증에는 붙지 않음
 		int urgentFee = urgent

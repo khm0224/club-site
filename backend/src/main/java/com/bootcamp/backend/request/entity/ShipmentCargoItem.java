@@ -21,7 +21,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 화물 항목 - shipment_cargo_items (5-3). 칸 선언만, 등록 · 합계 계산은 P4.
- * 항목 하나 = 한 상차 지점 → 한 하차 지점. 지점 칸이 NULL 이면 shipments 의 최초 상차지 / 최종 하차지.
+ * 항목 하나 = 한 상차 지점 → 한 하차 지점. 회수 여부와 경유지 참조로 장소를 구분합니다.
  * 서버가 항목으로 shipments.cargo_weight_kg (합계) · max_onboard_weight_kg (구간별 최댓값)를 맞춤.
  * DB 는 (지점, shipment_id) 복합 외래키라 같은 요청의 경유지만 가리킬 수 있음.
  */
@@ -56,15 +56,19 @@ public class ShipmentCargoItem {
 	@Column(nullable = false, length = 20)
 	private PackagingType quantityUnit;
 
-	/** NULL = 최초 상차지 */
+	/** NULL = 일반 화물은 최초 상차지, 회수 화물은 최종 납품지 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "pickup_stop_id")
 	private ShipmentStop pickupStop;
 
-	/** NULL = 최종 하차지 */
+	/** NULL = 일반 화물은 최종 납품지, 회수 화물은 출발지 복귀 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "delivery_stop_id")
 	private ShipmentStop deliveryStop;
+
+	/** 출발지 복귀 시 하차하는 회수 화물 여부. 기본값 false는 기존 납품 화물입니다. */
+	@Column(name = "returns_to_origin", nullable = false)
+	private boolean returnsToOrigin;
 
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime createdAt;
@@ -73,12 +77,12 @@ public class ShipmentCargoItem {
 	
 	/**
 	 * 상차 지점과 하차 지점이 정해진 화물 항목 한 행을 생성합니다.
-	 * pickupStop이 null이면 최초 상차지, deliveryStop이 null이면 최종 하차지입니다.
+	 * 경유지 참조가 null인 경우 회수 여부에 따라 출발지·납품지·복귀지를 해석합니다.
 	 */
 	@Builder
 	private ShipmentCargoItem(Shipment shipment, String name, String description,
 			BigDecimal weightKg, Integer quantity, PackagingType quantityUnit,
-			ShipmentStop pickupStop, ShipmentStop deliveryStop, LocalDateTime createdAt) {
+			ShipmentStop pickupStop, ShipmentStop deliveryStop, boolean returnsToOrigin, LocalDateTime createdAt) {
 		this.shipment = shipment;
 		this.name = name;
 		this.description = description;
@@ -87,12 +91,13 @@ public class ShipmentCargoItem {
 		this.quantityUnit = quantityUnit;
 		this.pickupStop = pickupStop;
 		this.deliveryStop = deliveryStop;
+		this.returnsToOrigin = returnsToOrigin;
 		this.createdAt = createdAt;
 	}
 
 	/**
 	 * 정기 배송(P5-2): 원본 요청의 화물 항목을 새 요청으로 복사. 지점은 새 요청의 복사된 경유지로 바꿔 연결
-	 * (원본 칸이 NULL 이면 NULL 그대로 = 최초 상차지 · 최종 하차지)
+	 * 원본의 NULL 지점 참조와 회수 여부를 함께 보존합니다.
 	 */
 	public static ShipmentCargoItem copyOf(Shipment shipment, ShipmentCargoItem src, ShipmentStop pickupStop,
 			ShipmentStop deliveryStop) {
@@ -105,6 +110,7 @@ public class ShipmentCargoItem {
 		i.quantityUnit = src.quantityUnit;
 		i.pickupStop = pickupStop;
 		i.deliveryStop = deliveryStop;
+		i.returnsToOrigin = src.returnsToOrigin;
 		i.createdAt = LocalDateTime.now();
 		return i;
 	}

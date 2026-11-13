@@ -46,13 +46,13 @@ public record ShipmentDetailResponse(
 		}
 	}
 
-	/** 경유지 ID가 null이면 최초 상차지/최종 하차지입니다. 저장된 분할 화물 행을 그대로 반환합니다. */
+	/** 지점 ID가 null인 경우 회수 여부와 함께 출발·납품·복귀 장소를 해석합니다. */
 	public record CargoInfo(Long cargoItemId, String name, String description, PackagingType quantityUnit,
-			int quantity, BigDecimal weightKg, Long pickupStopId, Long deliveryStopId) {
+			int quantity, BigDecimal weightKg, Long pickupStopId, Long deliveryStopId, boolean returnsToOrigin) {
 		public static CargoInfo from(ShipmentCargoItem item) {
 			return new CargoInfo(item.getCargoItemId(), item.getName(), item.getDescription(), item.getQuantityUnit(),
 					item.getQuantity(), item.getWeightKg(), item.getPickupStop() == null ? null : item.getPickupStop().getStopId(),
-					item.getDeliveryStop() == null ? null : item.getDeliveryStop().getStopId());
+					item.getDeliveryStop() == null ? null : item.getDeliveryStop().getStopId(), item.isReturnsToOrigin());
 		}
 	}
 

@@ -38,6 +38,7 @@ import com.bootcamp.backend.request.entity.ShipmentCargoItem;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
 import com.bootcamp.backend.request.entity.ShipmentStop;
 import com.bootcamp.backend.request.entity.StopType;
+import com.bootcamp.backend.request.entity.TripType;
 import com.bootcamp.backend.request.repository.ShipmentCargoItemRepository;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.request.repository.ShipmentStopRepository;
@@ -49,7 +50,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * P4-4 운행 단계.
- * - 출발할 때 지점 진행 행을 만듦: PICKUP 1행 + 경유지마다 STOP 1행 + DELIVERY 1행.
+ * - 출발할 때 PICKUP + 경유지별 STOP + DELIVERY, 왕복은 마지막 RETURN도 생성합니다.
  *   (배차가 ACCEPTED 가 되는 길이 여러 곳(기사 수락 · 정기 제안 수락)이라 각자 고치지 않고, 운행이 시작되는 출발에서 한 번만 만듦)
  * - 재배차되면 이전 배차의 행은 그대로 두고 새 배차가 출발할 때 새 행을 만듦 (행이 배차별이라 저절로 그렇게 됨).
  * - 순서 강제: 앞 지점이 완료되어야 다음 지점 도착 · 완료 가능.
@@ -190,9 +191,12 @@ public class TripServiceImpl implements TripService {
 	private AssignmentResponse shortcut(Long userId, Long assignmentId, VisitRole role, VisitCompleteRequest request) {
 		ShipmentAssignment assignment = lockMine(userId, assignmentId);
 		requireRunning(assignment);
+		// 간편 완료 API도 왕복은 복귀 완료를 대상으로 하며, 앞 지점 완료 검사는 그대로 적용합니다.
+		VisitRole effectiveRole = role == VisitRole.DELIVERY
+				&& assignment.getShipment().getTripType() == TripType.ROUND_TRIP ? VisitRole.RETURN : role;
 		List<ShipmentStopExecution> list = executions(assignment);
 		ShipmentStopExecution target = list.stream()
-				.filter(e -> e.getVisitRole() == role)
+				.filter(e -> e.getVisitRole() == effectiveRole)
 				.findFirst()
 				.orElseThrow(() -> BusinessException.conflict(NOT_RUNNING));
 		current(list, target.getStopExecutionId());
@@ -233,9 +237,22 @@ public class TripServiceImpl implements TripService {
 				notifyShipper(assignment, "상차가 완료되었습니다", "기사님이 [" + title + "] 화물을 실었습니다.");
 			}
 			case DELIVERY -> {
+				if (shipment.getTripType() == TripType.ROUND_TRIP) {
+					notifyShipper(assignment, "납품지 작업이 완료되었습니다",
+							"기사님이 [" + title + "] 납품지 작업을 마치고 출발지로 복귀합니다. 인수자: " + receiver);
+				} else {
+					changeStatus(assignment, userId, ShipmentAssignment::deliver);
+					notifyShipper(assignment, "하차가 완료되었습니다",
+							"기사님이 [" + title + "] 하차를 마쳤습니다. 인수자: " + receiver + ". 요청 상세에서 완료 확인을 눌러 주세요.");
+				}
+			}
+			case RETURN -> {
+				if (shipment.getTripType() != TripType.ROUND_TRIP) {
+					throw BusinessException.conflict("왕복 운송만 복귀 완료할 수 있습니다.");
+				}
 				changeStatus(assignment, userId, ShipmentAssignment::deliver);
-				notifyShipper(assignment, "하차가 완료되었습니다",
-						"기사님이 [" + title + "] 하차를 마쳤습니다. 인수자: " + receiver + ". 요청 상세에서 완료 확인을 눌러 주세요.");
+				notifyShipper(assignment, "복귀가 완료되었습니다",
+						"기사님이 [" + title + "] 출발지 복귀를 마쳤습니다. 확인자: " + receiver + ". 요청 상세에서 완료 확인을 눌러 주세요.");
 			}
 			case STOP -> notifyShipper(assignment, "경유지 " + target.getStop().getSeq() + " 작업이 끝났습니다",
 					"기사님이 [" + title + "] 경유지 " + target.getStop().getSeq() + "(" + target.getStop().getAddress()
@@ -273,7 +290,8 @@ public class TripServiceImpl implements TripService {
 		if (differs && memo == null) {
 			throw BusinessException.badRequest(MEMO_REQUIRED);
 		}
-		return new ArrayList<>(byKey.values());
+		// 명시적인 수량 입력도 계획 순서(하차 후 상차)대로 저장합니다.
+		return planned.stream().map(op -> byKey.get(key(op.cargoItemId(), op.operationType()))).toList();
 	}
 
 	private static String key(Long cargoItemId, CargoOperationType type) {
@@ -288,9 +306,12 @@ public class TripServiceImpl implements TripService {
 			executionRepository.save(ShipmentStopExecution.of(assignment, VisitRole.STOP, stop, now));
 		}
 		executionRepository.save(ShipmentStopExecution.of(assignment, VisitRole.DELIVERY, null, now));
+		if (shipment.getTripType() == TripType.ROUND_TRIP) {
+			executionRepository.save(ShipmentStopExecution.of(assignment, VisitRole.RETURN, null, now));
+		}
 	}
 
-	/** PICKUP → 경유지(seq 순) → DELIVERY */
+	/** PICKUP → 경유지(seq 순) → DELIVERY → 왕복일 때 RETURN */
 	private List<ShipmentStopExecution> executions(ShipmentAssignment assignment) {
 		return executionRepository.findByShipmentAssignment_ShipmentAssignmentId(assignment.getShipmentAssignmentId())
 				.stream()
@@ -303,6 +324,7 @@ public class TripServiceImpl implements TripService {
 			case PICKUP -> 0;
 			case STOP -> e.getStop().getSeq();
 			case DELIVERY -> 99;
+			case RETURN -> 100;
 		};
 	}
 
@@ -325,7 +347,7 @@ public class TripServiceImpl implements TripService {
 	private static boolean receiverRequired(ShipmentStopExecution e) {
 		return switch (e.getVisitRole()) {
 			case PICKUP -> false;
-			case DELIVERY -> true;
+			case DELIVERY, RETURN -> true;
 			case STOP -> e.getStop().getStopType() != StopType.PICKUP;
 		};
 	}
@@ -334,7 +356,7 @@ public class TripServiceImpl implements TripService {
 		return cargoItemRepository.findByShipment_ShipmentIdOrderByCargoItemIdAsc(shipment.getShipmentId());
 	}
 
-	/** 이 지점에서 할 일 (계획). PICKUP = 출발지 상차 항목, STOP = 그 경유지 하차 → 상차, DELIVERY = 도착지 하차 항목 */
+	/** 지점별 하차 후 상차 계획. 회수품은 경유지 또는 납품지에서 싣고 RETURN에서 내립니다. */
 	private static List<CargoLine> plan(ShipmentStopExecution e, List<ShipmentCargoItem> items) {
 		List<CargoLine> lines = new ArrayList<>();
 		Long stopId = e.getStop() == null ? null : e.getStop().getStopId();
@@ -343,7 +365,8 @@ public class TripServiceImpl implements TripService {
 			boolean unload = switch (e.getVisitRole()) {
 				case PICKUP -> false;
 				case STOP -> stopId.equals(to);
-				case DELIVERY -> to == null;
+				case DELIVERY -> to == null && !item.isReturnsToOrigin();
+				case RETURN -> item.isReturnsToOrigin();
 			};
 			if (unload) {
 				lines.add(line(item, CargoOperationType.UNLOAD));
@@ -352,9 +375,10 @@ public class TripServiceImpl implements TripService {
 		for (ShipmentCargoItem item : items) {
 			Long from = item.getPickupStop() == null ? null : item.getPickupStop().getStopId();
 			boolean load = switch (e.getVisitRole()) {
-				case PICKUP -> from == null;
+				case PICKUP -> from == null && !item.isReturnsToOrigin();
 				case STOP -> stopId.equals(from);
-				case DELIVERY -> false;
+				case DELIVERY -> from == null && item.isReturnsToOrigin();
+				case RETURN -> false;
 			};
 			if (load) {
 				lines.add(line(item, CargoOperationType.LOAD));
@@ -413,6 +437,10 @@ public class TripServiceImpl implements TripService {
 					s.getDeliveryLat(), s.getDeliveryLng(), s.getDeliveryContactName(), s.getDeliveryContactPhone(),
 					s.getDeliveryMemo(), s.getDeliveryAt(), e.getArrivedAt(), e.getCompletedAt(), e.getReceiverName(),
 					e.getMemo(), receiver, current, cargo);
+			case RETURN -> new VisitItem(e.getStopExecutionId(), order, e.getVisitRole(), e.getVisitRole().getLabel(),
+					null, null, s.getPickupAddress(), s.getPickupDetailAddress(), s.getPickupLat(), s.getPickupLng(),
+					s.getPickupContactName(), s.getPickupContactPhone(), s.getPickupMemo(), s.getDeliveryDueAt(),
+					e.getArrivedAt(), e.getCompletedAt(), e.getReceiverName(), e.getMemo(), receiver, current, cargo);
 			case STOP -> {
 				ShipmentStop st = e.getStop();
 				yield new VisitItem(e.getStopExecutionId(), order, e.getVisitRole(),

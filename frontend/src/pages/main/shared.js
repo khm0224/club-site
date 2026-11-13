@@ -28,7 +28,7 @@ export function calcFee({ km, ton, vehicle = 'CARGO', cargo = 'NORMAL', stops = 
   const vehicleFee = FEE.vehicle[vehicle] ?? 0
   const cargoFee = FEE.cargo[cargo] ?? 0
   const roundTripDiscount = roundTrip ? Math.round(distance * FEE.roundTripDiscountPercent / 100) : 0
-  const stopFee = FEE.stop * Math.max(0, Math.max(0, stops) - (roundTrip ? 1 : 0))
+  const stopFee = FEE.stop * Math.max(0, stops)
   const urgentFee = urgent ? Math.round((base + distance - roundTripDiscount + tonnage) * FEE.urgentPercent / 100) : 0
   const sum = base + distance + tonnage + vehicleFee + cargoFee + stopFee + urgentFee - roundTripDiscount
   return { base, distance, tonnage, vehicleFee, cargoFee, stopFee, urgentFee, roundTripDiscount, total: Math.ceil(sum / 100) * 100 }
