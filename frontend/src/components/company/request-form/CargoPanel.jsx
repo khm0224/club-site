@@ -25,9 +25,9 @@ const topic = (word) => {
   return code >= 0 && code <= 11171 && code % 28 !== 0 ? '은' : '는'
 }
 
-export default function CargoPanel({ form, onChange, onPick, cargoItems, stopIds, places, onChangeCargo, onAddCargo, onRemoveCargo }) {
+export default function CargoPanel({ form, onChange, onPick, cargoItems, stopIds, places, roundTrip = false, onChangeCargo, onAddCargo, onRemoveCargo }) {
   const baseId = useId()
-  const hasStops = stopIds.length > 0
+  const hasStops = stopIds.length > 0 || roundTrip
   const placeName = Object.fromEntries(places)
   const itemName = (item) => item.name.trim() || `화물 ${cargoItems.indexOf(item) + 1}`
 
@@ -53,8 +53,8 @@ export default function CargoPanel({ form, onChange, onPick, cargoItems, stopIds
           const id = `${baseId}-cargo-${item.id}`
           const label = `mb-1.5 block text-sm font-medium leading-snug text-slate-700 ${index > 0 ? 'sm:sr-only' : ''}`
           const unit = packagingCountUnit(item.packaging)
-          const visits = unloadPlan(item, stopIds)
-          const stopVisits = visits.filter((visit) => visit.id !== 'delivery')
+          const visits = unloadPlan(item, stopIds, { roundTrip })
+          const stopVisits = visits.filter((visit) => visit.id !== 'delivery' && visit.id !== 'return')
           const rest = visits.at(-1).quantity
           return (
             <div key={item.id} className={index > 0 ? 'mt-4 border-t border-slate-200 pt-4' : ''}>
@@ -100,6 +100,15 @@ export default function CargoPanel({ form, onChange, onPick, cargoItems, stopIds
                 </div>
               </div>
 
+              {roundTrip && item.from !== 'pickup' && (
+                <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-medium text-slate-700">
+                  <input type="checkbox" checked={!!item.returnsToOrigin} disabled={item.from === 'delivery'}
+                    onChange={(event) => onChangeCargo(item.id, 'returnsToOrigin', event.target.checked)} className={`size-4 accent-indigo-700 ${FOCUS}`} />
+                  복귀지에서 내릴 회수 품목
+                </label>
+              )}
+              {roundTrip && item.returnsToOrigin && <p className="mt-1 text-[13px] text-slate-600">{placeName[item.from]}에서 싣고, 처음 상차지로 돌아와 전량 내려요.</p>}
+
               {/* 내릴 곳: 이 화물을 실은 지점 뒤에 경유지가 있을 때만 */}
               {stopVisits.length > 0 && (
                 <div role="group" aria-label={`${itemName(item)} 내릴 곳`} className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-l-2 border-slate-200 pl-4">
@@ -126,17 +135,20 @@ export default function CargoPanel({ form, onChange, onPick, cargoItems, stopIds
           )
         })}
       </div>
-      <Button type="button" variant="outline" onClick={() => onAddCargo('pickup')}><span aria-hidden="true">+</span> 화물 추가</Button>
+      <div className="flex flex-wrap gap-3">
+        <Button type="button" variant="outline" onClick={() => onAddCargo('pickup')}><span aria-hidden="true">+</span> 납품 화물 추가</Button>
+        {roundTrip && <Button type="button" variant="outline" onClick={() => onAddCargo('delivery')}><span aria-hidden="true">+</span> 회수 품목 추가</Button>}
+      </div>
 
-      <PointTable cargoItems={cargoItems} stopIds={stopIds} placeName={placeName} itemName={itemName} />
+      <PointTable cargoItems={cargoItems} stopIds={stopIds} placeName={placeName} itemName={itemName} roundTrip={roundTrip} />
     </>
   )
 }
 
 /** 지점별로 내리는 화물 · 싣는 화물 · 떠날 때 실린 무게 (넓은 화면은 표, 좁은 화면은 지점마다 묶음) */
-function PointTable({ cargoItems, stopIds, placeName, itemName }) {
+function PointTable({ cargoItems, stopIds, placeName, itemName, roundTrip }) {
   const titleId = useId()
-  const summary = pointSummary(cargoItems, stopIds)
+  const summary = pointSummary(cargoItems, stopIds, { roundTrip })
   const empty = summary.every((point) => !point.loads.length)
   const byItem = Object.fromEntries(cargoItems.map((item) => [item.id, item]))
   const lines = (entries) => (entries.length ? (
@@ -193,7 +205,7 @@ function PointTable({ cargoItems, stopIds, placeName, itemName }) {
             ))}
           </div>
           <p className="mt-3 text-sm font-semibold text-slate-900 tabular-nums">
-            최대 동시 적재 {num(maxOnboardKg(cargoItems, stopIds))} kg · 화물 합계 {num(totalWeightKg(cargoItems))} kg
+            최대 동시 적재 {num(maxOnboardKg(cargoItems, stopIds, { roundTrip }))} kg · 화물 합계 {num(totalWeightKg(cargoItems))} kg
           </p>
         </>
       )}

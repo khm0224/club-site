@@ -25,6 +25,20 @@ export default function RoutePanel({
           const headingId = `${baseId}-${prefix}`
           const km = segmentDistances[index]
           const addStopHere = places[index + 1]?.[0] === 'delivery'
+          if (prefix === 'return') return (
+            <li key={prefix} className="relative pl-10">
+              <span aria-hidden="true" className="absolute left-[11px] top-0 h-8 border-l-2 border-slate-200" />
+              <div className="border-t border-slate-200 py-4">
+                <h3 className="text-[15px] font-bold text-slate-900">복귀지 (출발지)</h3>
+                <div className="mt-3 space-y-1 rounded-lg bg-slate-100 p-4 text-sm">
+                  <p className="break-words font-semibold text-slate-900">{form.pickupAddress || '상차지 주소를 선택해 주세요'}</p>
+                  {form.pickupDetailAddress && <p className="break-words text-slate-600">{form.pickupDetailAddress}</p>}
+                  <p className="text-slate-600">담당자 {form.pickupContactName || '미입력'} · {form.pickupContactPhone || '연락처 미입력'}</p>
+                  <p className="pt-2 text-[13px] text-slate-600">처음 상차지와 자동 연동돼요. 회수 물품이 없어도 복귀할 수 있어요.</p>
+                </div>
+              </div>
+            </li>
+          )
           return (
             <li key={prefix} className="relative pl-10">
               {/* 왼쪽 세로 선: 이 지점의 점 ↔ 다음 지점의 점 */}

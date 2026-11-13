@@ -16,8 +16,10 @@ export function RequestRouteCard({ data, when, driveTime, publicView = false }) 
     { key: 'pickup', label: '최초 상차지', address: data.pickupAddress, detailAddress: data.pickupDetailAddress,
       contactName: data.pickupContactName, contactPhone: data.pickupContactPhone, timeLabel: '상차 예정', at: data.pickupAt, memo: data.pickupMemo },
     ...stops.map((stop) => ({ ...stop, key: stop.stopId, label: `경유지 ${stop.seq}`, timeLabel: '경유 예정', at: stop.scheduledAt })),
-    { key: 'delivery', label: '최종 하차지', address: data.deliveryAddress, detailAddress: data.deliveryDetailAddress,
-      contactName: data.deliveryContactName, contactPhone: data.deliveryContactPhone, timeLabel: '하차 기한', at: data.deliveryDueAt, memo: data.deliveryMemo },
+    { key: 'delivery', label: '최종 목적지', address: data.deliveryAddress, detailAddress: data.deliveryDetailAddress,
+      contactName: data.deliveryContactName, contactPhone: data.deliveryContactPhone, timeLabel: data.tripType === 'ROUND_TRIP' ? '납품 예정' : '하차 기한', at: data.tripType === 'ROUND_TRIP' ? data.deliveryAt : data.deliveryDueAt, memo: data.deliveryMemo },
+    ...(data.tripType === 'ROUND_TRIP' ? [{ key: 'return', label: '복귀지 (출발지)', address: data.pickupAddress, detailAddress: data.pickupDetailAddress,
+      contactName: data.pickupContactName, contactPhone: data.pickupContactPhone, timeLabel: '복귀 기한', at: data.deliveryDueAt, memo: data.pickupMemo }] : []),
   ]
   return (
     <Sheet title={`운송 경로 (${points.length}개 지점)`} bodyClassName="px-5 py-1">
@@ -68,7 +70,7 @@ export function RequestCargoCard({ data }) {
               <tr key={item.cargoItemId}>
                 <td className="px-3 py-3 font-medium">{item.name}{item.description && <p className="mt-1 text-xs font-normal text-slate-500">{item.description}</p>}</td>
                 <td className="px-3 py-3 text-center">{temperatureLabel(data.cargoTemperature)}</td>
-                <td className="px-3 py-3 text-center text-slate-600">{pointLabel(item.pickupStopId, '최초 상차지')} → {pointLabel(item.deliveryStopId, '최종 하차지')}</td>
+                <td className="px-3 py-3 text-center text-slate-600">{pointLabel(item.pickupStopId, item.returnsToOrigin ? '최종 납품지' : '최초 상차지')} → {item.returnsToOrigin ? '복귀지 (출발지)' : pointLabel(item.deliveryStopId, '최종 하차지')}</td>
                 <td className="px-3 py-3 text-left tabular-nums">{num(item.quantity)} {packagingCountUnit(item.quantityUnit)}</td>
                 <td className="px-3 py-3 text-right tabular-nums">{num(item.weightKg, 'kg')}</td>
               </tr>

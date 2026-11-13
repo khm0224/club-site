@@ -152,37 +152,45 @@ function RequestCreateForm() {
   }])
   const addCargo = (from) => {
     const id = nextCargoId.current++
-    setCargoItems((items) => [...items, { id, from, name: '', packaging: '', quantity: '', weight: '' }])
+    setCargoItems((items) => [...items, { id, from, returnsToOrigin: from === 'delivery', name: '', packaging: '', quantity: '', weight: '' }])
   }
   const changeCargo = (id, field, value) => {
     setCargoItems((items) => items.map((item) => {
       if (item.id !== id) return item
       const updated = { ...item, [field]: value }
+      if (field === 'from') {
+        updated.returnsToOrigin = value === 'delivery' || (value !== 'pickup' && !!item.returnsToOrigin)
+        updated.unloads = {}
+      }
+      if (field === 'returnsToOrigin') updated.unloads = {}
       // 싣는 곳이 바뀌면 그 지점 뒤의 경유지 하차만 남깁니다.
       if (field === 'quantity' || field === 'unloads' || field === 'from') {
-        updated.unloads = Object.fromEntries(unloadPlan(updated, stopIds)
-          .filter((visit) => visit.id !== 'delivery' && visit.quantity > 0)
+        updated.unloads = Object.fromEntries(unloadPlan(updated, stopIds, { roundTrip })
+          .filter((visit) => visit.id !== 'delivery' && visit.id !== 'return' && visit.quantity > 0)
           .map((visit) => [visit.id, visit.quantity]))
       }
       return updated
     }))
   }
   const [roundTrip, setRoundTrip] = useState(false)
+  // 왕복을 해제해도 회수 입력은 보존하되 계산·전송에서는 제외합니다.
+  const activeCargoItems = cargoItems.filter((item) => roundTrip || (!item.returnsToOrigin && item.from !== 'delivery'))
   // 긴급: (기본 + 거리 + 톤수)의 20% 할증 + 기사 목록 맨 위 (서버가 계산 · 정렬)
   const [urgent, setUrgent] = useState(false)
   const urgentNoteId = useId()
   const [sharedLoad, setSharedLoad] = useState(copied?.loadType === 'SHARED_ALLOWED')
   const [coordinates, setCoordinates] = useState({})
-  const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 하차지']]
-  const plannedUnloads = cargoItems.filter((item) => item.name.trim()).flatMap((item) =>
-    unloadPlan(item, stopIds).map((visit) => ({
+  const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 목적지'], ...(roundTrip ? [['return', '복귀지 (출발지)']] : [])]
+  const plannedUnloads = activeCargoItems.filter((item) => item.name.trim()).flatMap((item) =>
+    unloadPlan(item, stopIds, { roundTrip }).map((visit) => ({
       ...visit, item, name: item.name, packaging: item.packaging,
       weight: item.weight && visit.quantity > 0
         ? Number((Number(item.weight) * visit.quantity / Number(item.quantity)).toFixed(2)) : '',
     })),
   )
+  const pointAddress = (prefix) => form[(prefix === 'return' ? 'pickup' : prefix) + 'Address']
   const segmentDistances = places.slice(0, -1).map(([prefix], index) => estimateSegmentKm(
-    coordinates[form[prefix + 'Address']], coordinates[form[places[index + 1][0] + 'Address']],
+    coordinates[pointAddress(prefix)], coordinates[pointAddress(places[index + 1][0])],
   ))
   const autoDistance = segmentDistances.every((km) => km !== null)
     ? Math.round(segmentDistances.reduce((sum, km) => sum + km, 0) * 10) / 10
@@ -199,6 +207,12 @@ function RequestCreateForm() {
   const nextStopId = useRef(1)
   // 경유지가 있으면 1대씩 등록 (서버도 400). 트럭마다 경로가 다르면 요청을 따로 만듭니다.
   const hasStops = stopIds.length > 0
+  const singleVehicle = hasStops || roundTrip
+  const changeTripType = (value) => {
+    setRoundTrip(value)
+    setForm((previous) => ({ ...previous, distanceKm: '' }))
+    if (value) changeVehicleCount(1)
+  }
   const stopCount = stopIds.length // 경유 할증 (예상 운임)
 
   const addStop = () => {
@@ -229,7 +243,7 @@ function RequestCreateForm() {
   const pick = (name) => (value) => onChange({ target: { name, value } })
 
   // 차량 추천: 1대가 실어야 하는 최대 무게 기준. 자동으로 덮어쓰지 않고 [추천대로 채우기]를 눌렀을 때만 바꿉니다.
-  const advice = vehicleAdvice(cargoItems, stopIds, vehicleCount, form.cargoTemperature)
+  const advice = vehicleAdvice(activeCargoItems, stopIds, vehicleCount, form.cargoTemperature, { roundTrip })
   const applyAdvice = () => {
     if (advice.kind === 'split') changeVehicleCount(advice.count)
     pick('requiredTonnage')(advice.tonnage)
@@ -279,6 +293,7 @@ function RequestCreateForm() {
           fragile: false,
           urgent,
           stopCount,
+          tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY',
         })
         setFee(res.data)
       } catch {
@@ -286,7 +301,7 @@ function RequestCreateForm() {
       }
     }, 400)
     return () => clearTimeout(t)
-  }, [distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature, urgent, stopCount])
+  }, [distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature, urgent, stopCount, roundTrip])
 
   const onSubmit = async (e) => {
     e.preventDefault()
@@ -301,7 +316,7 @@ function RequestCreateForm() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    if (!cargoItems.length || cargoItems.some((item) => !item.packaging || !item.name.trim()) || !form.cargoTemperature) {
+    if (!activeCargoItems.length || activeCargoItems.some((item) => !item.packaging || !item.name.trim()) || !form.cargoTemperature) {
       setError('화물명, 포장 형태와 운송 온도를 입력해 주세요.')
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
@@ -311,12 +326,7 @@ function RequestCreateForm() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    if (roundTrip) {
-      setError('왕복 운송은 등록 API 연동 후 등록할 수 있어요.')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      return
-    }
-    if (vehicleCount > cargoItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)) {
+    if (vehicleCount > activeCargoItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)) {
       setError('모집 기사 수는 전체 포장 수량을 넘을 수 없어요.')
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
@@ -339,7 +349,7 @@ function RequestCreateForm() {
       }
     })
     const stopWithoutWork = stopIds.findIndex((id) =>
-      !cargoItems.some((item) => item.from === id) &&
+      !activeCargoItems.some((item) => item.from === id) &&
       !plannedUnloads.some((visit) => visit.id === id && visit.quantity > 0),
     )
     if (stopWithoutWork !== -1) {
@@ -359,19 +369,21 @@ function RequestCreateForm() {
     try {
       const body = Object.fromEntries(Object.keys(EMPTY).map((key) => [key, orNull(form[key])]))
       body.stops = stops
+      body.tripType = roundTrip ? 'ROUND_TRIP' : 'ONE_WAY'
       // 화물은 전체 총량을 한 번만 보냅니다. 서버가 모집 수만큼 배분하여 같은 group_id로 저장합니다.
       body.vehicleCount = vehicleCount
       // 최초 상차지는 0, 경유지는 전송 배열의 1부터 시작하는 순번을 사용합니다.
       // 최종 하차 수량과 경유지 작업 유형은 서버가 화물 계획에서 계산합니다.
-      body.cargoItems = cargoItems.map((item) => ({
+      const routeIds = ['pickup', ...stopIds, 'delivery', ...(roundTrip ? ['return'] : [])]
+      body.cargoItems = activeCargoItems.map((item) => ({
         name: item.name.trim(),
         quantityUnit: item.packaging,
         quantity: Number(item.quantity),
         weightKg: Number(item.weight),
-        pickupSeq: stopIds.indexOf(item.from) + 1,
-        unloads: unloadPlan(item, stopIds)
+        pickupSeq: routeIds.indexOf(item.from),
+        unloads: unloadPlan(item, stopIds, { roundTrip })
           .filter((visit) => visit.id !== 'delivery' && visit.quantity > 0)
-          .map((visit) => ({ stopSeq: stopIds.indexOf(visit.id) + 1, quantity: visit.quantity })),
+          .map((visit) => ({ stopSeq: routeIds.indexOf(visit.id), quantity: visit.quantity })),
       }))
       body.loadType = sharedLoad ? 'SHARED_ALLOWED' : 'EXCLUSIVE'
       body.urgent = urgent
@@ -437,7 +449,7 @@ function RequestCreateForm() {
           <Step n="1" title="어디서 어디로 보내나요?">
             <RoutePanel
               form={form} onChange={onChange} places={places} segmentDistances={segmentDistances} autoDistance={autoDistance}
-              roundTrip={roundTrip} onRoundTripChange={setRoundTrip}
+              roundTrip={roundTrip} onRoundTripChange={changeTripType}
               addressSearchLoading={addressSearchLoading} addressSearchError={addressSearchError} onSearchAddress={searchAddress}
               canAddStop={stopIds.length < MAX_STOPS} onAddStop={addStop} onRemoveStop={removeStop}
             />
@@ -445,7 +457,7 @@ function RequestCreateForm() {
 
           <Step n="2" title="무엇을 싣고 내리나요?">
             <CargoPanel
-              form={form} onChange={onChange} onPick={pick} cargoItems={cargoItems} stopIds={stopIds} places={places}
+              form={form} onChange={onChange} onPick={pick} cargoItems={activeCargoItems} stopIds={stopIds} places={places} roundTrip={roundTrip}
               onChangeCargo={changeCargo} onAddCargo={addCargo}
               onRemoveCargo={(id) => setCargoItems((items) => items.filter((item) => item.id !== id))}
             />
@@ -456,9 +468,9 @@ function RequestCreateForm() {
             <div className="grid gap-4 border-b border-slate-200 pb-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <p className="text-sm font-semibold">모집 기사 수</p>
-                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={hasStops ? 1 : 100} onChange={changeVehicleCount} unit="명" />
-                {hasStops ? (
-                  <p className="text-[13px] text-slate-600">경유지가 있는 요청은 1대씩 등록해요. 트럭마다 경로가 다르면 따로 등록해 주세요.</p>
+                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={singleVehicle ? 1 : 100} onChange={changeVehicleCount} unit="명" />
+                {singleVehicle ? (
+                  <p className="text-[13px] text-slate-600">경유 또는 왕복 요청은 1대씩 등록해요. 트럭마다 경로가 다르면 따로 등록해 주세요.</p>
                 ) : vehicleCount > 1 && (
                   <p className="text-[13px] text-slate-600">입력한 전체 화물을 포장 수량 기준으로 균등 배분해요. 남는 수량은 앞 차량부터 나누며, 배분 후 차량별 적재 한도를 확인해요.</p>
                 )}
@@ -509,7 +521,7 @@ function RequestCreateForm() {
           <Step n="4" title="언제 보내나요?">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="상차 희망 시각" required><Input name="pickupAt" type="datetime-local" value={form.pickupAt} onChange={onChange} required /></Field>
-              <Field label="도착 기한"><Input name="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} /></Field>
+              <Field label={roundTrip ? '복귀 기한' : '도착 기한'}><Input name="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} /></Field>
             </div>
             {/* "다른 화물과 함께 운송 허용"과 같은 모양. 설명은 라벨 밖에 두고 aria-describedby 로 이어 이름은 "긴급 운송"만 */}
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">

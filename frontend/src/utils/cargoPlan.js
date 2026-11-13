@@ -11,8 +11,9 @@ const MAX_VEHICLES = 100
  * 실은 지점(item.from) 뒤의 경유지마다 입력한 수량(item.unloads[stopId])을 남은 수량 안에서 빼고, 나머지는 최종 하차지.
  * → [{ id: stopId | 'delivery', available, quantity }]
  */
-export function unloadPlan(item, stops) {
+export function unloadPlan(item, stops, { roundTrip = false } = {}) {
   let remaining = Math.max(0, Math.floor(Number(item.quantity) || 0))
+  if (roundTrip && item.returnsToOrigin) return [{ id: 'return', available: remaining, quantity: remaining }]
   const eligible = stops.slice(stops.indexOf(item.from) + 1)
   const visits = eligible.map((id) => {
     const available = remaining
@@ -35,15 +36,15 @@ const toCents = (kg) => Math.round((Number(kg) || 0) * 100)
  * → [{ id: 'pickup' | stopId | 'delivery', unloads: [...], loads: [...], onboardKg }]
  *   unloads · loads 항목: { itemId, name, packaging, quantity, weightKg }
  */
-export function pointSummary(cargoItems, stopIds) {
-  const points = ['pickup', ...stopIds, 'delivery'].map((id) => ({ id, unloads: [], loads: [], cents: { unload: 0, load: 0 } }))
+export function pointSummary(cargoItems, stopIds, options = {}) {
+  const points = ['pickup', ...stopIds, 'delivery', ...(options.roundTrip ? ['return'] : [])].map((id) => ({ id, unloads: [], loads: [], cents: { unload: 0, load: 0 } }))
   const byId = Object.fromEntries(points.map((point) => [point.id, point]))
 
   for (const item of cargoItems) {
     const quantity = Math.max(0, Math.floor(Number(item.quantity) || 0))
     const weightCents = toCents(item.weight)
     const loadPoint = byId[item.from]
-    if (quantity <= 0 || weightCents <= 0 || !loadPoint || item.from === 'delivery') continue
+    if (quantity <= 0 || weightCents <= 0 || !loadPoint || (item.from === 'delivery' && !options.roundTrip)) continue
     const base = { itemId: item.id, name: item.name.trim(), packaging: item.packaging }
 
     loadPoint.loads.push({ ...base, quantity, weightKg: weightCents / 100 })
@@ -51,10 +52,10 @@ export function pointSummary(cargoItems, stopIds) {
 
     let allocated = 0
     let allocatedCents = 0
-    for (const visit of unloadPlan(item, stopIds)) {
+    for (const visit of unloadPlan(item, stopIds, options)) {
       if (visit.quantity <= 0) continue
       let cents
-      if (visit.id === 'delivery') {
+      if (visit.id === 'delivery' || visit.id === 'return') {
         cents = weightCents - allocatedCents
       } else {
         allocated += visit.quantity
@@ -69,15 +70,15 @@ export function pointSummary(cargoItems, stopIds) {
 
   let onboard = 0
   return points.map(({ id, unloads, loads, cents }) => {
-    if (id === 'delivery') return { id, unloads, loads, onboardKg: null }
+    if (id === (options.roundTrip ? 'return' : 'delivery')) return { id, unloads, loads, onboardKg: null }
     onboard = onboard - cents.unload + cents.load
     return { id, unloads, loads, onboardKg: onboard / 100 }
   })
 }
 
 /** 트럭에 동시에 실려 있는 무게의 최댓값 (계산할 화물이 없으면 0) */
-export function maxOnboardKg(cargoItems, stopIds) {
-  return Math.max(0, ...pointSummary(cargoItems, stopIds).map((point) => point.onboardKg ?? 0))
+export function maxOnboardKg(cargoItems, stopIds, options = {}) {
+  return Math.max(0, ...pointSummary(cargoItems, stopIds, options).map((point) => point.onboardKg ?? 0))
 }
 
 /** 모든 화물 무게 합 (kg) */
@@ -122,8 +123,8 @@ export function vehicleLoads(cargoItems, vehicleCount) {
  * 1대가 실어야 하는 최대 무게(kg).
  * 경유지 있음(1대): 최대 동시 적재량 / 직행 N대: 서버와 같은 배분에서 가장 무거운 1대
  */
-export function perVehicleMaxKg(cargoItems, stopIds, vehicleCount) {
-  if (stopIds.length > 0) return maxOnboardKg(cargoItems, stopIds)
+export function perVehicleMaxKg(cargoItems, stopIds, vehicleCount, options = {}) {
+  if (stopIds.length > 0 || options.roundTrip) return maxOnboardKg(cargoItems, stopIds, options)
   return Math.max(0, ...vehicleLoads(cargoItems, vehicleCount).map((load) => load.weightKg))
 }
 
@@ -165,12 +166,12 @@ function recommendSplit(cargoItems) {
  * - unsplittable: 직행인데 몇 대로 나눠도 25톤 초과
  * - overStops: 경유지가 있고 25톤 초과
  */
-export function vehicleAdvice(cargoItems, stopIds, vehicleCount, temperature) {
-  const kg = perVehicleMaxKg(cargoItems, stopIds, vehicleCount)
+export function vehicleAdvice(cargoItems, stopIds, vehicleCount, temperature, options = {}) {
+  const kg = perVehicleMaxKg(cargoItems, stopIds, vehicleCount, options)
   if (!(kg > 0)) return null
   const tonnage = recommendTonnage(kg)
   if (tonnage) return { kind: 'tonnage', kg, tonnage, vehicleType: recommendVehicleType(temperature) }
-  if (stopIds.length > 0) return { kind: 'overStops', kg }
+  if (stopIds.length > 0 || options.roundTrip) return { kind: 'overStops', kg }
   const split = recommendSplit(cargoItems)
   return split ? { kind: 'split', kg, ...split, vehicleType: recommendVehicleType(temperature) } : { kind: 'unsplittable', kg }
 }
