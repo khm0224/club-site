@@ -394,4 +394,4 @@
 | `db/` | 4 파일 + 폴더 1 | `화물_ver18.dbml` (1223) · `화물_ver18.sql` (1196) · `왕복_테스트_마이그레이션.sql` (65) | — | `화물_ver18_seed.sql` (설계 1-2 · 1-4 에서 다룸), `최적화_경로_알고리즘/` |
 | `frontend/` 루트 | | `package.json` · `vite.config.js` · `index.html` | `package-lock.json` (버전 줄만 grep) | 그 밖 |
 | `frontend/src/` | | `App.jsx` · `main.jsx` · `api/*` 12개 · `components/layout/*` 5개 · `store/userSlice.js` | `store/index.js` (grep), `pages/**` · `components/**` (API 호출 · useEffect · 타이머 부분만, 03 문서 03-6 참고) | 그 밖 화면 코드 |
-| `Claude outputs/3차_초안/` | 3 | — | `01_추가기능.md` 1장 · 6장, `02_보안_설계.md` 1장, `03_최적화_B_경로.md` 1장 | 나머지 장 |
+| `Claude outputs/3차_계획서/` | 3 | — | `01_추가기능.md` 1장 · 6장, `02_보안_설계.md` 1장, `03_최적화_B_경로.md` 1장 | 나머지 장 |
