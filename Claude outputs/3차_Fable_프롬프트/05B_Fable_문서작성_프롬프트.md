@@ -1,7 +1,9 @@
-# 05B. Fable 5.2: 02 보안 · 03 최적화 작성 + 04 보완 + 00 회의 요약 (핵심)
+# 05B. 02 보안 · 03 최적화 마무리 + 04 보완 + 00 회의 요약 (05F · 05A 다음)
+
+- 모델: Fable 한도가 남으면 **Fable**, 부족하면 **Opus**로 돌려도 됨 (판단이 큰 부분은 05F에서 Fable이 이미 씀)
 
 ## 돌리기 전에
-1. **05A(Opus)가 끝나서** `Claude outputs/3차_초안/_근거/02_보안_근거.md`, `03_최적화_근거.md` 가 있어야 함
+1. **05F(Fable) · 05A(Opus)가 끝나서** `02_보안_설계.md`, `03_최적화_B_경로.md`와 `Claude outputs/3차_초안/_근거/02_보안_근거.md`, `03_최적화_근거.md` 가 있어야 함
 2. 금요일 PC의 `Claude outputs\3차_초안\04_디자인.md`를 이 PC 같은 자리에 옮겨 둠 (없으면 04 보완만 건너뜀)
 3. Claude Code `/model` → **Fable 5.2**, **새 세션**에 아래 블록 통째로
 4. 끊기면 `/resume` → 그 대화 → `Continue from your notes file. Do not re-read files already in the notes.`
@@ -18,6 +20,7 @@ STEP 0 - SKILLS: use verification-before-completion if available (do NOT install
 
 STEP 1 - READ FULLY (yourself):
 - Claude outputs/3차_초안/_근거/02_보안_근거.md and 03_최적화_근거.md (whole files)
+- Claude outputs/3차_초안/02_보안_설계.md and 03_최적화_B_경로.md if they exist (whole files). They were written earlier by a planner: KEEP their decisions and items (same IDs), merge them into 02_보안.md / 03_최적화.md, and add only what is missing (the endpoint-by-endpoint audit for 02; Part A service performance for 03). Do not redo their analysis.
 - Claude outputs/3차_초안/01_추가기능.md sections 0, 2, 3 (C1 신고 · A1 이미지 · B1 거리 entries), 5, 6
 - docs/보안/보안.md, docs/기획/fix-backlog.md section 7, docs/기획/2차_내용.md section 10 table
 - Claude outputs/3차_초안/04_디자인.md sections 0, 2, 3-A, D-01, 5, 6 (if it exists)
