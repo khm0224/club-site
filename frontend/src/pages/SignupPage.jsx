@@ -5,6 +5,7 @@ import { checkEmail, signupCompany, signupDriver, signupPersonal } from '../api/
 import { errorMessage } from '../api/axios'
 import { Alert, Button, FOCUS, Field, Input, Logo } from '../components/common/ui'
 import PolicyAgreeRow from '../components/account/PolicyAgreeRow'
+import LicenseScanButton from '../components/account/LicenseScanButton'
 import { bizFormat } from '../utils/format'
 
 // 회원가입: 1) 유형 선택(회사/기사) → 2) 정보 입력
@@ -81,6 +82,8 @@ export default function SignupPage() {
   const [fieldErrors, setFieldErrors] = useState({}) // 칸 오류 → 칸 아래 한 줄 (design.md 3.5)
   const [error, setError] = useState('') // 칸을 알 수 없는 서버 오류 → 제출 버튼 위 Alert
   const [loading, setLoading] = useState(false)
+  const [scanBusy, setScanBusy] = useState(false)
+  const [scanNote, setScanNote] = useState('')
   const checkedEmail = useRef('') // 마지막으로 중복 확인을 보낸 이메일 (같은 값이면 다시 보내지 않음)
   const navigate = useNavigate()
 
@@ -100,6 +103,7 @@ export default function SignupPage() {
       : name === 'businessNumber' ? bizFormat(value)
       : value
     setForm((f) => ({ ...f, [name]: v }))
+    if (name === 'licenseNumber') setScanNote('')
 
     if (name === 'email') {
       // 이메일을 고치면 이전 확인 결과는 바로 지움 (늦게 온 응답도 버림)
@@ -194,7 +198,7 @@ export default function SignupPage() {
 
   const onSubmit = async (e) => {
     e.preventDefault()
-    if (loading) return
+    if (loading || scanBusy) return
     const formEl = e.currentTarget
     setError('')
     const errs = validate()
@@ -353,7 +357,16 @@ export default function SignupPage() {
                   <h2 className="text-sm font-bold text-slate-900">기사 정보</h2>
                   <p className="-mt-2 text-xs text-slate-500">일하는 방식(직영 · 지입 · 개인 · 혼합)은 가입 후 인증할 때 선택해요. 차량은 인증 후 [차량 · 내 정보] 화면에서 등록합니다.</p>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="운전면허 번호" required error={fieldErrors.licenseNumber}><Input name="licenseNumber" value={form.licenseNumber} onChange={onChange} placeholder="11-23-456789-01" /></Field>
+                    <Field label="운전면허 번호" required error={fieldErrors.licenseNumber} hint={scanNote || '면허증 스캔으로 번호를 자동 입력할 수 있어요.'}>
+                      <div className="relative">
+                        <Input name="licenseNumber" value={form.licenseNumber} onChange={onChange} placeholder="11-23-456789-01" className="pr-14" disabled={scanBusy} />
+                        <LicenseScanButton disabled={loading} onBusyChange={setScanBusy} onRecognized={(number) => {
+                          setForm((f) => ({ ...f, licenseNumber: number }))
+                          setFieldErrors((prev) => { const next = { ...prev }; delete next.licenseNumber; return next })
+                          setScanNote('면허번호가 자동 입력되었습니다. 번호를 확인하고 필요하면 수정해 주세요.')
+                        }} />
+                      </div>
+                    </Field>
                     <Field label="면허 만료일"><Input name="licenseExpiryDate" type="date" value={form.licenseExpiryDate} onChange={onChange} /></Field>
                     <Field label="주 활동 지역"><Input name="mainLocation" value={form.mainLocation} onChange={onChange} placeholder="예) 경기 남부" /></Field>
                     <Field label="선호 시작 시간"><Input name="preferredStartTime" type="time" value={form.preferredStartTime} onChange={onChange} /></Field>
