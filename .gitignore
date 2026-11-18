@@ -27,6 +27,7 @@ Thumbs.db!.env.example
 .hallmark/
 .claude/settings.local.json
 .impeccable/config.local.json
+.claude/skills/excalidraw-diagram/
 
 # 스크롤 스토리 원본 영상 (변환 전, 용량 큼)
 frontend/public/story/video/raw/
