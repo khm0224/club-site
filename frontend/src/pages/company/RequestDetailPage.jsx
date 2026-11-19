@@ -11,6 +11,7 @@ import { useConfirm } from '../../components/common/useConfirm'
 import { useReason } from '../../components/common/useReason'
 import { cancelCompanyAssignment } from '../../api/assignmentApi'
 import TripProgressCard from '../../components/company/TripProgressCard'
+import ReportCard from '../../components/report/ReportCard'
 
 /*
  * 요청 상세 (화주) — 화주가 궁금한 순서대로
@@ -296,6 +297,8 @@ function RequestDetail({ id }) {
           <TripProgressCard shipmentId={data.shipmentId} status={data.status} onChanged={reload} />
           {data.status === 'COMPLETED' && <RatingBox id={data.shipmentId} />}
           <CancelCard data={data} busy={busy} error={cancelError} onCancel={onCancel} onCancelAssignment={onCancelAssignment} />
+          {/* 3차 C1: 기사님이 수락한 배차가 있으면 신고할 수 있음 (수락 전은 서버가 409) */}
+          {d?.acceptedAt && <ReportCard assignmentId={d.shipmentAssignmentId} targetName={d.driverName} />}
         </div>
       </div>
     </>

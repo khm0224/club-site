@@ -30,6 +30,8 @@ const MENU = [
   // P6-1 정산 내역: 아래 탭바는 5칸이라 PC 사이드바에만 (휴대폰은 운송 내역 화면 위 링크로)
   { to: '/driver/settlements', label: '정산 내역', icon: DRIVER_ICON.settlements, group: '기록', desktopOnly: true },
   { to: '/driver/vehicles', label: '차량 · 내 정보', short: '내 정보', icon: DRIVER_ICON.me, group: '내 정보' },
+  // 3차 C1 신고 · 제재: 아래 탭바는 5칸이라 PC 사이드바에만 (휴대폰은 운송 내역의 신고 버튼 · 정지 안내 띠에서 이어짐)
+  { to: '/driver/reports', label: '신고 · 제재', icon: DRIVER_ICON.report, group: '내 정보', desktopOnly: true },
 ]
 const GROUPS = ['일감', '기록', '내 정보']
 // 기록 묶음 아래 상태 메뉴 (아이콘은 평소 회색, 지금 메뉴 · 마우스 올림 때 상태색)

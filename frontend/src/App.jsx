@@ -35,6 +35,7 @@ const VehicleRegisterPage = lazy(() => import('./pages/driver/VehicleRegisterPag
 const DriverVerifyPage = lazy(() => import('./pages/driver/VerifyPage'))
 const SettlementsPage = lazy(() => import('./pages/driver/SettlementsPage'))
 const AdminSettlementsPage = lazy(() => import('./pages/admin/AdminSettlementsPage'))
+const ReportsPage = lazy(() => import('./pages/shared/ReportsPage')) // 화주 · 기사 공용 (내 신고 · 제재)
 
 export default function App() {
   return (
@@ -60,6 +61,7 @@ export default function App() {
           <Route path="members" element={<CompanyMembersPage />} />
           <Route path="me" element={<CompanyMyInfoPage />} />
           <Route path="verify" element={<CompanyVerifyPage />} />
+          <Route path="reports" element={<ReportsPage />} />
         </Route>
       </Route>
 
@@ -77,6 +79,7 @@ export default function App() {
           <Route path="vehicles" element={<VehiclesPage />} />
           <Route path="vehicles/new" element={<VehicleRegisterPage />} />
           <Route path="verify" element={<DriverVerifyPage />} />
+          <Route path="reports" element={<ReportsPage />} />
         </Route>
       </Route>
 

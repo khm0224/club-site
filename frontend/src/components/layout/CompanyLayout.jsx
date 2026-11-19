@@ -24,6 +24,7 @@ const ICON = {
   me: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
   members: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 11a3.5 3.5 0 100-7M19 14.5A7 7 0 0122 21',
   recurring: 'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3',
+  report: 'M5 21V4M5 4h11l-2 4 2 4H5',
 }
 const GROUPS = [
   { title: null, items: [{ to: '/company', label: '홈', icon: ICON.home }] },
@@ -44,6 +45,7 @@ const GROUPS = [
     title: '계정',
     items: [
       { to: '/company/members', label: '소속 기사', icon: ICON.members },
+      { to: '/company/reports', label: '신고 · 제재', icon: ICON.report },
       { to: '/company/me', label: '내 정보', icon: ICON.me },
     ],
   },

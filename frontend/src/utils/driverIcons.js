@@ -8,4 +8,6 @@ export const DRIVER_ICON = {
   // 정산 내역: 지갑 (P6-1)
   settlements: 'M3 7h16a2 2 0 012 2v8a2 2 0 01-2 2H3zM3 7l12-3v3M16 13h.01',
   me: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
+  // 신고 · 제재: 깃발 (3차 C1)
+  report: 'M5 21V4M5 4h11l-2 4 2 4H5',
 }
