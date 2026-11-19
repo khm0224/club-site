@@ -127,4 +127,9 @@ public class Driver extends BaseTimeEntity {
 	public void changeDrivable(boolean drivable) {
 		this.drivable = drivable;
 	}
+
+	/** 프로필 사진 저장 key (3차 A1). null = 사진 없음. 파일 저장 · 삭제는 DriverProfileImageService 가 함 */
+	public void changeProfileImage(String profileImagePath) {
+		this.profileImagePath = profileImagePath;
+	}
 }

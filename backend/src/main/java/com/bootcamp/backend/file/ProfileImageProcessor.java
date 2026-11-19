@@ -42,11 +42,11 @@ public class ProfileImageProcessor {
 	static final long MAX_PIXELS = 100_000_000L;
 	private static final float JPEG_QUALITY = 0.85f;
 
-	static final String EMPTY = "사진을 선택해 주세요.";
-	static final String TOO_LARGE = "사진은 10MB 이하로 올려 주세요.";
-	static final String NOT_IMAGE = "JPG 또는 PNG 사진만 올릴 수 있습니다.";
-	static final String TOO_MANY_PIXELS = "사진의 가로 · 세로가 너무 큽니다. 더 작은 사진으로 올려 주세요.";
-	static final String UNREADABLE = "사진을 읽을 수 없습니다. 다른 사진으로 올려 주세요.";
+	public static final String EMPTY = "사진을 선택해 주세요.";
+	public static final String TOO_LARGE = "사진은 10MB 이하로 올려 주세요.";
+	public static final String NOT_IMAGE = "JPG 또는 PNG 사진만 올릴 수 있습니다.";
+	public static final String TOO_MANY_PIXELS = "사진의 가로 · 세로가 너무 큽니다. 더 작은 사진으로 올려 주세요.";
+	public static final String UNREADABLE = "사진을 읽을 수 없습니다. 다른 사진으로 올려 주세요.";
 
 	/** 줄인 결과: 항상 JPEG */
 	public record Processed(byte[] bytes, String extension, String contentType, int width, int height) {
