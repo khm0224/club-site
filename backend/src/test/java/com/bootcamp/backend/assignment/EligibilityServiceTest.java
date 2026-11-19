@@ -31,6 +31,7 @@ import com.bootcamp.backend.assignment.service.AssignmentDecisionService;
 import com.bootcamp.backend.assignment.service.EligibilityResult;
 import com.bootcamp.backend.assignment.service.EligibilityService;
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.support.TestAssignments;
@@ -78,6 +79,8 @@ class EligibilityServiceTest extends Ver18SpringTest {
 	AssignmentCreator assignmentCreator;
 	@Autowired
 	JsonMapper jsonMapper;
+	@Autowired
+	SanctionService sanctionService;
 
 	private EligibilityService service;
 	private DriverRef me;
@@ -85,7 +88,7 @@ class EligibilityServiceTest extends Ver18SpringTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new EligibilityService(assignmentRepository, vehicleRepository,
+		service = new EligibilityService(assignmentRepository, vehicleRepository, sanctionService,
 				Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
 		me = driver(LocalDate.of(2031, 1, 1));
 		myVehicle = vehicle(me, "CARGO", FIVE, false);

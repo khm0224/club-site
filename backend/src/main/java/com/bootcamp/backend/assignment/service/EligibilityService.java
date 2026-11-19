@@ -17,6 +17,7 @@ import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.assignment.service.EligibilityResult.Block;
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.CompanyStatus;
@@ -31,6 +32,7 @@ import lombok.RequiredArgsConstructor;
  * P3-2 수락 조건 검사. 지원(P3-3) · 선정(P3-4) · 기사의 배차 수락(P3-5) · 정기 우선 제안(P5)이 모두 이 함수를 씁니다.
  * 검사 순서 (첫 실패가 사유):
  * 1. M1 상차 시각 ≤ 지금  2. 기사 인증 승인 (403)  2-1. 본인인증 유지 (403, 이름 · 연락처 변경으로 풀림)
+ * 2-2. 일시 정지 중 아님 (403, 3차 C1 제재)
  * 3. 배차 가능 상태  4. M2 면허 유효기간 < 오늘
  * 5. M4 진행 중 배차(PENDING · ACCEPTED · DEPARTED · PICKED_UP) 3건 이상  6. M4 상차 시각 ±3시간 안에 내 진행 중 배차
  * 7. 차량: 내 차 + 배정된 회사 차 중 승인 · 운행 가능 · 톤수 · 차종 대체 · 리프트 · ±3시간 안에 그 차의 진행 중 배차 없음
@@ -58,6 +60,7 @@ public class EligibilityService {
 
 	private final ShipmentAssignmentRepository assignmentRepository;
 	private final VehicleRepository vehicleRepository;
+	private final SanctionService sanctionService;
 	private final Clock clock;
 
 	/** 읽기 전용 (잠금 없음): 상세 화면의 항목별 값 + 첫 실패 사유 */
@@ -70,6 +73,8 @@ public class EligibilityService {
 		// 인증 = 기사 승인 + 본인인증 유지. 승인 뒤 이름 · 연락처를 바꾸면 본인인증만 풀림(P1-7) → 다시 할 때까지 수락 불가
 		boolean approved = driver.isApproved();
 		boolean phoneVerified = driver.getUser().isPhoneVerified();
+		// 일시 정지 중이면 새 일(지원 · 선정 · 배차 수락 · 정기 제안)을 막음 (3차 C1). 하던 운송은 이 검사를 안 거침
+		Optional<SanctionService.ActiveSuspension> suspension = sanctionService.activeSuspension(driver.getUser().getUserId());
 		boolean verified = approved && phoneVerified;
 		boolean drivable = driver.isDrivable();
 		LocalDate expiry = driver.getLicenseExpiryDate();
@@ -88,6 +93,9 @@ public class EligibilityService {
 			block = new Block(HttpStatus.FORBIDDEN, NOT_VERIFIED);
 		} else if (!phoneVerified) {
 			block = new Block(HttpStatus.FORBIDDEN, NEEDS_REVERIFY);
+		} else if (suspension.isPresent()) {
+			// 화주가 고르는 쪽에서도 보이는 문구라 사유는 빼고 끝나는 시각만
+			block = new Block(HttpStatus.FORBIDDEN, SanctionService.publicMessage("새 요청을 수락할", suspension.get()));
 		} else if (!drivable) {
 			block = new Block(HttpStatus.BAD_REQUEST, NOT_DRIVABLE);
 		} else if (!licenseValid) {

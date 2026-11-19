@@ -30,7 +30,13 @@ abstract class ReportTestBase extends Ver18SpringTest {
 	void clearReports() {
 		jdbc.update("delete from user_sanctions");
 		jdbc.update("delete from reports");
-		jdbc.update("delete from notifications where title in ('신고가 접수됐어요', '신고 검토가 끝났어요', '경고를 받았어요')");
+		// 테스트가 중간에 실패해도 다음 테스트가 기사의 "진행 중 3건" 한도에 막히지 않게: 이 테스트들이 만든 요청 · 배차를 끝냄
+		jdbc.update("""
+				update shipment_assignments set status = 'CANCELLED', ended_at = localtimestamp, cancellation_reason = '테스트 정리'
+				where status in ('PENDING', 'ACCEPTED', 'DEPARTED', 'PICKED_UP')
+				  and shipment_id in (select shipment_id from shipments where title like '[C1]%')""");
+		jdbc.update("update shipments set status = 'CANCELLED' where title like '[C1]%' and status not in ('COMPLETED', 'CANCELLED')");
+		jdbc.update("delete from notifications where title in ('신고가 접수됐어요', '신고 검토가 끝났어요', '경고를 받았어요', '일시 정지됐어요', '제재가 취소됐어요')");
 	}
 
 	/** 이 사람이 받은 알림 중 제목이 같은 것의 수 */
@@ -43,7 +49,8 @@ abstract class ReportTestBase extends Ver18SpringTest {
 	record Flow(String shipmentId, String assignmentId, String shipper, String driver) {
 	}
 
-	Flow selected(String shipperToken, String driverToken, String vehicleType) throws Exception {
+	/** 화주가 요청 하나를 올림 (지원자 없음, REQUESTED) → 요청 번호. 테스트가 끝나기 전에 cancelRequest 로 정리할 것 */
+	String newRequest(String shipperToken, String vehicleType) throws Exception {
 		int day = DAY.incrementAndGet();
 		String request = """
 				{
@@ -64,7 +71,17 @@ abstract class ReportTestBase extends Ver18SpringTest {
 				""".formatted(day % 28 + 1, day % 28 + 1, vehicleType);
 		Res created = post("/api/requests", request, shipperToken);
 		assertEquals(201, created.status(), created.body());
-		String shipmentId = field(created.body(), "shipmentId");
+		return field(created.body(), "shipmentId");
+	}
+
+	void cancelRequest(String shipperToken, String shipmentId) throws Exception {
+		Res r = post("/api/requests/" + shipmentId + "/cancel", "{\"reason\":\"테스트 정리\"}", shipperToken);
+		assertEquals(200, r.status(), r.body());
+	}
+
+	/** 요청 + 지원 + 선정까지 한 배차 (PENDING) */
+	Flow selected(String shipperToken, String driverToken, String vehicleType) throws Exception {
+		String shipmentId = newRequest(shipperToken, vehicleType);
 		Res apply = post("/api/requests/" + shipmentId + "/applications", "{}", driverToken);
 		assertEquals(201, apply.status(), apply.body());
 		Res select = post("/api/applications/" + field(apply.body(), "shipmentApplicationId") + "/select", "{}",
@@ -101,6 +118,18 @@ abstract class ReportTestBase extends Ver18SpringTest {
 		jdbc.update("update shipment_assignments set assigned_at = ?, ended_at = ? where shipment_assignment_id = ?",
 				Timestamp.valueOf(now.minusDays(days + 4)), Timestamp.valueOf(now.minusDays(days)),
 				Long.parseLong(f.assignmentId()));
+	}
+
+	/**
+	 * 일시 정지를 DB 에 직접 넣음 (시각 경계 · 취소 상태를 만들려고). startsMinutesAgo 분 전부터 endsInMinutes 분 뒤까지
+	 * (끝이 과거면 음수). 관리자 API 로 주는 흐름은 ReportSuspensionTest 가 따로 확인
+	 */
+	long suspend(String email, int startsMinutesAgo, int endsInMinutes, String reason) {
+		return jdbc.queryForObject("""
+				insert into user_sanctions (user_id, sanction_type, reason, starts_at, ends_at, created_by_user_id, created_at)
+				values (?, 'SUSPENSION', ?, localtimestamp - make_interval(mins => ?), localtimestamp + make_interval(mins => ?), ?, localtimestamp - make_interval(mins => ?))
+				returning sanction_id""", Long.class, userId(email), reason, startsMinutesAgo, endsInMinutes,
+				userId("admin@test.com"), startsMinutesAgo);
 	}
 
 	long userId(String email) {

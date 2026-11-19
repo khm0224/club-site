@@ -2,6 +2,7 @@ package com.bootcamp.backend.report.entity;
 
 import java.time.LocalDateTime;
 
+import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.user.entity.User;
 
 import jakarta.persistence.Column;
@@ -86,6 +87,31 @@ public class UserSanction {
 	private String appealReply;
 
 	private LocalDateTime appealRepliedAt;
+
+	/** 일시 정지: 지금부터 days 일 동안 새 일(요청 등록 · 지원 · 수락)을 막음. 하던 운송 · 정산은 그대로 */
+	public static UserSanction suspension(User user, Report report, String reason, User admin, LocalDateTime now,
+			int days) {
+		UserSanction s = warning(user, report, reason, admin, now);
+		s.sanctionType = SanctionType.SUSPENSION;
+		s.endsAt = now.plusDays(days);
+		return s;
+	}
+
+	/** 제재 취소: 줄을 지우지 않고 취소한 관리자 · 시각 · 사유를 남김 (02 SD5). 이미 취소했으면 409 */
+	public void revoke(User admin, String reason, LocalDateTime now) {
+		if (revokedAt != null) {
+			throw BusinessException.conflict("이미 취소한 제재입니다.");
+		}
+		this.revokedAt = now;
+		this.revokedByUser = admin;
+		this.revokeReason = reason.trim();
+	}
+
+	/** 지금 효력이 있는가: 일시 정지 · 영구 정지만 (경고는 기록일 뿐). 취소했거나 기간이 끝났으면 아님 */
+	public boolean isActiveAt(LocalDateTime now) {
+		return sanctionType != SanctionType.WARNING && revokedAt == null && !startsAt.isAfter(now)
+				&& (endsAt == null || endsAt.isAfter(now));
+	}
 
 	/** 경고: 알림 + 기록만. 끝나는 시각 없음 */
 	public static UserSanction warning(User user, Report report, String reason, User admin, LocalDateTime now) {

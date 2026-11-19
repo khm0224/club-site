@@ -21,6 +21,7 @@ import com.bootcamp.backend.assignment.repository.CompanyDispatchRepository.Disp
 import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
 import com.bootcamp.backend.assignment.service.ReviewSupport.Owner;
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.notification.entity.NotificationType;
 import com.bootcamp.backend.notification.service.NotificationService;
 import com.bootcamp.backend.request.entity.RequestType;
@@ -65,6 +66,7 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 	private final EligibilityService eligibilityService;
 	private final AssignmentCreator assignmentCreator;
 	private final ReviewSupport support;
+	private final SanctionService sanctionService;
 	private final NotificationService notificationService;
 	private final UserBlockService userBlockService;
 	private final EntityManager entityManager;
@@ -83,6 +85,8 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 	@Override
 	public DirectAssignResponse assign(Long userId, Long shipmentId, Long driverId, Long vehicleIdOrNull) {
 		DispatchRef ref = requireAssignable(userId, shipmentId);
+		// 배차하는 사람이 일시 정지 중이면 새 배차를 못 만듦 (3차 C1). 정지 중인 기사는 EligibilityService 가 막음
+		sanctionService.requireNotSuspended(userId, "기사를 직접 배차할");
 		if (driverId == null) {
 			throw BusinessException.badRequest(DRIVER_REQUIRED);
 		}

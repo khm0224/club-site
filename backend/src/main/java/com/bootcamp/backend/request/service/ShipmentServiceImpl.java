@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.common.policy.PolicyVersions;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.history.service.StatusHistoryService;
@@ -70,6 +71,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private final CompanyMemberRepository companyMemberRepository;
 	private final StatusHistoryService statusHistoryService;
 	private final RecurringOfferService recurringOfferService;
+	private final SanctionService sanctionService;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -143,6 +145,9 @@ public class ShipmentServiceImpl implements ShipmentService {
 		}
 
 		// stopCount는 실제 사용자 경유지 수이며 납품지·복귀지는 포함하지 않습니다.
+		// 일시 정지 중이면 새 요청을 못 올림 (3차 C1). 이미 올린 요청 · 하던 운송은 그대로
+		sanctionService.requireNotSuspended(userId, "새 운송 요청을 등록할");
+
 		int fare = FeeCalculator.calculate(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
 				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStops().size(), req.isUrgent());
 

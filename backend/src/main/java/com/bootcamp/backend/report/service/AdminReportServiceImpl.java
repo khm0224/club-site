@@ -2,6 +2,7 @@ package com.bootcamp.backend.report.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -38,8 +39,6 @@ import com.bootcamp.backend.report.repository.ReportRepository;
 import com.bootcamp.backend.report.repository.UserSanctionRepository;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.user.entity.User;
-import com.bootcamp.backend.user.entity.UserStatus;
-import com.bootcamp.backend.user.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -49,7 +48,7 @@ import lombok.RequiredArgsConstructor;
  *   관리자 판정이 토큰의 역할 글자(2시간 유효)라서, 관리자 표시를 내린 뒤에도 옛 토큰으로 남의 계정을 못 바꾸게 (SD3 ③). 조회는 토큰만 봄.
  * - 같은 신고를 두 관리자가 동시에 처리하지 못하게 신고 행을 잠금.
  * - 처리자 · 시각 · 사유를 꼭 저장 (신고 · 제재 줄은 지우거나 고치지 않음).
- * - 관리자는 제재할 수 없음 (자기 자신 · 다른 관리자).
+ * - 관리자는 제재할 수 없음 (자기 자신 · 다른 관리자). 경고 · 일시 정지(1~90일)를 줌, 영구 정지는 다음 단계.
  * - 알림(NOTICE): 신고한 사람에게 "검토가 끝났어요"(상대가 받은 제재 내용은 안 알림), 제재 받은 사람에게 종류 · 사유 (신고한 사람 · 신고 글은 안 넣음).
  *   접수 사실은 처리 전에 상대에게 알리지 않음.
  */
@@ -59,11 +58,15 @@ import lombok.RequiredArgsConstructor;
 public class AdminReportServiceImpl implements AdminReportService {
 
 	private static final int MAX_PAGE_SIZE = 100;
+	/** 일시 정지 기간 범위 (제안값, 02 SD3 ③ "기간 상한") */
+	static final int MIN_SUSPENSION_DAYS = 1;
+	static final int MAX_SUSPENSION_DAYS = 90;
+	private static final DateTimeFormatter END_FORMAT = DateTimeFormatter.ofPattern("M월 d일 HH:mm");
 	private static final String NOT_FOUND = "신고를 찾을 수 없습니다.";
 
 	private final ReportRepository reportRepository;
 	private final UserSanctionRepository sanctionRepository;
-	private final UserRepository userRepository;
+	private final AdminGuard adminGuard;
 	private final RatingRepository ratingRepository;
 	private final ShipmentStopExecutionRepository executionRepository;
 	private final NotificationService notificationService;
@@ -88,7 +91,7 @@ public class AdminReportServiceImpl implements AdminReportService {
 
 	@Override
 	public AdminReportDetail startReview(Long adminUserId, Long reportId) {
-		requireAdmin(adminUserId);
+		adminGuard.requireAdmin(adminUserId);
 		Report r = lock(reportId);
 		r.startReview();
 		return toDetail(r);
@@ -96,7 +99,7 @@ public class AdminReportServiceImpl implements AdminReportService {
 
 	@Override
 	public AdminReportDetail dismiss(Long adminUserId, Long reportId, String memo) {
-		User admin = requireAdmin(adminUserId);
+		User admin = adminGuard.requireAdmin(adminUserId);
 		Report r = lock(reportId);
 		r.dismiss(admin, memo, now());
 		notifyReporter(r, "신고를 검토했지만 이번에는 조치하지 않았어요.");
@@ -105,9 +108,17 @@ public class AdminReportServiceImpl implements AdminReportService {
 
 	@Override
 	public AdminReportDetail sanction(Long adminUserId, Long reportId, ReportSanctionRequest request) {
-		User admin = requireAdmin(adminUserId);
-		if (request.sanctionType() != SanctionType.WARNING) {
-			throw BusinessException.badRequest("일시 정지 · 영구 정지는 아직 쓸 수 없습니다. 지금은 경고만 줄 수 있습니다.");
+		User admin = adminGuard.requireAdmin(adminUserId);
+		SanctionType type = request.sanctionType();
+		if (type == SanctionType.BAN) {
+			throw BusinessException.badRequest("영구 정지는 아직 쓸 수 없습니다. 지금은 경고와 일시 정지만 줄 수 있습니다.");
+		}
+		Integer days = request.days();
+		if (type == SanctionType.SUSPENSION && (days == null || days < MIN_SUSPENSION_DAYS || days > MAX_SUSPENSION_DAYS)) {
+			throw BusinessException.badRequest("정지 기간(days)을 " + MIN_SUSPENSION_DAYS + "~" + MAX_SUSPENSION_DAYS + "일 사이로 정해 주세요.");
+		}
+		if (type == SanctionType.WARNING && days != null) {
+			throw BusinessException.badRequest("경고에는 기간을 정할 수 없습니다.");
 		}
 		Report r = lock(reportId);
 		User target = r.getReportedUser();
@@ -118,25 +129,18 @@ public class AdminReportServiceImpl implements AdminReportService {
 		LocalDateTime now = now();
 		r.actionTaken(admin, request.memo(), now); // 이미 처리한 신고면 여기서 409 (제재 줄이 먼저 생기지 않게 앞에서)
 		String reason = request.reason().trim();
-		sanctionRepository.save(UserSanction.warning(target, r, reason, admin, now));
+		UserSanction saved = sanctionRepository.save(type == SanctionType.WARNING
+				? UserSanction.warning(target, r, reason, admin, now)
+				: UserSanction.suspension(target, r, reason, admin, now, days));
 
-		notificationService.send(target.getUserId(), NotificationType.NOTICE, "경고를 받았어요",
-				"종류: 경고\n사유: " + reason + "\n경고는 기록에 남고 이용에는 바로 영향이 없어요. 같은 일이 반복되면 일시 정지나 영구 정지가 될 수 있어요.",
-				null);
+		notificationService.send(target.getUserId(), NotificationType.NOTICE,
+				type == SanctionType.WARNING ? "경고를 받았어요" : "일시 정지됐어요",
+				sanctionNotice(saved, reason), null);
 		notifyReporter(r, "신고를 검토해 필요한 조치를 했어요. 조치 내용은 상대방 정보 보호를 위해 알려 드리지 않아요.");
 		return toDetail(r);
 	}
 
 	// ===== 내부 =====
-
-	/** 지금 DB 에서 관리자인지 다시 확인 (토큰의 역할 글자는 믿지 않음) */
-	private User requireAdmin(Long userId) {
-		User u = userRepository.findById(userId).orElse(null);
-		if (u == null || !u.isPlatformAdmin() || u.getStatus() != UserStatus.ACTIVE) {
-			throw BusinessException.forbidden("관리자만 할 수 있습니다.");
-		}
-		return u;
-	}
 
 	private Report lock(Long reportId) {
 		return reportRepository.findByIdForUpdate(reportId).orElseThrow(() -> BusinessException.notFound(NOT_FOUND));
@@ -151,6 +155,16 @@ public class AdminReportServiceImpl implements AdminReportService {
 		notificationService.send(r.getReporterUser().getUserId(), NotificationType.NOTICE, "신고 검토가 끝났어요",
 				"「" + titleOf(r.getShipment()) + "」 운송에 대해 접수하신 신고의 검토가 끝났어요. " + outcome,
 				r.getShipment().getShipmentId());
+	}
+
+	/** 제재 받은 사람에게 가는 알림 글: 종류 · 사유 (· 기간). 신고한 사람 · 신고 글은 넣지 않음 */
+	private static String sanctionNotice(UserSanction s, String reason) {
+		if (s.getSanctionType() == SanctionType.WARNING) {
+			return "종류: 경고\n사유: " + reason
+					+ "\n경고는 기록에 남고 이용에는 바로 영향이 없어요. 같은 일이 반복되면 일시 정지나 영구 정지가 될 수 있어요.";
+		}
+		return "종류: 일시 정지\n사유: " + reason + "\n기간: " + s.getEndsAt().format(END_FORMAT) + "까지\n"
+				+ "정지 중에도 하던 운송과 정산은 그대로 할 수 있어요. 새 요청 등록 · 지원 · 수락만 막혀요.";
 	}
 
 	private static String titleOf(Shipment s) {
