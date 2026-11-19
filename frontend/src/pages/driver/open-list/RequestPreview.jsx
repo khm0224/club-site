@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { FOCUS, FOCUS_IN, Plate } from '../../../components/common/ui'
+import { Icon } from '../../../components/common/consoleIcons'
 import { driveTime, num, perKm, won } from '../../../utils/format'
 import { Tag } from './TagLine'
 import { cargoText, dayTime, fromOf, isSoon, previewTagsOf, toOf, vehicleText } from './requestText'
@@ -49,7 +50,7 @@ export default function RequestPreview({ r, fit, state, now, busy = false, disab
         </dl>
 
         <p className="mt-2 flex items-center gap-2 text-[15px] font-bold leading-6 text-neutral-600">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true" className="shrink-0"><rect x="5" y="11" width="14" height="10" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+          <Icon name="lock" size={16} />
           연락처는 배차를 수락한 뒤에 보여요
         </p>
       </div>
@@ -66,15 +67,15 @@ export default function RequestPreview({ r, fit, state, now, busy = false, disab
           <Footer r={r} fit={fit} state={state} busy={busy} disabled={disabled} onApply={onApply} />
         </div>
         <div className={`mt-1 grid gap-2 ${fit?.state === 'vehicle' && !state ? 'grid-cols-2' : ''}`}>
-          {fit?.state === 'vehicle' && !state && <Link to="/driver/vehicles/new" className={`${MORE} ${FOCUS}`}>차량 등록 ›</Link>}
-          <Link to={`/driver/open/${r.shipmentId}`} className={`${MORE} ${FOCUS}`}>상세 전체 보기 ›</Link>
+          {fit?.state === 'vehicle' && !state && <Link to="/driver/vehicles/new" className={`${MORE} ${FOCUS}`}>차량 등록<Icon name="right" size={16} /></Link>}
+          <Link to={`/driver/open/${r.shipmentId}`} className={`${MORE} ${FOCUS}`}>상세 전체 보기<Icon name="right" size={16} /></Link>
         </div>
       </div>
     </aside>
   )
 }
 
-const MORE = 'flex h-12 items-center justify-center rounded-none text-[16px] font-bold text-neutral-900 underline underline-offset-4 hover:text-neutral-700'
+const MORE = 'flex h-12 items-center justify-center gap-1 rounded-none text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 hover:text-neutral-700'
 const CTA = 'mt-3 grid h-16 w-full place-items-center rounded-none text-[24px] font-black'
 const CTA_MAIN = `${CTA} bg-neutral-900 text-white transition-colors hover:bg-neutral-700 active:bg-neutral-800 disabled:opacity-60 motion-reduce:transition-none ${FOCUS}`
 // 운행이 꺼져 있을 때 [운행 켜고 지원하기]: 운행 스위치와 같은 초록 계열
@@ -109,14 +110,14 @@ function Fact({ label, long = false, children }) {
 
 // center: 키 큰 번호판과 한 줄에 둘 때 (위 여백 없이 가운데 맞춤)
 function Check({ center = false }) {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="square" aria-hidden="true" className={`${center ? '' : 'mt-0.5 '}shrink-0`}><path d="M5 12l4 4 10-10" /></svg>
+  return <Icon name="check" className={center ? '' : 'mt-0.5'} />
 }
 
 function Footer({ r, fit, state, busy, disabled, onApply }) {
   if (state === 'gone') {
     return (
       <>
-        <p data-gone={r.shipmentId} tabIndex={-1} className={`${LINE} text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600`}>이미 마감된 요청이에요</p>
+        <p data-gone={r.shipmentId} tabIndex={-1} className={`${LINE} text-neutral-800 ${FOCUS}`}>이미 마감된 요청이에요</p>
         <span aria-disabled="true" className={CTA_OFF}>마감</span>
       </>
     )
@@ -153,7 +154,7 @@ function Footer({ r, fit, state, busy, disabled, onApply }) {
       : fit.car
         ? (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[18px] font-black leading-7 text-green-700">
-            <Check center /><span>내 차</span><Plate number={fit.car.plateNumber} /><span>지원 가능</span>
+            <Check center /><span>내 차</span><Plate tone="console" number={fit.car.plateNumber} /><span>지원 가능</span>
           </p>
         )
         : fit.carError
@@ -164,7 +165,7 @@ function Footer({ r, fit, state, busy, disabled, onApply }) {
       {line}
       {off && (
         <p className={`${LINE} mt-2 text-amber-800`}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true" className="mt-0.5 shrink-0"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.01" /></svg>
+          <Icon name="info" className="mt-0.5" />
           운행이 꺼져 있어요. 지원하면 운행도 같이 켜져요
         </p>
       )}

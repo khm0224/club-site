@@ -14,12 +14,13 @@ import TripHead from './trip-row/TripHead'
 import { TripList, TripPanel } from './trip-row/TripPanel'
 import TripRow from './trip-row/TripRow'
 import { BTN_GO, BTN_PRIMARY, dueClass } from './trip-row/tripStyle'
+import { Icon } from '../../components/common/consoleIcons'
 
 /*
  * 기사: 내 지원 (P3-3) — 공고에 낸 지원서와 화주의 검토 결과
  * 모양: 기사 "운송 줄" (trip-row, 시안 "Claude outputs/3차_계획서/시안/기사_내운송_통일.html")
  * 위: 상태 거르기 단추 (전체 · 검토 중 · 선정 · 거절 · 철회, 키보드는 예전 Segment 와 같은 radio), 고른 값은 주소 ?status= 로 기억 (쪽은 ?page=)
- * 한 줄 = [상] 시도 시군구 → [하] 시도 시군구 / 상차 시각 · 필요 차량 / 상태 네모 · 수락 기한 · "○분 전 지원" · 제목 / 운송비 / [공고 보기 ›] [지원 철회]
+ * 한 줄 = [상] 시도 시군구 → [하] 시도 시군구 / 상차 시각 · 필요 차량 / 상태 네모 · 수락 기한 · "○분 전 지원" · 제목 / 운송비 / [공고 보기 ⟩] [지원 철회]
  *   응답에 거리 · 화주 이름이 없어서 km · km당 · 화주는 안 씀
  *   지원 철회는 검토 중(PENDING)만, 확인 판을 거침. 공고 보기 = /driver/open/{shipmentId} (마감이면 상세가 마감 안내를 보여 줌)
  *   거절(REJECTED)이면 화주가 쓴 사유 한 줄 "사유: …"
@@ -76,7 +77,7 @@ export default function MyApplicationsPage() {
   const [reload, setReload] = useState(0)
   const [busyId, setBusyId] = useState(null)
   const [now, setNow] = useState(() => Date.now()) // "○분 전 지원" (1분마다)
-  const [confirm, confirmDialog] = useConfirm()
+  const [confirm, confirmDialog] = useConfirm({ tone: 'console' })
   const listRef = useRef(null)
   const retryRef = useRef(null)
   const pendingFocus = useRef(false) // 쪽 이동 · 철회 뒤 새 목록이 오면 목록으로 포커스 · 스크롤
@@ -161,7 +162,7 @@ export default function MyApplicationsPage() {
 
   const stale = loading && data != null // 다른 상태 · 쪽을 불러오는 중이라 지금 보이는 목록은 이전 것
   const shown = data?.status ?? status
-  const dim = `transition-opacity motion-reduce:transition-none ${stale ? 'opacity-60' : ''}`
+  const dim = stale ? 'opacity-60' : '' // 바로 흐리게 (움직임 없음, 작은모양_통일 규칙 4)
   const empty = EMPTY[shown] ?? EMPTY['']
 
   return (
@@ -177,13 +178,13 @@ export default function MyApplicationsPage() {
       <span id="apps-filter" className="sr-only">지원 상태</span>
       <FilterBar kind="radio" labelledBy="apps-filter" value={status} onChange={(v) => { setActionError(''); setNotice(''); go(v) }} options={FILTERS} className="mt-3 sm:mt-4" />
 
-      <Alert live className="mt-4">{error || actionError}</Alert>
+      <Alert live tone="console" className="mt-4">{error || actionError}</Alert>
       {(error || retrying) && (
         <div className="mt-3">
           <TripButton ref={retryRef} busy={retrying} onClick={retry}>다시 불러오기</TripButton>
         </div>
       )}
-      {!data && !error && !retrying && <Loading />}
+      {!data && !error && !retrying && <Loading tone="console" />}
       {data && (
         <TripPanel
           ref={listRef}
@@ -197,6 +198,7 @@ export default function MyApplicationsPage() {
         >
           {data.content.length === 0 ? (
             <Empty
+              tone="console"
               bare
               art={empty[2]}
               title={empty[0]}
@@ -265,9 +267,9 @@ function Row({ a, now, striped, busy, onWithdraw, onDecision }) {
       rowLink={goOnly ? go : undefined}
       actions={(
         <>
-          {CONFIRMED.includes(asg) && <Link to="/driver/ongoing" aria-label={`${r} 진행 중에서 보기`} className={BTN_GO}>진행 중에서 보기 ›</Link>}
-          {FINISHED.includes(asg) && <Link to="/driver/history" aria-label={`${r} 운송 내역 보기`} className={BTN_GO}>운송 내역 보기 ›</Link>}
-          <Link to={`/driver/open/${a.shipmentId}`} aria-label={`${r} 공고 보기`} className={BTN_GO}>공고 보기 ›</Link>
+          {CONFIRMED.includes(asg) && <Link to="/driver/ongoing" aria-label={`${r} 진행 중에서 보기`} className={BTN_GO}>진행 중에서 보기<Icon name="right" size={16} /></Link>}
+          {FINISHED.includes(asg) && <Link to="/driver/history" aria-label={`${r} 운송 내역 보기`} className={BTN_GO}>운송 내역 보기<Icon name="right" size={16} /></Link>}
+          <Link to={`/driver/open/${a.shipmentId}`} aria-label={`${r} 공고 보기`} className={BTN_GO}>공고 보기<Icon name="right" size={16} /></Link>
           {a.status === 'PENDING' && (
             <TripButton onClick={() => onWithdraw(a, r)} busy={busy} aria-label={`${r} 지원 철회`}>
               {busy ? '철회 중…' : '지원 철회'}

@@ -14,6 +14,7 @@ import TripHead from './trip-row/TripHead'
 import { TripList, TripPanel } from './trip-row/TripPanel'
 import TripRow from './trip-row/TripRow'
 import { BTN_GO, BTN_PRIMARY } from './trip-row/tripStyle'
+import { FoldIcon, Icon } from '../../components/common/consoleIcons'
 
 // 완료 탭 = 기사 입장의 완료 (하차 완료 DELIVERED + 화주 완료 확인 COMPLETED, 서버 filter=COMPLETED)
 const FILTERS = [
@@ -41,9 +42,9 @@ const cleanPage = (v) => (v != null && /^\d+$/.test(v) && Number(v) >= 1 ? Numbe
 /*
  * 기사: 내 운송 내역
  * 모양: 기사 "운송 줄" (trip-row, 시안 "Claude outputs/3차_계획서/시안/기사_내운송_통일.html")
- * 한 줄 = [상] → [하] 시도 시군구 / 하차(또는 취소 · 상차) 시각 · km / 상태 네모 · 화주 · 운송번호 / 운송비 · km당 / [자세히 ▾]
+ * 한 줄 = [상] → [하] 시도 시군구 / 하차(또는 취소 · 상차) 시각 · km / 상태 네모 · 화주 · 운송번호 / 운송비 · km당 / [자세히 ⌄]
  * 줄을 누르면 그 자리에서 펼쳐 상세(진행 기록 · 받는 분 · 화물 · 차량 · 요청 사항)를 보여 줌 — 목록 응답에 다 있어서 추가 호출 없음
- *   키보드 · 화면 낭독기는 [자세히 ▾ / 접기 ▴] 버튼(aria-expanded · aria-controls)으로 펼침. 모든 폭에서 늘 보임
+ *   키보드 · 화면 낭독기는 [자세히 ⌄ / 접기 ⌃] 버튼(aria-expanded · aria-controls)으로 펼침. 모든 폭에서 늘 보임
  *   응답에 정산 상태가 없어서 금액 아래는 km당만
  * 완료 탭에서는 이번 달(하차 완료 시각 기준) 합계 + 이 페이지 합계를 노란 합계 상자로
  * 데이터: getMyAssignments({ filter, page, size: 10 }) 그대로
@@ -164,7 +165,7 @@ export default function MyAssignmentsPage() {
   const done = data?.content.filter((d) => FINISHED.includes(d.assignmentStatus)) ?? []
   const total = done.reduce((a, d) => a + (d.estimatedFare ?? 0), 0)
   const showStrip = shownFilter === 'COMPLETED' && data && data.content.length > 0
-  const dim = `transition-opacity motion-reduce:transition-none ${stale ? 'opacity-60' : ''}`
+  const dim = stale ? 'opacity-60' : '' // 바로 흐리게 (움직임 없음, 작은모양_통일 규칙 4)
 
   return (
     <div className="break-keep">
@@ -172,7 +173,7 @@ export default function MyAssignmentsPage() {
         title={TITLE[filter]}
         count={data?.filter === filter ? num(data.totalElements) : null}
         desc={`${DESC[filter]}${filter === 'COMPLETED' && showStrip ? ' 이번 달 운송비 합계는 바로 아래에 있어요.' : ''}`}
-        right={<Link to="/driver/settlements" className={BTN_GO}>정산 내역 보기 ›</Link>}
+        right={<Link to="/driver/settlements" className={BTN_GO}>정산 내역 보기<Icon name="right" size={16} /></Link>}
       />
 
       {/* 합계 결과만 화면 낭독기에 한 번 (상자 전체를 aria-live 로 두지 않음) */}
@@ -196,13 +197,13 @@ export default function MyAssignmentsPage() {
       {/* 상태 거르기는 휴대폰 · 태블릿에서만 (PC는 사이드바 기록 메뉴가 같은 역할) */}
       <FilterBar kind="tab" label="상태" options={FILTERS} value={filter} onChange={(v) => setParams({ filter: v })} className="mt-3 sm:mt-4 lg:hidden" />
 
-      <Alert live className="mt-4">{error}</Alert>
+      <Alert live tone="console" className="mt-4">{error}</Alert>
       {(error || retrying) && (
         <div className="mt-3">
           <TripButton ref={retryRef} busy={retrying} onClick={retry}>다시 불러오기</TripButton>
         </div>
       )}
-      {!data && !error && !retrying && <Loading />}
+      {!data && !error && !retrying && <Loading tone="console" />}
       {data && (
         <TripPanel
           ref={listRef}
@@ -216,6 +217,7 @@ export default function MyAssignmentsPage() {
         >
           {data.content.length === 0 ? (
             <Empty
+              tone="console"
               bare
               art={shownFilter}
               title={EMPTY_TEXT[shownFilter][0]}
@@ -252,7 +254,7 @@ const dayWhen = (s) => {
 }
 
 /*
- * 한 줄. 마우스는 줄 어디를 눌러도 펼침. 키보드 · 화면 낭독기는 [자세히 ▾] 버튼(aria-expanded)으로
+ * 한 줄. 마우스는 줄 어디를 눌러도 펼침. 키보드 · 화면 낭독기는 [자세히 ⌄] 버튼(aria-expanded)으로
  * (줄 전체를 role="button" 으로 두면 안의 경로가 버튼 이름으로만 읽혀서)
  * 휴대폰(640px 미만): [자세히] 버튼은 상태 줄 오른쪽 (버튼 하나, TripRow actionsInMeta 로 배치만 바꿈)
  * 시각 줄: 끝난 운송 = 하차 시각, 취소 · 거절 = 끝난 시각, 그 밖(진행 중) = 상차 시각 + 거리 (+ 640px 이상 운행 시간)
@@ -287,7 +289,7 @@ function Row({ d, striped, opened, onToggle }) {
             aria-label={`운송번호 ${d.shipmentId} ${opened ? '상세 접기' : '상세 보기'}`}
             onClick={onToggle}
           >
-            {opened ? '접기 ▴' : '자세히 ▾'}
+            {opened ? '접기' : '자세히'}<FoldIcon open={opened} />
           </TripButton>
         )}
       >
@@ -309,8 +311,8 @@ function Detail({ d, id, striped }) {
   const cargo = [d.cargoType ? cargoTypeLabel(d.cargoType) : null, coldLabel(d), ...handlingLabels(d), d.cargoWeightKg ? num(d.cargoWeightKg, 'kg') : null].filter(Boolean).join(' · ') || '-'
   const steps = LOG.filter(([k]) => d[k])
   return (
-    // 펼칠 때 살짝 내려오며 나타남 (index.css .detail-in, 움직임 줄이기면 바로). 안을 눌러도 줄이 접히지 않게
-    <div id={id} onClick={(e) => e.stopPropagation()} className={`detail-in mt-4 cursor-auto rounded-none border border-neutral-300 p-4 ${striped ? 'bg-white' : 'bg-neutral-100'}`}>
+    // 펼치면 바로 나타남 (움직임 없음, 작은모양_통일 규칙 4). 안을 눌러도 줄이 접히지 않게
+    <div id={id} onClick={(e) => e.stopPropagation()} className={`mt-4 cursor-auto rounded-none border border-neutral-300 p-4 ${striped ? 'bg-white' : 'bg-neutral-100'}`}>
       {/* 진행 기록 + 다음 행동 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ol className="flex flex-wrap items-center gap-y-1.5 text-[16px] font-bold leading-6 tabular-nums text-neutral-700" aria-label="진행 기록">
@@ -329,7 +331,7 @@ function Detail({ d, id, striped }) {
         <Item label="도착 기한">{when(d.deliveryDueAt)}</Item>
         <Item label="거리">{num(d.distanceKm, 'km')}{time && <span className="ml-1.5 font-bold text-neutral-700">· {time}</span>}</Item>
         <Item label="화물">{cargo}</Item>
-        <Item label="내 차량">{d.plateNumber ? <Plate number={d.plateNumber} /> : '-'}</Item>
+        <Item label="내 차량">{d.plateNumber ? <Plate tone="console" number={d.plateNumber} /> : '-'}</Item>
         <Item label="받는 분">{d.deliveryContactName ?? '-'}{d.deliveryContactPhone && <span className="ml-1.5 font-bold tabular-nums text-neutral-700">{d.deliveryContactPhone}</span>}</Item>
         <Item label="요청 사항" className="sm:col-span-2 lg:col-span-3">{d.notes || '-'}</Item>
       </dl>
@@ -343,7 +345,7 @@ function Detail({ d, id, striped }) {
 function RatingBox({ id }) {
   const load = useCallback(() => getAssignmentRating(id), [id])
   const submit = useCallback((body) => rateShipper(id, body), [id])
-  return <RatingPanel load={load} submit={submit} className="mt-4" />
+  return <RatingPanel tone="console" load={load} submit={submit} className="mt-4" />
 }
 
 function Item({ label, className = '', children }) {

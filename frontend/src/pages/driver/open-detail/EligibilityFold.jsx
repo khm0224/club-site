@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { FOCUS, Plate } from '../../../components/common/ui'
+import { Icon } from '../../../components/common/consoleIcons'
 import Fold from './Fold'
 
 /*
@@ -16,7 +17,7 @@ import Fold from './Fold'
 export default function EligibilityFold({ elig, checks, canGo, descId, headRef }) {
   if (!elig) {
     return (
-      <h2 ref={headRef} tabIndex={-1} className="rounded-none border border-neutral-900 px-3.5 py-3 text-[18px] font-black leading-7 text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">
+      <h2 ref={headRef} tabIndex={-1} className={`rounded-none border border-neutral-900 px-3.5 py-3 text-[18px] font-black leading-7 text-neutral-900 ${FOCUS}`}>
         <span id={descId}>지원 조건을 확인하지 못했어요</span>
       </h2>
     )
@@ -38,16 +39,16 @@ export default function EligibilityFold({ elig, checks, canGo, descId, headRef }
             <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[17px] font-extrabold leading-6 ${c.ok ? 'text-neutral-900' : 'text-red-700'}`}>
               <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-none text-white ${c.ok ? 'bg-green-700' : 'bg-red-700'}`}>
                 {c.ok
-                  ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="square"><path d="M5 12l4 4 10-10" /></svg>
-                  : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="square"><path d="M6 6l12 12M18 6L6 18" /></svg>}
+                  ? <Icon name="check" size={16} />
+                  : <Icon name="x" size={16} />}
               </span>
               <span className="sr-only">{c.ok ? '충족: ' : '미충족: '}</span>
               <span className="min-w-0">{c.text}</span>
-              {c.plate && <Plate number={c.plate} />}
+              {c.plate && <Plate tone="console" number={c.plate} />}
             </p>
             {c.fix && (
-              <Link to={c.fix.to} className={`ml-8 inline-flex min-h-12 items-center rounded-none text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 ${FOCUS}`}>
-                {c.fix.label} ›
+              <Link to={c.fix.to} className={`ml-8 inline-flex min-h-12 items-center gap-1 rounded-none text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 ${FOCUS}`}>
+                {c.fix.label}<Icon name="right" size={16} />
               </Link>
             )}
           </li>

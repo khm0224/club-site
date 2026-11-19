@@ -21,7 +21,7 @@ const BTN = `inline-flex h-12 min-w-24 shrink-0 items-center justify-center gap-
 export const BTN_PRIMARY = `${BTN} max-sm:flex-1 bg-neutral-900 font-extrabold text-white hover:bg-neutral-700 active:bg-neutral-800 disabled:bg-neutral-300 disabled:text-neutral-600 disabled:hover:bg-neutral-300`
 /** 되돌리기 · 거절 · 펼치기 */
 export const BTN_SECONDARY = `${BTN} max-sm:flex-1 border-2 border-neutral-900 bg-white font-extrabold text-neutral-900 hover:bg-neutral-100 disabled:border-neutral-300 disabled:text-neutral-500 disabled:hover:bg-white`
-/** 보러 가기 링크 (공고 보기 › 등) */
+/** 보러 가기 링크 (공고 보기 등, 글자 뒤 16px 오른쪽 화살표) */
 export const BTN_GO = `${BTN} border border-neutral-300 bg-white font-bold text-neutral-900 hover:border-neutral-900`
 export const BTN_CLASS = { primary: BTN_PRIMARY, secondary: BTN_SECONDARY, go: BTN_GO }
 

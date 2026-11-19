@@ -27,8 +27,10 @@ const STALE = [404, 409]
 const DAY_MS = 86400000
 
 export default function AssignmentDecision({ assignmentId, summary = {}, deadline, onDone, onBusy, layout = 'inline', name }) {
-  const [confirm, confirmDialog] = useConfirm()
-  const [askReason, reasonDialog] = useReason()
+  // row · panel(기사 화면 네모 모양): 확인 · 사유 판 · 오류 줄도 기사 화면 모양(tone="console", 작은모양_통일 규칙 9 · 11)
+  const tone = layout === 'row' || layout === 'panel' ? 'console' : undefined
+  const [confirm, confirmDialog] = useConfirm({ tone })
+  const [askReason, reasonDialog] = useReason({ tone })
   const [accepting, setAccepting] = useState(false)
   const [error, setError] = useState('')
   const workingRef = useRef(false) // 두 번 누름 · 수락 중 거절 막기
@@ -173,7 +175,7 @@ export default function AssignmentDecision({ assignmentId, summary = {}, deadlin
         {square ? [rejectBtn, acceptBtn] : [acceptBtn, rejectBtn]}
       </div>
       {/* 수락 조건 실패 (400 · 403): 버튼은 그대로 두고 아래 한 줄 */}
-      <Alert live className={`mt-2 ${layout === 'bar' || panel ? '' : 'sm:justify-end'}`}>
+      <Alert live tone={tone} className={`mt-2 ${layout === 'bar' || panel ? '' : 'sm:justify-end'}`}>
         {error && <span id={errId} className={layout === 'bar' || panel ? 'line-clamp-2' : undefined} title={layout === 'bar' || panel ? error : undefined}>{error}</span>}
       </Alert>
     </div>

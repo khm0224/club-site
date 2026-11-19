@@ -37,7 +37,7 @@ export default function OffersPage() {
   const [notice, setNotice] = useState('')
   const [busyId, setBusyId] = useState(null)
   const [now, setNow] = useState(() => Date.now())
-  const [confirm, confirmDialog] = useConfirm()
+  const [confirm, confirmDialog] = useConfirm({ tone: 'console' })
 
   const load = async () => {
     try { setOffers((await getMyOffers()).data ?? []) } catch (err) { setError(errorMessage(err)) }
@@ -76,12 +76,12 @@ export default function OffersPage() {
     <div className="break-keep">
       {confirmDialog}
       <TripHead title="받은 제안" count={offers ? num(offers.length) : null} desc="정기 배송의 우선 기사로 먼저 받은 운송이에요. 기한 안에 수락하면 바로 배차돼요." />
-      <div aria-live="polite" className="space-y-2 not-empty:mt-4"><Alert>{error}</Alert><Alert type="success">{notice}</Alert></div>
+      <div aria-live="polite" className="space-y-2 not-empty:mt-4"><Alert tone="console">{error}</Alert><Alert tone="console" type="success">{notice}</Alert></div>
 
-      {!offers ? (error ? null : <Loading />) : (
+      {!offers ? (error ? null : <Loading tone="console" />) : (
         <TripPanel left="경로 · 상차 · 응답 기한" right="금액" className="mt-3 sm:mt-4">
           {offers.length === 0 ? (
-            <Empty bare title="받은 제안이 없어요" desc="정기 배송의 우선 기사로 정해지면 새 운송이 만들어질 때 여기에 와요." />
+            <Empty tone="console" bare title="받은 제안이 없어요" desc="정기 배송의 우선 기사로 정해지면 새 운송이 만들어질 때 여기에 와요." />
           ) : (
             <TripList>
               {offers.map((o, i) => {
