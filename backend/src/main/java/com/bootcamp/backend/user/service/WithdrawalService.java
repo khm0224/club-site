@@ -66,6 +66,7 @@ public class WithdrawalService {
 	private final RecurringShipmentRepository recurringShipmentRepository;
 	private final RecurringShipmentOfferRepository recurringShipmentOfferRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final DriverProfileImageService driverProfileImageService;
 
 	/** 비밀번호가 틀리면 400 (401 이면 화면이 로그인으로 튕김, S3 와 같은 이유) */
 	@Transactional
@@ -85,7 +86,11 @@ public class WithdrawalService {
 		}
 
 		// 기사: 배차 안 받게 끄고, 쓰던 회사 차 배정 종료, 검토 중 지원서 철회 (제안)
-		driverRepository.findByUser_UserId(userId).ifPresent(d -> d.changeDrivable(false));
+		// 프로필 사진(3차 A1)은 DB 에서 비우고, 탈퇴가 저장된 뒤에 파일 삭제
+		driverRepository.findByUser_UserId(userId).ifPresent(d -> {
+			d.changeDrivable(false);
+			driverProfileImageService.clearOnWithdrawal(d);
+		});
 		vehicleAssignmentRepository.findByDriver_User_UserIdAndEndedAtIsNull(userId)
 				.forEach(VehicleAssignment::end);
 		shipmentApplicationRepository.findByDriver_User_UserIdAndStatus(userId, ShipmentApplicationStatus.PENDING)

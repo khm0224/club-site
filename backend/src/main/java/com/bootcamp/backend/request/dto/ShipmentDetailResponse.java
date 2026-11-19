@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.file.ProfileImageUrls;
 import com.bootcamp.backend.request.entity.LoadType;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStop;
@@ -56,11 +57,15 @@ public record ShipmentDetailResponse(
 		}
 	}
 
-	/** 배차 정보 (1차 DispatchInfo). acceptDeadline = PENDING 일 때 기사 응답 기한 (10번 #16, 계산 값), 아니면 null */
+	/**
+	 * 배차 정보 (1차 DispatchInfo). acceptDeadline = PENDING 일 때 기사 응답 기한 (10번 #16, 계산 값), 아니면 null
+	 * driverProfileImageUrl = 기사 프로필 사진 주소 (3차 A1, 없으면 null)
+	 */
 	public record AssignmentInfo(Long shipmentAssignmentId, AssignmentStatus status, Long driverId, String driverName,
 			String driverPhone, String plateNumber, VehicleType vehicleType, BigDecimal tonnage,
 			LocalDateTime assignedAt, LocalDateTime acceptedAt, LocalDateTime departedAt, LocalDateTime pickedUpAt,
-			LocalDateTime deliveredAt, LocalDateTime endedAt, LocalDateTime acceptDeadline) {
+			LocalDateTime deliveredAt, LocalDateTime endedAt, LocalDateTime acceptDeadline,
+			String driverProfileImageUrl) {
 
 		public static AssignmentInfo from(ShipmentAssignment a) {
 			Vehicle v = a.getVehicle();
@@ -68,7 +73,7 @@ public record ShipmentDetailResponse(
 					a.getDriver().getUser().getName(), a.getDriver().getUser().getPhone(),
 					v.getPlateNumber(), v.getVehicleType(), v.getTonnage(),
 					a.getAssignedAt(), a.getAcceptedAt(), a.getDepartedAt(), a.getPickedUpAt(), a.getDeliveredAt(),
-					a.getEndedAt(), a.acceptDeadline());
+					a.getEndedAt(), a.acceptDeadline(), ProfileImageUrls.of(a.getDriver().getProfileImagePath()));
 		}
 	}
 

@@ -4,6 +4,8 @@ import java.io.IOException;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -72,6 +74,28 @@ public class DriverProfileImageService {
 			return old;
 		});
 		deleteQuietly(oldKey);
+	}
+
+	/**
+	 * 탈퇴 (WithdrawalService 트랜잭션 안에서 부름): DB 의 사진 key 를 비우고, 탈퇴가 저장된(commit) 뒤에 파일 삭제.
+	 * 탈퇴가 실패해서 되돌려지면 파일도 그대로 둠 (04 D-16: DB 저장 먼저, 파일 삭제는 그 뒤)
+	 */
+	public void clearOnWithdrawal(Driver driver) {
+		String key = driver.getProfileImagePath();
+		if (key == null) {
+			return;
+		}
+		driver.changeProfileImage(null);
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					deleteQuietly(key);
+				}
+			});
+		} else {
+			deleteQuietly(key);
+		}
 	}
 
 	private Driver findDriverForUpdate(Long userId) {

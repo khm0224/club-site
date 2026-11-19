@@ -41,6 +41,27 @@ class P3ProfileImageTests extends Ver18SpringTest {
 	private static final Path UPLOAD_DIR = createTempDir();
 	private static final String URL_PATTERN = "/api/files/profile/[0-9a-f]{32}\\.jpg";
 	private static final String UPLOAD = "/api/drivers/me/profile-image";
+	/**
+	 * P6RatingTests 와 같은 모양의 화물 요청 (화주 hwaju, 기사 choi 가 지원 가능한 조건).
+	 * 날짜는 다른 테스트(2099-01-03)와 겹치지 않게 → choi 의 일정 겹침 검사에 걸리지 않음
+	 */
+	private static final String REQUEST = """
+			{
+			  "title": "[A1] 사진 테스트",
+			  "pickupAddress": "경기 평택시 포승읍 평택항로 100", "pickupZonecode": "17711",
+			  "pickupSido": "경기", "pickupSigungu": "평택시", "pickupLat": 36.9921, "pickupLng": 127.1129,
+			  "pickupContactName": "박상차", "pickupContactPhone": "010-4000-0001",
+			  "pickupAt": "2098-06-05T09:00:00",
+			  "deliveryAddress": "서울 성동구 성수이로 50", "deliveryZonecode": "04790",
+			  "deliverySido": "서울", "deliverySigungu": "성동구", "deliveryLat": 37.5446, "deliveryLng": 127.0557,
+			  "deliveryContactName": "최하차", "deliveryContactPhone": "010-4000-0002",
+			  "deliveryDueAt": "2098-06-05T12:00:00",
+			  "cargoType": "GENERAL_GOODS", "cargoPackagingType": "PALLET", "cargoQuantity": 2, "cargoWeightKg": 500,
+			  "cargoTemperature": "AMBIENT", "excludedCargoConfirmed": true,
+			  "requiredVehicleType": "CARGO", "requiredTonnage": 5.0, "distanceKm": 80,
+			  "paymentMethod": "RECEIPT"
+			}
+			""";
 
 	private final HttpClient http = HttpClient.newHttpClient();
 
@@ -133,6 +154,72 @@ class P3ProfileImageTests extends Ver18SpringTest {
 		assertEquals(404, download("/api/files/profile/secret.txt", token).status());
 		int escape = download("/api/files/profile/..%2F..%2Fsecret.jpg", token).status();
 		assertTrue(escape == 400 || escape == 404, "경로 벗어나기는 400 또는 404: " + escape);
+	}
+
+	// ===== 3단계: 다른 응답에 사진 주소 + 탈퇴 =====
+
+	@Test
+	void 내_정보에_내_사진_주소가_나온다() throws Exception {
+		Driver me = newDriver();
+		assertEquals("null", field(get("/api/users/me", me.token()).body(), "profileImageUrl"), "사진 없으면 null");
+
+		String url = field(upload(me.token(), "a.png", "image/png", image("png", 60, 60)).body(), "profileImageUrl");
+		assertEquals(url, field(get("/api/users/me", me.token()).body(), "profileImageUrl"));
+	}
+
+	@Test
+	void 화주가_보는_지원자_목록과_요청_상세에_기사_사진이_나온다() throws Exception {
+		String shipper = login("hwaju@test.com");
+		String driver = login("choi@test.com");
+		String shipmentId = field(post("/api/requests", REQUEST, shipper).body(), "shipmentId");
+		String assignmentId = null;
+		try {
+			String url = field(upload(driver, "choi.png", "image/png", image("png", 80, 80)).body(), "profileImageUrl");
+
+			Res apply = post("/api/requests/" + shipmentId + "/applications", "{}", driver);
+			assertEquals(201, apply.status(), apply.body());
+			Res applicants = get("/api/requests/" + shipmentId + "/applications", shipper);
+			assertEquals(200, applicants.status(), applicants.body());
+			assertEquals(url, field(applicants.body(), "profileImageUrl"), "지원자 목록의 기사 사진");
+
+			Res select = post("/api/applications/" + field(apply.body(), "shipmentApplicationId") + "/select", "{}",
+					shipper);
+			assertEquals(200, select.status(), select.body());
+			assignmentId = field(select.body(), "shipmentAssignmentId");
+			Res detail = get("/api/requests/" + shipmentId, shipper);
+			assertEquals(200, detail.status(), detail.body());
+			assertEquals(url, field(detail.body(), "driverProfileImageUrl"), "요청 상세의 배차 기사 사진");
+		} finally {
+			// 정리: 기사가 배차 거절 → 화주가 요청 취소 → 사진 삭제 (choi 를 쓰는 뒤 테스트가 영향받지 않게)
+			if (assignmentId != null) {
+				post("/api/assignments/" + assignmentId + "/reject", "{\"reason\":\"A1 사진 테스트 정리\"}", driver);
+			}
+			post("/api/requests/" + shipmentId + "/cancel", "{\"reason\":\"A1 사진 테스트 정리\"}", shipper);
+			request("DELETE", UPLOAD, null, "Authorization", "Bearer " + driver);
+		}
+	}
+
+	@Test
+	void 탈퇴하면_사진_파일도_지운다() throws Exception {
+		Driver me = newDriver();
+		String url = field(upload(me.token(), "a.png", "image/png", image("png", 60, 60)).body(), "profileImageUrl");
+		assertTrue(Files.exists(UPLOAD_DIR.resolve(key(url))));
+
+		Res r = post("/api/users/me/withdraw", "{\"password\":\"password123\"}", me.token());
+		assertEquals(200, r.status(), r.body());
+		assertNull(profilePath(me.userId()), "DB 에서 비움");
+		assertFalse(Files.exists(UPLOAD_DIR.resolve(key(url))), "탈퇴가 저장된 뒤 파일 삭제");
+	}
+
+	@Test
+	void 탈퇴가_막히면_사진은_그대로() throws Exception {
+		Driver me = newDriver();
+		String url = field(upload(me.token(), "a.png", "image/png", image("png", 60, 60)).body(), "profileImageUrl");
+
+		Res r = post("/api/users/me/withdraw", "{\"password\":\"wrong-password\"}", me.token());
+		assertEquals(400, r.status(), r.body());
+		assertEquals(key(url), profilePath(me.userId()));
+		assertTrue(Files.exists(UPLOAD_DIR.resolve(key(url))), "탈퇴 실패면 파일도 남음");
 	}
 
 	// ===== 도우미 =====
