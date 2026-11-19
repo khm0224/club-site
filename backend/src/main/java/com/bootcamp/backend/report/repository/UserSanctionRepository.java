@@ -49,6 +49,15 @@ public interface UserSanctionRepository extends JpaRepository<UserSanction, Long
 	@Query("select s from UserSanction s order by s.sanctionId desc")
 	Page<UserSanction> findAllRecent(Pageable pageable);
 
+	/** 관리자 목록: 이의 제기가 들어왔고 아직 답하지 않은 것 (오래된 것부터) */
+	@EntityGraph(attributePaths = { "user", "createdByUser" })
+	@Query("""
+			select s from UserSanction s
+			where s.appealedAt is not null and s.appealRepliedAt is null
+			order by s.appealedAt asc, s.sanctionId asc
+			""")
+	Page<UserSanction> findAppealPending(Pageable pageable);
+
 	/** 관리자 목록: 지금 효력이 있는 것만 (일시 정지 · 영구 정지) */
 	@EntityGraph(attributePaths = { "user", "createdByUser" })
 	@Query("""

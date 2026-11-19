@@ -114,6 +114,40 @@ public class UserSanction {
 		this.revokeReason = reason.trim();
 	}
 
+	/**
+	 * 이의 제기 (C2): 제재 1건에 1번. 취소된 제재 · 영구 정지(로그인이 안 되므로 못 씀)는 안 됨.
+	 * 기간이 끝난 일시 정지 · 경고는 기록이라 낼 수 있음
+	 */
+	public boolean canAppeal() {
+		return revokedAt == null && appealedAt == null && sanctionType != SanctionType.BAN;
+	}
+
+	public void appeal(String text, LocalDateTime now) {
+		if (appealedAt != null) {
+			throw BusinessException.conflict("이미 이의를 제기했습니다. 제재 1건에 한 번만 낼 수 있습니다.");
+		}
+		if (revokedAt != null) {
+			throw BusinessException.conflict("이미 취소된 제재입니다.");
+		}
+		if (sanctionType == SanctionType.BAN) {
+			throw BusinessException.conflict("영구 정지는 이의 제기를 쓸 수 없습니다.");
+		}
+		this.appealText = text.trim();
+		this.appealedAt = now;
+	}
+
+	/** 이의 제기에 대한 답: 이의 제기가 있고 아직 답하지 않았을 때만, 한 번 */
+	public void replyToAppeal(String reply, LocalDateTime now) {
+		if (appealedAt == null) {
+			throw BusinessException.conflict("이의 제기가 없는 제재입니다.");
+		}
+		if (appealRepliedAt != null) {
+			throw BusinessException.conflict("이미 답한 이의 제기입니다.");
+		}
+		this.appealReply = reply.trim();
+		this.appealRepliedAt = now;
+	}
+
 	/** 지금 효력이 있는가: 일시 정지 · 영구 정지만 (경고는 기록일 뿐). 취소했거나 기간이 끝났으면 아님 */
 	public boolean isActiveAt(LocalDateTime now) {
 		return sanctionType != SanctionType.WARNING && revokedAt == null && !startsAt.isAfter(now)

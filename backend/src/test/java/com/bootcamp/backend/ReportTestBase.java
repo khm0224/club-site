@@ -36,7 +36,7 @@ abstract class ReportTestBase extends Ver18SpringTest {
 				where status in ('PENDING', 'ACCEPTED', 'DEPARTED', 'PICKED_UP')
 				  and shipment_id in (select shipment_id from shipments where title like '[C1]%')""");
 		jdbc.update("update shipments set status = 'CANCELLED' where title like '[C1]%' and status not in ('COMPLETED', 'CANCELLED')");
-		jdbc.update("delete from notifications where title in ('신고가 접수됐어요', '신고 검토가 끝났어요', '경고를 받았어요', '일시 정지됐어요', '영구 정지됐어요', '제재가 취소됐어요')");
+		jdbc.update("delete from notifications where title in ('신고가 접수됐어요', '신고 검토가 끝났어요', '경고를 받았어요', '일시 정지됐어요', '영구 정지됐어요', '제재가 취소됐어요', '이의 제기 결과가 도착했어요')");
 	}
 
 	/** 이 사람이 받은 알림 중 제목이 같은 것의 수 */
