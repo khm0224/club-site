@@ -56,12 +56,35 @@ class RegistrationTransactionBoundaryTest extends Ver18SpringTest {
     }
 
     @Test
-    void addressEstimateCallsProviderOutsideTransaction() throws Exception {
+    void anonymousEstimateIgnoresAddressesAndNeverCallsProvider() throws Exception {
         Res response = post("/api/requests/estimate", """
-            {"addresses":["출발","도착"],"requiredTonnage":1,"tripType":"ONE_WAY"}
+            {"addresses":["출발","도착"],"distanceKm":100,"requiredTonnage":1,"tripType":"ONE_WAY"}
             """, null);
         assertEquals(200, response.status(), response.body());
-        verify(roads).fromAddresses(anyList(), anyBoolean());
+        assertEquals("220000", field(response.body(), "total"));
+        verifyNoInteractions(roads);
+    }
+
+    @Test
+    void anonymousAddressOnlyPayloadCannotTriggerGeocoding() throws Exception {
+        Res response = post("/api/requests/estimate", """
+            {"addresses":["출발","경유","도착"],"requiredTonnage":1,"stopCount":0}
+            """, null);
+        assertEquals(200, response.status(), response.body());
+        assertEquals("70000", field(response.body(), "total"));
+        assertEquals("0", field(response.body(), "stopFee"));
+        verifyNoInteractions(roads);
+    }
+
+    @Test
+    void numericRoundTripEstimateKeepsExistingFareRules() throws Exception {
+        Res response = post("/api/requests/estimate", """
+            {"distanceKm":100,"requiredTonnage":1,"tripType":"ROUND_TRIP","stopCount":1}
+            """, null);
+        assertEquals(200, response.status(), response.body());
+        assertEquals("210000", field(response.body(), "total"));
+        assertEquals("30000", field(response.body(), "roundTripDiscount"));
+        verifyNoInteractions(roads);
     }
 
     @Test

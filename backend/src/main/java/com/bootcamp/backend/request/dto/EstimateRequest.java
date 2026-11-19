@@ -12,9 +12,9 @@ import lombok.NoArgsConstructor;
 /** 운임 미리 계산 (등록 화면 · 메인 요금 계산기에서 입력할 때마다 호출). 할증 항목은 P2-3 이 늘림 */
 @Getter
 @NoArgsConstructor
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties(value = {"addresses"})
 public class EstimateRequest {
 	private BigDecimal distanceKm;
-    private java.util.List<String> addresses;
 	private BigDecimal requiredTonnage;
 	private VehicleType requiredVehicleType;
 	private CargoTemperature cargoTemperature;

@@ -17,6 +17,23 @@ import com.bootcamp.backend.vehicle.entity.VehicleType;
 /** P4 2단계 (계획 5-3): 등록 · 예상 운임 API 가 경유 할증과 긴급 할증을 같은 공식으로 계산합니다. */
 class FareSurchargeIntegrationTest extends Ver18SpringTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.bootcamp.backend.request.service.RoadRouteService roads;
+
+    @org.junit.jupiter.api.BeforeEach
+    void fakeRoutingProvider() {
+        org.mockito.Mockito.when(roads.fromAddresses(org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.anyBoolean())).thenAnswer(invocation -> {
+            java.util.List<String> addresses = invocation.getArgument(0);
+            var points = addresses.stream().map(address ->
+                new com.bootcamp.backend.request.service.RoadRouteService.Point(
+                    37.1 + addresses.indexOf(address) * 0.01, 127.1)).toList();
+            return new com.bootcamp.backend.request.service.RoadRouteService.AddressRoute(
+                new com.bootcamp.backend.request.service.RoadRouteService.Distance(80000,
+                    java.util.List.of(80000L)), points);
+        });
+    }
+
 	private static final BigDecimal KM = new BigDecimal("80");
 	private static final BigDecimal TON = new BigDecimal("5");
 

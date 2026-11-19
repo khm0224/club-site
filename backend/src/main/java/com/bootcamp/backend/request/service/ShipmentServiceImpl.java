@@ -78,11 +78,9 @@ public class ShipmentServiceImpl implements ShipmentService {
 	@Override
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public FeeCalculator.Breakdown estimate(EstimateRequest req) {
-        BigDecimal distance = req.getAddresses() == null ? req.getDistanceKm()
-            : roadRoutes.fromAddresses(req.getAddresses(), req.getTripType() == TripType.ROUND_TRIP).km();
-        int stops = req.getAddresses() == null ? req.getStopCount() : req.getAddresses().size() - 2;
-		return FeeCalculator.breakdown(distance, req.getRequiredTonnage(), req.getRequiredVehicleType(),
-				req.getCargoTemperature(), req.isFragile(), req.getTripType(), stops, req.isUrgent());
+        // Public calculator: numeric input only. Never spend routing API quota here.
+		return FeeCalculator.breakdown(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
+				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStopCount(), req.isUrgent());
 	}
 
 	/**
