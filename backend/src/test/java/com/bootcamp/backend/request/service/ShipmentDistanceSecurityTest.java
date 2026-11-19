@@ -32,7 +32,7 @@ class ShipmentDistanceSecurityTest {
         var service = new ShipmentServiceImpl(shipments,mock(ShipmentStopRepository.class),
             mock(ShipmentCargoItemRepository.class),mock(ShipmentAssignmentRepository.class),users,members,
             mock(StatusHistoryService.class),mock(RecurringOfferService.class),roads,mock(SavedRequestRouteService.class),
-            new RegistrationTransactions(), mock(RegistrationQuoteService.class));
+            new RegistrationTransactions(), new RegistrationQuoteService(mock(SavedRequestRouteService.class),roads,java.time.Clock.systemUTC()));
         var req = new ShipmentCreateRequest();
         Map<String,Object> fields = new HashMap<>();
         fields.put("pickupAddress","출발 주소"); fields.put("deliveryAddress","도착 주소");

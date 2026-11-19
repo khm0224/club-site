@@ -55,6 +55,10 @@ import com.bootcamp.backend.request.repository.ShipmentStopRepository;
 
 
 import lombok.RequiredArgsConstructor;
+import com.bootcamp.backend.request.service.CargoAllocation.CargoRow;
+import com.bootcamp.backend.request.service.CargoAllocation.CargoPlan;
+import static com.bootcamp.backend.request.service.CargoAllocation.planCargo;
+import static com.bootcamp.backend.request.service.CargoAllocation.distributeCargo;
 
 @Service
 @Transactional
@@ -140,7 +144,7 @@ public class ShipmentServiceImpl implements ShipmentService {
             try {
                 var result = registrationTransactions.write(() -> {
                     requireRegistrationPermission(userId, req.getSourceShipmentId());
-                    return persistRegistration(userId, req, confirmed.route(), confirmed.fee().total());
+                    return persistRegistration(userId, req, confirmed.route(), confirmed.vehicles());
                 });
                 success = true;
                 return result;
@@ -156,11 +160,15 @@ public class ShipmentServiceImpl implements ShipmentService {
         var confirmedRoute = req.getSourceShipmentId() == null
             ? roadRoutes.fromAddresses(addresses, roundTrip)
             : savedRoutes.resolve(userId, req.getSourceShipmentId(), addresses, roundTrip);
+        var allocations = allocateForRegistration(req);
+        var vehicles = quotes.planVehicles(confirmedRoute, roundTrip, allocations,
+            new RegistrationQuoteService.Pricing(req.getRequiredTonnage(), req.getRequiredVehicleType(),
+                req.getCargoTemperature(), req.isFragile(), req.isUrgent(), req.getVehicleCount()));
 
         return registrationTransactions.write(() -> {
             // API 호출 중 변경된 권한·인증·소유권을 저장 직전에 재검사합니다.
             requireRegistrationPermission(userId, req.getSourceShipmentId());
-            return persistRegistration(userId, req, confirmedRoute, null);
+            return persistRegistration(userId, req, confirmedRoute, vehicles);
         });
     }
 
@@ -180,7 +188,7 @@ public class ShipmentServiceImpl implements ShipmentService {
     }
 
     private ShipmentCreateResponse persistRegistration(Long userId, ShipmentCreateRequest req,
-            RoadRouteService.AddressRoute confirmedRoute, Integer quotedFare) {
+            RoadRouteService.AddressRoute confirmedRoute, List<RegistrationQuoteService.VehiclePlan> vehicles) {
         User sender = userRepository.getReferenceById(userId);
 		Company company = companyMemberRepository.findFirstByUser_UserIdAndStatus(userId, MemberStatus.ACTIVE)
 				.map(m -> m.getCompany())
@@ -196,12 +204,22 @@ public class ShipmentServiceImpl implements ShipmentService {
 			throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
 		}
 
-        var confirmedDistance = confirmedRoute.km();
-		// stopCount는 실제 사용자 경유지 수이며 납품지·복귀지는 포함하지 않습니다.
-		int fare = quotedFare != null ? quotedFare : FeeCalculator.calculate(confirmedDistance, req.getRequiredTonnage(), req.getRequiredVehicleType(),
-				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStops().size(), req.isUrgent());
+		List<CargoPlan> plans = allocateForRegistration(req);
+        if (vehicles.size() != plans.size()) throw BusinessException.conflict("차량 계획이 변경됐어요. 견적을 다시 조회해 주세요.");
+		UUID groupId = req.getVehicleCount() > 1 ? UUID.randomUUID() : null;
+		var shipmentIds = new ArrayList<Long>();
+		for (int index = 0; index < plans.size(); index++) {
+            var vehicle = vehicles.get(index);
+			Shipment shipment = saveVehicleRequest(req, sender, company, vehicle.fee().total(), groupId,
+                plans.get(index), index, vehicle.route(), confirmedRoute);
+			statusHistoryService.recordShipment(shipment, null, userId, null);
+			shipmentIds.add(shipment.getShipmentId());
+		}
+		return new ShipmentCreateResponse(shipmentIds.getFirst(), groupId, shipmentIds.size(), List.copyOf(shipmentIds));
+	}
 
-		CargoPlan cargoPlan = req.getCargoItems().isEmpty() ? null : planCargo(req);
+    private static List<CargoPlan> allocateForRegistration(ShipmentCreateRequest req) {
+        CargoPlan cargoPlan = req.getCargoItems().isEmpty() ? null : planCargo(req);
 		if (cargoPlan == null) {
 			// 기존 요청은 화물 요약과 경유지 작업 유형을 직접 전달합니다.
 			if (req.getCargoPackagingType() == null || req.getCargoQuantity() == null) {
@@ -215,20 +233,13 @@ public class ShipmentServiceImpl implements ShipmentService {
 			}
 		}
 
-		List<CargoPlan> plans = distributeCargo(req, cargoPlan);
-		UUID groupId = req.getVehicleCount() > 1 ? UUID.randomUUID() : null;
-		var shipmentIds = new ArrayList<Long>();
-		for (int index = 0; index < plans.size(); index++) {
-			Shipment shipment = saveVehicleRequest(req, sender, company, fare, groupId, plans.get(index), index, confirmedRoute);
-			statusHistoryService.recordShipment(shipment, null, userId, null);
-			shipmentIds.add(shipment.getShipmentId());
-		}
-		return new ShipmentCreateResponse(shipmentIds.getFirst(), groupId, shipmentIds.size(), List.copyOf(shipmentIds));
+		return distributeCargo(req, cargoPlan);
 	}
 
-	/** 공통 주소·조건은 유지하고 화물·최대 적재량은 차량별 값으로 저장합니다. 운임은 기존 공식의 1대분입니다. */
+	/** 차량별 화물·실제 경로 거리·경유 횟수로 확정한 견적을 저장합니다. */
 	private Shipment saveVehicleRequest(ShipmentCreateRequest req, User sender, Company company, int fare,
-			UUID groupId, CargoPlan cargoPlan, int vehicleIndex, RoadRouteService.AddressRoute confirmedRoute) {
+			UUID groupId, CargoPlan cargoPlan, int vehicleIndex, RoadRouteService.AddressRoute confirmedRoute,
+            RoadRouteService.AddressRoute originalRoute) {
 		Shipment shipment = Shipment.builder()
 				.tripType(req.getTripType())
 				.groupId(groupId)
@@ -297,7 +308,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 		shipmentRepository.save(shipment);
 		
 		// 입력 순번→차량별 경유지 ID를 연결합니다. 배분된 작업이 없는 경유지는 이 차량에서 제외합니다.
-		// 거리·운임은 입력 공통 경로 기준을 유지하며 경로 최적화는 하지 않습니다.
+		// 거리·운임은 차량별 경유지로 산출합니다. 방문 순서는 입력 순서를 유지합니다.
 		// 납품지·복귀지는 경유지 참조가 null이며 각각 별도 순번을 가집니다.
 		ShipmentStop[] savedStops = new ShipmentStop[req.getStops().size() + 3];
 		int seq = 1;
@@ -314,8 +325,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 		            .zonecode(stop.zonecode().trim())
 		            .sido(stop.sido().trim())
 		            .sigungu(stop.sigungu().trim())
-		            .lat(BigDecimal.valueOf(confirmedRoute.points().get(index + 1).lat()))
-		            .lng(BigDecimal.valueOf(confirmedRoute.points().get(index + 1).lng()))
+		            .lat(BigDecimal.valueOf(originalRoute.points().get(index + 1).lat()))
+		            .lng(BigDecimal.valueOf(originalRoute.points().get(index + 1).lng()))
 		            .contactName(stop.contactName().trim())
 		            .contactPhone(stop.contactPhone().trim())
 		            .memo(blankToNull(stop.memo()))
@@ -344,157 +355,10 @@ public class ShipmentServiceImpl implements ShipmentService {
 		return shipment;
 	}
 
-	private record CargoRow(String name, int pickupSeq, int deliverySeq, int quantity, BigDecimal weightKg) {}
 
-	private record CargoPlan(List<CargoRow> rows, PackagingType unit, int quantity, BigDecimal weightKg,
-			BigDecimal maxOnboardKg, List<StopType> stopTypes) {}
-
-	private static CargoPlan planCargo(ShipmentCreateRequest req) {
-		int finalSeq = req.getStops().size() + 1;
-		boolean roundTrip = req.getTripType() == TripType.ROUND_TRIP;
-		int endSeq = finalSeq + (roundTrip ? 1 : 0);
-		PackagingType unit = req.getCargoItems().getFirst().quantityUnit();
-		var rows = new ArrayList<CargoRow>();
-		long totalQuantity = 0;
-		BigDecimal totalWeight = BigDecimal.ZERO;
-
-		for (ShipmentCargoItemRequest item : req.getCargoItems()) {
-			if (item.quantityUnit() != unit) {
-				throw BusinessException.badRequest("한 운송 요청의 포장 단위는 같아야 합니다.");
-			}
-			if (item.pickupSeq() >= endSeq) {
-				throw BusinessException.badRequest("화물의 상차 지점이 경로에 없습니다.");
-			}
-			totalQuantity += item.quantity();
-			totalWeight = totalWeight.add(item.weightKg());
-			if (totalQuantity > Integer.MAX_VALUE || totalWeight.compareTo(new BigDecimal("99999999.99")) > 0) {
-				throw BusinessException.badRequest("전체 화물 수량 또는 무게가 저장 한도를 초과합니다.");
-			}
-
-			int allocated = 0;
-			int previousSeq = item.pickupSeq();
-			BigDecimal allocatedWeight = BigDecimal.ZERO;
-			var unloads = item.unloads().stream()
-					.sorted(Comparator.comparingInt(ShipmentCargoItemRequest.UnloadRequest::stopSeq)).toList();
-			for (var unload : unloads) {
-				int seq = unload.stopSeq();
-				if (seq > endSeq || (!roundTrip && seq == finalSeq) || seq <= previousSeq) {
-					throw BusinessException.badRequest("화물의 하차 지점 또는 순서를 확인해 주세요.");
-				}
-				if (roundTrip && item.pickupSeq() == 0 && seq == endSeq) {
-					throw BusinessException.badRequest("출발지에서 실은 납품 화물은 복귀 전에 모두 내려야 합니다.");
-				}
-				if (unload.quantity() > item.quantity() - allocated) {
-					throw BusinessException.badRequest("하차 수량이 남은 화물 수량을 초과합니다.");
-				}
-				allocated += unload.quantity();
-				// 누적 무게의 차이로 분할해 소수점 반올림 후에도 총무게를 보존합니다.
-				BigDecimal cumulativeWeight = item.weightKg().multiply(BigDecimal.valueOf(allocated))
-						.divide(BigDecimal.valueOf(item.quantity()), 2, RoundingMode.HALF_UP);
-				rows.add(cargoRow(item, seq, unload.quantity(), cumulativeWeight.subtract(allocatedWeight)));
-				allocatedWeight = cumulativeWeight;
-				previousSeq = seq;
-			}
-			if (allocated < item.quantity()) {
-				// C에서 실은 품목은 A로 복귀. 다른 상차품의 나머지는 C에서 하차합니다.
-				int destination = item.pickupSeq() == finalSeq ? endSeq : finalSeq;
-				rows.add(cargoRow(item, destination, item.quantity() - allocated, item.weightKg().subtract(allocatedWeight)));
-			}
-		}
-
-		return summarizeCargo(req, rows, unit, req.getVehicleCount() == 1, true);
-	}
-
-	/**
-	 * 전체 포장 수량을 차량에 균등 배분합니다(50개/3대 → 17·17·16개).
-	 * 하차 지점별 수량을 순환 배분하며 남는 수량은 직전 배분 다음 차량부터 나눕니다.
-	 * 무게는 누적 비율의 차이로 계산하여 반올림 후에도 전체·하차 지점별 총무게를 보존합니다.
-	 * 나중에 직접 지정 배분을 지원할 때 이 메서드의 차량별 계획 생성 부분을 교체하면 됩니다.
-	 */
-	private static List<CargoPlan> distributeCargo(ShipmentCreateRequest req, CargoPlan total) {
-		int count = req.getVehicleCount();
-		if (count == 1) return java.util.Collections.singletonList(total);
-		if (total == null) {
-			if (!req.getStops().isEmpty()) {
-				throw BusinessException.badRequest("여러 대 경유 요청은 화물별 상·하차 계획을 입력해 주세요.");
-			}
-			// 화물 요약만 보내는 기존 직행 API도 동일한 총량 배분으로 지원합니다.
-			total = summarizeCargo(req, List.of(new CargoRow(req.getCargoType().getLabel(), 0, 1,
-					req.getCargoQuantity(), req.getCargoWeightKg())), req.getCargoPackagingType(), false, true);
-		}
-		if (total.quantity() < count) {
-			throw BusinessException.badRequest("모집 기사 수는 전체 포장 수량을 넘을 수 없습니다.");
-		}
-		List<List<CargoRow>> allocations = new ArrayList<>();
-		for (int index = 0; index < count; index++) allocations.add(new ArrayList<>());
-		int nextVehicle = 0;
-		for (CargoRow row : total.rows()) {
-			int allocated = 0;
-			BigDecimal allocatedWeight = BigDecimal.ZERO;
-			for (int offset = 0; offset < count; offset++) {
-				int quantity = row.quantity() / count + (offset < row.quantity() % count ? 1 : 0);
-				if (quantity == 0) continue;
-				allocated += quantity;
-				BigDecimal cumulative = proportional(row.weightKg(), allocated, row.quantity());
-				BigDecimal weight = cumulative.subtract(allocatedWeight);
-				if (weight.signum() <= 0) {
-					throw BusinessException.badRequest("배분한 화물 무게는 0.01kg 이상이어야 합니다. 모집 수를 조정해 주세요.");
-				}
-				allocations.get((nextVehicle + offset) % count).add(new CargoRow(
-						row.name(), row.pickupSeq(), row.deliverySeq(), quantity, weight));
-				allocatedWeight = cumulative;
-			}
-			nextVehicle = (nextVehicle + row.quantity() % count) % count;
-		}
-		PackagingType unit = total.unit();
-		return allocations.stream().map(rows -> summarizeCargo(req, rows, unit, true, false)).toList();
-	}
-
-	private static BigDecimal proportional(BigDecimal total, int part, int quantity) {
-		return total.multiply(BigDecimal.valueOf(part)).divide(BigDecimal.valueOf(quantity), 2, RoundingMode.HALF_UP);
-	}
-
-	/** 총 요청에서는 모든 경유지의 작업을 확인하고, 배분 후에는 차량별 적재 한도를 확인합니다. */
-	private static CargoPlan summarizeCargo(ShipmentCreateRequest req, List<CargoRow> rows, PackagingType unit,
-			boolean checkCapacity, boolean requireStopWork) {
-		int finalSeq = req.getStops().size() + 1;
-		int endSeq = finalSeq + (req.getTripType() == TripType.ROUND_TRIP ? 1 : 0);
-		int totalQuantity = rows.stream().mapToInt(CargoRow::quantity).sum();
-		BigDecimal totalWeight = rows.stream().map(CargoRow::weightKg).reduce(BigDecimal.ZERO, BigDecimal::add);
-		var stopTypes = new ArrayList<StopType>();
-		BigDecimal maxOnboard = BigDecimal.ZERO;
-		for (int seq = 0; seq < endSeq; seq++) {
-			BigDecimal onboard = BigDecimal.ZERO;
-			boolean loads = false;
-			boolean unloads = false;
-			for (CargoRow row : rows) {
-				// 현재 지점에서 내린 화물은 빼고, 여기서 실은 화물은 다음 구간에 포함합니다.
-				if (row.pickupSeq() <= seq && seq < row.deliverySeq()) {
-					onboard = onboard.add(row.weightKg());
-				}
-				loads |= row.pickupSeq() == seq;
-				unloads |= row.deliverySeq() == seq;
-			}
-			maxOnboard = maxOnboard.max(onboard);
-			if (seq > 0 && seq < finalSeq) {
-				if (requireStopWork && !loads && !unloads) {
-					throw BusinessException.badRequest("경유지 " + seq + "에 상·하차 화물을 지정해 주세요.");
-				}
-				stopTypes.add(loads && unloads ? StopType.BOTH : loads ? StopType.PICKUP : unloads ? StopType.DROPOFF : null);
-			}
-		}
-		if (checkCapacity && maxOnboard.compareTo(req.getRequiredTonnage().movePointRight(3)) > 0) {
-			throw BusinessException.badRequest("최대 동시 적재량이 요청 차량의 적재 한도를 초과합니다.");
-		}
-		return new CargoPlan(rows, unit, (int) totalQuantity, totalWeight, maxOnboard, stopTypes);
-	}
-
-	private static CargoRow cargoRow(ShipmentCargoItemRequest item, int deliverySeq, int quantity, BigDecimal weightKg) {
-		if (weightKg.signum() <= 0) {
-			throw BusinessException.badRequest("분할한 화물의 무게는 0.01kg 이상이어야 합니다.");
-		}
-		return new CargoRow(item.name().trim(), item.pickupSeq(), deliverySeq, quantity, weightKg);
-	}
+    private static BigDecimal proportional(BigDecimal total, int part, int quantity) {
+        return total.multiply(BigDecimal.valueOf(part)).divide(BigDecimal.valueOf(quantity), 2, RoundingMode.HALF_UP);
+    }
 
 	@Override
 	@Transactional(readOnly = true)
