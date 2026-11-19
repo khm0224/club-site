@@ -3,7 +3,7 @@ import { FOCUS } from '../../../components/common/ui'
 import { CTA } from '../open-detail/ctaStyle'
 import { BTN_SECONDARY } from '../trip-row/tripStyle'
 import CompleteForm from './CompleteForm'
-import { MapIcon, TelIcon } from './icons'
+import { Icon } from '../../../components/common/consoleIcons'
 import { ROLE, headlineOf, isFinal, leftOf, phaseOf, stepsOf } from './trip'
 
 /*
@@ -83,7 +83,12 @@ export default function ActionPanel({ d, tg, entry, now, busy, error, ids, onDep
 
       {/* 처리 실패 · 입력 확인 문구 (늘 그려 둔 칸에 문구만 넣고 뺌) */}
       <div role="alert">
-        {msg && <p id={ids.error} className="mt-3 scroll-mt-20 break-words border-l-4 border-red-700 bg-red-50 px-3 py-2.5 text-[16px] font-extrabold leading-6 text-red-700">{msg}</p>}
+        {/* 기사 화면 오류 줄 (작은모양_통일 규칙 9: 경고 그림 + red-700 16px 800, 상자 없음) */}
+        {msg && (
+          <p id={ids.error} className="mt-3 flex scroll-mt-20 items-start gap-2 break-words text-[16px] font-extrabold leading-6 text-red-700">
+            <Icon name="warn" className="mt-0.5" /><span className="min-w-0">{msg}</span>
+          </p>
+        )}
       </div>
 
       {(mapAddr || tg.phone) && (
@@ -91,12 +96,12 @@ export default function ActionPanel({ d, tg, entry, now, busy, error, ids, onDep
           {mapAddr && (
             <a href={`https://map.kakao.com/link/search/${encodeURIComponent(mapAddr)}`} target="_blank" rel="noreferrer"
               aria-label={`${mapAddr} 길찾기 (카카오맵, 새 창)`} className={TWO}>
-              <MapIcon />길찾기
+              <Icon name="map" />길찾기
             </a>
           )}
           {tg.phone && (
             <a href={`tel:${tg.phone}`} aria-label={`${role.phone} ${tg.phone}`} className={TWO}>
-              <TelIcon /><span className="min-w-0 truncate">{role.phone}</span>
+              <Icon name="phone" /><span className="min-w-0 truncate">{role.phone}</span>
             </a>
           )}
         </div>

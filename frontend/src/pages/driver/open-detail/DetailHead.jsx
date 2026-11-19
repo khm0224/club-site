@@ -1,3 +1,5 @@
+import { FOCUS } from '../../../components/common/ui'
+import { Icon } from '../../../components/common/consoleIcons'
 import { num, driveTime, pickupPassed, pickupSoon } from '../../../utils/format'
 import RouteLabel from '../open-list/RouteLabel'
 import { Tag } from '../open-list/TagLine'
@@ -24,7 +26,7 @@ export default function DetailHead({ data, status, titleRef }) {
   return (
     <>
       <p className="text-[15px] font-bold leading-6 tabular-nums text-neutral-600">{data.companyName ?? '화주'} · 요청번호 {data.shipmentId}</p>
-      <h1 ref={titleRef} tabIndex={-1} className="mt-1.5 rounded-none outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">
+      <h1 ref={titleRef} tabIndex={-1} className={`mt-1.5 rounded-none ${FOCUS}`}>
         <RouteLabel from={fromOf(data)} to={toOf(data)} size="title" />
         <span className="sr-only"> 요청</span>
       </h1>
@@ -57,7 +59,7 @@ export default function DetailHead({ data, status, titleRef }) {
       )}
 
       <p className="mt-2.5 flex items-center gap-2 text-[15px] font-bold leading-6 text-neutral-600">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true" className="shrink-0"><rect x="5" y="11" width="14" height="10" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+        <Icon name="lock" size={16} />
         상 · 하차지 담당자 연락처는 배차를 수락한 뒤에 보여요
       </p>
     </>

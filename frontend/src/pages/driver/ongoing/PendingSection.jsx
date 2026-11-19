@@ -66,7 +66,7 @@ function PendingRow({ p, now, onDone, onBusy }) {
         </h3>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[16px] font-extrabold leading-6 tabular-nums text-neutral-900">
           상차 {p.pickupAt ? dayTime(p.pickupAt) : '-'}
-          {p.plateNumber && <Plate number={p.plateNumber} />}
+          {p.plateNumber && <Plate tone="console" number={p.plateNumber} />}
         </p>
         {/* 눈으로 보는 응답 기한 (화면 낭독기는 AssignmentDecision 의 기한 줄을 버튼 설명으로 읽음) */}
         {p.acceptDeadline && (

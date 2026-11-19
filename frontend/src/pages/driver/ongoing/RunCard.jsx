@@ -15,7 +15,7 @@ export default function RunCard({ d, tg, entry, now, busy, error, ids, onDepart,
         <span className="min-w-0 break-words">
           {d.companyName ?? '화주'} · 운송번호 <span className="tabular-nums">{d.shipmentId}</span>{isRound(d) ? ' · 왕복' : ''}
         </span>
-        {d.plateNumber && <Plate number={d.plateNumber} />}
+        {d.plateNumber && <Plate tone="console" number={d.plateNumber} />}
       </div>
       <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_460px]">
         <ActionPanel d={d} tg={tg} entry={entry} now={now} busy={busy} error={error} ids={ids}

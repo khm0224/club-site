@@ -4,7 +4,8 @@ import { applyRequest, getMyApplications, getOpenRequests } from '../../api/assi
 import { getMyVehicles } from '../../api/vehicleApi'
 import { changeDrivable } from '../../api/userApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Dropdown, Empty, FOCUS, Loading } from '../../components/common/ui'
+import { Alert, Dropdown, Empty, FOCUS, Loading } from '../../components/common/ui'
+import { Icon } from '../../components/common/consoleIcons'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { asPage, cargoTypeLabel, dateTime, num, perKm, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
@@ -13,6 +14,8 @@ import Pager from './open-list/Pager'
 import RequestPreview from './open-list/RequestPreview'
 import RequestRow from './open-list/RequestRow'
 import { useWide } from './open-list/useWide'
+import TripButton from './trip-row/TripButton'
+import { BTN_PRIMARY } from './trip-row/tripStyle'
 
 // perkm(km당 높은 순)은 서버 정렬이 없어서 최신순으로 받은 이 페이지 안에서만 다시 정렬
 const PAGE_SIZE = 10 // 한 쪽에 10건 (줄 목록)
@@ -65,7 +68,7 @@ export default function OpenRequestListPage() {
   // 지원했는데 404(마감)였던 줄: 어느 정렬 · 쪽(key)에서, 몇 번째 자리였는지. 정렬 · 쪽이 바뀌면 버림
   const [gone, setGone] = useState({ key: '', rows: [] })
   const focusAfter = useRef(null) // { id, kind: 'applied' | 'gone' } 버튼이 사라진 뒤 포커스를 옮길 곳
-  const [confirm, confirmDialog] = useConfirm()
+  const [confirm, confirmDialog] = useConfirm({ tone: 'console' })
   const apiSort = sort === 'perkm' ? 'latest' : sort
   // me: undefined = 불러오는 중, null = 실패 → 둘 다 잠그지 않고 서버 응답에 맡김
   const { me, reloadMe } = useLayoutMe()
@@ -236,13 +239,13 @@ export default function OpenRequestListPage() {
         <h1 className="text-[22px] font-black leading-7 text-neutral-900 lg:text-[24px] lg:leading-8">요청 찾기</h1>
         {me && <DriveSwitch on={drivable !== false} busy={toggling} onToggle={() => setDrive(drivable === false)} />}
       </div>
-      <div ref={errRef} className="scroll-mt-20"><Alert live className="mt-2">{error}</Alert></div>
+      <div ref={errRef} className="scroll-mt-20"><Alert live tone="console" className="mt-2">{error}</Alert></div>
 
       {/* 거르기 한 줄: 정렬 · 내 차로 가능한 것만 · 건수(휴대폰) · 검색(PC lg 이상)
           휴대폰은 화면 끝까지 흰 띠 + 아래 2px 먹색 선 (바로 아래 목록과 이어짐) */}
       <div className="-mx-4 flex h-12 items-center gap-3 whitespace-nowrap border-b-2 border-neutral-900 bg-white px-4 sm:mx-0 sm:mt-4 sm:box-content sm:gap-2 sm:bg-transparent sm:px-0 sm:pb-3">
         <span id="open-sort-label" className="sr-only">정렬</span>
-        <Dropdown id="open-sort" labelledBy="open-sort-label" value={sort} onChange={(v) => { setError(''); setNotice(''); setParams({ sort: v }) }} options={SORTS}
+        <Dropdown tone="console" id="open-sort" labelledBy="open-sort-label" value={sort} onChange={(v) => { setError(''); setNotice(''); setParams({ sort: v }) }} options={SORTS}
           buttonClassName="h-12 gap-1 rounded-none text-[16px] font-bold text-neutral-900 sm:border sm:border-neutral-900 sm:bg-white sm:px-4" />
         {vehicles && !locked && (
           <label className="inline-flex h-12 cursor-pointer select-none items-center gap-2 rounded-none text-[16px] font-bold text-neutral-900 sm:border sm:border-neutral-900 sm:bg-white sm:px-4">
@@ -253,9 +256,9 @@ export default function OpenRequestListPage() {
         <p className="ml-auto text-[16px] font-black tabular-nums text-neutral-900 sm:hidden">{total}</p>
         <label className="relative ml-auto hidden w-[280px] lg:block">
           <span className="sr-only">지역 · 업체명 검색</span>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-900" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-900" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="지역 · 업체명 검색"
-            className="h-12 w-full rounded-none border border-neutral-900 bg-white pl-11 pr-3 text-[16px] font-bold text-neutral-900 outline-none placeholder:font-bold placeholder:text-neutral-600 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600" />
+            className={`h-12 w-full rounded-none border border-neutral-900 bg-white pl-11 pr-3 text-[16px] font-bold text-neutral-900 placeholder:font-bold placeholder:text-neutral-600 ${FOCUS}`} />
         </label>
       </div>
       {info && <p className="mt-2 text-[14px] font-bold leading-5 text-neutral-600">{info}</p>}
@@ -263,11 +266,11 @@ export default function OpenRequestListPage() {
       <p className="sr-only" aria-live="polite">{filtering && showList ? `이 쪽 ${rows.length}건 중 ${shown.length}건` : ''}</p>
       <p className="sr-only" role="status">{notice}</p>
 
-      <Alert live className="mt-4">
+      <Alert live tone="console" className="mt-4">
         {listError && (
           <span className="flex flex-wrap items-center justify-between gap-3">
             <span>{listError}</span>
-            <Button ref={retryRef} variant="outline" size="lg" busy={loading} onClick={() => setReload((n) => n + 1)}>{loading ? '불러오는 중…' : '다시 불러오기'}</Button>
+            <TripButton ref={retryRef} busy={loading} onClick={() => setReload((n) => n + 1)}>{loading ? '불러오는 중…' : '다시 불러오기'}</TripButton>
           </span>
         )}
       </Alert>
@@ -279,14 +282,14 @@ export default function OpenRequestListPage() {
             <span>상하차 정보 / 태그 <span className="tabular-nums">· 전체 {total}</span></span>
             <span>운송비 / km당</span>
           </div>
-          {!data && !listError && <Loading />}
+          {!data && !listError && <Loading tone="console" />}
           {/* 다시 불러오는 동안: 이전 목록을 그대로 두고 흐리게만 */}
           {showList && (
-            <div aria-busy={loading} className={`transition-opacity motion-reduce:transition-none ${loading ? 'opacity-60' : ''}`}>
-              {rows.length === 0 && <Empty bare title="지금은 올라온 요청이 없어요" desc="잠시 후 다시 확인해 주세요." />}
+            <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
+              {rows.length === 0 && <Empty tone="console" bare title="지금은 올라온 요청이 없어요" desc="잠시 후 다시 확인해 주세요." />}
               {rows.length > 0 && shown.length === 0 && (
-                <Empty bare title={onlyMine && !words ? '이 쪽에는 내 차로 갈 수 있는 요청이 없어요' : '조건에 맞는 요청이 없어요'} desc={onlyMine && !words ? '다음 쪽을 보거나, 다른 차종 · 톤수 차량을 등록해 보세요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
-                  action={<button type="button" onClick={() => { setQ(''); setOnlyMine(false) }} className={`inline-flex h-12 items-center rounded-none border-2 border-neutral-900 bg-white px-5 text-[16px] font-bold text-neutral-900 hover:bg-neutral-100 ${FOCUS}`}>전체 보기</button>} />
+                <Empty tone="console" bare title={onlyMine && !words ? '이 쪽에는 내 차로 갈 수 있는 요청이 없어요' : '조건에 맞는 요청이 없어요'} desc={onlyMine && !words ? '다음 쪽을 보거나, 다른 차종 · 톤수 차량을 등록해 보세요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
+                  action={<button type="button" onClick={() => { setQ(''); setOnlyMine(false) }} className={BTN_PRIMARY}>전체 보기</button>} />
               )}
               {shown.length > 0 && (
                 <ul className="divide-y divide-neutral-300">

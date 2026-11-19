@@ -51,9 +51,9 @@ export default function SettlementsPage() {
   return (
     <div className="break-keep">
       <TripHead title="정산 내역" count={data ? num(data.totalElements) : null} desc="화주가 완료 확인한 운송의 정산이에요. 운임에서 수수료를 뺀 금액을 받아요." />
-      <Alert live className="mt-4">{error}</Alert>
-      {!data && !error && <Loading />}
-      {data && rows.length === 0 && <Empty title="아직 정산이 없어요" desc="운송을 마치고 화주가 완료 확인을 하면 여기에 생겨요." />}
+      <Alert live tone="console" className="mt-4">{error}</Alert>
+      {!data && !error && <Loading tone="console" />}
+      {data && rows.length === 0 && <Empty tone="console" title="아직 정산이 없어요" desc="운송을 마치고 화주가 완료 확인을 하면 여기에 생겨요." />}
       {rows.length > 0 && (
         <>
           <SumBox label="정산 요약" className="mt-3 sm:mt-4">

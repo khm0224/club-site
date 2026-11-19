@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { cancelAssignment, changeAssignment, getCurrentAssignments, getPendingAssignments } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Empty, FOCUS, Loading } from '../../components/common/ui'
+import { Alert, Empty, FOCUS, Loading } from '../../components/common/ui'
 import { useReason } from '../../components/common/useReason'
+import TripButton from './trip-row/TripButton'
 import TripHead from './trip-row/TripHead'
+import { BTN_PRIMARY } from './trip-row/tripStyle'
 import DaySummary from './ongoing/DaySummary'
 import PendingLink from './ongoing/PendingLink'
 import PendingSection from './ongoing/PendingSection'
@@ -75,7 +77,7 @@ export default function OngoingPage() {
   const [pendingError, setPendingError] = useState(false) // 수락 대기 불러오기 실패 → 칸 안에 한 줄 + 다시 시도
   const [pendingRetrying, setPendingRetrying] = useState(false)
   const [now, setNow] = useState(() => Date.now()) // "○분 전 배차" · 남은 시간 (1분마다)
-  const [askReason, reasonDialog] = useReason()
+  const [askReason, reasonDialog] = useReason({ tone: 'console' })
   const busyRef = useRef(null) // 자동 새로고침이 버튼 처리 중간에 끼어들지 않게
   const seqRef = useRef(0) // 요청 번호: 가장 마지막 요청의 응답만 화면에 씀
   const listRef = useRef(null) // 콜백 안에서 지금 목록을 읽기 위한 사본
@@ -357,18 +359,18 @@ export default function OngoingPage() {
       {/* 처리 중 · 처리 결과 한 줄 (늘 그려 둔 상태 줄) */}
       <p role="status" className="sr-only">{statusMsg}</p>
       {/* 처리에 실패했는데 그 카드가 이미 빠진 경우만 여기 (나머지는 카드 안) */}
-      <Alert live className="mt-4">{pageError}</Alert>
+      <Alert live tone="console" className="mt-4">{pageError}</Alert>
       {!list && (
-        <Alert live className="mt-4">
+        <Alert live tone="console" className="mt-4">
           {loadError && (
             <span className="flex flex-wrap items-center justify-between gap-3">
               <span>{loadError}</span>
-              <Button variant="outline" busy={retrying} onClick={retry}>{retrying ? '불러오는 중…' : '다시 불러오기'}</Button>
+              <TripButton busy={retrying} onClick={retry}>{retrying ? '불러오는 중…' : '다시 불러오기'}</TripButton>
             </span>
           )}
         </Alert>
       )}
-      {!list && !loadError && <Loading />}
+      {!list && !loadError && <Loading tone="console" />}
 
       {/* 운행 카드가 있으면 수락 대기는 카드 아래, 맨 위엔 바로가기 한 줄만 */}
       {hasCards && pending.length > 0 && <PendingLink pending={pending} onGo={goPending} />}
@@ -378,8 +380,8 @@ export default function OngoingPage() {
       )}
       {list && !hasCards && pending.length === 0 && (
         <div className="mt-5">
-          <Empty title="진행 중인 운송이 없어요" desc="요청 찾기에서 지원할 요청을 골라 보세요."
-            action={<Link to="/driver/open" className={`inline-flex h-12 items-center rounded-none bg-neutral-900 px-5 text-[16px] font-extrabold text-white hover:bg-neutral-700 ${FOCUS}`}>요청 찾기</Link>} />
+          <Empty tone="console" title="진행 중인 운송이 없어요" desc="요청 찾기에서 지원할 요청을 골라 보세요."
+            action={<Link to="/driver/open" className={BTN_PRIMARY}>요청 찾기</Link>} />
         </div>
       )}
 

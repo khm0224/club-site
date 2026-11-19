@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { applyRequest, getOpenRequest, withdrawApplication } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Empty, FOCUS, Loading, buttonClass } from '../../components/common/ui'
+import { Alert, Empty, FOCUS, Loading } from '../../components/common/ui'
+import { Icon } from '../../components/common/consoleIcons'
 import { areaShort, dateTime, shipmentStatusLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 import AssignmentDecision from '../../components/driver/AssignmentDecision'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { useWide } from './open-list/useWide'
+import TripButton from './trip-row/TripButton'
+import { BTN_PRIMARY } from './trip-row/tripStyle'
 import ApplyPanel from './open-detail/ApplyPanel'
 import CargoList from './open-detail/CargoList'
 import Cta from './open-detail/Cta'
@@ -50,7 +53,7 @@ export default function OpenRequestDetailPage() {
   const { id } = useParams()
   const { me } = useLayoutMe() // 인증 항목이 "미완료"일 때 기사 인증 전인지 · 본인인증만 풀렸는지 구분용
   const navigate = useNavigate()
-  const [confirm, confirmDialog] = useConfirm()
+  const [confirm, confirmDialog] = useConfirm({ tone: 'console' })
   const wide = useWide() // 1280px 이상 = 오른쪽 지원 판 (요청 찾기 미리보기와 같은 기준)
   // 불러온 결과를 id 와 같이 둠 → 주소의 id 가 바뀌면 이전 요청을 새 id 아래에 보여 주지 않음
   // gone = 서버 404 (마감 · 볼 수 없음)
@@ -225,7 +228,7 @@ export default function OpenRequestDetailPage() {
 
   const back = (
     <Link to="/driver/open" className={`mb-2 inline-flex h-12 items-center gap-1 rounded-none text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 hover:text-neutral-700 ${FOCUS}`}>
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      <Icon name="left" />
       요청 찾기
     </Link>
   )
@@ -235,21 +238,21 @@ export default function OpenRequestDetailPage() {
       <div>
         <h1 className="sr-only">요청 상세</h1>
         {back}
-        <Empty title="이미 마감되었거나 볼 수 없는 요청이에요" desc="다른 공고를 찾아보세요."
-          action={<Link to="/driver/open" className={buttonClass('outline', 'lg')}>요청 찾기</Link>} />
+        <Empty tone="console" title="이미 마감되었거나 볼 수 없는 요청이에요" desc="다른 공고를 찾아보세요."
+          action={<Link to="/driver/open" className={BTN_PRIMARY}>요청 찾기</Link>} />
       </div>
     )
   }
 
   if (!data) {
-    if (!loadError && !retrying) return <>{back}<Loading /></>
+    if (!loadError && !retrying) return <>{back}<Loading tone="console" /></>
     return (
       <div>
         <h1 className="sr-only">요청 상세</h1>
         {back}
-        <Alert live>{loadError}</Alert>
+        <Alert live tone="console">{loadError}</Alert>
         <div className="mt-3">
-          <Button variant="outline" size="lg" busy={retrying} onClick={retry}>다시 불러오기</Button>
+          <TripButton busy={retrying} onClick={retry}>{retrying ? '불러오는 중…' : '다시 불러오기'}</TripButton>
         </div>
       </div>
     )
@@ -341,14 +344,14 @@ export default function OpenRequestDetailPage() {
     <ApplyPanel data={data} showFare={wide}>
       <EligibilityFold key={id} elig={elig} checks={checks} canGo={canGo} descId={descId} headRef={headRef} />
       {mine && (
-        <p ref={statusRef} tabIndex={-1} className={`mt-4 flex items-start gap-2 text-[18px] font-black leading-7 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${mineTone}`}>
-          {mine.status === 'PENDING' && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="square" aria-hidden="true" className="mt-1 shrink-0"><path d="M5 12l4 4 10-10" /></svg>}
+        <p ref={statusRef} tabIndex={-1} className={`mt-4 flex items-start gap-2 text-[18px] font-black leading-7 ${mineTone} ${FOCUS}`}>
+          {mine.status === 'PENDING' && <Icon name="check" className="mt-1" />}
           {statusText}
         </p>
       )}
       {/* 지원 · 철회 실패 안내: 늘 그려 두는 live 칸. 실패하면 여기로 스크롤 + 포커스 */}
       <div ref={errRef} tabIndex={-1} className="scroll-mt-20 outline-none">
-        <Alert live className="mt-3">{actionError}</Alert>
+        <Alert live tone="console" className="mt-3">{actionError}</Alert>
       </div>
 
       {/* PC: 판 안 버튼 (지원 · 철회 · 배차 수락) + 누를 수 없을 때 이유 한 줄 */}

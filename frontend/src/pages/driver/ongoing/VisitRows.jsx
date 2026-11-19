@@ -1,6 +1,6 @@
 import { num, packagingCountUnit } from '../../../utils/format'
 import { BTN_SECONDARY } from '../trip-row/tripStyle'
-import { TelIcon } from './icons'
+import { Icon } from '../../../components/common/consoleIcons'
 import { cargoLine, isRound, t, visitWord } from './trip'
 
 /*
@@ -36,7 +36,7 @@ function Row({ role, word, cur, status, statusTone, address, detail, contact, ph
       </div>
       {phone && (
         <a href={`tel:${phone}`} aria-label={`${phoneLabel} 전화 ${phone}`} className={BTN_SECONDARY}>
-          <TelIcon />전화
+          <Icon name="phone" />전화
         </a>
       )}
     </li>

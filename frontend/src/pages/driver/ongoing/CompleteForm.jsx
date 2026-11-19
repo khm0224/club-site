@@ -1,12 +1,13 @@
 import { useId, useState } from 'react'
 import { FOCUS } from '../../../components/common/ui'
+import { FoldIcon } from '../../../components/common/consoleIcons'
 import { cargoLine } from './trip'
 
 /*
  * 지점 완료 입력 (도착한 뒤). 검사 규칙은 components/driver/VisitPanel.jsx CompleteForm 그대로:
  *   인수자 이름 필수(receiverRequired) · 수량 · 무게는 0보다 큼 · 계획과 다르면 메모 필수
  * 보내기 버튼은 이 폼 밖(카드의 큰 버튼, form 속성으로 이어 짐) → 단계가 바뀌어도 같은 버튼, 포커스가 그대로
- * 계획 줄은 늘 보이고, 수량 · 무게 · 메모는 [수량 · 무게가 계획과 달라요 ▾] 안
+ * 계획 줄은 늘 보이고, 수량 · 무게 · 메모는 [수량 · 무게가 계획과 달라요 ⌄] 안 (20px 화살표, 열면 바로 위 화살표)
  * onInvalid(문구): 검사 실패 문구를 큰 버튼 아래 오류 칸에 (통과하면 '')
  * final: 마지막 완료(편도 하차 · 왕복 복귀) → 버튼 위 "되돌릴 수 없어요" 한 줄
  */
@@ -58,7 +59,7 @@ export default function CompleteForm({ id, v, final, onSubmit, onInvalid }) {
       <button type="button" aria-expanded={open} aria-controls={fixId} onClick={() => setOpen((o) => !o)}
         className={`${TOGGLE} mt-3`}>
         <span>{rows.length > 0 ? '수량 · 무게가 계획과 달라요' : '메모 남기기'}</span>
-        <span aria-hidden="true" className={`transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}>▾</span>
+        <FoldIcon open={open} />
       </button>
       <div id={fixId} hidden={!open} className="mt-2 border border-neutral-300 p-3">
         {rows.length > 0 && (

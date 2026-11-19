@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 // 공통 UI 조각 — 모든 화면이 이걸 가져다 씁니다. (모양을 바꿀 땐 여기만 고치면 됩니다)
 import EmptyArt from './EmptyArt'
+import { Icon } from './consoleIcons'
 import { useRadioKeys } from './useRadioKeys'
 import { SHIPMENT_STATUS, ASSIGNMENT_STATUS, APPLICATION_STATUS, SETTLEMENT_STATUS, STATUS_COLOR, VEHICLE_STATUS, VERIFY_STATUS, cargoTypeLabel, isCommercialPlate, pickupPassed } from '../../utils/format'
 
@@ -415,12 +416,13 @@ export const VehicleBadge = ({ status }) => <Badge map={VEHICLE_STATUS} value={s
 export const VerifyBadge = ({ status }) => <Badge map={VERIFY_STATUS} value={status} />
 
 // 번호판 모양. 영업용(바·사·아·자·배)은 노란 바탕, 그 외는 흰 바탕
-export function Plate({ number }) {
+// tone="console"(기사 화면): 모서리 4px (작은모양_통일 규칙 3 예외 = 실제 번호판 모양). 기본은 그대로
+export function Plate({ number, tone }) {
   const commercial = isCommercialPlate(number)
   return (
     <span
       title={commercial ? '영업용 (노란 번호판)' : undefined}
-      className={`rounded-md border-2 border-slate-800 px-2.5 py-1 text-[17px] font-bold tracking-wide text-slate-900 ${commercial ? 'bg-yellow-300' : 'bg-white'}`}
+      className={`${tone === 'console' ? 'rounded-[4px]' : 'rounded-md'} border-2 border-slate-800 px-2.5 py-1 text-[17px] font-bold tracking-wide text-slate-900 ${commercial ? 'bg-yellow-300' : 'bg-white'}`}
     >
       {number}
     </span>
@@ -433,10 +435,12 @@ export function Plate({ number }) {
  *       (빈 칸도 요소라 space-y-* 안에 두면 간격이 생김 → 간격 묶음 밖에 두고 className 으로 여백)
  * quiet: 모양은 같고 role 없음 → 들어올 때마다 읽히지 않는 고정 안내 (예: 지난 거절 사유). live 보다 우선
  */
-export function Alert({ type = 'error', live = false, quiet = false, className = '', onClose, children }) {
+export function Alert({ type = 'error', live = false, quiet = false, className = '', onClose, tone, children }) {
   const role = quiet ? undefined : type === 'error' ? 'alert' : 'status'
   let box = null
-  if (children && type === 'error') {
+  if (children && tone === 'console') {
+    box = <ConsoleAlertBox type={type} className={className} onClose={onClose}>{children}</ConsoleAlertBox>
+  } else if (children && type === 'error') {
     // 오류: 분홍 박스 없이 경고 아이콘 + rose-700 한 줄 (design.md 3.5, fix-backlog 1 공통)
     box = (
       <p className={`flex items-start gap-2 text-sm font-medium text-rose-700 ${className}`}>
@@ -467,8 +471,51 @@ export function Alert({ type = 'error', live = false, quiet = false, className =
   return <div role={role}>{box}</div>
 }
 
-export function Empty({ title, desc, action, bare = false, art }) {
+/*
+ * tone="console"(기사 화면) 문구 모양 — 작은모양_통일 규칙 9. role · live 동작은 Alert 그대로
+ * 오류 = 경고 그림 + red-700 16px 800 (상자 없음) · 완료 = 체크 + green-700 (상자 없음) · 안내 = 회색 바탕 + 왼쪽 4px 검정 막대 16px 700
+ * onClose(info · success 만, 기본과 같음): 오른쪽 48px 밑줄 글자 버튼 "닫기"
+ */
+function ConsoleAlertBox({ type, className, onClose, children }) {
+  const close = onClose && type !== 'error' && (
+    <button type="button" onClick={onClose} aria-label="알림 닫기" className={`h-12 shrink-0 px-2 text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 transition-colors hover:text-neutral-600 motion-reduce:transition-none ${FOCUS}`}>
+      닫기
+    </button>
+  )
+  if (type === 'info') {
+    return (
+      <div className={`flex items-center justify-between gap-3 border-l-4 border-neutral-900 bg-neutral-100 px-3 text-[16px] font-bold leading-6 text-neutral-900 ${className}`}>
+        <span className="min-w-0 py-3">{children}</span>
+        {close}
+      </div>
+    )
+  }
+  const ok = type !== 'error'
+  return (
+    <div className={`flex items-start justify-between gap-3 text-[16px] font-extrabold leading-6 ${ok ? 'text-green-700' : 'text-red-700'} ${className}`}>
+      <p className={`flex min-w-0 items-start gap-2 ${close ? 'py-3' : ''}`}>
+        <Icon name={ok ? 'check' : 'warn'} className="mt-0.5" />
+        <span className="min-w-0">{children}</span>
+      </p>
+      {close}
+    </div>
+  )
+}
+
+export function Empty({ title, desc, action, bare = false, art, tone }) {
   // bare: 이미 흰 판 안에 들어갈 때 (테두리 없이) · art: 상태 코드(REQUESTED · IN_TRANSIT · COMPLETED …)면 그 상태 그림
+  // tone="console"(기사 화면, 규칙 10): 검정 1px 판 · 모서리 0 · 같은 그림(9px 글자 없이 · 움직이지 않음) · 제목 18px 900 · 설명 16px 600
+  //   버튼은 부르는 쪽이 BTN_PRIMARY 로
+  if (tone === 'console') {
+    return (
+      <div className={`flex flex-col items-center px-6 py-14 text-center ${bare ? '' : 'rounded-none border border-neutral-900 bg-white'}`}>
+        <EmptyArt kind={art} tone="console" fallback={<EmptyTruck plain />} />
+        <p className="mt-5 text-[18px] font-black leading-7 text-neutral-900">{title}</p>
+        {desc && <p className="mt-1.5 text-[16px] font-semibold leading-6 text-neutral-600">{desc}</p>}
+        {action && <div className="mt-5">{action}</div>}
+      </div>
+    )
+  }
   return (
     <div className={`flex flex-col items-center px-6 py-14 text-center ${bare ? '' : 'rounded-lg border border-slate-200 bg-white'}`}>
       <EmptyArt kind={art} fallback={<EmptyTruck />} />
@@ -479,8 +526,8 @@ export function Empty({ title, desc, action, bare = false, art }) {
   )
 }
 
-/** 빈 화면 그림: 정면에서 본 회색 화물차 */
-function EmptyTruck() {
+/** 빈 화면 그림: 정면에서 본 회색 화물차 (plain: 안의 9px "화물잇다" 글자 없이 — 기사 화면) */
+function EmptyTruck({ plain = false }) {
   return (
     <svg viewBox="0 0 160 112" width="160" height="112" aria-hidden="true">
       <ellipse cx="80" cy="101" rx="60" ry="4" fill="#e2e8f0" />
@@ -490,7 +537,7 @@ function EmptyTruck() {
       {/* 운전석 */}
       <path d="M26 46q0-6 6-6h96q6 0 6 6v42H26z" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="2" />
       <path d="M36 48h88l6 14H30z" fill="#e2e8f0" />
-      <text x="80" y="77" textAnchor="middle" fontSize="9" fontWeight="700" fill="#94a3b8" fontFamily="inherit">화물잇다</text>
+      {!plain && <text x="80" y="77" textAnchor="middle" fontSize="9" fontWeight="700" fill="#94a3b8" fontFamily="inherit">화물잇다</text>}
       {/* 라이트 · 범퍼 */}
       <rect x="32" y="82" width="22" height="7" rx="3.5" fill="#94a3b8" />
       <rect x="106" y="82" width="22" height="7" rx="3.5" fill="#94a3b8" />
@@ -502,7 +549,9 @@ function EmptyTruck() {
   )
 }
 
-export function Loading() {
+// tone="console"(기사 화면, 규칙 10): 16px 700 neutral-600 글자만
+export function Loading({ tone } = {}) {
+  if (tone === 'console') return <div role="status" className="py-16 text-center text-[16px] font-bold text-neutral-600">불러오는 중…</div>
   return <div role="status" className="py-16 text-center text-sm text-slate-600">불러오는 중…</div>
 }
 
@@ -537,7 +586,9 @@ export function Route({ from, to, compact = false }) {
 // options: [{ value, label }]. 키보드: ↑↓ 이동, Enter/Space 선택, Esc 닫기
 // Field 밖에서 쓸 때 오류 표시: invalid(aria-invalid) · describedBy(오류 줄 id). Field 안이면 Field 값을 씀
 // focusClass: 키보드 포커스 표시 (기본 FOCUS 링). 칸 자체에 포커스 표시가 따로 있는 곳(메인 요금 검색 칸 바탕 · 요청 작성 칸 링)은 ''
-export function Dropdown({ id: idProp, value, onChange, options, labelledBy, invalid, describedBy, className = '', buttonClassName = '', focusClass = FOCUS }) {
+// tone="console"(기사 화면, 규칙 1 · 13): 화살표는 늘 아래(돌지 않음) · 목록 모서리 0 · 검정 2px · 그림자 없음 · 칸 48px · 고른 칸 검정 바탕 흰 글자
+export function Dropdown({ id: idProp, value, onChange, options, labelledBy, invalid, describedBy, className = '', buttonClassName = '', focusClass = FOCUS, tone }) {
+  const con = tone === 'console'
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const wrapRef = useRef(null)
@@ -608,10 +659,12 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, inv
         className={`flex w-full items-center justify-between gap-2 text-left outline-none ${focusClass} ${buttonClassName}`}
       >
         <span className="truncate">{selected?.label}</span>
-        <svg viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        {con
+          ? <Icon name="down" className="text-neutral-900" />
+          : <svg viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </button>
       {open && (
-        <ul id={`${id}-list`} role="listbox" className="absolute left-0 top-full z-30 mt-2 min-w-full overflow-hidden rounded-lg border border-slate-200 bg-white py-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.14)]">
+        <ul id={`${id}-list`} role="listbox" className={con ? 'absolute left-0 top-full z-30 mt-1 min-w-full overflow-hidden rounded-none border-2 border-neutral-900 bg-white' : 'absolute left-0 top-full z-30 mt-2 min-w-full overflow-hidden rounded-lg border border-slate-200 bg-white py-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.14)]'}>
           {options.map((o, i) => {
             const isSel = o.value === value
             return (
@@ -623,10 +676,13 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, inv
                 onMouseEnter={() => setActive(i)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(o)}
-                className={`flex cursor-pointer items-center justify-between gap-6 whitespace-nowrap px-4 py-2.5 text-base ${i === active ? 'bg-slate-100' : ''} ${isSel ? 'font-semibold text-indigo-700' : 'text-slate-800'}`}
+                className={con
+                  ? `flex h-12 cursor-pointer items-center justify-between gap-6 whitespace-nowrap px-4 text-[16px] font-bold ${isSel ? 'bg-neutral-900 text-white' : i === active ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-900'}`
+                  : `flex cursor-pointer items-center justify-between gap-6 whitespace-nowrap px-4 py-2.5 text-base ${i === active ? 'bg-slate-100' : ''} ${isSel ? 'font-semibold text-indigo-700' : 'text-slate-800'}`}
               >
                 {o.label}
-                {isSel && <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M4 10.5l4 4 8-9" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                {isSel && con && <Icon name="check" />}
+                {isSel && !con && <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M4 10.5l4 4 8-9" strokeLinecap="round" strokeLinejoin="round" /></svg>}
               </li>
             )
           })}
