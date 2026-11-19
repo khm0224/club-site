@@ -2,20 +2,30 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getMyApplications, withdrawApplication } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, Segment, buttonClass } from '../../components/common/ui'
+import { Alert, Empty, Loading } from '../../components/common/ui'
 import { useConfirm } from '../../components/common/useConfirm'
 import AssignmentDecision from '../../components/driver/AssignmentDecision'
-import { DRIVER_ICON } from '../../utils/driverIcons'
-import { APPLICATION_STATUS, ASSIGNMENT_STATUS, agoText, areaShort, asPage, dateTime, won } from '../../utils/format'
+import { APPLICATION_STATUS, agoText, areaShort, asPage, dateTime, deadlinePassed, num, untilText, won } from '../../utils/format'
+import Pager from './open-list/Pager'
+import { dayTime, vehicleText } from './open-list/requestText'
+import FilterBar from './trip-row/FilterBar'
+import TripButton from './trip-row/TripButton'
+import TripHead from './trip-row/TripHead'
+import { TripList, TripPanel } from './trip-row/TripPanel'
+import TripRow from './trip-row/TripRow'
+import { BTN_GO, BTN_PRIMARY, dueClass } from './trip-row/tripStyle'
 
 /*
  * 기사: 내 지원 (P3-3) — 공고에 낸 지원서와 화주의 검토 결과
- * 위: 상태 Segment (전체 · 검토 중 · 선정 · 거절 · 철회), 고른 값은 주소 ?status= 로 기억 (쪽은 ?page=)
- * 한 줄 = 경로(시도 시군구 → 시도 시군구) · 상차 시각 / 운송비 / 상태(작은 점 + 글자, 알약 없음) · "○분 전 지원" / [지원 철회] [공고 보기]
+ * 모양: 기사 "운송 줄" (trip-row, 시안 "Claude outputs/3차_계획서/시안/기사_내운송_통일.html")
+ * 위: 상태 거르기 단추 (전체 · 검토 중 · 선정 · 거절 · 철회, 키보드는 예전 Segment 와 같은 radio), 고른 값은 주소 ?status= 로 기억 (쪽은 ?page=)
+ * 한 줄 = [상] 시도 시군구 → [하] 시도 시군구 / 상차 시각 · 필요 차량 / 상태 네모 · 수락 기한 · "○분 전 지원" · 제목 / 운송비 / [공고 보기 ›] [지원 철회]
+ *   응답에 거리 · 화주 이름이 없어서 km · km당 · 화주는 안 씀
  *   지원 철회는 검토 중(PENDING)만, 확인 판을 거침. 공고 보기 = /driver/open/{shipmentId} (마감이면 상세가 마감 안내를 보여 줌)
  *   거절(REJECTED)이면 화주가 쓴 사유 한 줄 "사유: …"
  * P3-5: 선정(SELECTED) 지원서의 배차(shipmentAssignmentId · assignmentStatus)
- *   PENDING = "선정 · 배차 수락 대기" + [배차 수락] [거절] (AssignmentDecision) → 처리 뒤 목록 다시 불러옴
+ *   PENDING = "선정 · 수락 대기" + [거절] [배차 수락] (AssignmentDecision layout="row") → 처리 뒤 목록 다시 불러옴
+ *     수락 기한은 상태 옆 부가 정보 칸에 (1시간 안 = 빨강). 지나면 "수락 기한이 지났어요" + 두 버튼 잠김(AssignmentDecision)
  *   ACCEPTED · DEPARTED · PICKED_UP = "배차 확정" + 진행 중에서 보기, DELIVERED · COMPLETED = "운송 완료" + 운송 내역 보기
  *   배차를 거절했거나 취소된 지원서는 CANCELLED("배차 취소됨"), 버튼 없음 (공고 보기만, 다시 열린 요청에 다시 지원할 수 있음)
  * 데이터: getMyApplications({ status?, page, size: 10 }) / withdrawApplication(shipmentApplicationId)
@@ -155,130 +165,126 @@ export default function MyApplicationsPage() {
   const empty = EMPTY[shown] ?? EMPTY['']
 
   return (
-    <>
+    <div className="break-keep">
       {confirmDialog}
-      <PageHead
-        icon={<LineIcon d={DRIVER_ICON.applications} />}
-        group="일감"
+      <TripHead
         title="내 지원"
-        count={data && data.status === status ? data.totalElements : null}
-        desc="지원한 공고와 화주의 검토 결과를 모아 봐요. 선정되면 여기서 배차를 수락해요."
+        count={data && data.status === status ? num(data.totalElements) : null}
+        desc="지원한 공고와 화주의 검토 결과예요. 선정되면 여기서 배차를 수락해요."
       />
       <p className="sr-only" role="status">{notice}</p>
 
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
-          <span id="apps-filter" className="sr-only">지원 상태</span>
-          <Segment labelledBy="apps-filter" value={status} onChange={(v) => { setActionError(''); setNotice(''); go(v) }} options={FILTERS} className="sm:max-w-[520px]" />
-        </div>
-        <Alert live className="mx-5 mt-4 sm:mx-6">{error || actionError}</Alert>
-        {(error || retrying) && (
-          <div className="px-5 pb-4 pt-3 sm:px-6">
-            <Button ref={retryRef} variant="outline" busy={retrying} onClick={retry}>다시 불러오기</Button>
-          </div>
-        )}
-        {!data && !error && !retrying && <Loading />}
-        {data && (
-          <div
-            ref={listRef}
-            tabIndex={-1}
-            role="region"
-            aria-label={`내 지원 ${FILTERS.find((f) => f.value === shown)?.label ?? '전체'} ${data.page}쪽`}
-            aria-busy={stale || undefined}
-            className={`scroll-mt-20 outline-none ${dim}`}
-          >
-            {data.content.length === 0 ? (
-              <Empty
-                bare
-                art={empty[2]}
-                title={empty[0]}
-                desc={empty[1]}
-                action={empty[3] && <Link to="/driver/open" className={buttonClass('primary')}>요청 찾기</Link>}
-              />
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {data.content.map((a) => (
-                  <Row key={a.shipmentApplicationId} a={a} now={now} busy={busyId === a.shipmentApplicationId} onWithdraw={onWithdraw} onDecision={onDecision} />
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </section>
-      {data && (
-        <div aria-busy={stale || undefined} className={dim}>
-          <Pagination page={data.page} totalPages={data.totalPages} onChange={(p) => { pendingFocus.current = true; go(status, p) }} />
+      <span id="apps-filter" className="sr-only">지원 상태</span>
+      <FilterBar kind="radio" labelledBy="apps-filter" value={status} onChange={(v) => { setActionError(''); setNotice(''); go(v) }} options={FILTERS} className="mt-3 sm:mt-4" />
+
+      <Alert live className="mt-4">{error || actionError}</Alert>
+      {(error || retrying) && (
+        <div className="mt-3">
+          <TripButton ref={retryRef} busy={retrying} onClick={retry}>다시 불러오기</TripButton>
         </div>
       )}
-    </>
+      {!data && !error && !retrying && <Loading />}
+      {data && (
+        <TripPanel
+          ref={listRef}
+          tabIndex={-1}
+          role="region"
+          aria-label={`내 지원 ${FILTERS.find((f) => f.value === shown)?.label ?? '전체'} ${data.page}쪽`}
+          aria-busy={stale || undefined}
+          left="경로 · 상차 · 상태"
+          right="금액"
+          className={`mt-3 sm:mt-4 ${dim}`}
+        >
+          {data.content.length === 0 ? (
+            <Empty
+              bare
+              art={empty[2]}
+              title={empty[0]}
+              desc={empty[1]}
+              action={empty[3] && <Link to="/driver/open" className={BTN_PRIMARY}>요청 찾기</Link>}
+            />
+          ) : (
+            <TripList>
+              {data.content.map((a, i) => (
+                <li key={a.shipmentApplicationId}>
+                  <Row a={a} now={now} striped={i % 2 === 1} busy={busyId === a.shipmentApplicationId} onWithdraw={onWithdraw} onDecision={onDecision} />
+                </li>
+              ))}
+            </TripList>
+          )}
+          <Pager page={data.page} totalPages={data.totalPages} onChange={(p) => { pendingFocus.current = true; go(status, p) }} />
+        </TripPanel>
+      )}
+    </div>
   )
 }
 
 const route = (s) => `${areaShort(s.pickupSido, s.pickupSigungu)} → ${areaShort(s.deliverySido, s.deliverySigungu)}`
 const CONFIRMED = ['ACCEPTED', 'DEPARTED', 'PICKED_UP']
 const FINISHED = ['DELIVERED', 'COMPLETED']
-const linkClass = `inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 motion-reduce:transition-none ${FOCUS}`
+// 끝났지만 운송하지 않은 지원서 → 금액 줄 긋기
+const ENDED = ['REJECTED', 'WITHDRAWN', 'CANCELLED']
+const TONE_OF = { PENDING: 'wait', SELECTED: 'go', REJECTED: 'off', WITHDRAWN: 'off', CANCELLED: 'off' }
 
-/** 상태 한 줄: 선정된 지원서는 배차 상태까지 (수락 대기 · 배차 확정 · 운송 완료) */
+/** 상태: 선정된 지원서는 배차 상태까지 (수락 대기 · 배차 확정 · 운송 완료) */
 function statusOf(a) {
-  const st = APPLICATION_STATUS[a.status]
-  const base = { label: a.statusLabel ?? st?.label ?? a.status, dot: st?.dot ?? 'bg-slate-400' }
+  const base = { label: a.statusLabel ?? APPLICATION_STATUS[a.status]?.label ?? a.status, tone: TONE_OF[a.status] ?? 'off' }
   if (a.status !== 'SELECTED' || !a.assignmentStatus) return base
-  if (a.assignmentStatus === 'PENDING') return { label: '선정 · 배차 수락 대기', dot: ASSIGNMENT_STATUS.PENDING.dot }
-  if (CONFIRMED.includes(a.assignmentStatus)) return { label: '배차 확정', dot: ASSIGNMENT_STATUS.ACCEPTED.dot }
-  if (FINISHED.includes(a.assignmentStatus)) return { label: '운송 완료', dot: ASSIGNMENT_STATUS.COMPLETED.dot }
+  if (a.assignmentStatus === 'PENDING') return { label: '선정 · 수락 대기', tone: 'go' }
+  if (CONFIRMED.includes(a.assignmentStatus)) return { label: '배차 확정', tone: 'go' }
+  if (FINISHED.includes(a.assignmentStatus)) return { label: '운송 완료', tone: 'done' }
   return base
 }
 
-function Row({ a, now, busy, onWithdraw, onDecision }) {
+function Row({ a, now, striped, busy, onWithdraw, onDecision }) {
   const s = a.shipment ?? {}
   const r = route(s)
-  const st = statusOf(a)
-  const when = agoText(a.appliedAt, now, '지원')
   const asg = a.status === 'SELECTED' ? a.assignmentStatus : null
+  const deciding = asg === 'PENDING' && a.shipmentAssignmentId != null
+  const vehicle = vehicleText(s)
+  // 할 일(철회 · 수락 · 거절)이 없는 줄: 휴대폰에서는 줄 전체가 첫 보러 가기 링크 (버튼 줄 숨김). 640px 이상은 그대로
+  const goOnly = a.status !== 'PENDING' && !deciding
+  const go = CONFIRMED.includes(asg) ? { to: '/driver/ongoing', label: `${r} 진행 중에서 보기` }
+    : FINISHED.includes(asg) ? { to: '/driver/history', label: `${r} 운송 내역 보기` }
+    : { to: `/driver/open/${a.shipmentId}`, label: `${r} 공고 보기` }
+  // 수락 기한: 눈으로는 이 칸에서 (1시간 안 = 빨강). 화면 낭독기는 AssignmentDecision 의 기한 줄(버튼 설명)로 읽음
+  const due = deciding && a.acceptDeadline
+    ? <span aria-hidden="true" className={dueClass(a.acceptDeadline, now)}>{deadlinePassed(a.acceptDeadline, now) ? '수락 기한이 지났어요' : `${untilText(a.acceptDeadline)}까지 응답`}</span>
+    : null
   return (
-    <li className="px-5 py-4 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_130px_160px_300px] lg:items-center lg:gap-5">
-      {/* 경로 + 상차 시각 (+ 거절 사유) */}
-      <div className="min-w-0">
-        <p className="text-[17px] font-bold leading-snug text-slate-900">{r}</p>
-        <p className="mt-1 truncate text-[14px] text-slate-600">
-          상차 <span className="tabular-nums">{dateTime(s.pickupAt)}</span>
-          {s.title && <> · {s.title}</>}
-        </p>
-        {a.status === 'REJECTED' && a.rejectionReason && (
-          <p className="mt-1 truncate text-[14px] text-slate-600" title={a.rejectionReason}>사유: {a.rejectionReason}</p>
-        )}
-      </div>
-      {/* 운송비 */}
-      <p className="mt-2 text-[18px] font-bold tabular-nums text-slate-900 lg:mt-0 lg:text-right">{won(s.estimatedFare)}</p>
-      {/* 상태: 작은 점 + 글자 (알약 없음) · 지원 시각 */}
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 lg:mt-0 lg:block">
-        <p className="flex items-center gap-2 text-[15px] font-semibold text-slate-800">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${st.dot}`} aria-hidden="true" />
-          {st.label}
-        </p>
-        {when && <p className="text-[13px] text-slate-600 lg:mt-0.5">{when}</p>}
-      </div>
-      {/* 행동: 검토 중 = 철회, 배차 수락 대기 = 수락 · 거절, 배차 확정 = 진행 중에서 보기 (+ 늘 공고 보기) */}
-      <div className="mt-3 flex flex-wrap items-start gap-2 lg:mt-0 lg:justify-end">
-        {a.status === 'PENDING' && (
-          <Button variant="outline" onClick={() => onWithdraw(a, r)} busy={busy} aria-label={`${r} 지원 철회`}>
-            {busy ? '철회 중…' : '지원 철회'}
-          </Button>
-        )}
-        {asg === 'PENDING' && a.shipmentAssignmentId != null && (
-          <AssignmentDecision
-            assignmentId={a.shipmentAssignmentId}
-            summary={{ route: r, pickupAt: s.pickupAt, fare: s.estimatedFare }}
-            deadline={a.acceptDeadline}
-            name={r}
-            onDone={onDecision}
-          />
-        )}
-        {CONFIRMED.includes(asg) && <Link to="/driver/ongoing" aria-label={`${r} 진행 중에서 보기`} className={linkClass}>진행 중에서 보기</Link>}
-        {FINISHED.includes(asg) && <Link to="/driver/history" aria-label={`${r} 운송 내역 보기`} className={linkClass}>운송 내역 보기</Link>}
-        <Link to={`/driver/open/${a.shipmentId}`} aria-label={`${r} 공고 보기`} className={linkClass}>공고 보기</Link>
-      </div>
-    </li>
+    <TripRow
+      striped={striped}
+      route={{ from: areaShort(s.pickupSido, s.pickupSigungu), to: areaShort(s.deliverySido, s.deliverySigungu) }}
+      when={s.pickupAt ? `${dayTime(s.pickupAt)} 상차` : '상차 시각 없음'}
+      whenTail={vehicle !== '-' ? vehicle : null}
+      status={statusOf(a)}
+      meta={[due, agoText(a.appliedAt, now, '지원'), s.title]}
+      reason={a.status === 'REJECTED' && a.rejectionReason ? `사유: ${a.rejectionReason}` : null}
+      amount={s.estimatedFare}
+      dim={ENDED.includes(a.status)}
+      rowLink={goOnly ? go : undefined}
+      actions={(
+        <>
+          {CONFIRMED.includes(asg) && <Link to="/driver/ongoing" aria-label={`${r} 진행 중에서 보기`} className={BTN_GO}>진행 중에서 보기 ›</Link>}
+          {FINISHED.includes(asg) && <Link to="/driver/history" aria-label={`${r} 운송 내역 보기`} className={BTN_GO}>운송 내역 보기 ›</Link>}
+          <Link to={`/driver/open/${a.shipmentId}`} aria-label={`${r} 공고 보기`} className={BTN_GO}>공고 보기 ›</Link>
+          {a.status === 'PENDING' && (
+            <TripButton onClick={() => onWithdraw(a, r)} busy={busy} aria-label={`${r} 지원 철회`}>
+              {busy ? '철회 중…' : '지원 철회'}
+            </TripButton>
+          )}
+          {deciding && (
+            <AssignmentDecision
+              layout="row"
+              assignmentId={a.shipmentAssignmentId}
+              summary={{ route: r, pickupAt: s.pickupAt, fare: s.estimatedFare }}
+              deadline={a.acceptDeadline}
+              name={r}
+              onDone={onDecision}
+            />
+          )}
+        </>
+      )}
+    />
   )
 }

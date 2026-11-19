@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { acceptAssignment, rejectAssignment } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button } from '../common/ui'
+import { Alert, Button, FOCUS } from '../common/ui'
 import { useConfirm } from '../common/useConfirm'
 import { useReason } from '../common/useReason'
 import { dateTime, deadlinePassed, toMs, untilText, won } from '../../utils/format'
@@ -14,6 +14,7 @@ import { dateTime, deadlinePassed, toMs, untilText, won } from '../../utils/form
  * - 거절: 사유 판(필수 · 500자) 안에서 rejectAssignment → onDone('rejected')
  *   판 안에서 409 · 404 가 나면 문구는 판 안에 보이고, 판을 닫을 때 onDone('stale', 문구)
  * - layout: inline(목록 · 카드, 높이 44px, 휴대폰은 두 칸 꽉) / full(PC 판, 두 칸 꽉, 48px) / bar(휴대폰 아래 바, 두 칸, 48px)
+ *           row(기사 운송 줄 · 내 지원: 48px 네모 [거절][배차 수락], 기한 줄은 화면 낭독기용) — 모양만 다르고 동작은 같음
  * - name: 목록에서 버튼 이름을 구분하는 말 (예: 경로) → "경기 이천시 → 서울 강남구 배차 수락"
  * - onBusy(true|false): 확인 · 사유 판이 열려 있거나 보내는 동안 true (부르는 쪽 자동 새로고침을 쉬게)
  * - 처리 중엔 disabled 가 아니라 busy → 포커스가 버튼에 남음
@@ -109,49 +110,60 @@ export default function AssignmentDecision({ assignmentId, summary = {}, deadlin
     else if (staleMsg) onDone?.('stale', staleMsg)
   }
 
+  const row = layout === 'row'
   const big = layout !== 'inline'
   const h = big ? 'h-12' : 'h-11'
-  const wrap = layout === 'inline' ? 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end'
+  const wrap = row ? 'flex gap-2 sm:justify-end'
+    : layout === 'inline' ? 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end'
     : layout === 'full' ? `${deadline ? '' : 'mt-4 '}grid grid-cols-2 gap-2`
     : 'grid flex-1 grid-cols-2 gap-2'
   const lineClass = layout === 'inline' ? 'mb-2 sm:text-right' : layout === 'full' ? 'mb-2 mt-4' : 'mb-1 truncate'
   const label = (s) => (name ? `${name} ${s}` : undefined)
   const describedBy = [deadline && lineId, error && errId].filter(Boolean).join(' ') || undefined
+  // row: 모양만 다름 — 48px 네모 버튼, 순서 [거절][배차 수락], 기한 줄은 화면 낭독기용으로만 (줄의 부가 정보 칸이 눈으로 보여 줌)
+  const Btn = row ? RowButton : Button
+  const look = (primary) => (row
+    ? { className: primary ? ROW_PRIMARY : ROW_SECONDARY }
+    : { variant: primary ? 'primary' : 'outline', size: big ? 'lg' : 'md', className: `${h} ${big ? 'text-[16px]' : 'px-5 text-[15px]'}` })
+  const acceptBtn = (
+    <Btn
+      key="accept"
+      {...look(true)}
+      onClick={onAccept}
+      busy={accepting}
+      disabled={passed}
+      aria-label={label('배차 수락')}
+      aria-describedby={describedBy}
+    >
+      {accepting ? '수락 중…' : '배차 수락'}
+    </Btn>
+  )
+  const rejectBtn = (
+    <Btn
+      key="reject"
+      {...look(false)}
+      onClick={onReject}
+      disabled={passed}
+      aria-disabled={accepting || undefined}
+      aria-label={label('배차 거절')}
+      aria-describedby={deadline ? lineId : undefined}
+    >
+      거절
+    </Btn>
+  )
 
   return (
-    <div className={layout === 'bar' ? 'min-w-0 flex-1' : layout === 'inline' ? 'w-full sm:w-auto' : ''}>
+    <div className={row ? 'flex min-w-0 flex-col max-sm:flex-1' : layout === 'bar' ? 'min-w-0 flex-1' : layout === 'inline' ? 'w-full sm:w-auto' : ''}>
       {confirmDialog}
       {reasonDialog}
       {/* 응답 기한 한 줄 (지났으면 버튼을 누를 수 없는 이유) */}
       {deadline && (
-        <p id={lineId} className={`${lineClass} text-[13px] tabular-nums text-slate-600`}>
+        <p id={lineId} className={row ? 'sr-only' : `${lineClass} text-[13px] tabular-nums text-slate-600`}>
           {passed ? '수락 기한이 지났어요' : `${untilText(deadline)}까지 수락해 주세요`}
         </p>
       )}
       <div className={wrap}>
-        <Button
-          size={big ? 'lg' : 'md'}
-          className={`${h} ${big ? 'text-[16px]' : 'px-5 text-[15px]'}`}
-          onClick={onAccept}
-          busy={accepting}
-          disabled={passed}
-          aria-label={label('배차 수락')}
-          aria-describedby={describedBy}
-        >
-          {accepting ? '수락 중…' : '배차 수락'}
-        </Button>
-        <Button
-          variant="outline"
-          size={big ? 'lg' : 'md'}
-          className={`${h} ${big ? 'text-[16px]' : 'px-5 text-[15px]'}`}
-          onClick={onReject}
-          disabled={passed}
-          aria-disabled={accepting || undefined}
-          aria-label={label('배차 거절')}
-          aria-describedby={deadline ? lineId : undefined}
-        >
-          거절
-        </Button>
+        {row ? [rejectBtn, acceptBtn] : [acceptBtn, rejectBtn]}
       </div>
       {/* 수락 조건 실패 (400 · 403): 버튼은 그대로 두고 아래 한 줄 */}
       <Alert live className={`mt-2 ${layout === 'bar' ? '' : 'sm:justify-end'}`}>
@@ -159,4 +171,12 @@ export default function AssignmentDecision({ assignmentId, summary = {}, deadlin
       </Alert>
     </div>
   )
+}
+
+// layout="row" 버튼: ui.jsx Button 과 같은 busy 규칙 (색 · 포커스 그대로, 클릭만 막음 + aria-busy · aria-disabled)
+const ROW_BTN = `inline-flex h-12 min-w-24 shrink-0 items-center justify-center whitespace-nowrap rounded-none px-4 text-[16px] font-extrabold leading-6 transition-colors motion-reduce:transition-none max-sm:flex-1 disabled:cursor-not-allowed aria-busy:cursor-progress ${FOCUS}`
+const ROW_PRIMARY = `${ROW_BTN} bg-neutral-900 text-white hover:bg-neutral-700 active:bg-neutral-800 disabled:bg-neutral-300 disabled:text-neutral-600 disabled:hover:bg-neutral-300`
+const ROW_SECONDARY = `${ROW_BTN} border-2 border-neutral-900 bg-white text-neutral-900 hover:bg-neutral-100 disabled:border-neutral-300 disabled:text-neutral-500 disabled:hover:bg-white`
+function RowButton({ busy = false, onClick, ...props }) {
+  return <button type="button" aria-busy={busy || undefined} aria-disabled={busy || undefined} onClick={busy ? (e) => e.preventDefault() : onClick} {...props} />
 }
