@@ -3,11 +3,12 @@
 -- 원본: db/화물_ver18.dbml (2026-11-19 현재 구조 동기화)
 -- 만든 방법: 기존 @dbml/core 10.3.1 생성본에 2026-11-19 최신 구조 동기화
 --           DBML 재생성 시 identity를 GENERATED ALWAYS로 맞추고 아래 부분 인덱스를 포함합니다.
---           + 맨 끝에 DBML 주석에 있던 부분 UNIQUE 인덱스 14개 (DBML이 WHERE 인덱스를 표현 못 함)
--- 내용: 테이블 27 · CHECK 142 · 외래키 79 · 부분 UNIQUE 14 · lower(email) UNIQUE 1
+--           + 기존 부분 UNIQUE 14개와 제재 부분 UNIQUE 1개 (DBML이 WHERE 인덱스를 표현 못 함)
+-- 내용: 테이블 29 · CHECK 153 · 외래키 87 · 부분 UNIQUE 15 · lower(email) UNIQUE 1
 --
 -- ※ DBML과 함께 관리합니다. 최신본 동기화 범위와 참고용 덤프의 한계는 db/README.md 참조.
 -- ※ 왕복 패치가 통합되어 있습니다. 왕복_테스트_마이그레이션.sql을 추가 실행하지 않습니다.
+-- ※ 최신 신고·제재 구조 포함. ver18_to_ver19.sql을 추가 실행하지 않습니다.
 -- ※ 새(빈) DB에 한 번만 실행합니다. 1차용 기존 DB에는 실행하지 않습니다.
 -- 실행 예: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/화물_ver18.sql
 --          이어서 테스트 데이터: psql ... -f db/화물_ver18_seed.sql
@@ -1204,3 +1205,72 @@ CREATE UNIQUE INDEX ux_user_block_active ON user_blocks (blocker_user_id, blocke
 COMMENT ON COLUMN "shipment_cargo_items"."returns_to_origin" IS 'true이면 출발지 복귀 시 하차. 상차 경유지 ID가 NULL이면 최종 납품지에서 상차한다.';
 
 CREATE UNIQUE INDEX ux_assignment_return_execution ON shipment_stop_executions (shipment_assignment_id) WHERE visit_role = 'RETURN';
+
+
+-- ===== 최신 신고·제재 구조 (기존 ver18 파일에 통합) =====
+CREATE TABLE public."reports" (
+  "report_id" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  "reporter_user_id" bigint NOT NULL,
+  "reported_user_id" bigint NOT NULL,
+  "shipment_id" bigint NOT NULL,
+  "shipment_assignment_id" bigint NOT NULL,
+  "reason_code" varchar(30) NOT NULL,
+  "description" text NOT NULL,
+  "status" varchar(20) NOT NULL DEFAULT 'RECEIVED',
+  "admin_memo" text,
+  "handled_by_user_id" bigint,
+  "handled_at" timestamp,
+  "created_at" timestamp NOT NULL,
+  CONSTRAINT "chk_report_reason" CHECK (reason_code IN ('NO_SHOW', 'LATE', 'CARGO_DAMAGE', 'WRONG_INFO', 'PAYMENT', 'ABUSE', 'OTHER')),
+  CONSTRAINT "chk_report_status" CHECK (status IN ('RECEIVED', 'IN_REVIEW', 'ACTION_TAKEN', 'DISMISSED')),
+  CONSTRAINT "chk_report_not_self" CHECK (reporter_user_id <> reported_user_id),
+  CONSTRAINT "chk_report_description" CHECK (length(trim(description)) >= 10),
+  CONSTRAINT "chk_report_handled" CHECK ((status IN ('ACTION_TAKEN', 'DISMISSED')) = (handled_at IS NOT NULL AND handled_by_user_id IS NOT NULL))
+);
+
+CREATE UNIQUE INDEX "ux_report_once" ON public."reports" ("reporter_user_id", "shipment_assignment_id");
+CREATE INDEX ON public."reports" ("status", "created_at");
+CREATE INDEX ON public."reports" ("reported_user_id", "created_at");
+
+ALTER TABLE public."reports" ADD FOREIGN KEY ("reporter_user_id") REFERENCES public."users" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE public."reports" ADD FOREIGN KEY ("reported_user_id") REFERENCES public."users" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE public."reports" ADD FOREIGN KEY ("handled_by_user_id") REFERENCES public."users" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE public."reports" ADD FOREIGN KEY ("shipment_assignment_id", "shipment_id") REFERENCES public."shipment_assignments" ("shipment_assignment_id", "shipment_id") DEFERRABLE INITIALLY IMMEDIATE;
+
+CREATE TABLE public."user_sanctions" (
+  "sanction_id" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  "user_id" bigint NOT NULL,
+  "report_id" bigint,
+  "sanction_type" varchar(20) NOT NULL,
+  "reason" text NOT NULL,
+  "starts_at" timestamp NOT NULL,
+  "ends_at" timestamp,
+  "created_by_user_id" bigint NOT NULL,
+  "created_at" timestamp NOT NULL,
+  "revoked_at" timestamp,
+  "revoked_by_user_id" bigint,
+  "revoke_reason" text,
+  "appeal_text" text,
+  "appealed_at" timestamp,
+  "appeal_reply" text,
+  "appeal_replied_at" timestamp,
+  CONSTRAINT "chk_sanction_type" CHECK (sanction_type IN ('WARNING', 'SUSPENSION', 'BAN')),
+  CONSTRAINT "chk_sanction_period_required" CHECK ((sanction_type = 'SUSPENSION') = (ends_at IS NOT NULL)),
+  CONSTRAINT "chk_sanction_period" CHECK (ends_at IS NULL OR ends_at > starts_at),
+  CONSTRAINT "chk_sanction_revoke" CHECK ((revoked_at IS NULL) = (revoked_by_user_id IS NULL)),
+  CONSTRAINT "chk_sanction_appeal" CHECK ((appeal_text IS NULL) = (appealed_at IS NULL)),
+  CONSTRAINT "chk_sanction_appeal_reply" CHECK (appeal_replied_at IS NULL OR appealed_at IS NOT NULL)
+);
+
+CREATE INDEX ON public."user_sanctions" ("user_id", "sanction_type", "ends_at");
+
+ALTER TABLE public."user_sanctions" ADD FOREIGN KEY ("user_id") REFERENCES public."users" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE public."user_sanctions" ADD FOREIGN KEY ("report_id") REFERENCES public."reports" ("report_id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE public."user_sanctions" ADD FOREIGN KEY ("created_by_user_id") REFERENCES public."users" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE public."user_sanctions" ADD FOREIGN KEY ("revoked_by_user_id") REFERENCES public."users" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
+
+CREATE UNIQUE INDEX ux_sanction_active_ban ON public.user_sanctions (user_id) WHERE sanction_type = 'BAN' AND revoked_at IS NULL;
+
+-- 기존 ver19 파일의 RLS 설정 유지. 참고용 첨부만으로 실제 DB 정책을 확인할 수는 없습니다.
+ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_sanctions ENABLE ROW LEVEL SECURITY;

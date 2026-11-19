@@ -27,7 +27,7 @@
 
 ## 0. 전체 구조
 
-- 테이블 **27개**, CHECK **142개**, 외래키 **79개**, 부분 UNIQUE 인덱스 **14개** (DBML 주석 → SQL에 따로 붙임)
+- 테이블 **29개**, CHECK **153개**, 외래키 **87개**, 부분 UNIQUE 인덱스 **15개** (DBML 주석 → SQL에 따로 붙임)
 
 ```
 회원 · 회사                      기사 · 차량
@@ -1574,7 +1574,7 @@
 
 ## 부분 UNIQUE 인덱스 모음
 
-DBML은 `WHERE`가 붙은 인덱스를 표현하지 못해서 ver18에는 주석으로만 있습니다. **SQL을 만든 뒤 아래 14개를 꼭 붙여야** 규칙이 동작합니다 (2차_내용 P0-1).
+DBML은 `WHERE`가 붙은 인덱스를 표현하지 못해서 ver18에는 주석으로만 있습니다. **SQL을 만든 뒤 아래 기존 14개와 아래 신고·제재 절의 제재 부분 UNIQUE 1개를 꼭 붙여야** 규칙이 동작합니다 (2차_내용 P0-1).
 
 | 이름 | 테이블 | 칸 | 조건 | 막는 것 |
 |---|---|---|---|---|
@@ -1609,3 +1609,67 @@ CREATE UNIQUE INDEX ux_assignment_stop_execution ON shipment_stop_executions (sh
 CREATE UNIQUE INDEX ux_recurring_pending_offer ON recurring_shipment_offers (shipment_id) WHERE status = 'PENDING';
 CREATE UNIQUE INDEX ux_user_block_active ON user_blocks (blocker_user_id, blocked_user_id) WHERE released_at IS NULL;
 ```
+
+
+## 최신 신고·제재 구조
+
+기존 ver18 SQL·DBML에 최신 첨부의 두 테이블을 통합했습니다. Docker와 테스트는 기존 파일명으로 29개 테이블을 생성합니다.
+기존 ver19 준비본의 제약·인덱스·RLS 설정을 동일하게 유지하며, 기존 DB에는 초기화 SQL을 재실행하지 않습니다.
+
+### reports
+
+신고 기록: 12개 컬럼. 신고 사유 7종, 내용은 공백 제거 후 10자 이상, 자기 신고 금지.
+상태는 RECEIVED / IN_REVIEW / ACTION_TAKEN / DISMISSED이며 처리 완료 시 관리자와 처리 시각이 필요합니다.
+
+| 컬럼 | 타입 | 필수 | 기본값 |
+|---|---|---|---|
+| report_id | bigint identity | O | 자동 생성 |
+| reporter_user_id | bigint | O | |
+| reported_user_id | bigint | O | |
+| shipment_id | bigint | O | |
+| shipment_assignment_id | bigint | O | |
+| reason_code | varchar(30) | O | |
+| description | text | O | |
+| status | varchar(20) | O | RECEIVED |
+| admin_memo | text | | |
+| handled_by_user_id | bigint | | |
+| handled_at | timestamp | | |
+| created_at | timestamp | O | |
+
+신고자·대상자·처리자는 users를 참조하고, 배차+운송 복합 FK는 같은 운송의 배차임을 보장합니다.
+신고자+배차 UNIQUE로 중복 신고를 막습니다. 상태+생성 시각, 신고 대상+생성 시각 인덱스가 있습니다.
+
+### user_sanctions
+
+제재 기록: 16개 컬럼. WARNING / SUSPENSION / BAN을 허용합니다.
+SUSPENSION만 종료 시각이 필수이며 종료는 시작보다 늦어야 합니다. 철회 시각·처리자와 이의 제기 글·시각을 짝으로 검사합니다.
+
+| 컬럼 | 타입 | 필수 |
+|---|---|---|
+| sanction_id | bigint identity | O |
+| user_id | bigint | O |
+| report_id | bigint | |
+| sanction_type | varchar(20) | O |
+| reason | text | O |
+| starts_at | timestamp | O |
+| ends_at | timestamp | |
+| created_by_user_id | bigint | O |
+| created_at | timestamp | O |
+| revoked_at | timestamp | |
+| revoked_by_user_id | bigint | |
+| revoke_reason | text | |
+| appeal_text | text | |
+| appealed_at | timestamp | |
+| appeal_reply | text | |
+| appeal_replied_at | timestamp | |
+
+대상·생성자·철회자는 users, 근거 신고는 reports를 참조합니다.
+사용자+제재 종류+종료 시각 인덱스와 다음 부분 UNIQUE가 있습니다.
+
+```sql
+CREATE UNIQUE INDEX ux_sanction_active_ban ON public.user_sanctions (user_id)
+WHERE sanction_type = 'BAN' AND revoked_at IS NULL;
+```
+
+두 테이블의 RLS는 켜져 있고 정책은 정의하지 않았습니다(기존 ver19 파일 설정 유지).
+SQL·DBML의 기존 길이·정밀도와 상세 제약은 참고용 첨부에 모두 나타나는 정보가 아니며, 실제 DB 전체와의 일치는 별도 덤프 대조가 필요합니다.

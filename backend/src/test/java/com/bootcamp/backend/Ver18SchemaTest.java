@@ -15,17 +15,17 @@ import org.junit.jupiter.api.Test;
 
 import com.bootcamp.backend.support.Ver18Database;
 
-/** 최신 구조를 통합한 ver18: 테이블 27 · CHECK 142 · FK 79 · 부분 UNIQUE 14. */
+/** 최신 구조를 통합한 ver18: 테이블 29 · CHECK 153 · FK 87 · 부분 UNIQUE 15. */
 class Ver18SchemaTest {
 
 	private final DataSource ds = Ver18Database.get().getPostgresDatabase();
 
 	@Test
 	void 최신_ver18_구조가_맞다() throws SQLException {
-		assertEquals(27, count("select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"));
-		assertEquals(142, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='c' and c.conname like 'chk\\_%'"));
-		assertEquals(79, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='f'"));
-		assertEquals(14, count("select count(*) from pg_indexes where schemaname='public' and indexdef like 'CREATE UNIQUE INDEX%WHERE%'"));
+		assertEquals(29, count("select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"));
+		assertEquals(153, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='c' and c.conname like 'chk\\_%'"));
+		assertEquals(87, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='f'"));
+		assertEquals(15, count("select count(*) from pg_indexes where schemaname='public' and indexdef like 'CREATE UNIQUE INDEX%WHERE%'"));
 		assertEquals(1, count("select count(*) from pg_indexes where schemaname='public' and indexname='ux_users_email_lower'"));
 	}
 
@@ -75,6 +75,50 @@ class Ver18SchemaTest {
 				c.rollback();
 			}
 		}
+	}
+
+	@Test
+	void 신고와_제재의_중복_및_기간_제약을_검증한다() throws SQLException {
+		try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+			c.setAutoCommit(false);
+			try {
+				String reportInsert = "insert into reports (reporter_user_id, reported_user_id, shipment_id,"
+						+ " shipment_assignment_id, reason_code, description, created_at)"
+						+ " select s.sender_user_id, d.user_id, a.shipment_id, a.shipment_assignment_id,"
+						+ " 'LATE', '신고 제약 검증용 상세 내용', localtimestamp"
+						+ " from shipment_assignments a join shipments s on s.shipment_id=a.shipment_id"
+						+ " join drivers d on d.driver_id=a.driver_id"
+						+ " where s.sender_user_id<>d.user_id order by a.shipment_assignment_id limit 1";
+				assertEquals(1, st.executeUpdate(reportInsert));
+				거절을_확인하고_되돌린다(c, st, reportInsert, "23505");
+				거절을_확인하고_되돌린다(c, st,
+						"update reports set reported_user_id=reporter_user_id", "23514");
+				거절을_확인하고_되돌린다(c, st,
+						"update reports set shipment_id=-1", "23503");
+				String sanctionInsert = "insert into user_sanctions (user_id, report_id, sanction_type, reason,"
+						+ " starts_at, created_by_user_id, created_at)"
+						+ " select reported_user_id, report_id, 'BAN', '제재 검증', localtimestamp,"
+						+ " reporter_user_id, localtimestamp from reports where description='신고 제약 검증용 상세 내용'";
+				assertEquals(1, st.executeUpdate(sanctionInsert));
+				거절을_확인하고_되돌린다(c, st, sanctionInsert, "23505");
+				거절을_확인하고_되돌린다(c, st,
+						"update user_sanctions set sanction_type='SUSPENSION'", "23514");
+				assertEquals(1, st.executeUpdate("update user_sanctions set sanction_type='SUSPENSION',"
+						+ " ends_at=starts_at+interval '7 days'"));
+				거절을_확인하고_되돌린다(c, st,
+						"update user_sanctions set ends_at=starts_at-interval '1 day'", "23514");
+				assertEquals(1, st.executeUpdate(sanctionInsert));
+			} finally {
+				c.rollback();
+			}
+		}
+	}
+
+	private void 거절을_확인하고_되돌린다(Connection c, Statement st, String sql, String sqlState) throws SQLException {
+		var savepoint = c.setSavepoint();
+		SQLException error = assertThrows(SQLException.class, () -> st.executeUpdate(sql));
+		assertEquals(sqlState, error.getSQLState());
+		c.rollback(savepoint);
 	}
 
 	@Test
