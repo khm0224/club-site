@@ -14,6 +14,7 @@ import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.repository.*;
 import com.bootcamp.backend.history.service.StatusHistoryService;
 import com.bootcamp.backend.recurring.service.RecurringOfferService;
+import com.bootcamp.backend.report.service.SanctionService;
 
 class ShipmentDistanceSecurityTest {
     @Test void forgedDistanceAndCoordinatesAreNeverSaved() {
@@ -32,7 +33,7 @@ class ShipmentDistanceSecurityTest {
         var service = new ShipmentServiceImpl(shipments,mock(ShipmentStopRepository.class),
             mock(ShipmentCargoItemRepository.class),mock(ShipmentAssignmentRepository.class),users,members,
             mock(StatusHistoryService.class),mock(RecurringOfferService.class),roads,mock(SavedRequestRouteService.class),
-            new RegistrationTransactions(), mock(RegistrationQuoteService.class));
+            new RegistrationTransactions(), mock(RegistrationQuoteService.class), mock(SanctionService.class));
         var req = new ShipmentCreateRequest();
         Map<String,Object> fields = new HashMap<>();
         fields.put("pickupAddress","출발 주소"); fields.put("deliveryAddress","도착 주소");
