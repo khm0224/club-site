@@ -16,7 +16,7 @@ export default function DriveSwitch({ on, busy = false, onToggle }) {
       className={`inline-flex h-12 shrink-0 items-center gap-3 rounded-lg px-1 text-[16px] font-semibold text-slate-900 disabled:cursor-progress disabled:opacity-60 ${FOCUS}`}
     >
       <span>{on ? '운행 켬' : '운행 끔'}</span>
-      <span aria-hidden="true" className={`relative h-8 w-[52px] shrink-0 rounded-lg transition-colors motion-reduce:transition-none ${on ? 'bg-slate-900' : 'bg-slate-300'}`}>
+      <span aria-hidden="true" className={`relative h-8 w-[52px] shrink-0 rounded-lg transition-colors motion-reduce:transition-none ${on ? 'bg-slate-900' : 'bg-slate-500'}`}>
         <span className={`absolute top-1 h-6 w-6 rounded-md bg-white shadow-sm transition-[left] motion-reduce:transition-none ${on ? 'left-6' : 'left-1'}`} />
       </span>
     </button>

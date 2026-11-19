@@ -460,5 +460,9 @@ const failed = (id, err) => ({ id, data: null, error: isGone(err) ? '' : errorMe
 function estimatedArrival(at, km) {
   const start = toMs(at)
   const minutes = driveMinutes(km)
-  return start != null && minutes != null ? dateTime(new Date(start + minutes * 60000).toISOString()) : '—'
+  if (start == null || minutes == null) return '—'
+  // toMs 는 한국 시간 기준 → toISOString(UTC) 대신 로컬 값으로 문자열을 만들어 dateTime 에 넘김
+  const d = new Date(start + minutes * 60000)
+  const p = (n) => String(n).padStart(2, '0')
+  return dateTime(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`)
 }
