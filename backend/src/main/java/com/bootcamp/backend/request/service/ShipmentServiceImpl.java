@@ -18,6 +18,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
@@ -72,9 +73,10 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private final RecurringOfferService recurringOfferService;
 	private final RoadRouteService roadRoutes;
     private final SavedRequestRouteService savedRoutes;
+    private final RegistrationTransactions registrationTransactions;
 
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public FeeCalculator.Breakdown estimate(EstimateRequest req) {
         BigDecimal distance = req.getAddresses() == null ? req.getDistanceKm()
             : roadRoutes.fromAddresses(req.getAddresses(), req.getTripType() == TripType.ROUND_TRIP).km();
@@ -87,12 +89,14 @@ public class ShipmentServiceImpl implements ShipmentService {
 	 * 기존 서비스 호출과의 호환용입니다. 등록 결과 중 첫 요청 ID를 반환합니다.
 	 */
 	@Override
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public Long create(Long userId, ShipmentCreateRequest req) {
 		return createWithResult(userId, req).shipmentId();
 	}
 
-	/** 모집 인원만큼 요청을 만들고 같은 group_id로 묶습니다. 실패 시 클래스의 트랜잭션이 전체를 롤백합니다. */
+	/** API 조회 동안 DB 연결을 보유하지 않고, 모든 차량의 저장만 한 트랜잭션으로 묶습니다. */
 	@Override
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public ShipmentCreateResponse createWithResult(Long userId, ShipmentCreateRequest req) {
 		boolean roundTrip = req.getTripType() == TripType.ROUND_TRIP;
 		if (roundTrip && req.getCargoItems().isEmpty()) {
@@ -126,7 +130,44 @@ public class ShipmentServiceImpl implements ShipmentService {
 		}
 		
 		
-		User sender = userRepository.getReferenceById(userId);
+		registrationTransactions.read(() -> {
+            requireRegistrationPermission(userId, req.getSourceShipmentId());
+            return null;
+        });
+
+        var addresses = new ArrayList<String>();
+        addresses.add(req.getPickupAddress());
+        req.getStops().forEach(stop -> addresses.add(stop.address()));
+        addresses.add(req.getDeliveryAddress());
+        var confirmedRoute = req.getSourceShipmentId() == null
+            ? roadRoutes.fromAddresses(addresses, roundTrip)
+            : savedRoutes.resolve(userId, req.getSourceShipmentId(), addresses, roundTrip);
+
+        return registrationTransactions.write(() -> {
+            // API 호출 중 변경된 권한·인증·소유권을 저장 직전에 재검사합니다.
+            requireRegistrationPermission(userId, req.getSourceShipmentId());
+            return persistRegistration(userId, req, confirmedRoute);
+        });
+    }
+
+    private void requireRegistrationPermission(Long userId, Long sourceId) {
+        User sender = userRepository.getReferenceById(userId);
+        Company company = companyMemberRepository.findFirstByUser_UserIdAndStatus(userId, MemberStatus.ACTIVE)
+            .map(m -> m.getCompany()).orElse(null);
+        if (company != null && company.isApproved() && !sender.isPhoneVerified())
+            throw BusinessException.forbidden(NEEDS_REVERIFY);
+        if (!(company != null ? company.isApproved() : sender.isPhoneVerified()))
+            throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
+        if (sourceId != null) {
+            Shipment source = shipmentRepository.findById(sourceId)
+                .orElseThrow(() -> BusinessException.notFound("원본 요청을 찾을 수 없습니다."));
+            if (!source.isOwnedBy(userId)) throw BusinessException.forbidden("내 요청만 다시 요청할 수 있습니다.");
+        }
+    }
+
+    private ShipmentCreateResponse persistRegistration(Long userId, ShipmentCreateRequest req,
+            RoadRouteService.AddressRoute confirmedRoute) {
+        User sender = userRepository.getReferenceById(userId);
 		Company company = companyMemberRepository.findFirstByUser_UserIdAndStatus(userId, MemberStatus.ACTIVE)
 				.map(m -> m.getCompany())
 				.orElse(null);
@@ -141,13 +182,6 @@ public class ShipmentServiceImpl implements ShipmentService {
 			throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
 		}
 
-        var addresses = new ArrayList<String>();
-        addresses.add(req.getPickupAddress());
-        req.getStops().forEach(stop -> addresses.add(stop.address()));
-        addresses.add(req.getDeliveryAddress());
-        var confirmedRoute = req.getSourceShipmentId() == null
-            ? roadRoutes.fromAddresses(addresses, roundTrip)
-            : savedRoutes.resolve(userId, req.getSourceShipmentId(), addresses, roundTrip);
         var confirmedDistance = confirmedRoute.km();
 		// stopCount는 실제 사용자 경유지 수이며 납품지·복귀지는 포함하지 않습니다.
 		int fare = FeeCalculator.calculate(confirmedDistance, req.getRequiredTonnage(), req.getRequiredVehicleType(),

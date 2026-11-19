@@ -14,7 +14,7 @@ class SavedRequestRouteServiceTest {
     ShipmentRepository shipments = mock(ShipmentRepository.class);
     ShipmentStopRepository stops = mock(ShipmentStopRepository.class);
     RoadRouteService roads = mock(RoadRouteService.class);
-    SavedRequestRouteService service = new SavedRequestRouteService(shipments,stops,roads);
+    SavedRequestRouteService service = new SavedRequestRouteService(shipments,stops,roads,new RegistrationTransactions());
     Shipment source = mock(Shipment.class);
     void setup() {
         when(shipments.findById(31L)).thenReturn(Optional.of(source));
