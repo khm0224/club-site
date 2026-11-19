@@ -20,6 +20,8 @@ export const dismissReport = (id, memo) => api.post(`/api/admin/reports/${id}/di
 // 제재: { sanctionType(WARNING · SUSPENSION · BAN), reason(당사자에게 보임, 필수 500자), memo?(관리자만), days?(일시 정지 1~90 필수) }
 // 영구 정지는 진행 중인 운송이 없을 때만 (409)
 export const sanctionReport = (id, body) => api.post(`/api/admin/reports/${id}/sanction`, body)
+// 신고 없이 회원에게 바로 제재: { email, sanctionType, reason(500자), days?(일시 정지 1~90 필수) } → 제재 1건. 404 = 없는 이메일, 400 = 관리자, 409 = 이용 불가 계정 · 영구 정지인데 진행 중 운송
+export const sanctionUser = (body) => api.post('/api/admin/sanctions', body)
 // 제재 목록: { activeOnly?, appealPending?, page, size } → PageResponse, 최근 것부터 (이의 제기 대기는 오래된 것부터)
 export const getAdminSanctions = (params) => api.get('/api/admin/sanctions', { params })
 // 제재 취소: reason 필수 (1000자까지). 영구 정지를 취소하면 다시 로그인할 수 있음

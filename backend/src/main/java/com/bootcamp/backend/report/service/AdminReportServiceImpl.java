@@ -30,6 +30,8 @@ import com.bootcamp.backend.report.dto.AdminReportDetail.Party;
 import com.bootcamp.backend.report.dto.AdminReportDetail.ShipmentInfo;
 import com.bootcamp.backend.report.dto.AdminReportDetail.VisitLine;
 import com.bootcamp.backend.report.dto.AdminReportListItem;
+import com.bootcamp.backend.report.dto.AdminSanctionItem;
+import com.bootcamp.backend.report.dto.DirectSanctionRequest;
 import com.bootcamp.backend.report.dto.ReportSanctionRequest;
 import com.bootcamp.backend.report.entity.Report;
 import com.bootcamp.backend.report.entity.ReportStatus;
@@ -40,6 +42,7 @@ import com.bootcamp.backend.report.repository.UserSanctionRepository;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.user.entity.User;
 import com.bootcamp.backend.user.entity.UserStatus;
+import com.bootcamp.backend.user.repository.UserRepository;
 import com.bootcamp.backend.user.service.OpenWorkService;
 
 import lombok.RequiredArgsConstructor;
@@ -70,6 +73,7 @@ public class AdminReportServiceImpl implements AdminReportService {
 	private final UserSanctionRepository sanctionRepository;
 	private final AdminGuard adminGuard;
 	private final OpenWorkService openWorkService;
+	private final UserRepository userRepository;
 	private final RatingRepository ratingRepository;
 	private final ShipmentStopExecutionRepository executionRepository;
 	private final NotificationService notificationService;
@@ -114,12 +118,7 @@ public class AdminReportServiceImpl implements AdminReportService {
 		User admin = adminGuard.requireAdmin(adminUserId);
 		SanctionType type = request.sanctionType();
 		Integer days = request.days();
-		if (type == SanctionType.SUSPENSION && (days == null || days < MIN_SUSPENSION_DAYS || days > MAX_SUSPENSION_DAYS)) {
-			throw BusinessException.badRequest("정지 기간(days)을 " + MIN_SUSPENSION_DAYS + "~" + MAX_SUSPENSION_DAYS + "일 사이로 정해 주세요.");
-		}
-		if (type != SanctionType.SUSPENSION && days != null) {
-			throw BusinessException.badRequest(type.getLabel() + "에는 기간을 정할 수 없습니다.");
-		}
+		validateDays(type, days);
 		Report r = lock(reportId);
 		User target = r.getReportedUser();
 		if (target.isPlatformAdmin() || target.getUserId().equals(adminUserId)) {
@@ -132,25 +131,61 @@ public class AdminReportServiceImpl implements AdminReportService {
 
 		LocalDateTime now = now();
 		r.actionTaken(admin, request.memo(), now); // 이미 처리한 신고면 여기서 409 (제재 줄이 먼저 생기지 않게 앞에서)
-		String reason = request.reason().trim();
+		applySanction(admin, target, r, type, days, request.reason().trim(), now);
+		notifyReporter(r, "신고를 검토해 필요한 조치를 했어요. 조치 내용은 상대방 정보 보호를 위해 알려 드리지 않아요.");
+		return toDetail(r);
+	}
+
+	@Override
+	public AdminSanctionItem sanctionUser(Long adminUserId, DirectSanctionRequest request) {
+		User admin = adminGuard.requireAdmin(adminUserId);
+		SanctionType type = request.sanctionType();
+		validateDays(type, request.days());
+		User target = userRepository.findByEmailIgnoreCase(request.email().trim())
+			.orElseThrow(() -> BusinessException.notFound("해당 이메일의 회원을 찾을 수 없습니다."));
+		if (target.isPlatformAdmin() || target.getUserId().equals(adminUserId)) {
+			throw BusinessException.badRequest("관리자는 제재할 수 없습니다.");
+		}
+		if (target.getStatus() != UserStatus.ACTIVE) {
+			throw BusinessException.conflict("이미 이용할 수 없는 계정입니다.");
+		}
+		if (type == SanctionType.BAN) {
+			requireCanBan(target);
+		}
+		LocalDateTime now = now();
+		return AdminSanctionItem.from(applySanction(admin, target, null, type, request.days(), request.reason().trim(), now), now);
+	}
+
+	// ===== 내부 =====
+
+	/** 일시 정지는 1~90일 필수, 그 밖의 종류는 기간 없음 */
+	private static void validateDays(SanctionType type, Integer days) {
+		if (type == SanctionType.SUSPENSION && (days == null || days < MIN_SUSPENSION_DAYS || days > MAX_SUSPENSION_DAYS)) {
+			throw BusinessException.badRequest("정지 기간(days)을 " + MIN_SUSPENSION_DAYS + "~" + MAX_SUSPENSION_DAYS + "일 사이로 정해 주세요.");
+		}
+		if (type != SanctionType.SUSPENSION && days != null) {
+			throw BusinessException.badRequest(type.getLabel() + "에는 기간을 정할 수 없습니다.");
+		}
+	}
+
+	/**
+	 * 제재 줄 저장 + 영구 정지 처리 + 받은 사람 알림 (신고 제재와 직접 제재가 같이 씀. 검증은 부르는 쪽).
+	 * report 가 null 이면 신고 없이 준 제재
+	 */
+	private UserSanction applySanction(User admin, User target, Report report, SanctionType type, Integer days, String reason, LocalDateTime now) {
 		UserSanction saved = sanctionRepository.save(switch (type) {
-		case WARNING -> UserSanction.warning(target, r, reason, admin, now);
-		case SUSPENSION -> UserSanction.suspension(target, r, reason, admin, now, days);
-		case BAN -> UserSanction.ban(target, r, reason, admin, now);
+		case WARNING -> UserSanction.warning(target, report, reason, admin, now);
+		case SUSPENSION -> UserSanction.suspension(target, report, reason, admin, now, days);
+		case BAN -> UserSanction.ban(target, report, reason, admin, now);
 		});
 		if (type == SanctionType.BAN) {
 			// 로그인 · 이미 받은 토큰을 막고(탈퇴와 같은 정리 + 토큰 무효), 받아 둔 지원서 · 정기 규칙 · 제안을 정리
 			target.ban();
 			openWorkService.closeOpenItems(target.getUserId());
 		}
-
-		notificationService.send(target.getUserId(), NotificationType.NOTICE, noticeTitle(type),
-				sanctionNotice(saved, reason), null);
-		notifyReporter(r, "신고를 검토해 필요한 조치를 했어요. 조치 내용은 상대방 정보 보호를 위해 알려 드리지 않아요.");
-		return toDetail(r);
+		notificationService.send(target.getUserId(), NotificationType.NOTICE, noticeTitle(type), sanctionNotice(saved, reason), null);
+		return saved;
 	}
-
-	// ===== 내부 =====
 
 	private Report lock(Long reportId) {
 		return reportRepository.findByIdForUpdate(reportId).orElseThrow(() -> BusinessException.notFound(NOT_FOUND));

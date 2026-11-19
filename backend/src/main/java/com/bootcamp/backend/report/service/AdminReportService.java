@@ -3,6 +3,8 @@ package com.bootcamp.backend.report.service;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.report.dto.AdminReportDetail;
 import com.bootcamp.backend.report.dto.AdminReportListItem;
+import com.bootcamp.backend.report.dto.AdminSanctionItem;
+import com.bootcamp.backend.report.dto.DirectSanctionRequest;
 import com.bootcamp.backend.report.dto.ReportSanctionRequest;
 
 /** 관리자 신고 처리 (3차 01 C1 ②): 목록 · 상세 · 검토 시작 · 기각 · 경고. 일시 정지 · 영구 정지는 다음 단계 */
@@ -21,4 +23,7 @@ public interface AdminReportService {
 
 	/** 신고를 근거로 제재 (② 는 경고만). 제재 기록 + 처리함 + 알림 */
 	AdminReportDetail sanction(Long adminUserId, Long reportId, ReportSanctionRequest request);
+
+	/** 신고 없이 회원에게 바로 제재 (이메일로 찾음, report_id NULL). 규칙 · 알림은 신고 제재와 같고 신고한 사람이 없으니 그쪽 알림만 없음 */
+	AdminSanctionItem sanctionUser(Long adminUserId, DirectSanctionRequest request);
 }

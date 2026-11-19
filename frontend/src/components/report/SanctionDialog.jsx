@@ -2,12 +2,13 @@ import { useId, useRef, useState } from 'react'
 import { DialogFrame } from '../common/ConfirmDialog'
 import { Alert, Field, Input, Textarea } from '../common/ui'
 import { errorMessage } from '../../api/axios'
-import { sanctionReport } from '../../api/reportApi'
+import { sanctionReport, sanctionUser } from '../../api/reportApi'
 import RadioList from './RadioList'
 
 /*
  * 관리자 제재 판 (신고 상세에서): 종류 → (일시 정지면 일수) → 당사자에게 보일 사유 → 관리자 메모(선택)
  * POST /api/admin/reports/{id}/sanction. 성공하면 갱신된 신고 상세로 닫힘, 실패(영구 정지인데 진행 중 운송 등)는 판 안에 문구
+ * direct: 신고 없이 회원에게 바로 제재 (제재 목록에서). 이메일 칸이 생기고 관리자 메모는 없음 → POST /api/admin/sanctions, 성공하면 제재 1건
  * 숫자는 제안값 (일시 정지 1~90일, 사유 500자, 메모 1000자) — 서버가 최종 검사
  */
 const TYPES = [
@@ -20,7 +21,8 @@ const DAYS_MAX = 90
 const REASON_MAX = 500
 const MEMO_MAX = 1000
 
-export default function SanctionDialog({ reportId, targetName, onClose }) {
+export default function SanctionDialog({ reportId, targetName, direct = false, onClose }) {
+  const [email, setEmail] = useState('')
   const [type, setType] = useState('')
   const [days, setDays] = useState('7')
   const [reason, setReason] = useState('')
@@ -28,6 +30,7 @@ export default function SanctionDialog({ reportId, targetName, onClose }) {
   const [touched, setTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [serverError, setServerError] = useState('')
+  const emailRef = useRef(null)
   const firstRef = useRef(null)
   const daysRef = useRef(null)
   const reasonRef = useRef(null)
@@ -35,6 +38,7 @@ export default function SanctionDialog({ reportId, targetName, onClose }) {
 
   const trimmed = reason.trim()
   const daysNum = Number(days)
+  const emailError = !direct ? '' : !email.trim() ? '제재할 회원의 이메일을 적어 주세요.' : !email.includes('@') ? '이메일 모양으로 적어 주세요.' : ''
   const typeError = type ? '' : '제재 종류를 골라 주세요.'
   const daysError = type !== 'SUSPENSION' ? '' : !Number.isInteger(daysNum) || daysNum < DAYS_MIN || daysNum > DAYS_MAX ? `${DAYS_MIN}~${DAYS_MAX}일 사이로 적어 주세요.` : ''
   const reasonError = !trimmed ? '당사자에게 보여 줄 사유를 적어 주세요.' : trimmed.length > REASON_MAX ? `${REASON_MAX}자까지 쓸 수 있어요.` : ''
@@ -42,6 +46,7 @@ export default function SanctionDialog({ reportId, targetName, onClose }) {
 
   const submit = async () => {
     setTouched(true)
+    if (emailError) { emailRef.current?.focus(); return }
     if (typeError) { firstRef.current?.focus(); return }
     if (daysError) { daysRef.current?.focus(); return }
     if (reasonError) { reasonRef.current?.focus(); return }
@@ -49,9 +54,10 @@ export default function SanctionDialog({ reportId, targetName, onClose }) {
     setServerError('')
     setBusy(true)
     try {
-      const body = { sanctionType: type, reason: trimmed, memo: memo.trim() || undefined }
+      const body = { sanctionType: type, reason: trimmed }
+      if (!direct) body.memo = memo.trim() || undefined
       if (type === 'SUSPENSION') body.days = daysNum
-      const res = await sanctionReport(reportId, body)
+      const res = direct ? await sanctionUser({ ...body, email: email.trim() }) : await sanctionReport(reportId, body)
       onClose(res.data)
     } catch (err) {
       setServerError(errorMessage(err))
@@ -61,9 +67,15 @@ export default function SanctionDialog({ reportId, targetName, onClose }) {
 
   const okLabel = type === 'BAN' ? '영구 정지하기' : type === 'SUSPENSION' ? '일시 정지하기' : type === 'WARNING' ? '경고하기' : '제재하기'
   return (
-    <DialogFrame title={`${targetName}님을 제재할까요?`} desc="제재는 되돌릴 수는 있지만(취소), 받은 사람에게 알림이 바로 가요." okLabel={okLabel} cancelLabel="돌아가기" danger
-      busy={busy} focusRef={firstRef} onOk={submit} onCancel={() => onClose(null)}>
+    <DialogFrame title={direct ? '회원에게 바로 제재하기' : `${targetName}님을 제재할까요?`} desc={direct ? '신고 없이 주는 제재예요. 받은 사람에게 알림이 바로 가요. 되돌리려면 제재 목록에서 취소해요.' : '제재는 되돌릴 수는 있지만(취소), 받은 사람에게 알림이 바로 가요.'} okLabel={okLabel} cancelLabel="돌아가기" danger
+      busy={busy} focusRef={direct ? emailRef : firstRef} onOk={submit} onCancel={() => onClose(null)}>
       <div className="mt-4 space-y-4">
+        {direct && (
+          <Field label="회원 이메일" required error={touched ? emailError : ''}>
+            <Input ref={emailRef} type="email" autoComplete="off" value={email} readOnly={busy} placeholder="예: driver@example.com"
+              onChange={(e) => { setEmail(e.target.value); setServerError('') }} />
+          </Field>
+        )}
         <RadioList legend="제재 종류" required options={TYPES} value={type} firstRef={firstRef} disabled={busy}
           error={touched ? typeError : ''} onChange={(v) => { setType(v); setServerError('') }} />
         {type === 'SUSPENSION' && (
@@ -79,9 +91,11 @@ export default function SanctionDialog({ reportId, targetName, onClose }) {
           </Field>
           <p id={countId} className={`mt-1 text-right text-xs tabular-nums ${trimmed.length > REASON_MAX ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>{trimmed.length} / {REASON_MAX}자</p>
         </div>
-        <Field label="관리자 메모 (선택, 관리자만 봐요)" error={memoError}>
-          <Textarea value={memo} readOnly={busy} onChange={(e) => { setMemo(e.target.value); setServerError('') }} />
-        </Field>
+        {!direct && (
+          <Field label="관리자 메모 (선택, 관리자만 봐요)" error={memoError}>
+            <Textarea value={memo} readOnly={busy} onChange={(e) => { setMemo(e.target.value); setServerError('') }} />
+          </Field>
+        )}
       </div>
       <Alert live className="mt-3">{serverError}</Alert>
     </DialogFrame>

@@ -5,6 +5,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Empty, FOCUS, Loading, Pagination, Tabs } from '../../components/common/ui'
 import { useReason } from '../../components/common/useReason'
 import AppealReplyDialog from '../../components/report/AppealReplyDialog'
+import SanctionDialog from '../../components/report/SanctionDialog'
 import { useModal } from '../../components/report/useModal'
 import { asPage, dateTime } from '../../utils/format'
 
@@ -34,6 +35,8 @@ export default function AdminSanctionsPage() {
   const [error, setError] = useState('')
   const [askReason, reasonDialog] = useReason()
   const [askReply, replyDialog] = useModal(AppealReplyDialog)
+  const [askDirect, directDialog] = useModal(SanctionDialog)
+  const [done, setDone] = useState('')
 
   const load = useCallback(async (t, p) => {
     try {
@@ -61,12 +64,24 @@ export default function AdminSanctionsPage() {
     if (res) await load(tab, page)
   }
 
+  // 신고 없이 회원에게 바로 제재 (이메일로 찾음). 성공하면 제재 전체 탭으로 가서 방금 준 것이 맨 위에 보이게
+  const onDirect = async () => {
+    const res = await askDirect({ direct: true })
+    if (!res) return
+    setDone(`${res.userName}님에게 ${res.typeLabel}을 줬어요.`)
+    if (tab === '' && page === 1) await load('', 1)
+    else { setTab(''); setPage(1); setData(null) }
+  }
+
   const rows = data?.content ?? []
   return (
     <>
       {reasonDialog}
       {replyDialog}
-      <AppTitle title="제재" desc="준 제재를 보고, 잘못 준 제재는 취소하고, 이의 제기에 답해요. 제재는 신고 상세에서 줘요." />
+      {directDialog}
+      <AppTitle title="제재" desc="준 제재를 보고, 잘못 준 제재는 취소하고, 이의 제기에 답해요. 신고를 근거로 한 제재는 신고 상세에서 줘요."
+        right={<Button variant="outline" onClick={onDirect}>회원에게 바로 제재</Button>} />
+      <Alert type="success" live className="mb-4" onClose={() => setDone('')}>{done}</Alert>
       <Tabs label="제재 보기" items={TABS} value={tab} onChange={(v) => { setTab(v); setPage(1); setData(null) }} />
       <Alert live className="mb-4">{error}</Alert>
       {error && !data && <Button variant="outline" onClick={() => load(tab, page)}>다시 불러오기</Button>}

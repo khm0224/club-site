@@ -14,7 +14,9 @@ import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.common.security.LoginUser;
 import com.bootcamp.backend.report.dto.AdminSanctionItem;
 import com.bootcamp.backend.report.dto.AppealReplyRequest;
+import com.bootcamp.backend.report.dto.DirectSanctionRequest;
 import com.bootcamp.backend.report.dto.SanctionRevokeRequest;
+import com.bootcamp.backend.report.service.AdminReportService;
 import com.bootcamp.backend.report.service.AdminSanctionService;
 
 import jakarta.validation.Valid;
@@ -27,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 public class AdminSanctionController {
 
 	private final AdminSanctionService adminSanctionService;
+	private final AdminReportService adminReportService;
 
 	/** ?activeOnly=true | appealPending=true &page=1&size=20 (지금 효력이 있는 것만 / 답하지 않은 이의 제기만, 아니면 전체 최근 것부터) */
 	@GetMapping
@@ -36,6 +39,13 @@ public class AdminSanctionController {
 			@RequestParam(name = "page", defaultValue = "1") int page,
 			@RequestParam(name = "size", defaultValue = "20") int size) {
 		return ApiResponse.ok(adminSanctionService.list(activeOnly, appealPending, page, size));
+	}
+
+	/** 본문 { email, sanctionType, reason, days? } — 신고 없이 회원에게 바로 제재 (이메일로 찾음). 규칙은 신고 제재와 같음 */
+	@PostMapping
+	public ApiResponse<AdminSanctionItem> sanctionUser(@AuthenticationPrincipal LoginUser loginUser,
+			@Valid @RequestBody DirectSanctionRequest request) {
+		return ApiResponse.ok(adminReportService.sanctionUser(loginUser.userId(), request), "제재했습니다.");
 	}
 
 	/** 본문 { decision: UPHOLD | REVOKE, reply } — 이의 제기에 답 (한 번). REVOKE 면 제재도 취소 */

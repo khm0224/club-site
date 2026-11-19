@@ -32,6 +32,7 @@
 | 관리자 | `POST /api/admin/reports/{id}/review` | 검토 시작 (접수 → 검토 중) |
 | 관리자 | `POST /api/admin/reports/{id}/dismiss` | 기각 (사유 필수) |
 | 관리자 | `POST /api/admin/reports/{id}/sanction` | 경고 · 일시 정지 · 영구 정지 |
+| 관리자 | `POST /api/admin/sanctions` | **신고 없이** 회원에게 바로 제재 (이메일로 찾음) |
 | 관리자 | `GET /api/admin/sanctions` | 제재 목록 (`?activeOnly` · `?appealPending`) |
 | 관리자 | `POST /api/admin/sanctions/{id}/revoke` | 제재 취소 (사유 필수) |
 | 관리자 | `POST /api/admin/sanctions/{id}/appeal-reply` | 이의 제기에 답 (유지 · 취소) |
@@ -157,6 +158,17 @@
 
 ## 관리자: 제재 관리 · 이의 제기 답
 
+`POST /api/admin/sanctions` — **신고 없이** 회원에게 바로 제재
+
+```json
+{ "email": "driver@example.com", "sanctionType": "SUSPENSION", "reason": "운영 규칙을 어겨 일시 정지합니다", "days": 7 }
+```
+
+- 회원은 **이메일**로 찾습니다 (대소문자 구분 없음, 회원 검색 화면이 없어서). 응답은 제재 1건 (`reportId`는 `null`).
+- 종류 · 기간 · 사유 규칙과 알림은 신고 제재와 같습니다 (일시 정지 `days` 1~90 필수, 경고 · 영구 정지는 기간 없음, 사유 500자). 관리자 메모는 없습니다 (담을 신고가 없어서).
+- `404` 없는 이메일 · `400` 관리자(자기 자신 포함) · `409` 이미 정지 · 탈퇴한 계정, 영구 정지인데 진행 중인 운송이 있음 · `403` 관리자 아님 (DB 에서 한 번 더 확인).
+- 화면: 제재 목록 위의 **"회원에게 바로 제재"** 버튼.
+
 `GET /api/admin/sanctions?activeOnly=true&page=1&size=20`
 
 - 기본은 전체 최근 것부터. `activeOnly=true`는 지금 효력이 있는 일시 정지 · 영구 정지만. **`appealPending=true`는 이의 제기가 있고 아직 답하지 않은 것만** (오래된 것부터).
@@ -246,5 +258,4 @@
 
 - **신고 사진**: 3차 A1의 파일 저장 부품이 생긴 뒤 `report_attachments`로.
 - **영구 정지를 먼저 거치게 하는 순서**: "일시 정지 + 이의 제기 기회를 거친 뒤에만 영구 정지"는 계획서의 제안(회의 질문 7)이라 서버가 강제하지 않습니다. 관리자가 단계를 고릅니다.
-- **신고 없이 관리자가 직접 제재**: 지금 제재는 신고를 근거로만 줄 수 있습니다 (DB는 `report_id` 없이도 가능하게 열려 있음).
 - 화면: **D-17 신고하기**(`ReportButton` · `ReportDialog` · `/company/reports` · `/driver/reports`)와 **D-18 관리자**(`/admin/reports` 목록 · `/admin/reports/:id` 상세에서 검토 · 기각 · 제재, `/admin/sanctions` 제재 취소 · 이의 제기 답)는 만들어짐. **D-19 정지 안내**(화주 · 기사 화면 위 "일시 정지 중" 띠, `/company/reports` · `/driver/reports` 의 "받은 제재" · 이의 제기 양식)도 만들어짐. 화면은 모두 갖춰짐.
