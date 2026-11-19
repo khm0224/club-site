@@ -2,18 +2,32 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { applyRequest, getOpenRequest, withdrawApplication } from '../../api/assignmentApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Empty, FOCUS, Loading, ShipmentBadge, SoonTag, buttonClass } from '../../components/common/ui'
-import { areaShort, dateTime, driveTime, num, perKm, pickupSoon, cargoTypeLabel, driveMinutes, toMs, won } from '../../utils/format'
-import { RequestRouteCard, RequestCargoCard, RequestConditionsCard } from '../../components/company/RequestPlanPanels'
+import { Alert, Button, Empty, FOCUS, Loading, buttonClass } from '../../components/common/ui'
+import { areaShort, dateTime, shipmentStatusLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 import AssignmentDecision from '../../components/driver/AssignmentDecision'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
+import { useWide } from './open-list/useWide'
+import ApplyPanel from './open-detail/ApplyPanel'
+import CargoList from './open-detail/CargoList'
+import Cta from './open-detail/Cta'
+import { CTA } from './open-detail/ctaStyle'
+import DetailBar from './open-detail/DetailBar'
+import DetailHead from './open-detail/DetailHead'
+import EligibilityFold from './open-detail/EligibilityFold'
+import FactList from './open-detail/FactList'
+import Fold from './open-detail/Fold'
+import StopList from './open-detail/StopList'
+import { cargoSummary, conditionFacts, conditionSummary, pointsOf, routeSummary } from './open-detail/plan'
 
 /*
  * 기사: 요청 상세 + 지원 (P3-3). eligibility 로 지원 가능 여부(canApply)를 미리 보여줍니다.
  * 지원 = 바로 배차가 아님. 화주가 지원자를 검토한 뒤 선정 (선정된 뒤 배차 수락은 P3-5)
- * 위에서 아래로: 요금(+km당) → 경로(길찾기) → 핵심 숫자 → 화물 → 지원 판단
- * 휴대폰에서는 운송비와 지원 버튼이 화면 아래(탭바 위)에 고정되어 스크롤하지 않아도 누를 수 있다.
+ * 모양 (D-03, 시안 Claude outputs/3차_계획서/시안/기사요청상세.html — 요청 찾기 · 운송 줄과 같은 배차 콘솔 모양):
+ *   첫 화면은 고르는 데 필요한 값(open-detail/DetailHead), 확인용은 ▾ 경로 · 화물 · 조건 펼치기 (처음엔 접힘, 기억 안 함)
+ *   PC(1280px 이상): 왼쪽 판 + 오른쪽 지원 판(420px, 운송비 · 모집 · 지원 조건 · 버튼)
+ *   그보다 좁으면: 한 칸. 지원 판은 왼쪽 판 안(연락처 잠금 줄 아래), 운송비와 지원 버튼은 화면 아래(탭바 위)에 고정되어 스크롤하지 않아도 누를 수 있다.
+ *   (지원 판을 어디에 그릴지는 useWide 로 고름 → 상태 줄 · 오류 칸 · 판 제목 ref 가 늘 하나씩)
  * 데이터: getOpenRequest(id) / applyRequest(id) / withdrawApplication(myApplication.shipmentApplicationId)
  * - 내 지원서(myApplication): PENDING = "지원했어요 · 화주가 검토 중이에요" + [지원 철회], SELECTED = "선정됐어요"
  * - 지원 · 철회 뒤에는 상세를 다시 받음. 지원 뒤엔 지원 상태 줄로, 철회 뒤엔 지원 버튼(누를 수 있을 때만, 아니면 판 제목)으로 포커스
@@ -37,6 +51,7 @@ export default function OpenRequestDetailPage() {
   const { me } = useLayoutMe() // 인증 항목이 "미완료"일 때 기사 인증 전인지 · 본인인증만 풀렸는지 구분용
   const navigate = useNavigate()
   const [confirm, confirmDialog] = useConfirm()
+  const wide = useWide() // 1280px 이상 = 오른쪽 지원 판 (요청 찾기 미리보기와 같은 기준)
   // 불러온 결과를 id 와 같이 둠 → 주소의 id 가 바뀌면 이전 요청을 새 id 아래에 보여 주지 않음
   // gone = 서버 404 (마감 · 볼 수 없음)
   const [loaded, setLoaded] = useState({ id: null, data: null, error: '', gone: false })
@@ -209,8 +224,8 @@ export default function OpenRequestDetailPage() {
   }
 
   const back = (
-    <Link to="/driver/open" className={`mb-4 inline-flex items-center gap-1 rounded text-[15px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    <Link to="/driver/open" className={`mb-2 inline-flex h-12 items-center gap-1 rounded-none text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 hover:text-neutral-700 ${FOCUS}`}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
       요청 찾기
     </Link>
   )
@@ -221,7 +236,7 @@ export default function OpenRequestDetailPage() {
         <h1 className="sr-only">요청 상세</h1>
         {back}
         <Empty title="이미 마감되었거나 볼 수 없는 요청이에요" desc="다른 공고를 찾아보세요."
-          action={<Link to="/driver/open" className={buttonClass('outline')}>요청 찾기</Link>} />
+          action={<Link to="/driver/open" className={buttonClass('outline', 'lg')}>요청 찾기</Link>} />
       </div>
     )
   }
@@ -234,7 +249,7 @@ export default function OpenRequestDetailPage() {
         {back}
         <Alert live>{loadError}</Alert>
         <div className="mt-3">
-          <Button variant="outline" busy={retrying} onClick={retry}>다시 불러오기</Button>
+          <Button variant="outline" size="lg" busy={retrying} onClick={retry}>다시 불러오기</Button>
         </div>
       </div>
     )
@@ -270,11 +285,8 @@ export default function OpenRequestDetailPage() {
     : tooMany || (e.blockedReason ?? '').includes('시간이 겹칩니다') ? e.blockedReason
     : '다른 운송과 3시간 안으로 시간이 겹쳐요'
   const label = busy ? '지원 중…' : '이 요청에 지원하기'
-  const unit = perKm(data.estimatedFare, data.distanceKm) // 목록과 같은 기준 (5km 미만은 숨김)
-  const area = (addr) => (addr ?? '-').split(' ').slice(0, 2).join(' ') // RouteLines 와 같은 시 · 구
   const descId = 'apply-checks'
   const canGo = !mine && !blocked && open
-  const heading = mine ? '내 지원' : canGo ? '지원할 수 있어요' : '지원 전에 확인해 주세요'
   // 선정된 지원서의 배차 상태 (P3-5)
   const asg = mine?.status === 'SELECTED' ? mine.assignmentStatus : null
   const awaiting = asg === 'PENDING' && mine.shipmentAssignmentId != null
@@ -293,172 +305,116 @@ export default function OpenRequestDetailPage() {
       onDone={onDecision}
     />
   )
-  const textLink = `inline-flex min-h-11 items-center rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`
+  const textLink = `inline-flex min-h-12 items-center rounded-none text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 ${FOCUS}`
+
+  // 해결 링크 (지금과 같은 규칙으로 한 개): 인증 · 면허 → 기사 인증, 아니면 차량 → 차량 등록, 아니면 운행 → 운행 켜러 (요청 찾기 맨 위 스위치)
+  const fix = mine ? null
+    : !e.verified ? { key: 'verified', to: '/driver/verify', label: reverifyOnly ? '본인인증 다시 하러 가기' : '기사 인증하러 가기' }
+    : e.licenseValid === false ? { key: 'license', to: '/driver/verify', label: '면허 갱신하러 가기' }
+    : !e.hasSuitableVehicle ? { key: 'vehicle', to: '/driver/vehicles/new', label: '맞는 차량 등록하러 가기' }
+    : !e.drivable ? { key: 'drivable', to: '/driver/open', label: '운행 상태 켜러 가기' }
+    : null
+  // 지원 조건 (서버 값 그대로, 화면에서 다시 계산하지 않음). short = 접힌 줄 요약 · 버튼 밖 이유와 같은 말
+  const checks = !elig ? [] : [
+    ...(e.pickupPassed === true ? [{ key: 'pickup', ok: false, text: '상차 시각이 지난 요청이에요', short: '상차 시각이 지났어요' }] : []),
+    { key: 'verified', ok: !!e.verified, text: e.verified ? '기사 인증을 마쳤어요' : reverifyOnly ? '이름이나 연락처가 바뀌어 본인인증을 다시 해야 해요' : '기사 인증이 필요해요',
+      short: reverifyOnly ? '본인인증을 다시 해야 해요' : '기사 인증이 필요해요' },
+    { key: 'drivable', ok: !!e.drivable, text: e.drivable ? '운행 가능 상태예요' : '운행이 꺼져 있어요. 요청 찾기 맨 위에서 켤 수 있어요', short: '운행이 꺼져 있어요' },
+    ...(e.licenseValid !== undefined ? [{ key: 'license', ok: !!e.licenseValid,
+      text: e.licenseValid ? '면허 유효기간이 남아 있어요' : '면허 유효기간이 지났어요. 기사 인증에서 면허를 갱신해 주세요', short: '면허 갱신이 필요해요' }] : []),
+    ...(e.scheduleConflict !== undefined ? [{ key: 'schedule', ok: !scheduleBad, text: scheduleText,
+      short: tooMany ? '진행 중인 운송이 꽉 찼어요' : '다른 운송과 시간이 겹쳐요' }] : []),
+    { key: 'vehicle', ok: !!e.hasSuitableVehicle,
+      text: !e.hasSuitableVehicle ? '조건에 맞는 승인된 운행 가능 차량이 없어요' : e.suitablePlateNumber ? '조건에 맞는 내 차' : '조건에 맞는 차량이 있어요',
+      plate: e.hasSuitableVehicle ? e.suitablePlateNumber : null, short: '맞는 차량이 없어요' },
+  ].map((c) => (fix && c.key === fix.key ? { ...c, fix } : c))
+
+  // 상태 네모: 선정된 지원서 = 선정됨(파랑), 그 밖은 요청 상태 (배차 대기 = 주황)
+  const statusBox = mine?.status === 'SELECTED' ? { tone: 'go', text: '선정됨' }
+    : { tone: open ? 'wait' : data.status === 'CANCELLED' ? 'off' : FINISHED.includes(data.status) ? 'done' : 'go', text: shipmentStatusLabel(data.status) }
+  const points = pointsOf(data)
+  const items = data.cargoItems ?? []
+  const mineTone = mine?.status === 'PENDING' ? 'text-green-700' : 'text-blue-700'
+
+  // 지원 판 (PC 오른쪽 · 좁으면 왼쪽 판 안). useWide 로 한 곳에만 그림 → ref 가 하나씩
+  const panel = (
+    <ApplyPanel data={data} showFare={wide}>
+      <EligibilityFold key={id} elig={elig} checks={checks} canGo={canGo} descId={descId} headRef={headRef} />
+      {mine && (
+        <p ref={statusRef} tabIndex={-1} className={`mt-4 flex items-start gap-2 text-[18px] font-black leading-7 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${mineTone}`}>
+          {mine.status === 'PENDING' && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="square" aria-hidden="true" className="mt-1 shrink-0"><path d="M5 12l4 4 10-10" /></svg>}
+          {statusText}
+        </p>
+      )}
+      {/* 지원 · 철회 실패 안내: 늘 그려 두는 live 칸. 실패하면 여기로 스크롤 + 포커스 */}
+      <div ref={errRef} tabIndex={-1} className="scroll-mt-20 outline-none">
+        <Alert live className="mt-3">{actionError}</Alert>
+      </div>
+
+      {/* PC: 판 안 버튼 (지원 · 철회 · 배차 수락) + 누를 수 없을 때 이유 한 줄 */}
+      {wide && (mine ? (
+        mine.status === 'PENDING' ? <Cta look="line" className="mt-3" onClick={onWithdraw} busy={withdrawing}>{withdrawing ? '철회 중…' : '지원 철회'}</Cta>
+          : awaiting ? <div className="mt-3">{decision('panel')}</div>
+          : confirmedTo && <Link to={confirmedTo[0]} className={`mt-3 ${CTA.line}`}>{confirmedTo[1]}</Link>
+      ) : (
+        <>
+          <Cta ref={applyPcRef} className="mt-3" onClick={onApply} busy={busy} disabled={!!blocked} aria-describedby={blocked ? `apply-reason ${descId}` : descId}>{label}</Cta>
+          {blocked && <p id="apply-reason" className="mt-2.5 text-[16px] font-extrabold leading-6 text-neutral-800">{blocked}</p>}
+          {mineAssigned && <Link to="/driver/ongoing" className={textLink}>진행 중에서 확인하기</Link>}
+        </>
+      ))}
+    </ApplyPanel>
+  )
 
   return (
-    <div className="pb-28 lg:pb-0">
+    <div className="pb-52 lg:pb-32 xl:pb-0">
       {confirmDialog}
       <p className="sr-only" role="status">{notice}</p>
-      <h1 ref={titleRef} tabIndex={-1} className="sr-only outline-none">{area(data.pickupAddress)} → {area(data.deliveryAddress)} 요청</h1>
       {back}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
-        <div className="space-y-4">
-          {/* 공개 상세: 저장된 경로·이 차량 배정분을 화주 화면과 같은 형식으로 보여줍니다. */}
-          <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-slate-600">{data.companyName ?? '화주'} · 요청 #{data.shipmentId}</p>
-              <div className="flex items-center gap-2"><ShipmentBadge status={data.status} />
-                {data.stops?.length > 0 && <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-700"><svg aria-hidden="true" viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="4" cy="15" r="2" /><circle cx="10" cy="5" r="2" /><circle cx="16" cy="12" r="2" /><path d="m5 13 4-6m2.5 0 3 3" /></svg>경유 {data.stops.length}곳</span>}
-                {pickupSoon(data.status, data.pickupAt) && <SoonTag at={data.pickupAt} />}
-              </div>
-            </div>
-            <h2 className="mt-2 text-xl font-bold text-slate-900 sm:text-2xl">{data.title || `${cargoTypeLabel(data.cargoType)} 운송 기사 모집`}</h2>
-            <dl className="mt-5 grid gap-3 sm:grid-cols-3">
-              <Fact label="상차 예정" value={dateTime(data.pickupAt)} />
-              <Fact label="도착 예상 (약)" value={estimatedArrival(data.pickupAt, data.distanceKm)} />
-              <Fact label="하차 기한" value={dateTime(data.deliveryDueAt)} />
-            </dl>
-          </section>
-          <RequestRouteCard data={data} when={dateTime} driveTime={driveTime} publicView />
-          <RequestCargoCard data={data} />
-          <RequestConditionsCard data={data} />
-        </div>
+      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-6">
+        <article className="rounded-none border border-neutral-900 bg-white max-sm:-mx-4 max-sm:border-x-0">
+          <div className="px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5">
+            <DetailHead data={data} status={statusBox} titleRef={titleRef} />
+            {!wide && <div className="mt-4">{panel}</div>}
+          </div>
+          {/* 확인용 펼치기: 처음엔 모두 접힘 (PC · 휴대폰 같음), 기억하지 않음 */}
+          <div key={id}>
+            <Fold title="경로" summary={routeSummary(data, points)}><StopList points={points} items={items} /></Fold>
+            <Fold title="화물" summary={cargoSummary(data)}><CargoList data={data} points={points} /></Fold>
+            <Fold title="조건" summary={conditionSummary(data)}><FactList facts={conditionFacts(data)} /></Fold>
+          </div>
+        </article>
 
-        {/* 지원 판단: 내가 지원할 수 있는지 + 버튼 (이미 지원했으면 내 지원 상태 + 철회) */}
-        <aside className="space-y-4 lg:sticky lg:top-8 lg:self-start">
-          <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
-            <h2 className="text-lg font-bold">운송비</h2>
-            <p className="mt-4 text-3xl font-bold tabular-nums">{won(data.estimatedFare)}</p>
-            <p className="mt-2 text-sm text-slate-600">차량 1대 기준{unit ? ` · km당 ${num(unit)}원` : ''}</p>
-          </section>
-          <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
-            <h2 className="text-lg font-bold">모집 현황</h2>
-            <p className="mt-4 text-2xl font-bold">{data.confirmedVehicleCount ?? 0} / {data.groupTotal ?? 1}대 확정</p>
-            <progress aria-label="배차 확정 비율" className="mt-4 h-2 w-full accent-violet-600" max={Math.max(1, data.groupTotal ?? 1)} value={data.confirmedVehicleCount ?? 0} />
-            <p className="mt-2 text-sm text-slate-600">지원 가능한 차량 {data.groupRemaining ?? 0}대</p>
-          </section>
-          <section className={`rounded-lg border p-5 sm:p-6 ${canGo ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'}`}>
-            <h2 ref={headRef} tabIndex={-1} className="rounded text-[17px] font-bold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">{heading}</h2>
-            {mine && (
-              <p ref={statusRef} tabIndex={-1} className="mt-3 flex items-start gap-2 rounded text-[16px] font-semibold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">
-                <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-white" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l4 4 10-10" /></svg>
-                </span>
-                {statusText}
-              </p>
-            )}
-            {confirmedTo && <Link to={confirmedTo[0]} className={`mt-1 ${textLink}`}>{confirmedTo[1]}</Link>}
-            {!elig ? (
-              <p id={descId} className="mt-3 text-[15px] text-slate-700">지원 조건을 확인하지 못했어요</p>
-            ) : (
-              <>
-                <ul id={descId} className={`${mine ? 'mt-4 border-t border-slate-100 pt-4' : 'mt-3'} space-y-2.5 text-[15px]`}>
-                  {e.pickupPassed === true && <Check ok={false} text="상차 시각이 지난 요청이에요" />}
-                  <Check ok={e.verified} text={e.verified ? '기사 인증을 마쳤어요' : reverifyOnly ? '이름이나 연락처가 바뀌어 본인인증을 다시 해야 해요' : '기사 인증이 필요해요'} />
-                  <Check ok={e.drivable} text={e.drivable ? '운행 가능 상태예요' : '운행이 꺼져 있어요. 요청 찾기 맨 위에서 켤 수 있어요'} />
-                  {e.licenseValid !== undefined && (
-                    <Check ok={e.licenseValid} text={e.licenseValid ? '면허 유효기간이 남아 있어요' : '면허 유효기간이 지났어요. 기사 인증에서 면허를 갱신해 주세요'} />
-                  )}
-                  {e.scheduleConflict !== undefined && <Check ok={!scheduleBad} text={scheduleText} />}
-                  <Check ok={e.hasSuitableVehicle} text={!e.hasSuitableVehicle ? '조건에 맞는 승인된 운행 가능 차량이 없어요' : e.suitablePlateNumber ? `조건에 맞는 차량 ${e.suitablePlateNumber}` : '조건에 맞는 차량이 있어요'} />
-                </ul>
-                {!mine && (!e.verified || e.licenseValid === false ? (
-                  <Link to="/driver/verify" className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>{!e.verified ? (reverifyOnly ? '본인인증 다시 하러 가기' : '기사 인증하러 가기') : '면허 갱신하러 가기'}</Link>
-                ) : (!e.hasSuitableVehicle || !e.drivable) && (
-                  <Link to={!e.hasSuitableVehicle ? '/driver/vehicles/new' : '/driver/open'} className={`mt-3 inline-block rounded text-[15px] font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>
-                    {!e.hasSuitableVehicle ? '맞는 차량 등록하러 가기' : '운행 상태 켜러 가기'}
-                  </Link>
-                ))}
-              </>
-            )}
-            {/* 지원 · 철회 실패 안내: 늘 그려 두는 live 칸. 실패하면 여기로 스크롤 + 포커스 */}
-            <div ref={errRef} tabIndex={-1} className="scroll-mt-20 rounded-lg outline-none">
-              <Alert live className="mt-4">{actionError}</Alert>
-            </div>
-
-            {/* PC: 카드 안 버튼 (지원 · 철회) + 누를 수 없을 때 이유 한 줄 */}
-            <div className="hidden lg:block">
-              {mine ? (
-                mine.status === 'PENDING' ? (
-                  <Button variant="outline" size="lg" className="mt-4 h-12 w-full" onClick={onWithdraw} busy={withdrawing}>{withdrawing ? '철회 중…' : '지원 철회'}</Button>
-                ) : awaiting && decision('full')
-              ) : (
-                <>
-                  <Button ref={applyPcRef} size="lg" className="mt-4 h-14 w-full text-[17px]" onClick={onApply} busy={busy} disabled={!!blocked} aria-describedby={blocked ? `apply-reason ${descId}` : descId}>{label}</Button>
-                  {blocked && <p id="apply-reason" className="mt-2 text-[14px] text-slate-600">{blocked}</p>}
-                  {mineAssigned && <Link to="/driver/ongoing" className={textLink}>진행 중에서 확인하기</Link>}
-                </>
-              )}
-            </div>
-          </section>
-        </aside>
+        {wide && <aside aria-label="지원" className="rounded-none border border-neutral-900 bg-white p-5 xl:sticky xl:top-8">{panel}</aside>}
       </div>
 
-      {/* 휴대폰: 탭바 위에 고정된 운송비 + 지원(또는 철회) 버튼. 누를 수 없으면 이유 한 줄을 위에 */}
-      <div className="fixed inset-x-0 bottom-16 z-10 border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
-        {!mine && blocked && (
-          <div className="mx-auto mb-1 flex max-w-5xl items-center justify-between gap-3">
-            <p id="apply-reason-m" className="min-w-0 truncate text-[13px] text-slate-600">{blocked}</p>
-            {mineAssigned && <Link to="/driver/ongoing" className={`shrink-0 ${textLink} text-[14px]`}>진행 중에서 확인하기</Link>}
-          </div>
-        )}
-        {mine && <p className="mx-auto mb-2 max-w-5xl truncate text-[13px] font-semibold text-slate-800">{statusText}</p>}
-        <div className="mx-auto flex max-w-5xl items-center gap-4">
-          <div className="shrink-0">
-            <p className="text-[12px] text-slate-600">운송비</p>
-            <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{won(data.estimatedFare)}</p>
-          </div>
+      {/* 1280px 보다 좁을 때: 탭바 위에 고정된 운송비 + 지원(또는 철회 · 배차 수락) 버튼. 이유 · 내 상태는 버튼 위 한 줄 */}
+      {!wide && (
+        <DetailBar
+          fare={data.estimatedFare}
+          line={!mine && blocked ? (
+            <div className="flex items-center justify-between gap-3">
+              <p id="apply-reason-m" className="line-clamp-2 min-w-0 text-[15px] font-extrabold leading-[22px] text-neutral-800">{blocked}</p>
+              {mineAssigned && <Link to="/driver/ongoing" className={`shrink-0 ${textLink} text-[15px]`}>진행 중에서 확인하기</Link>}
+            </div>
+          ) : mine && !awaiting ? (
+            <p className={`truncate text-[15px] font-black leading-[22px] ${mineTone}`}>{mine.status === 'PENDING' ? '✓ ' : ''}{statusText}</p>
+          ) : null}
+        >
           {mine ? (
-            mine.status === 'PENDING' ? <Button variant="outline" size="lg" className="h-13 flex-1 text-[16px]" onClick={onWithdraw} busy={withdrawing}>{withdrawing ? '철회 중…' : '지원 철회'}</Button>
-              : awaiting ? decision('bar')
-              : confirmedTo && <Link to={confirmedTo[0]} className={`${buttonClass('outline', 'lg')} h-13 flex-1 text-[16px]`}>{confirmedTo[1]}</Link>
+            mine.status === 'PENDING' ? <Cta look="line" onClick={onWithdraw} busy={withdrawing}>{withdrawing ? '철회 중…' : '지원 철회'}</Cta>
+              : awaiting ? decision('panel')
+              : confirmedTo && <Link to={confirmedTo[0]} className={CTA.line}>{confirmedTo[1]}</Link>
           ) : (
-            <Button ref={applyMobileRef} size="lg" className="h-13 flex-1 text-[16px]" onClick={onApply} busy={busy} disabled={!!blocked} aria-describedby={blocked ? `apply-reason-m ${descId}` : descId}>{label}</Button>
+            <Cta ref={applyMobileRef} look="bar" onClick={onApply} busy={busy} disabled={!!blocked} aria-describedby={blocked ? `apply-reason-m ${descId}` : descId}>{label}</Cta>
           )}
-        </div>
-      </div>
+        </DetailBar>
+      )}
     </div>
-  )
-}
-
-function Fact({ label, value, sub }) {
-  return (
-    <div className="rounded-lg border border-slate-200 px-3 py-3">
-      <dt className="text-[12px] text-slate-600">{label}</dt>
-      <dd className="mt-0.5 text-[15px] font-bold tabular-nums text-slate-900">
-        {value}
-        {sub && <span className="mt-0.5 block text-[12px] font-medium text-slate-600">{sub} 운행</span>}
-      </dd>
-    </div>
-  )
-}
-
-function Check({ ok, text }) {
-  return (
-    <li className="flex items-start gap-2.5">
-      <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-white ${ok ? 'bg-emerald-600' : 'bg-rose-600'}`} aria-hidden="true">
-        {ok ? (
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l4 4 10-10" /></svg>
-        ) : (
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"><path d="M12 7v6M12 17h.01" /></svg>
-        )}
-      </span>
-      <span className={ok ? 'text-slate-900' : 'font-semibold text-rose-700'}>
-        <span className="sr-only">{ok ? '충족: ' : '미충족: '}</span>
-        {text}
-      </span>
-    </li>
   )
 }
 
 const isGone = (err) => err?.response?.status === 404
 /** 불러오기 실패 → 404 면 마감 안내, 그 밖은 오류 + 다시 불러오기 */
 const failed = (id, err) => ({ id, data: null, error: isGone(err) ? '' : errorMessage(err), gone: isGone(err) })
-
-/** 도착 예상은 거리 기반 미리보기이며 저장된 하차 기한과 구분합니다. */
-function estimatedArrival(at, km) {
-  const start = toMs(at)
-  const minutes = driveMinutes(km)
-  return start != null && minutes != null ? dateTime(new Date(start + minutes * 60000).toISOString()) : '—'
-}
