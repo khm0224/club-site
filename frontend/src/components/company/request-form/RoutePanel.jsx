@@ -10,12 +10,16 @@ import { TRIP_TYPES } from '../../../utils/format'
 export default function RoutePanel({
   form, onChange, places, segmentDistances, autoDistance, roundTrip, onRoundTripChange,
   addressSearchLoading, addressSearchError, onSearchAddress, canAddStop, onAddStop, onRemoveStop,
+  headerAction,
 }) {
   const baseId = useId()
   return (
     <>
-      <Segment label="운송 구분" value={roundTrip ? 'ROUND_TRIP' : 'ONE_WAY'} options={TRIP_TYPES}
-        onChange={(value) => onRoundTripChange(value === 'ROUND_TRIP')} className="sm:max-w-xs" />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Segment label="운송 구분" value={roundTrip ? 'ROUND_TRIP' : 'ONE_WAY'} options={TRIP_TYPES}
+          onChange={(value) => onRoundTripChange(value === 'ROUND_TRIP')} className="w-full sm:max-w-xs" />
+        {headerAction}
+      </div>
 
       <ol>
         {places.map(([prefix, label], index) => {

@@ -5,6 +5,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import CargoPanel from '../../components/company/request-form/CargoPanel'
 import RoutePanel from '../../components/company/request-form/RoutePanel'
+import RequestMapPreview from '../../components/dev/RequestMapPreview'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { unloadPlan, vehicleAdvice } from '../../utils/cargoPlan'
@@ -461,6 +462,7 @@ function RequestCreateForm() {
 
           <Step n="1" title="어디서 어디로 보내나요?">
             <RoutePanel
+              headerAction={import.meta.env.DEV && <RequestMapPreview form={form} places={places} coordinates={coordinates} />}
               form={form} onChange={onChange} places={places} segmentDistances={segmentDistances} autoDistance={autoDistance}
               roundTrip={roundTrip} onRoundTripChange={changeTripType}
               addressSearchLoading={addressSearchLoading} addressSearchError={addressSearchError} onSearchAddress={searchAddress}
