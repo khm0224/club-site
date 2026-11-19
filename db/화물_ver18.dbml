@@ -1,4 +1,4 @@
-// 2026-11-19 현재 DB 기준 동기화. 테이블 27 / CHECK 142 / FK 79 / 부분 UNIQUE 14.
+// 2026-11-19 현재 DB 기준 동기화. 테이블 29 / CHECK 153 / FK 87 / 부분 UNIQUE 15.
 // increment는 SQL에서 GENERATED ALWAYS AS IDENTITY로 생성합니다.
 // 참고용 덤프에 생략된 타입 길이·정밀도와 기존 제약·인덱스는 유지합니다 (db/README.md).
 
@@ -1229,3 +1229,81 @@ Ref: user_blocks.blocked_user_id > users.user_id
 //            chk_shipment_weight_tonnage 비교 대상을 cargo_weight_kg → max_onboard_weight_kg로 변경
 //            chk_shipment_onboard_le_total: 동시 적재량 <= 총 무게. cargo_weight_kg는 총 화물 무게(합계)로 유지
 //            상하차 없는 방문(VISIT)은 추가하지 않음 (이번 범위 밖, stop_type은 PICKUP · DROPOFF · BOTH 그대로)
+
+
+// ===== 최신 신고·제재 구조 (기존 ver18 파일에 통합) =====
+// 신고: 운송 1건에 대해 상대를 신고. 같은 배차에 한 사람이 1번
+Table reports {
+  report_id bigint [pk, increment]
+  reporter_user_id bigint [not null, note: '신고한 사람']
+  reported_user_id bigint [not null, note: '신고당한 사람']
+  shipment_id bigint [not null]
+  shipment_assignment_id bigint [not null]
+  reason_code varchar(30) [not null, note: 'NO_SHOW / LATE / CARGO_DAMAGE / WRONG_INFO / PAYMENT / ABUSE / OTHER']
+  description text [not null]
+  status varchar(20) [not null, default: 'RECEIVED', note: 'RECEIVED / IN_REVIEW / ACTION_TAKEN / DISMISSED']
+  admin_memo text [note: '관리자만 보는 메모']
+  handled_by_user_id bigint [note: '처리한 관리자']
+  handled_at timestamp
+  created_at timestamp [not null]
+
+  indexes {
+    (reporter_user_id, shipment_assignment_id) [unique, name: 'ux_report_once']
+    (status, created_at)
+    (reported_user_id, created_at)
+  }
+
+  checks {
+    `reason_code IN ('NO_SHOW', 'LATE', 'CARGO_DAMAGE', 'WRONG_INFO', 'PAYMENT', 'ABUSE', 'OTHER')` [name: 'chk_report_reason']
+    `status IN ('RECEIVED', 'IN_REVIEW', 'ACTION_TAKEN', 'DISMISSED')` [name: 'chk_report_status']
+    `reporter_user_id <> reported_user_id` [name: 'chk_report_not_self']
+    `length(trim(description)) >= 10` [name: 'chk_report_description']
+    `(status IN ('ACTION_TAKEN', 'DISMISSED')) = (handled_at IS NOT NULL AND handled_by_user_id IS NOT NULL)` [name: 'chk_report_handled']
+  }
+}
+
+Ref: reports.reporter_user_id > users.user_id
+Ref: reports.reported_user_id > users.user_id
+Ref: reports.handled_by_user_id > users.user_id
+Ref: reports.(shipment_assignment_id, shipment_id) > shipment_assignments.(shipment_assignment_id, shipment_id)
+
+// 제재: 경고 / 일시 정지 / 영구 정지. 신고 없이 관리자가 직접 줄 수도 있음 (report_id NULL)
+Table user_sanctions {
+  sanction_id bigint [pk, increment]
+  user_id bigint [not null, note: '제재 받는 사람']
+  report_id bigint [note: '근거 신고 (없으면 NULL)']
+  sanction_type varchar(20) [not null, note: 'WARNING / SUSPENSION / BAN']
+  reason text [not null, note: '당사자에게 보여 주는 사유']
+  starts_at timestamp [not null]
+  ends_at timestamp [note: 'SUSPENSION 만 필수']
+  created_by_user_id bigint [not null, note: '제재한 관리자']
+  created_at timestamp [not null]
+  revoked_at timestamp [note: 'NULL = 유효']
+  revoked_by_user_id bigint
+  revoke_reason text
+  appeal_text text [note: '이의 제기 글 (1번)']
+  appealed_at timestamp
+  appeal_reply text
+  appeal_replied_at timestamp
+
+  indexes {
+    (user_id, sanction_type, ends_at)
+  }
+
+  checks {
+    `sanction_type IN ('WARNING', 'SUSPENSION', 'BAN')` [name: 'chk_sanction_type']
+    `(sanction_type = 'SUSPENSION') = (ends_at IS NOT NULL)` [name: 'chk_sanction_period_required']
+    `ends_at IS NULL OR ends_at > starts_at` [name: 'chk_sanction_period']
+    `(revoked_at IS NULL) = (revoked_by_user_id IS NULL)` [name: 'chk_sanction_revoke']
+    `(appeal_text IS NULL) = (appealed_at IS NULL)` [name: 'chk_sanction_appeal']
+    `appeal_replied_at IS NULL OR appealed_at IS NOT NULL` [name: 'chk_sanction_appeal_reply']
+  }
+}
+
+Ref: user_sanctions.user_id > users.user_id
+Ref: user_sanctions.report_id > reports.report_id
+Ref: user_sanctions.created_by_user_id > users.user_id
+Ref: user_sanctions.revoked_by_user_id > users.user_id
+
+// CREATE UNIQUE INDEX ux_sanction_active_ban ON user_sanctions (user_id) WHERE sanction_type = 'BAN' AND revoked_at IS NULL;
+// RLS: reports/user_sanctions 모두 ENABLE. 정책은 없음 (SQL에서 설정).
