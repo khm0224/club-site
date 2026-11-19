@@ -15,3 +15,4 @@ export const getRequestRating = (id) => api.get(`/api/requests/${id}/rating`)
 export const rateDriver = (id, body) => api.post(`/api/requests/${id}/rating`, body)
 
 export const getRoadDistance = (body) => api.post('/api/requests/road-distance', body)
+export const getRegistrationQuote = (body) => api.post('/api/requests/quotes', body)

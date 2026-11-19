@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { createRequest, estimateFee, getRoadDistance } from '../../api/requestApi'
+import { createRequest, getRegistrationQuote, getRoadDistance } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import CargoPanel from '../../components/company/request-form/CargoPanel'
@@ -177,11 +177,17 @@ function RequestCreateForm() {
   })
   const [roadDistance, setRoadDistance] = useState(null)
   const [distanceError, setDistanceError] = useState('')
-  const matchedDistance = roadDistance?.key === routeKey ? roadDistance : null
+  const [quoteError, setQuoteError] = useState('')
+  const [refreshRoute, setRefreshRoute] = useState(0)
+  const [now, setNow] = useState(Date.now)
+  const matchedDistance = roadDistance?.key === routeKey && roadDistance.addressKey === routeAddresses ? roadDistance : null
   const segmentDistances = places.slice(1).map((_, i) => matchedDistance ? matchedDistance.segmentMeters[i] / 1000 : null)
   const autoDistance = matchedDistance ? Math.round(matchedDistance.distanceMeters / 100) / 10 : null
   const distanceKm = autoDistance
-  const fee = distanceKm > 0 ? storedFee : null
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
   useEffect(() => {
     let active = true
     for (const address of new Set(JSON.parse(routeAddresses).filter(Boolean))) {
@@ -201,13 +207,13 @@ function RequestCreateForm() {
       try {
         const addresses = JSON.parse(routeAddresses)
         const response = await getRoadDistance({ addresses: request.roundTrip ? addresses.slice(0, -1) : addresses, roundTrip: request.roundTrip, sourceShipmentId: copied?.shipmentId })
-        if (active) setRoadDistance({ ...response.data, key: routeKey })
+        if (active) setRoadDistance({ ...response.data, key: routeKey, addressKey: routeAddresses })
       } catch (e) {
         if (active) setDistanceError(errorMessage(e, '도로 거리를 조회하지 못했어요.'))
       }
     }, 400)
     return () => { active = false; clearTimeout(timer) }
-  }, [routeKey, routeAddresses, copied?.shipmentId])
+  }, [routeKey, routeAddresses, copied?.shipmentId, refreshRoute])
   const [vehicleCount, setVehicleCount] = useState(1)
   const [providedCount, setProvidedCount] = useState(() => copied?.vehicleProvisionType === 'COMPANY_PROVIDED' ? 1 : 0)
 
@@ -221,7 +227,6 @@ function RequestCreateForm() {
     setRoundTrip(value)
     setForm((previous) => ({ ...previous, distanceKm: '' }))
   }
-  const stopCount = stopIds.length // 경유 할증 (예상 운임)
 
   const addStop = () => {
     const id = `stop${nextStopId.current++}`
@@ -288,35 +293,56 @@ function RequestCreateForm() {
     }
   }
 
-  // 요금 미리보기 (입력 멈추고 0.4초 뒤 호출)
+  const quoteKey = JSON.stringify({
+    routeId: matchedDistance?.routeId,
+    pricing: {
+      requiredTonnage: orNull(form.requiredTonnage),
+      requiredVehicleType: orNull(form.requiredVehicleType),
+      cargoTemperature: orNull(form.cargoTemperature),
+      fragile: false, urgent, vehicleCount,
+    },
+  })
+  const currentQuote = storedFee?.key === quoteKey ? storedFee : null
+  const expiredQuote = currentQuote && new Date(currentQuote.expiresAt).getTime() <= now
+  const fee = distanceKm > 0 && currentQuote && !expiredQuote ? currentQuote.fee : null
+  const reloadQuote = () => {
+    setRoadDistance(null)
+    setFee(null)
+    setQuoteError('')
+    setRefreshRoute((previous) => previous + 1)
+  }
+
+  // 서버가 보관하는 견적 ID와 금액을 함께 받아 등록 때 그대로 확정합니다.
   useEffect(() => {
     let active = true
-    if (!(distanceKm > 0)) return
+    const request = JSON.parse(quoteKey)
+    if (!request.routeId || !request.pricing.requiredTonnage) return
     const t = setTimeout(async () => {
       try {
-        const res = await estimateFee({
-          distanceKm,
-          requiredTonnage: orNull(form.requiredTonnage),
-          requiredVehicleType: orNull(form.requiredVehicleType),
-          cargoTemperature: orNull(form.cargoTemperature),
-          fragile: false,
-          urgent,
-          stopCount,
-          tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY',
-        })
-        if (active) setFee(res.data)
-      } catch {
-        if (active) setFee(null)
+        const res = await getRegistrationQuote(request)
+        if (active) {
+          setFee({ ...res.data, key: quoteKey })
+          setQuoteError('')
+        }
+      } catch (e) {
+        if (active) {
+          setFee(null)
+          setQuoteError(errorMessage(e, '견적을 조회하지 못했어요. 다시 조회해 주세요.'))
+        }
       }
     }, 400)
     return () => { active = false; clearTimeout(t) }
-  }, [routeAddresses, distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature, urgent, stopCount, roundTrip])
+  }, [quoteKey])
 
   const onSubmit = async (e) => {
     e.preventDefault()
     setError('')
     if (!(distanceKm > 0)) {
       setError(distanceError || '주소를 선택하고 도로 거리 조회가 완료될 때까지 기다려 주세요.')
+      return
+    }
+    if (!fee || !currentQuote || Date.parse(currentQuote.expiresAt) <= Date.now()) {
+      setError('유효한 견적이 필요해요. 견적을 다시 조회하고 금액을 확인해 주세요.')
       return
     }
     if (!form.deliveryContactName.trim() || !PHONE_RE.test(form.deliveryContactPhone)) {
@@ -402,6 +428,7 @@ function RequestCreateForm() {
       body.loadType = sharedLoad ? 'SHARED_ALLOWED' : 'EXCLUSIVE'
       body.urgent = urgent
       body.distanceKm = distanceKm
+      body.quoteId = currentQuote.quoteId
       for (const prefix of ['pickup', 'delivery']) {
         const point = coordinates[form[prefix + 'Address']]
         if (point) {
@@ -467,6 +494,14 @@ function RequestCreateForm() {
       <form onSubmit={onSubmit} className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:pb-0">
         <div className="space-y-4">
           <Alert>{error}</Alert>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm">
+            <p role="status" className="text-slate-700">
+              {expiredQuote ? '견적이 만료됐어요. 다시 조회한 금액을 확인해 주세요.'
+                : quoteError || (fee ? `견적 유효시간: ${new Date(currentQuote.expiresAt).toLocaleTimeString('ko-KR')}까지 · 등록 시 같은 거리와 운임으로 확정돼요.`
+                  : '주소와 차량 조건을 입력하면 서버 견적을 조회해요.')}
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={reloadQuote}>견적 다시 조회</Button>
+          </div>
           {copied && (
             <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
               요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">운송 일정과 경유 예정 시각을 새로 정하고, 제외 화물 안내에 다시 동의해 주세요.</b>
@@ -589,7 +624,7 @@ function RequestCreateForm() {
                 ))}
               </dl>
             )}
-            <p className="mt-4 text-[13px] leading-relaxed text-slate-600">등록할 때 서버에서 같은 공식으로 다시 계산해요. 100원 단위로 올리고, 표에 없는 요금은 받지 않아요.</p>
+            <p className="mt-4 text-[13px] leading-relaxed text-slate-600">유효시간 안에는 서버가 보관한 견적의 거리·운임으로 등록해요. 조건이 바뀌거나 만료되면 새 견적을 확인해 주세요.</p>
             <Button type="submit" size="lg" className="mt-5 h-12 w-full text-[16px]" disabled={loading}>{loading ? '등록 중…' : '이 내용으로 요청 등록'}</Button>
           </Sheet>
         </div>

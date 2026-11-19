@@ -74,6 +74,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private final RoadRouteService roadRoutes;
     private final SavedRequestRouteService savedRoutes;
     private final RegistrationTransactions registrationTransactions;
+    private final RegistrationQuoteService quotes;
 
 	@Override
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -133,6 +134,21 @@ public class ShipmentServiceImpl implements ShipmentService {
             return null;
         });
 
+        if (req.getQuoteId() != null) {
+            var confirmed = quotes.reserve(userId, req);
+            boolean success = false;
+            try {
+                var result = registrationTransactions.write(() -> {
+                    requireRegistrationPermission(userId, req.getSourceShipmentId());
+                    return persistRegistration(userId, req, confirmed.route(), confirmed.fee().total());
+                });
+                success = true;
+                return result;
+            } finally {
+                quotes.finish(req.getQuoteId(), success);
+            }
+        }
+
         var addresses = new ArrayList<String>();
         addresses.add(req.getPickupAddress());
         req.getStops().forEach(stop -> addresses.add(stop.address()));
@@ -144,7 +160,7 @@ public class ShipmentServiceImpl implements ShipmentService {
         return registrationTransactions.write(() -> {
             // API 호출 중 변경된 권한·인증·소유권을 저장 직전에 재검사합니다.
             requireRegistrationPermission(userId, req.getSourceShipmentId());
-            return persistRegistration(userId, req, confirmedRoute);
+            return persistRegistration(userId, req, confirmedRoute, null);
         });
     }
 
@@ -164,7 +180,7 @@ public class ShipmentServiceImpl implements ShipmentService {
     }
 
     private ShipmentCreateResponse persistRegistration(Long userId, ShipmentCreateRequest req,
-            RoadRouteService.AddressRoute confirmedRoute) {
+            RoadRouteService.AddressRoute confirmedRoute, Integer quotedFare) {
         User sender = userRepository.getReferenceById(userId);
 		Company company = companyMemberRepository.findFirstByUser_UserIdAndStatus(userId, MemberStatus.ACTIVE)
 				.map(m -> m.getCompany())
@@ -182,7 +198,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 
         var confirmedDistance = confirmedRoute.km();
 		// stopCount는 실제 사용자 경유지 수이며 납품지·복귀지는 포함하지 않습니다.
-		int fare = FeeCalculator.calculate(confirmedDistance, req.getRequiredTonnage(), req.getRequiredVehicleType(),
+		int fare = quotedFare != null ? quotedFare : FeeCalculator.calculate(confirmedDistance, req.getRequiredTonnage(), req.getRequiredVehicleType(),
 				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStops().size(), req.isUrgent());
 
 		CargoPlan cargoPlan = req.getCargoItems().isEmpty() ? null : planCargo(req);

@@ -56,6 +56,42 @@ class RegistrationTransactionBoundaryTest extends Ver18SpringTest {
     }
 
     @Test
+    void quotedRegistrationPersistsPreviewFareWithoutRoutingAgain() throws Exception {
+        String token = login("hwaju@test.com");
+        Res route = post("/api/requests/road-distance", """
+            {"addresses":["경기 평택시 포승읍 평택항로 100","서울 성동구 성수이로 50"],"roundTrip":true}
+            """, token);
+        assertEquals(200,route.status(),route.body());
+        String routeId = field(route.body(),"routeId");
+        java.util.UUID.fromString(routeId);
+        Res quote = post("/api/requests/quotes", """
+            {"routeId":"%s","pricing":{"requiredTonnage":5,"requiredVehicleType":"CARGO",
+            "cargoTemperature":"AMBIENT","vehicleCount":1,"fragile":false,"urgent":false}}
+            """.formatted(routeId), token);
+        assertEquals(200,quote.status(),quote.body());
+        assertEquals("270000",field(quote.body(),"total"));
+        clearInvocations(roads);
+        String body = P4RoundTripRegistrationTest.request(false,"ROUND_TRIP",1,
+            P4RoundTripRegistrationTest.cargo("납품",0,2,100,"[]"))
+            .replaceFirst("\\{", "{\"quoteId\":\"" + field(quote.body(),"quoteId") + "\",")
+            .replace("\"distanceKm\":100", "\"distanceKm\":1");
+        Res created = post("/api/requests",body,token);
+        assertEquals(201,created.status(),created.body());
+        verifyNoInteractions(roads);
+        try (var c = Ver18Database.get().getPostgresDatabase().getConnection();
+             var s = c.prepareStatement("select distance_km,estimated_fare from shipments where shipment_id=?")) {
+            s.setLong(1,Long.parseLong(field(created.body(),"shipmentId")));
+            try (var r=s.executeQuery()) {
+                assertTrue(r.next());
+                assertEquals(0,new java.math.BigDecimal("100").compareTo(r.getBigDecimal(1)));
+                assertEquals(0,new java.math.BigDecimal("270000").compareTo(r.getBigDecimal(2)));
+            }
+        }
+        Res duplicate = post("/api/requests",body,token);
+        assertEquals(409,duplicate.status(),duplicate.body());
+    }
+
+    @Test
     void anonymousEstimateIgnoresAddressesAndNeverCallsProvider() throws Exception {
         Res response = post("/api/requests/estimate", """
             {"addresses":["출발","도착"],"distanceKm":100,"requiredTonnage":1,"tripType":"ONE_WAY"}

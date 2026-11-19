@@ -8,11 +8,18 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequiredArgsConstructor
 public class RoadDistanceController {
-    private final com.bootcamp.backend.request.service.SavedRequestRouteService routes;
+    private final com.bootcamp.backend.request.service.RegistrationQuoteService quotes;
     public record AddressRequest(List<String> addresses, boolean roundTrip, Long sourceShipmentId) {}
     @PostMapping("/api/requests/road-distance")
-    public ApiResponse<RoadRouteService.Distance> distance(@RequestBody AddressRequest request,
+    public ApiResponse<com.bootcamp.backend.request.service.RegistrationQuoteService.RoutePreview> distance(@RequestBody AddressRequest request,
         @org.springframework.security.core.annotation.AuthenticationPrincipal com.bootcamp.backend.common.security.LoginUser user) {
-        return ApiResponse.ok(routes.resolve(user == null ? null : user.userId(), request.sourceShipmentId(), request.addresses(), request.roundTrip()).distance());
+        return ApiResponse.ok(quotes.preview(user == null ? null : user.userId(), request.sourceShipmentId(), request.addresses(), request.roundTrip()));
+    }
+
+    @PostMapping("/api/requests/quotes")
+    public ApiResponse<com.bootcamp.backend.request.service.RegistrationQuoteService.QuotePreview> quote(
+        @RequestBody com.bootcamp.backend.request.service.RegistrationQuoteService.QuoteRequest request,
+        @org.springframework.security.core.annotation.AuthenticationPrincipal com.bootcamp.backend.common.security.LoginUser user) {
+        return ApiResponse.ok(quotes.quote(user == null ? null : user.userId(), request));
     }
 }

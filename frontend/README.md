@@ -25,6 +25,7 @@ If you are developing a production application, we recommend using TypeScript wi
 
 백엔드 실행 환경의 KAKAO_REST_API_KEY 또는 로컬 backend/.env에 같은 이름으로 REST 키를 설정하고 백엔드를 재시작하세요.
 backend/.env는 Git에서 제외됩니다. 키에는 VITE_ 접두사를 붙이지 않습니다.
+백엔드 실행 명령과 IDE 작업 디렉터리는 [백엔드 실행 안내](../backend/README.md)를 따릅니다. 루트 `.env`는 자동 로딩하지 않습니다.
 개발용 지도 미리보기는 기존 frontend/.env.local 키를 계속 사용합니다.
 
 등록 시에는 클라이언트 거리·좌표를 신뢰하지 않고 서버가 카카오 주소 검색으로 좌표를 확인한 뒤 도로 거리와 운임을 다시 산출하여 저장합니다. 주소가 불명확하거나 API 조회가 실패하면 등록하지 않습니다. 거리 직접 입력 견적 API는 참고용이며 등록값으로 사용되지 않습니다.
