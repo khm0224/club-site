@@ -97,6 +97,13 @@ public class UserSanction {
 		return s;
 	}
 
+	/** 영구 정지: 끝나는 시각 없음. 계정 상태 · 토큰은 부르는 쪽이 User.ban() 으로 같이 바꿈 */
+	public static UserSanction ban(User user, Report report, String reason, User admin, LocalDateTime now) {
+		UserSanction s = warning(user, report, reason, admin, now);
+		s.sanctionType = SanctionType.BAN;
+		return s;
+	}
+
 	/** 제재 취소: 줄을 지우지 않고 취소한 관리자 · 시각 · 사유를 남김 (02 SD5). 이미 취소했으면 409 */
 	public void revoke(User admin, String reason, LocalDateTime now) {
 		if (revokedAt != null) {

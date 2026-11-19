@@ -53,6 +53,10 @@ public class AdminSanctionServiceImpl implements AdminSanctionService {
 				.orElseThrow(() -> BusinessException.notFound("제재를 찾을 수 없습니다."));
 		LocalDateTime now = LocalDateTime.now(clock);
 		s.revoke(admin, reason, now);
+		if (s.getSanctionType() == SanctionType.BAN) {
+			// 영구 정지를 취소하면 다시 로그인할 수 있게. 정지 때 올린 토큰 버전은 그대로라 옛 토큰은 되살아나지 않음
+			s.getUser().liftBan();
+		}
 
 		String what = s.getSanctionType() == SanctionType.WARNING ? "경고가 기록에서 취소됐어요."
 				: "「" + s.getSanctionType().getLabel() + "」이 취소돼 이제 정상적으로 이용할 수 있어요.";

@@ -162,13 +162,13 @@ class ReportAdminTest extends ReportTestBase {
 		assertEquals(400, post(url, "{\"reason\":\"경고합니다 사유예요\"}", admin).status()); // 종류 없음
 		assertEquals(400, post(url, "{\"sanctionType\":\"WARNING\",\"reason\":\"  \"}", admin).status()); // 사유 없음
 		assertEquals(400, post(url, "{\"sanctionType\":\"KICK\",\"reason\":\"경고합니다 사유예요\"}", admin).status()); // 없는 종류
-		// 일시 정지는 기간(days)이 있어야 하고(ReportSuspensionTest 가 자세히 확인), 영구 정지는 아직 안 열림
+		// 일시 정지는 기간(days)이 있어야 하고(ReportSuspensionTest), 영구 정지는 진행 중인 운송이 없을 때만(ReportBanTest) — 최직영은 시드 배차가 남아 있어 409
 		Res suspension = post(url, "{\"sanctionType\":\"SUSPENSION\",\"reason\":\"정지합니다 사유예요\"}", admin);
 		assertEquals(400, suspension.status(), suspension.body());
 		assertTrue(field(suspension.body(), "message").contains("정지 기간"), suspension.body());
 		Res ban = post(url, "{\"sanctionType\":\"BAN\",\"reason\":\"정지합니다 사유예요\"}", admin);
-		assertEquals(400, ban.status(), ban.body());
-		assertTrue(field(ban.body(), "message").contains("영구 정지는 아직"), ban.body());
+		assertEquals(409, ban.status(), ban.body());
+		assertTrue(field(ban.body(), "message").contains("진행 중인 운송"), ban.body());
 		assertEquals(0, jdbc.queryForObject("select count(*) from user_sanctions", Integer.class));
 		assertEquals("RECEIVED", jdbc.queryForObject("select status from reports where report_id = ?", String.class, Long.parseLong(id)));
 

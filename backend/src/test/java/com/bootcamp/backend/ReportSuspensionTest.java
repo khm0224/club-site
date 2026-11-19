@@ -38,7 +38,7 @@ class ReportSuspensionTest extends ReportTestBase {
 		assertEquals(400, post(url, "{\"sanctionType\":\"SUSPENSION\",\"reason\":\"" + SAMPLE_REASON + "\",\"days\":0}", admin).status());
 		assertEquals(400, post(url, "{\"sanctionType\":\"SUSPENSION\",\"reason\":\"" + SAMPLE_REASON + "\",\"days\":91}", admin).status());
 		assertEquals(400, post(url, "{\"sanctionType\":\"WARNING\",\"reason\":\"" + SAMPLE_REASON + "\",\"days\":7}", admin).status());
-		assertEquals(400, post(url, "{\"sanctionType\":\"BAN\",\"reason\":\"" + SAMPLE_REASON + "\"}", admin).status());
+		assertEquals(409, post(url, "{\"sanctionType\":\"BAN\",\"reason\":\"" + SAMPLE_REASON + "\"}", admin).status(), "영구 정지는 진행 중인 운송이 있으면 거절 (ReportBanTest)");
 		assertEquals(0, jdbc.queryForObject("select count(*) from user_sanctions", Integer.class));
 
 		Res r = post(url, "{\"sanctionType\":\"SUSPENSION\",\"reason\":\"" + SAMPLE_REASON + "\",\"days\":7}", admin);
