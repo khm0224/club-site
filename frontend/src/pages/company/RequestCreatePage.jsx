@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { createRequest, estimateFee } from '../../api/requestApi'
+import { createRequest, estimateFee, getRoadDistance } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import CargoPanel from '../../components/company/request-form/CargoPanel'
@@ -104,14 +104,6 @@ async function findCoordinates(address) {
   })
 }
 
-function estimateSegmentKm(from, to) {
-  if (!from || !to) return null
-  const rad = (degrees) => degrees * Math.PI / 180
-  const a = Math.sin(rad(to.lat - from.lat) / 2) ** 2
-    + Math.cos(rad(from.lat)) * Math.cos(rad(to.lat)) * Math.sin(rad(to.lng - from.lng) / 2) ** 2
-  return 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, a))) * 1.3
-}
-
 function loadPostcode() {
   if (window.kakao?.Postcode) return Promise.resolve()
   postcodeScript ??= new Promise((resolve, reject) => {
@@ -140,7 +132,7 @@ function RequestCreateForm() {
   const location = useLocation()
   const copied = location.state?.copy ?? null // 요청 상세의 "같은 조건으로 다시 요청"에서 넘어온 값
   const [form, setForm] = useState(() => (copied ? fromCopy(copied) : EMPTY))
-  const [fee, setFee] = useState(null)
+  const [storedFee, setFee] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [addressSearchLoading, setAddressSearchLoading] = useState(false)
@@ -190,13 +182,43 @@ function RequestCreateForm() {
     })),
   )
   const pointAddress = (prefix) => form[(prefix === 'return' ? 'pickup' : prefix) + 'Address']
-  const segmentDistances = places.slice(0, -1).map(([prefix], index) => estimateSegmentKm(
-    coordinates[pointAddress(prefix)], coordinates[pointAddress(places[index + 1][0])],
-  ))
-  const autoDistance = segmentDistances.every((km) => km !== null)
-    ? Math.round(segmentDistances.reduce((sum, km) => sum + km, 0) * 10) / 10
-    : null
-  const distanceKm = autoDistance > 0 ? autoDistance : orNull(form.distanceKm)
+  const routeAddresses = JSON.stringify(places.map(([prefix]) => pointAddress(prefix)))
+  const routeKey = JSON.stringify({
+    points: places.map(([prefix]) => coordinates[pointAddress(prefix)] ?? null),
+    roundTrip,
+  })
+  const [roadDistance, setRoadDistance] = useState(null)
+  const [distanceError, setDistanceError] = useState('')
+  const matchedDistance = roadDistance?.key === routeKey ? roadDistance : null
+  const segmentDistances = places.slice(1).map((_, i) => matchedDistance ? matchedDistance.segmentMeters[i] / 1000 : null)
+  const autoDistance = matchedDistance ? Math.round(matchedDistance.distanceMeters / 100) / 10 : null
+  const distanceKm = autoDistance
+  const fee = distanceKm > 0 ? storedFee : null
+  useEffect(() => {
+    let active = true
+    for (const address of new Set(JSON.parse(routeAddresses).filter(Boolean))) {
+      if (coordinates[address]) continue
+      findCoordinates(address).then((point) => {
+        if (active && point) setCoordinates((previous) => ({ ...previous, [address]: point }))
+      }).catch(() => {})
+    }
+    return () => { active = false }
+  }, [routeAddresses, coordinates])
+  useEffect(() => {
+    let active = true
+    const request = JSON.parse(routeKey)
+    const timer = setTimeout(async () => {
+      setDistanceError('')
+      if (request.points.some((p) => !p)) return
+      try {
+        const response = await getRoadDistance(request)
+        if (active) setRoadDistance({ ...response.data, key: routeKey })
+      } catch (e) {
+        if (active) setDistanceError(errorMessage(e, '도로 거리를 조회하지 못했어요.'))
+      }
+    }, 400)
+    return () => { active = false; clearTimeout(timer) }
+  }, [routeKey])
   const [vehicleCount, setVehicleCount] = useState(1)
   const [providedCount, setProvidedCount] = useState(() => copied?.vehicleProvisionType === 'COMPANY_PROVIDED' ? 1 : 0)
 
@@ -284,6 +306,8 @@ function RequestCreateForm() {
 
   // 요금 미리보기 (입력 멈추고 0.4초 뒤 호출)
   useEffect(() => {
+    let active = true
+    if (!(distanceKm > 0)) return
     const t = setTimeout(async () => {
       try {
         const res = await estimateFee({
@@ -296,17 +320,21 @@ function RequestCreateForm() {
           stopCount,
           tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY',
         })
-        setFee(res.data)
+        if (active) setFee(res.data)
       } catch {
-        setFee(null)
+        if (active) setFee(null)
       }
     }, 400)
-    return () => clearTimeout(t)
+    return () => { active = false; clearTimeout(t) }
   }, [distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature, urgent, stopCount, roundTrip])
 
   const onSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    if (!(distanceKm > 0)) {
+      setError(distanceError || '주소를 선택하고 도로 거리 조회가 완료될 때까지 기다려 주세요.')
+      return
+    }
     if (!form.deliveryContactName.trim() || !PHONE_RE.test(form.deliveryContactPhone)) {
       setError('최종 하차지 담당자 이름과 연락처 11자리를 입력해 주세요.')
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -463,7 +491,7 @@ function RequestCreateForm() {
           <Step n="1" title="어디서 어디로 보내나요?">
             <RoutePanel
               headerAction={import.meta.env.DEV && <RequestMapPreview form={form} places={places} coordinates={coordinates} />}
-              form={form} onChange={onChange} places={places} segmentDistances={segmentDistances} autoDistance={autoDistance}
+              form={form} onChange={onChange} places={places} segmentDistances={segmentDistances} autoDistance={autoDistance} distanceError={distanceError}
               roundTrip={roundTrip} onRoundTripChange={changeTripType}
               addressSearchLoading={addressSearchLoading} addressSearchError={addressSearchError} onSearchAddress={searchAddress}
               canAddStop={stopIds.length < MAX_STOPS} onAddStop={addStop} onRemoveStop={removeStop}
