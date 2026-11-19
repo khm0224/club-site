@@ -36,14 +36,16 @@ public record ShipmentDetailResponse(
 		List<StopInfo> stops,
 		List<CargoInfo> cargoItems,
 		List<ShipmentSummary> groupRequests,
-		long confirmedVehicleCount) {
+		long confirmedVehicleCount, String pickupZonecode, String deliveryZonecode,
+        BigDecimal pickupLat, BigDecimal pickupLng, BigDecimal deliveryLat, BigDecimal deliveryLng) {
 
 	/** 담당자 정보가 포함되므로 화주 소유권 검사를 통과한 상세 응답에서만 사용합니다. */
 	public record StopInfo(Long stopId, int seq, StopType stopType, String address, String detailAddress,
-			String contactName, String contactPhone, String memo, LocalDateTime scheduledAt) {
+			String contactName, String contactPhone, String memo, LocalDateTime scheduledAt,
+            String zonecode, String sido, String sigungu, BigDecimal lat, BigDecimal lng) {
 		public static StopInfo from(ShipmentStop stop) {
 			return new StopInfo(stop.getStopId(), stop.getSeq(), stop.getStopType(), stop.getAddress(),
-					stop.getDetailAddress(), stop.getContactName(), stop.getContactPhone(), stop.getMemo(), stop.getScheduledAt());
+					stop.getDetailAddress(), stop.getContactName(), stop.getContactPhone(), stop.getMemo(), stop.getScheduledAt(), stop.getZonecode(), stop.getSido(), stop.getSigungu(), stop.getLat(), stop.getLng());
 		}
 	}
 
@@ -91,6 +93,7 @@ public record ShipmentDetailResponse(
 				s.getAgreedFare(), s.getDeliveryAt(),
 				assignment == null ? null : AssignmentInfo.from(assignment), s.getMaxOnboardWeightKg(),
 				stops.stream().map(StopInfo::from).toList(), cargoItems.stream().map(CargoInfo::from).toList(),
-				groupRequests.stream().map(ShipmentSummary::from).toList(), confirmedVehicleCount);
+				groupRequests.stream().map(ShipmentSummary::from).toList(), confirmedVehicleCount,
+                s.getPickupZonecode(), s.getDeliveryZonecode(), s.getPickupLat(), s.getPickupLng(), s.getDeliveryLat(), s.getDeliveryLng());
 	}
 }

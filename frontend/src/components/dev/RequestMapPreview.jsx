@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { loadKakaoMaps } from '../../utils/kakaoMaps'
 import { Button } from '../common/ui'
 
 // 임시 개발 도구. 제거: RequestCreatePage의 import/headerAction, 이 파일,
@@ -54,7 +55,11 @@ function MapDialog({ points, onClose }) {
     const overlays = []
     let observer
     // showModal 뒤 지도 영역의 실제 크기가 정해진 다음 생성합니다.
-    const frame = requestAnimationFrame(() => {
+    let frame
+    let active = true
+    loadKakaoMaps().then(() => {
+      if (!active) return
+      frame = requestAnimationFrame(() => {
       const maps = window.kakao?.maps
       if (!maps?.Map || !maps?.LatLng) {
         setError('지도를 불러오지 못했어요. 지도 키와 주소 검색 상태를 확인해 주세요.')
@@ -100,8 +105,10 @@ function MapDialog({ points, onClose }) {
       } catch {
         setError('지도 표시 중 문제가 생겼어요. 닫은 뒤 다시 열어 주세요.')
       }
-    })
+      })
+    }).catch((err) => { if (active) setError(err.message) })
     return () => {
+      active = false
       cancelAnimationFrame(frame)
       observer?.disconnect()
       overlays.forEach((overlay) => overlay.setMap(null))
@@ -165,7 +172,7 @@ function MapDialog({ points, onClose }) {
           <Button ref={closeRef} type="button" variant="outline" onClick={onClose}>닫기</Button>
         </div>
         <p id={descId} className="mt-2 text-sm text-slate-600">
-          자동차 추천 경로와 도로 거리만 확인해요. 요청 거리와 예상 운송비에는 반영하지 않아요.
+          등록 화면은 도로 거리로 운임을 계산해요. 이 테스트 창의 경로 조회는 입력값을 변경하지 않아요.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" disabled={!mapReady || located.length !== points.length}

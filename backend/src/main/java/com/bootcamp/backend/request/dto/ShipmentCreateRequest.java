@@ -35,6 +35,7 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 public class ShipmentCreateRequest {
+    private Long sourceShipmentId;
 
 	@Size(max = 255, message = "공고 제목은 255자 이하로 입력해 주세요.")
 	private String title;

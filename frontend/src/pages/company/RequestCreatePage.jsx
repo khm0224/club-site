@@ -10,6 +10,8 @@ import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { unloadPlan, vehicleAdvice } from '../../utils/cargoPlan'
 import { CARGO_TYPES, PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, num, orNull, phoneFormat, vehicleLabel, won } from '../../utils/format'
+import { loadKakaoMaps } from '../../utils/kakaoMaps'
+import { restoreRequest } from '../../utils/requestCopy'
 import { saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
@@ -77,25 +79,10 @@ function VehicleAdvice({ advice, onApply }) {
 const CARGO_SELECT_BUTTON = 'h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600'
 
 let postcodeScript
-let mapsScript
 
 async function findCoordinates(address) {
-  const key = import.meta.env.VITE_KAKAO_MAP_APP_KEY
-  if (!window.kakao?.maps?.services && !key) return null
-  if (!window.kakao?.maps?.services) {
-    mapsScript ??= new Promise((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false&libraries=services`
-      script.onload = () => {
-        if (window.kakao?.maps?.load) window.kakao.maps.load(resolve)
-        else reject(new Error('Kakao Maps unavailable'))
-      }
-      script.onerror = reject
-      document.head.append(script)
-    })
-    await mapsScript
-  }
-  const { Geocoder, Status } = window.kakao.maps.services
+  const maps = await loadKakaoMaps()
+  const { Geocoder, Status } = maps.services
   return new Promise((resolve) => {
     new Geocoder().addressSearch(address, (results, status) => {
       const result = results?.[0]
@@ -131,15 +118,16 @@ export default function RequestCreatePage() {
 function RequestCreateForm() {
   const location = useLocation()
   const copied = location.state?.copy ?? null // 요청 상세의 "같은 조건으로 다시 요청"에서 넘어온 값
-  const [form, setForm] = useState(() => (copied ? fromCopy(copied) : EMPTY))
+  const [restored] = useState(() => copied ? restoreRequest(copied, EMPTY) : null)
+  const [form, setForm] = useState(() => restored?.form ?? EMPTY)
   const [storedFee, setFee] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [addressSearchLoading, setAddressSearchLoading] = useState(false)
   const [addressSearchError, setAddressSearchError] = useState('')
-  const [stopIds, setStopIds] = useState([])
-  const nextCargoId = useRef(1)
-  const [cargoItems, setCargoItems] = useState(() => [{
+  const [stopIds, setStopIds] = useState(() => restored?.stopIds ?? [])
+  const nextCargoId = useRef(restored?.cargoItems.length ?? 1)
+  const [cargoItems, setCargoItems] = useState(() => restored?.cargoItems ?? [{
     id: 0, from: 'pickup', name: '', packaging: copied?.cargoPackagingType ?? '',
     quantity: copied?.cargoQuantity ?? '', weight: copied?.cargoWeightKg ?? '',
   }])
@@ -165,14 +153,14 @@ function RequestCreateForm() {
       return updated
     }))
   }
-  const [roundTrip, setRoundTrip] = useState(false)
+  const [roundTrip, setRoundTrip] = useState(restored?.roundTrip ?? false)
   // 왕복을 해제해도 회수 입력은 보존하되 계산·전송에서는 제외합니다.
   const activeCargoItems = cargoItems.filter((item) => roundTrip || (!item.returnsToOrigin && item.from !== 'delivery'))
   // 긴급: (기본 + 거리 + 톤수)의 20% 할증 + 기사 목록 맨 위 (서버가 계산 · 정렬)
-  const [urgent, setUrgent] = useState(false)
+  const [urgent, setUrgent] = useState(copied?.urgent ?? false)
   const urgentNoteId = useId()
   const [sharedLoad, setSharedLoad] = useState(copied?.loadType === 'SHARED_ALLOWED')
-  const [coordinates, setCoordinates] = useState({})
+  const [coordinates, setCoordinates] = useState(() => restored?.coordinates ?? {})
   const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 목적지'], ...(roundTrip ? [['return', '복귀지 (출발지)']] : [])]
   const plannedUnloads = activeCargoItems.filter((item) => item.name.trim()).flatMap((item) =>
     unloadPlan(item, stopIds, { roundTrip }).map((visit) => ({
@@ -212,14 +200,14 @@ function RequestCreateForm() {
       if (request.points.some((p) => !p)) return
       try {
         const addresses = JSON.parse(routeAddresses)
-        const response = await getRoadDistance({ addresses: request.roundTrip ? addresses.slice(0, -1) : addresses, roundTrip: request.roundTrip })
+        const response = await getRoadDistance({ addresses: request.roundTrip ? addresses.slice(0, -1) : addresses, roundTrip: request.roundTrip, sourceShipmentId: copied?.shipmentId })
         if (active) setRoadDistance({ ...response.data, key: routeKey })
       } catch (e) {
         if (active) setDistanceError(errorMessage(e, '도로 거리를 조회하지 못했어요.'))
       }
     }, 400)
     return () => { active = false; clearTimeout(timer) }
-  }, [routeKey, routeAddresses])
+  }, [routeKey, routeAddresses, copied?.shipmentId])
   const [vehicleCount, setVehicleCount] = useState(1)
   const [providedCount, setProvidedCount] = useState(() => copied?.vehicleProvisionType === 'COMPANY_PROVIDED' ? 1 : 0)
 
@@ -228,7 +216,7 @@ function RequestCreateForm() {
     // 여러 대의 회사 차량 제공은 별도 구현 전까지 기사 차량으로만 모집합니다.
     setProvidedCount((previous) => count > 1 ? 0 : Math.min(previous, count))
   }
-  const nextStopId = useRef(1)
+  const nextStopId = useRef((restored?.stopIds.length ?? 0) + 1)
   const changeTripType = (value) => {
     setRoundTrip(value)
     setForm((previous) => ({ ...previous, distanceKm: '' }))
@@ -307,7 +295,7 @@ function RequestCreateForm() {
     const t = setTimeout(async () => {
       try {
         const res = await estimateFee({
-          addresses: roundTrip ? JSON.parse(routeAddresses).slice(0, -1) : JSON.parse(routeAddresses),
+          distanceKm,
           requiredTonnage: orNull(form.requiredTonnage),
           requiredVehicleType: orNull(form.requiredVehicleType),
           cargoTemperature: orNull(form.cargoTemperature),
@@ -393,6 +381,7 @@ function RequestCreateForm() {
     setLoading(true)
     try {
       const body = Object.fromEntries(Object.keys(EMPTY).map((key) => [key, orNull(form[key])]))
+      body.sourceShipmentId = copied?.shipmentId ?? null
       body.stops = stops
       body.tripType = roundTrip ? 'ROUND_TRIP' : 'ONE_WAY'
       // 화물은 전체 총량을 한 번만 보냅니다. 서버가 모집 수만큼 배분하여 같은 group_id로 저장합니다.
@@ -480,7 +469,7 @@ function RequestCreateForm() {
           <Alert>{error}</Alert>
           {copied && (
             <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
-              요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">상차 희망 시각만 새로 정해 주세요.</b>
+              요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">운송 일정과 경유 예정 시각을 새로 정하고, 제외 화물 안내에 다시 동의해 주세요.</b>
             </p>
           )}
 
@@ -632,21 +621,4 @@ function Step({ n, title, children }) {
       <div className="mt-5 space-y-4">{children}</div>
     </section>
   )
-}
-
-/** 복사해 온 요청 → 폼 값 (날짜는 지났을 테니 비움, 품목은 목록에 있는 코드만) */
-function fromCopy(c) {
-  const str = (v) => (v == null ? '' : String(v))
-  const cargo = CARGO_TYPES.find((t) => t.value === c.cargoType)?.value ?? CARGO_TYPES[0].value
-  const ton = c.requiredTonnage == null ? '1' : String(Number(c.requiredTonnage))
-  return {
-    ...EMPTY,
-    pickupAddress: str(c.pickupAddress), deliveryAddress: str(c.deliveryAddress),
-    pickupDetailAddress: str(c.pickupDetailAddress), deliveryDetailAddress: str(c.deliveryDetailAddress),
-    pickupContactName: str(c.pickupContactName), pickupContactPhone: str(c.pickupContactPhone),
-    deliveryContactName: str(c.deliveryContactName), deliveryContactPhone: str(c.deliveryContactPhone),
-    cargoType: cargo, cargoDescription: str(c.cargoDescription), cargoTemperature: str(c.cargoTemperature),
-    requiredVehicleType: str(c.requiredVehicleType),
-    requiredTonnage: ton, distanceKm: str(c.distanceKm), notes: str(c.notes).slice(0, 500),
-  }
 }

@@ -71,6 +71,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private final StatusHistoryService statusHistoryService;
 	private final RecurringOfferService recurringOfferService;
 	private final RoadRouteService roadRoutes;
+    private final SavedRequestRouteService savedRoutes;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -144,7 +145,9 @@ public class ShipmentServiceImpl implements ShipmentService {
         addresses.add(req.getPickupAddress());
         req.getStops().forEach(stop -> addresses.add(stop.address()));
         addresses.add(req.getDeliveryAddress());
-        var confirmedRoute = roadRoutes.fromAddresses(addresses, roundTrip);
+        var confirmedRoute = req.getSourceShipmentId() == null
+            ? roadRoutes.fromAddresses(addresses, roundTrip)
+            : savedRoutes.resolve(userId, req.getSourceShipmentId(), addresses, roundTrip);
         var confirmedDistance = confirmedRoute.km();
 		// stopCount는 실제 사용자 경유지 수이며 납품지·복귀지는 포함하지 않습니다.
 		int fare = FeeCalculator.calculate(confirmedDistance, req.getRequiredTonnage(), req.getRequiredVehicleType(),

@@ -66,6 +66,7 @@ public class RoadRouteService {
         if (roundTrip) route.add(points.getFirst());
         return new AddressRoute(distance(new RouteRequest(route, roundTrip)).getData(), List.copyOf(points));
     }
+    public Point pointForAddress(String address) { return geocode(address); }
     private Point geocode(String address) {
         if (key.isBlank()) throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "카카오 REST API 키 설정을 확인해 주세요.");
         try {
