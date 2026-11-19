@@ -4,27 +4,31 @@ import { getAssignmentRating, getMyAssignments, rateShipper } from '../../api/as
 import RatingPanel from '../../components/common/RatingPanel'
 import ReportButton from '../../components/report/ReportButton'
 import { errorMessage } from '../../api/axios'
-import { Alert, AssignmentBadge, Button, CargoTag, Empty, FOCUS, LineIcon, Loading, PageHead, Pagination, RouteLines, StatusIcon, Tabs } from '../../components/common/ui'
-import { DRIVER_ICON } from '../../utils/driverIcons'
-import { STATUS_COLOR, asPage, dateTime, driveTime, fullDateTime, num, toMs, won } from '../../utils/format'
+import { Alert, Empty, Loading, Plate } from '../../components/common/ui'
+import { ASSIGNMENT_STATUS, asPage, cargoTypeLabel, dateTime, driveTime, fullDateTime, handlingLabels, num, perKm, toMs, won } from '../../utils/format'
+import Pager from './open-list/Pager'
+import { coldLabel, dayTime, placeOf } from './open-list/requestText'
+import FilterBar from './trip-row/FilterBar'
+import { SumBox, SumCell } from './trip-row/SumBox'
+import TripButton from './trip-row/TripButton'
+import TripHead from './trip-row/TripHead'
+import { TripList, TripPanel } from './trip-row/TripPanel'
+import TripRow from './trip-row/TripRow'
+import { BTN_GO, BTN_PRIMARY } from './trip-row/tripStyle'
+import { FoldIcon, Icon } from '../../components/common/consoleIcons'
 
-// 탭 아이콘: 진행 중 = 트럭, 완료 = 상자, 취소 = X (색은 고른 탭에만)
 // 완료 탭 = 기사 입장의 완료 (하차 완료 DELIVERED + 화주 완료 확인 COMPLETED, 서버 filter=COMPLETED)
 const FILTERS = [
   { value: 'ALL', label: '전체' },
-  ...[['ACTIVE', '진행 중', 'IN_TRANSIT'], ['COMPLETED', '완료', 'COMPLETED'], ['CANCELLED', '취소', 'CANCELLED']].map(([value, label, s]) => ({
-    value, label, icon: (on) => <StatusIcon status={s} className={`h-4 w-4 ${on ? STATUS_COLOR[s] : 'text-slate-400'}`} />,
-  })),
+  { value: 'ACTIVE', label: '진행 중' },
+  { value: 'COMPLETED', label: '완료' },
+  { value: 'CANCELLED', label: '취소' },
 ]
 const FILTER_VALUES = FILTERS.map((f) => f.value)
 
 // 사이드바 기록 메뉴와 같은 이름
 const TITLE = { ALL: '전체 내역', ACTIVE: '진행 중 내역', COMPLETED: '완료 내역', CANCELLED: '취소 내역' }
-// 머리 타일 아이콘도 사이드바 메뉴와 같게 (전체 = 목록, 나머지 = 상태 아이콘)
-const HEAD_STATUS = { ACTIVE: 'IN_TRANSIT', COMPLETED: 'COMPLETED', CANCELLED: 'CANCELLED' }
-// 타일 색도 사이드바 상태색과 같게 (진행 중 = 하늘, 완료 = 초록, 취소 = 회색 / 전체 = 기본 검정)
-const HEAD_TILE = { ACTIVE: 'bg-sky-100 text-sky-700', COMPLETED: 'bg-emerald-100 text-emerald-700', CANCELLED: 'bg-slate-200 text-slate-600' }
-const DESC = { ALL: '지금까지 맡은 운송이에요. 줄을 누르면 자세히 보여요.', ACTIVE: '수락하고 아직 하차 전인 운송이에요.', COMPLETED: '하차까지 끝낸 운송이에요.', CANCELLED: '취소된 운송이에요.' }
+const DESC = { ALL: '지금까지 맡은 운송이에요. [자세히] 를 누르면 진행 기록이 보여요.', ACTIVE: '수락하고 아직 하차 전인 운송이에요.', COMPLETED: '하차까지 끝낸 운송이에요.', CANCELLED: '취소된 운송이에요.' }
 
 // 올해 것은 "11.09 14:02" 그대로, 다른 해 것만 "2025.11.09 14:02" (해가 바뀌어도 헷갈리지 않게)
 const when = (s) => {
@@ -38,10 +42,12 @@ const cleanPage = (v) => (v != null && /^\d+$/.test(v) && Number(v) >= 1 ? Numbe
 
 /*
  * 기사: 내 운송 내역
- * 한 줄 = 날짜 · 상태 / 경로(시 · 구 진하게) / 화주 · 번호 / 금액
+ * 모양: 기사 "운송 줄" (trip-row, 시안 "Claude outputs/3차_계획서/시안/기사_내운송_통일.html")
+ * 한 줄 = [상] → [하] 시도 시군구 / 하차(또는 취소 · 상차) 시각 · km / 상태 네모 · 화주 · 운송번호 / 운송비 · km당 / [자세히 ⌄]
  * 줄을 누르면 그 자리에서 펼쳐 상세(진행 기록 · 받는 분 · 화물 · 차량 · 요청 사항)를 보여 줌 — 목록 응답에 다 있어서 추가 호출 없음
- *   키보드 · 화면 낭독기는 금액 옆 화살표 버튼(aria-expanded)으로 펼침. 휴대폰에서는 이 버튼이 숨어 있다가 키보드 포커스가 오면 보임
- * 완료 탭에서는 이번 달(하차 완료 시각 기준) 합계를 위에 크게 + 이 페이지 합계
+ *   키보드 · 화면 낭독기는 [자세히 ⌄ / 접기 ⌃] 버튼(aria-expanded · aria-controls)으로 펼침. 모든 폭에서 늘 보임
+ *   응답에 정산 상태가 없어서 금액 아래는 km당만
+ * 완료 탭에서는 이번 달(하차 완료 시각 기준) 합계 + 이 페이지 합계를 노란 합계 상자로
  * 데이터: getMyAssignments({ filter, page, size: 10 }) 그대로
  *   탭 · 쪽을 바꾸는 동안 이전 목록 · 쪽 이동 · 합계 띠는 흐리게 남겨 둠(aria-busy, 높이 그대로). 쪽 이동으로 새 쪽이 오면 목록으로 포커스
  *   이번 달 합계도 같은 API(filter=COMPLETED, size=10)를 1쪽부터 넘기며 셈. 최신순이라 지난달 이전 것만 나오면 멈춤, 최대 10쪽
@@ -160,190 +166,175 @@ export default function MyAssignmentsPage() {
   const done = data?.content.filter((d) => FINISHED.includes(d.assignmentStatus)) ?? []
   const total = done.reduce((a, d) => a + (d.estimatedFare ?? 0), 0)
   const showStrip = shownFilter === 'COMPLETED' && data && data.content.length > 0
-  const dim = `transition-opacity motion-reduce:transition-none ${stale ? 'opacity-60' : ''}`
+  const dim = stale ? 'opacity-60' : '' // 바로 흐리게 (움직임 없음, 작은모양_통일 규칙 4)
 
   return (
-    <>
-      <PageHead
-        tile={HEAD_TILE[filter]}
-        icon={HEAD_STATUS[filter] ? <StatusIcon status={HEAD_STATUS[filter]} className="h-6 w-6 sm:h-7 sm:w-7" /> : <LineIcon d={DRIVER_ICON.history} />}
-        group="기록"
+    <div className="break-keep">
+      <TripHead
         title={TITLE[filter]}
         count={data?.filter === filter ? num(data.totalElements) : null}
         desc={`${DESC[filter]}${filter === 'COMPLETED' && showStrip ? ' 이번 달 운송비 합계는 바로 아래에 있어요.' : ''}`}
-        right={<Link to="/driver/settlements" className={`rounded text-[14px] font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 ${FOCUS}`}>정산 내역 보기</Link>}
+        right={<Link to="/driver/settlements" className={BTN_GO}>정산 내역 보기<Icon name="right" size={16} /></Link>}
       />
 
-      {/* 합계 결과만 화면 낭독기에 한 번 (띠 전체를 aria-live 로 두지 않음) */}
+      {/* 합계 결과만 화면 낭독기에 한 번 (상자 전체를 aria-live 로 두지 않음) */}
       <p className="sr-only" role="status">
         {showStrip && month ? (month.failed ? '이번 달 합계를 불러오지 못했어요' : `이번 달 완료 ${month.n}건, 합계 ${won(month.total)}`) : ''}
       </p>
 
       {showStrip && (
-        <div aria-busy={stale || undefined} className={`mb-4 grid gap-4 rounded-lg bg-slate-900 px-6 py-5 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${dim}`}>
-          <div ref={stripRef} tabIndex={-1} className="rounded outline-none">
-            <p className="text-[14px] font-semibold text-slate-300">{month?.m ?? new Date().getMonth() + 1}월 완료 운송비</p>
-            <p className="mt-1 text-[30px] font-bold leading-tight tabular-nums tracking-tight">
-              {!month || recounting ? <span className="text-[18px] font-semibold text-slate-400">계산 중…</span> : month.failed ? <span className="text-[18px] font-semibold text-slate-400">불러오지 못했어요</span> : won(month.total)}
-            </p>
-            {/* 아래 줄은 늘 그려 둠 → 계산 중 · 실패 · 결과 모두 띠 높이가 같음 */}
-            <p className="mt-1 text-[13px] text-slate-400">
-              {month?.failed ? (
-                <button
-                  type="button"
-                  onClick={() => recount(true)}
-                  aria-busy={recounting || undefined}
-                  aria-disabled={recounting || undefined}
-                  className={`-my-1.5 inline-flex items-center rounded py-1.5 font-semibold text-white underline decoration-slate-500 underline-offset-4 hover:decoration-white aria-busy:cursor-progress ${FOCUS} focus-visible:ring-offset-slate-900`}
-                >
-                  다시 계산
-                </button>
-              ) : month && !recounting ? (
-                `${month.n}건 · 하차 완료 시각 기준${month.capped ? ' · 최근 100건까지만 셈' : ''}`
-              ) : ' '}
-            </p>
-          </div>
-          <div className="border-t border-slate-700 pt-3 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 sm:text-right">
-            <p className="text-[13px] text-slate-400">이 페이지 {done.length}건</p>
-            <p className="mt-0.5 text-[18px] font-bold tabular-nums">{won(total)}</p>
-          </div>
-        </div>
+        <SumBox label="완료 운송비 합계" busy={stale} className={`mt-3 sm:mt-4 ${dim}`}>
+          <SumCell
+            cellRef={stripRef}
+            label={`${month?.m ?? new Date().getMonth() + 1}월 완료 운송비`}
+            value={!month || recounting ? <span className={SUM_WAIT}>계산 중…</span> : month.failed ? <span className={SUM_WAIT}>불러오지 못했어요</span> : won(month.total)}
+            note={month && !month.failed && !recounting ? `${month.n}건 · 하차 완료 시각 기준${month.capped ? ' · 최근 100건까지만 셈' : ''}` : null}
+            action={month?.failed && <TripButton busy={recounting} onClick={() => recount(true)}>다시 계산</TripButton>}
+          />
+          <SumCell label={`이 페이지 ${done.length}건`} value={won(total)} />
+        </SumBox>
       )}
 
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        {/* 상태 탭은 휴대폰 · 태블릿에서만 (PC는 사이드바 기록 메뉴가 같은 역할) */}
-        <div className="lg:hidden"><Tabs label="상태" items={FILTERS} value={filter} onChange={(v) => setParams({ filter: v })} inCard /></div>
-        <Alert live className="mx-5 mt-4 sm:mx-6">{error}</Alert>
-        {(error || retrying) && (
-          <div className="px-5 pb-4 pt-3 sm:px-6">
-            <Button ref={retryRef} variant="outline" busy={retrying} onClick={retry}>다시 불러오기</Button>
-          </div>
-        )}
-        {!data && !error && !retrying && <Loading />}
-        {data && (
-          <div
-            ref={listRef}
-            tabIndex={-1}
-            role="region"
-            aria-label={`${TITLE[shownFilter]} ${data.page}쪽`}
-            aria-busy={stale || undefined}
-            className={`scroll-mt-20 outline-none ${dim}`}
-          >
-            {data.content.length === 0 ? (
-              <Empty
-                bare
-                art={shownFilter}
-                title={EMPTY_TEXT[shownFilter][0]}
-                desc={EMPTY_TEXT[shownFilter][1]}
-                action={EMPTY_ACTION.has(shownFilter) && (
-                  <Link to="/driver/open" className={`inline-flex h-11 items-center rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>요청 찾기</Link>
-                )}
-              />
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {data.content.map((d) => (
-                  <Row key={d.shipmentAssignmentId} d={d} opened={openId === d.shipmentAssignmentId} onToggle={() => setOpenId(openId === d.shipmentAssignmentId ? null : d.shipmentAssignmentId)} />
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </section>
+      {/* 상태 거르기는 휴대폰 · 태블릿에서만 (PC는 사이드바 기록 메뉴가 같은 역할) */}
+      <FilterBar kind="tab" label="상태" options={FILTERS} value={filter} onChange={(v) => setParams({ filter: v })} className="mt-3 sm:mt-4 lg:hidden" />
+
+      <Alert live tone="console" className="mt-4">{error}</Alert>
+      {(error || retrying) && (
+        <div className="mt-3">
+          <TripButton ref={retryRef} busy={retrying} onClick={retry}>다시 불러오기</TripButton>
+        </div>
+      )}
+      {!data && !error && !retrying && <Loading tone="console" />}
       {data && (
-        <div aria-busy={stale || undefined} className={dim}>
-          <Pagination page={data.page} totalPages={data.totalPages} onChange={(p) => { pendingFocus.current = true; setParams({ filter, page: String(p) }) }} />
-        </div>
+        <TripPanel
+          ref={listRef}
+          tabIndex={-1}
+          role="region"
+          aria-label={`${TITLE[shownFilter]} ${data.page}쪽`}
+          aria-busy={stale || undefined}
+          left="경로 · 날짜 · 상태"
+          right="금액"
+          className={`mt-3 sm:mt-4 ${dim}`}
+        >
+          {data.content.length === 0 ? (
+            <Empty
+              tone="console"
+              bare
+              art={shownFilter}
+              title={EMPTY_TEXT[shownFilter][0]}
+              desc={EMPTY_TEXT[shownFilter][1]}
+              action={EMPTY_ACTION.has(shownFilter) && <Link to="/driver/open" className={BTN_PRIMARY}>요청 찾기</Link>}
+            />
+          ) : (
+            <TripList>
+              {data.content.map((d, i) => (
+                <Row key={d.shipmentAssignmentId} d={d} striped={i % 2 === 1} opened={openId === d.shipmentAssignmentId} onToggle={() => setOpenId(openId === d.shipmentAssignmentId ? null : d.shipmentAssignmentId)} />
+              ))}
+            </TripList>
+          )}
+          <Pager page={data.page} totalPages={data.totalPages} onChange={(p) => { pendingFocus.current = true; setParams({ filter, page: String(p) }) }} />
+        </TripPanel>
       )}
-    </>
+    </div>
   )
 }
 
-/*
- * 한 줄. 마우스는 줄 어디를 눌러도 펼침. 키보드 · 화면 낭독기는 금액 옆 화살표 버튼으로
- * (줄 전체를 role="button" 으로 두면 안의 경로 목록이 목록으로 읽히지 않아서)
- */
-function Row({ d, opened, onToggle }) {
-  const [day, time] = when(d.deliveredAt ?? d.endedAt ?? d.acceptedAt).split(' ')
-  const panelId = `dispatch-${d.shipmentAssignmentId}`
-  return (
-    // 펼친 줄은 왼쪽에 3px 잉크 막대 (design.md 2.4 선택된 목록 줄) → 줄과 상세가 한 덩어리로 보이게
-    <li className={`relative ${opened ? 'before:absolute before:inset-y-0 before:left-0 before:z-10 before:w-[3px] before:bg-indigo-700' : ''}`}>
-      <div
-        onClick={onToggle}
-        className={`cursor-pointer px-5 py-4 transition-colors hover:bg-slate-50 motion-reduce:transition-none sm:grid sm:grid-cols-[110px_120px_minmax(0,1fr)_140px_20px] sm:items-center sm:gap-5 sm:px-6 ${opened ? 'bg-white' : ''}`}
-      >
-        {/* 날짜 */}
-        <p className="hidden tabular-nums sm:block">
-          <span className="font-semibold text-slate-900">{day}</span>
-          {time && <span className="ml-1.5 text-slate-500">{time}</span>}
-        </p>
-        <div className="flex items-center justify-between gap-3 sm:block">
-          <AssignmentBadge status={d.assignmentStatus} />
-          <p className="text-[13px] tabular-nums text-slate-500 sm:hidden">{day} {time}</p>
-        </div>
-        {/* 경로 + 화주 */}
-        <div className="mt-3 min-w-0 sm:mt-0">
-          <RouteLines from={d.pickupAddress} to={d.deliveryAddress} />
-          <p className="mt-2 pl-5 text-[13px] text-slate-500">{d.companyName ?? '화주'} · 운송번호 {d.shipmentId}</p>
-        </div>
-        <p className={`mt-2 text-right text-[18px] font-bold tabular-nums sm:mt-0 ${ENDED_WITHOUT_RUN.includes(d.assignmentStatus) ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(d.estimatedFare)}</p>
-        {/* 펼치기 버튼: sm 이상은 예전 화살표 그대로, 휴대폰은 숨어 있다가 키보드 포커스 때만 "상세 보기" 칩으로 보임 */}
-        <button
-          type="button"
-          aria-expanded={opened}
-          aria-controls={opened ? panelId : undefined}
-          aria-label={`운송번호 ${d.shipmentId} ${opened ? '상세 접기' : '상세 보기'}`}
-          onClick={(e) => { e.stopPropagation(); onToggle() }}
-          className={`rounded text-slate-400 max-sm:sr-only max-sm:focus-visible:not-sr-only max-sm:focus-visible:mt-3 max-sm:focus-visible:inline-flex max-sm:focus-visible:h-11 max-sm:focus-visible:items-center max-sm:focus-visible:gap-1.5 max-sm:focus-visible:rounded-lg max-sm:focus-visible:px-3 max-sm:focus-visible:text-[14px] max-sm:focus-visible:font-semibold max-sm:focus-visible:text-slate-700 sm:grid sm:h-5 sm:w-5 sm:place-items-center ${FOCUS}`}
-        >
-          <svg viewBox="0 0 24 24" className={`h-5 w-5 transition-transform motion-reduce:transition-none ${opened ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-          <span className="sm:hidden" aria-hidden="true">{opened ? '상세 접기' : '상세 보기'}</span>
-        </button>
-      </div>
-      {opened && <Detail d={d} id={panelId} />}
-    </li>
-  )
-}
+const SUM_WAIT = 'text-[18px] font-bold leading-7 text-neutral-600'
 
 // 하차까지 끝난 배차 · 운행 없이 끝난 배차 (assignmentStatus)
 const FINISHED = ['DELIVERED', 'COMPLETED']
 const ENDED_WITHOUT_RUN = ['CANCELLED', 'REJECTED']
+// 상태 색: 수락 대기 · 배차 확정 · 출발 · 상차 완료 = 진행(파랑), 하차 완료 · 완료 = 끝남(초록), 거절 · 취소 = 안 함(회색)
+const TONE_OF = { PENDING: 'go', ACCEPTED: 'go', DEPARTED: 'go', PICKED_UP: 'go', DELIVERED: 'done', COMPLETED: 'done', REJECTED: 'off', CANCELLED: 'off' }
+
+// 시각 줄의 "언제": 올해 것은 "11.12 (목) 15:03" (오늘 · 내일은 낱말), 다른 해 것은 "2025.11.09 14:02"
+const dayWhen = (s) => {
+  const t = toMs(s)
+  if (t == null) return null
+  return new Date(t).getFullYear() !== new Date().getFullYear() ? fullDateTime(s) : dayTime(s)
+}
+
+/*
+ * 한 줄. 마우스는 줄 어디를 눌러도 펼침. 키보드 · 화면 낭독기는 [자세히 ⌄] 버튼(aria-expanded)으로
+ * (줄 전체를 role="button" 으로 두면 안의 경로가 버튼 이름으로만 읽혀서)
+ * 휴대폰(640px 미만): [자세히] 버튼은 상태 줄 오른쪽 (버튼 하나, TripRow actionsInMeta 로 배치만 바꿈)
+ * 시각 줄: 끝난 운송 = 하차 시각, 취소 · 거절 = 끝난 시각, 그 밖(진행 중) = 상차 시각 + 거리 (+ 640px 이상 운행 시간)
+ */
+function Row({ d, striped, opened, onToggle }) {
+  const panelId = `dispatch-${d.shipmentAssignmentId}`
+  const finished = FINISHED.includes(d.assignmentStatus)
+  const ended = ENDED_WITHOUT_RUN.includes(d.assignmentStatus)
+  const at = finished ? d.deliveredAt ?? d.endedAt : ended ? d.endedAt ?? d.acceptedAt : d.pickupAt
+  const word = finished ? '하차' : ended ? (d.assignmentStatus === 'REJECTED' ? '거절' : '취소') : '상차'
+  const unit = perKm(d.estimatedFare, d.distanceKm)
+  const drive = ended ? null : driveTime(d.distanceKm)
+  const whenText = [at ? `${dayWhen(at)} ${word}` : null, d.distanceKm != null ? num(d.distanceKm, 'km') : null].filter(Boolean).join(' · ')
+  return (
+    // 펼친 줄은 왼쪽에 6px 먹색 막대 (요청 찾기에서 고른 줄과 같음) → 줄과 상세가 한 덩어리로 보이게
+    <li className={`relative ${opened ? 'before:absolute before:inset-y-0 before:left-0 before:z-10 before:w-1.5 before:bg-neutral-900' : ''}`}>
+      <TripRow
+        striped={striped}
+        onRowClick={onToggle}
+        route={{ from: placeOf(d.pickupSido, d.pickupSigungu, d.pickupAddress), to: placeOf(d.deliverySido, d.deliverySigungu, d.deliveryAddress) }}
+        when={<>{whenText || '-'}{drive && <span className="hidden sm:inline"> · {drive}</span>}</>}
+        status={{ tone: TONE_OF[d.assignmentStatus] ?? 'off', label: ASSIGNMENT_STATUS[d.assignmentStatus]?.label ?? d.assignmentStatus }}
+        meta={[d.companyName ?? '화주', `운송번호 ${d.shipmentId}`]}
+        amount={d.estimatedFare}
+        amountSub={ended ? '운행 안 함' : unit ? `km당 ${num(unit)}원` : null}
+        dim={ended}
+        actionsInMeta
+        actions={(
+          <TripButton
+            aria-expanded={opened}
+            aria-controls={opened ? panelId : undefined}
+            aria-label={`운송번호 ${d.shipmentId} ${opened ? '상세 접기' : '상세 보기'}`}
+            onClick={onToggle}
+          >
+            {opened ? '접기' : '자세히'}<FoldIcon open={opened} />
+          </TripButton>
+        )}
+      >
+        {opened && <Detail d={d} id={panelId} striped={striped} />}
+      </TripRow>
+    </li>
+  )
+}
+
 // 진행 기록: 있는 단계만 시각과 함께. endedAt 은 끝난 이유에 따라 이름이 다름 (완료 확인 · 취소 · 거절)
 const LOG = [['acceptedAt', '수락'], ['departedAt', '출발'], ['pickedUpAt', '상차'], ['deliveredAt', '하차'], ['endedAt', '종료']]
 const END_LABEL = { COMPLETED: '완료 확인', CANCELLED: '취소', REJECTED: '거절' }
 
-/** 펼친 상세 — 목록 응답(AssignmentResponse)에 들어 있는 값만 씀 */
-function Detail({ d, id }) {
+/** 펼친 상세 — 목록 응답(AssignmentResponse)에 들어 있는 값만 씀. 줄무늬 줄 위에서는 흰 칸, 흰 줄 위에서는 옅은 회색 칸 */
+function Detail({ d, id, striped }) {
   const active = ![...FINISHED, ...ENDED_WITHOUT_RUN].includes(d.assignmentStatus)
   const cancelled = ENDED_WITHOUT_RUN.includes(d.assignmentStatus)
   const time = driveTime(d.distanceKm)
+  const cargo = [d.cargoType ? cargoTypeLabel(d.cargoType) : null, coldLabel(d), ...handlingLabels(d), d.cargoWeightKg ? num(d.cargoWeightKg, 'kg') : null].filter(Boolean).join(' · ') || '-'
+  const steps = LOG.filter(([k]) => d[k])
   return (
-    // 펼칠 때 살짝 내려오며 나타남 (index.css .detail-in, 움직임 줄이기면 바로)
-    <div id={id} className="detail-in border-t border-slate-200 bg-slate-100 px-5 pb-5 pt-4 sm:px-6">
+    // 펼치면 바로 나타남 (움직임 없음, 작은모양_통일 규칙 4). 안을 눌러도 줄이 접히지 않게
+    <div id={id} onClick={(e) => e.stopPropagation()} className={`mt-4 cursor-auto rounded-none border border-neutral-300 p-4 ${striped ? 'bg-white' : 'bg-neutral-100'}`}>
       {/* 진행 기록 + 다음 행동 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="진행 기록">
-          {LOG.filter(([k]) => d[k]).map(([k, label]) => (
-            <li key={k} className="text-[14px]">
-              <span className={`font-bold ${k === 'endedAt' && cancelled ? 'text-rose-700' : 'text-slate-900'}`}>{k === 'endedAt' ? END_LABEL[d.assignmentStatus] ?? label : label}</span>
-              <span className="ml-1.5 font-medium tabular-nums text-slate-700">{when(d[k])}</span>
+        <ol className="flex flex-wrap items-center gap-y-1.5 text-[16px] font-bold leading-6 tabular-nums text-neutral-700" aria-label="진행 기록">
+          {steps.map(([k, label], i) => (
+            <li key={k} className="flex items-center">
+              {i > 0 && <span aria-hidden="true" className="mx-2.5 font-black text-neutral-400">→</span>}
+              <span className={`mr-1.5 font-black ${k === 'endedAt' && cancelled ? 'text-red-700' : 'text-neutral-900'}`}>{k === 'endedAt' ? END_LABEL[d.assignmentStatus] ?? label : label}</span>
+              {when(d[k])}
             </li>
           ))}
         </ol>
-        {active && (
-          <Link to="/driver/ongoing" className={`inline-flex h-10 items-center rounded-lg bg-indigo-700 px-4 text-[14px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>
-            진행 중 화면에서 처리하기
-          </Link>
-        )}
+        {active && <Link to="/driver/ongoing" className={BTN_PRIMARY}>진행 중 화면에서 처리하기</Link>}
       </div>
-      <dl className="mt-4 grid gap-x-10 gap-y-3 text-[15px] sm:grid-cols-2 xl:grid-cols-3">
+      <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
         <Item label="상차 예정">{when(d.pickupAt)}</Item>
         <Item label="도착 기한">{when(d.deliveryDueAt)}</Item>
-        <Item label="거리">{num(d.distanceKm, 'km')}{time && <span className="ml-1.5 font-medium text-slate-700">· {time}</span>}</Item>
-        <Item label="화물"><span className="inline-flex flex-wrap items-center gap-2"><CargoTag type={d.cargoType} temperature={d.cargoTemperature} fragile={d.fragile} size="sm" /><span className="font-medium text-slate-700">{num(d.cargoWeightKg, 'kg')}</span></span></Item>
-        <Item label="내 차량">{d.plateNumber ?? '-'}</Item>
-        <Item label="받는 분">{d.deliveryContactName ?? '-'}{d.deliveryContactPhone && <span className="ml-1.5 font-medium tabular-nums text-slate-700">{d.deliveryContactPhone}</span>}</Item>
-        <Item label="요청 사항" className="sm:col-span-2 xl:col-span-3">{d.notes || '-'}</Item>
+        <Item label="거리">{num(d.distanceKm, 'km')}{time && <span className="ml-1.5 font-bold text-neutral-700">· {time}</span>}</Item>
+        <Item label="화물">{cargo}</Item>
+        <Item label="내 차량">{d.plateNumber ? <Plate tone="console" number={d.plateNumber} /> : '-'}</Item>
+        <Item label="받는 분">{d.deliveryContactName ?? '-'}{d.deliveryContactPhone && <span className="ml-1.5 font-bold tabular-nums text-neutral-700">{d.deliveryContactPhone}</span>}</Item>
+        <Item label="요청 사항" className="sm:col-span-2 lg:col-span-3">{d.notes || '-'}</Item>
       </dl>
       {/* P6-3 화주 완료 확인 뒤: 화주 평가 */}
       {d.assignmentStatus === 'COMPLETED' && <RatingBox id={d.shipmentAssignmentId} />}
@@ -362,14 +353,14 @@ function Detail({ d, id }) {
 function RatingBox({ id }) {
   const load = useCallback(() => getAssignmentRating(id), [id])
   const submit = useCallback((body) => rateShipper(id, body), [id])
-  return <RatingPanel load={load} submit={submit} className="mt-4" />
+  return <RatingPanel tone="console" load={load} submit={submit} className="mt-4" />
 }
 
 function Item({ label, className = '', children }) {
   return (
-    <div className={`grid grid-cols-[80px_minmax(0,1fr)] items-baseline gap-3 ${className}`}>
-      <dt className="text-[14px] font-medium text-slate-600">{label}</dt>
-      <dd className="break-words font-semibold text-slate-900">{children}</dd>
+    <div className={`grid min-h-8 grid-cols-[84px_minmax(0,1fr)] items-center gap-2 ${className}`}>
+      <dt className="text-[15px] font-bold leading-6 text-neutral-600">{label}</dt>
+      <dd className="break-words text-[16px] font-extrabold leading-6 tabular-nums text-neutral-900">{children}</dd>
     </div>
   )
 }

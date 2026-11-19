@@ -14,6 +14,19 @@ import com.bootcamp.backend.support.Ver18SpringTest;
 
 /** 실제 HTTP 등록 후 테스트용 ver18 DB를 조회합니다. 프런트나 운영 Supabase에는 접근하지 않습니다. */
 class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.bootcamp.backend.request.service.RoadRouteService roads;
+    @org.junit.jupiter.api.BeforeEach
+    void mockRoadProvider() {
+        org.mockito.Mockito.when(roads.fromAddresses(org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyBoolean()))
+            .thenAnswer(inv -> {
+                java.util.List<String> addresses = inv.getArgument(0);
+                var points = addresses.stream().map(a -> new com.bootcamp.backend.request.service.RoadRouteService.Point(37.5 + addresses.indexOf(a) * 0.01,127)).toList();
+                return new com.bootcamp.backend.request.service.RoadRouteService.AddressRoute(
+                    new com.bootcamp.backend.request.service.RoadRouteService.Distance(80000L, java.util.List.of(80000L)), points);
+            });
+    }
+
 
 	@Test
 	void 모집3명은_같은묶음의_요청3건으로_저장되고_총량이_보존된다() throws Exception {
@@ -79,11 +92,11 @@ class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
 	}
 
 	@Test
-	void 경유지가_있으면_여러대_등록을_거절한다() throws Exception {
+	void 경유지가_있어도_여러대_분할등록된다() throws Exception {
 		String token = login("hwaju@test.com");
 		Res several = post("/api/requests", request(3, 3, "12", 1, true), token);
-		assertEquals(400, several.status(), several.body());
-		assertTrue(several.body().contains("경유지가 있는 요청은 1대씩 등록해 주세요."), several.body());
+		assertEquals(201, several.status(), several.body());
+		assertEquals("3", field(several.body(), "vehicleCount"));
 
 		Res single = post("/api/requests", request(1, 3, "12", 1, true), token);
 		assertEquals(201, single.status(), single.body());

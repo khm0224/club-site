@@ -15,6 +15,7 @@ import { useVehicleRuns } from '../../components/driver/useVehicleRuns'
 import VehicleDetailsRow from '../../components/driver/VehicleDetailsRow'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { VEHICLE_STATUS, VEHICLE_TYPES, dateTime, fullDate, num, shortAddr, won } from '../../utils/format'
+import ProfileImageSection from '../../components/driver/ProfileImageSection'
 
 /*
  * 기사: 차량 · 내 정보 — 한 화면에 다 늘어놓지 않게
@@ -347,6 +348,9 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
                 {reverify ? '본인인증 다시 하기' : approved ? '인증 정보' : '인증하기'}
               </Link>
             </div>
+            {/* 프로필 사진 (3차 A1, 임시 화면) */}
+            <ProfileImageSection name={me.name} url={drv.profileImageUrl} pad="px-5 sm:px-6"
+              onChanged={(url) => onProfileSaved({ ...me, driver: { ...drv, profileImageUrl: url } })} />
             <dl>
               <InfoRow label="인증 상태"><VerifyBadge status={me.verificationStatus} /></InfoRow>
               <InfoRow label="본인인증">{me.phoneVerified ? '완료' : reverify ? '미완료 · 이름이나 연락처가 바뀌어서 다시 해야 해요' : '미완료'}</InfoRow>

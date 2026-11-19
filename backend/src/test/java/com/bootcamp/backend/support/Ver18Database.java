@@ -30,8 +30,6 @@ public final class Ver18Database {
 				postgres = EmbeddedPostgres.builder().start();
 				runScript(postgres.getPostgresDatabase(), "화물_ver18.sql");
 				runScript(postgres.getPostgresDatabase(), "화물_ver18_seed.sql");
-				runScript(postgres.getPostgresDatabase(), "왕복_테스트_마이그레이션.sql");
-				runScript(postgres.getPostgresDatabase(), "ver19_신고_제재_테이블.sql"); // 3차 C1: reports · user_sanctions
 			} catch (IOException | SQLException e) {
 				throw new IllegalStateException("ver18 테스트 DB 준비 실패: " + e.getMessage(), e);
 			}

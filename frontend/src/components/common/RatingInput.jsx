@@ -5,8 +5,11 @@ import { Button, FOCUS } from './ui'
  * 공통 부품 RatingInput (1-4, P6-3): 별점 1~5 + 한 줄 평
  * - 별은 라디오 묶음이라 키보드 ←→ 로도 고를 수 있음
  * - onSubmit({ score, comment }) 이 실패하면 부모가 오류를 보여 줌 (여기선 버튼만 잠금)
+ * - tone="console"(기사 화면): 모양만 다름 — 별 칸 48px · 모서리 0 · 입력 48px 2px 검정 · 검정 48px 버튼.
+ *   라디오(같은 name · "n점" 이름) · 탭 한 번 · 방향키 · 보내는 값은 기본과 같음.
+ *   포커스 표시는 FOCUS 그대로: 라디오를 숨기지 않고 별 칸 크기로 투명하게 깔아 그 위에 링을 그림
  */
-export default function RatingInput({ targetName, busy = false, onSubmit }) {
+export default function RatingInput({ targetName, busy = false, tone, onSubmit }) {
   const [score, setScore] = useState(0)
   const [hover, setHover] = useState(0)
   const [comment, setComment] = useState('')
@@ -17,6 +20,45 @@ export default function RatingInput({ targetName, busy = false, onSubmit }) {
     e.preventDefault()
     if (!score) return
     onSubmit({ score, comment: comment.trim() || null })
+  }
+
+  if (tone === 'console') {
+    return (
+      <form onSubmit={submit} className="space-y-3">
+        <fieldset>
+          <legend className="text-[17px] font-extrabold leading-6 text-neutral-900">{targetName ? `${targetName}님은 어땠나요?` : '별점을 골라 주세요'}</legend>
+          <div className="mt-1.5 flex items-center gap-1" onMouseLeave={() => setHover(0)}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <label key={n} className="relative grid h-12 w-12 cursor-pointer place-items-center" onMouseEnter={() => setHover(n)}>
+                <input type="radio" name={name} value={n} checked={score === n} onChange={() => setScore(n)}
+                  className={`absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none rounded-none bg-transparent ${FOCUS}`} />
+                <span className={`pointer-events-none relative ${n <= shown ? 'text-amber-500' : 'text-neutral-300'}`} aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z" /></svg>
+                </span>
+                <span className="sr-only">{n}점</span>
+              </label>
+            ))}
+            <span className="ml-2 text-[16px] font-extrabold tabular-nums text-neutral-900">{shown ? `${shown}점` : ''}</span>
+          </div>
+        </fieldset>
+        <label className="block text-[17px] font-extrabold leading-6 text-neutral-900">
+          한 줄 평 <span className="font-bold text-neutral-600">(선택)</span>
+          <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={200} placeholder="예: 시간 약속을 잘 지켜 주셨어요"
+            className={`mt-1.5 block h-12 w-full rounded-none border-2 border-neutral-900 bg-white px-3 text-[18px] font-bold text-neutral-900 placeholder:font-semibold placeholder:text-neutral-500 ${FOCUS}`} />
+        </label>
+        {/* ui.jsx Button 과 같은 busy 규칙: 색 · 포커스 그대로, 누름만 막고 aria-busy · aria-disabled */}
+        <button
+          type="submit"
+          disabled={!score}
+          aria-busy={busy || undefined}
+          aria-disabled={busy || undefined}
+          onClick={busy ? (e) => e.preventDefault() : undefined}
+          className={`inline-flex h-12 w-full items-center justify-center rounded-none bg-neutral-900 px-4 text-[16px] font-extrabold leading-6 text-white transition-colors hover:bg-neutral-700 active:bg-neutral-800 motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-600 disabled:hover:bg-neutral-300 aria-busy:cursor-progress ${FOCUS}`}
+        >
+          {busy ? '남기는 중…' : '평가 남기기'}
+        </button>
+      </form>
+    )
   }
 
   return (

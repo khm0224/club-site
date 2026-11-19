@@ -25,6 +25,23 @@ abstract class ReportTestBase extends Ver18SpringTest {
 	@Autowired
 	JdbcTemplate jdbc;
 
+	// dev 합병 뒤 요청 등록이 카카오 길찾기를 부르므로 가짜로 바꿔 끼움 (P4RoundTripRegistrationTest 와 같은 방식, 실제 API 호출 없음)
+	@org.springframework.test.context.bean.override.mockito.MockitoBean
+	com.bootcamp.backend.request.service.RoadRouteService roads;
+
+	@BeforeEach
+	void mockRoadProvider() {
+		org.mockito.Mockito.when(roads.fromAddresses(org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyBoolean()))
+				.thenAnswer(inv -> {
+					java.util.List<String> addresses = inv.getArgument(0);
+					var points = addresses.stream()
+							.map(a -> new com.bootcamp.backend.request.service.RoadRouteService.Point(37.5 + addresses.indexOf(a) * 0.01, 127))
+							.toList();
+					return new com.bootcamp.backend.request.service.RoadRouteService.AddressRoute(
+							new com.bootcamp.backend.request.service.RoadRouteService.Distance(100000L, java.util.List.of(100000L)), points);
+				});
+	}
+
 	@BeforeEach
 	@AfterEach
 	void clearReports() {

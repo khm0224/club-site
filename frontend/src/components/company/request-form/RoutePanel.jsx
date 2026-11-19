@@ -10,12 +10,16 @@ import { TRIP_TYPES } from '../../../utils/format'
 export default function RoutePanel({
   form, onChange, places, segmentDistances, autoDistance, roundTrip, onRoundTripChange,
   addressSearchLoading, addressSearchError, onSearchAddress, canAddStop, onAddStop, onRemoveStop,
+  headerAction, distanceError,
 }) {
   const baseId = useId()
   return (
     <>
-      <Segment label="운송 구분" value={roundTrip ? 'ROUND_TRIP' : 'ONE_WAY'} options={TRIP_TYPES}
-        onChange={(value) => onRoundTripChange(value === 'ROUND_TRIP')} className="sm:max-w-xs" />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Segment label="운송 구분" value={roundTrip ? 'ROUND_TRIP' : 'ONE_WAY'} options={TRIP_TYPES}
+          onChange={(value) => onRoundTripChange(value === 'ROUND_TRIP')} className="w-full sm:max-w-xs" />
+        {headerAction}
+      </div>
 
       <ol>
         {places.map(([prefix, label], index) => {
@@ -108,13 +112,11 @@ export default function RoutePanel({
 
       <div className="border-t border-slate-200 pt-4">
         {autoDistance > 0 ? (
-          <p className="text-[15px] font-semibold text-slate-900 tabular-nums">전체 약 {autoDistance.toFixed(1)} km</p>
+          <p className="text-[15px] font-semibold text-slate-900 tabular-nums">전체 도로 거리 약 {autoDistance.toFixed(1)} km</p>
         ) : (
-          <div className="sm:max-w-xs">
-            <Field label="전체 거리 (km)" hint="구간 거리를 계산할 수 없으면 직접 입력해 주세요.">
-              <Input name="distanceKm" type="number" min="0.1" step="0.1" value={form.distanceKm} onChange={onChange} placeholder="예) 35" />
-            </Field>
-          </div>
+          <p role="status" className="text-sm text-slate-600">
+            {distanceError || '주소를 선택하면 도로 거리를 자동으로 조회해요.'}
+          </p>
         )}
       </div>
       {addressSearchError && <Alert>{addressSearchError}</Alert>}

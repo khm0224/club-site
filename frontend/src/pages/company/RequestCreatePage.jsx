@@ -1,14 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { createRequest, estimateFee } from '../../api/requestApi'
+import { createRequest, getRegistrationQuote, getRoadDistance } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import CargoPanel from '../../components/company/request-form/CargoPanel'
 import RoutePanel from '../../components/company/request-form/RoutePanel'
+import RequestMapPreview from '../../components/dev/RequestMapPreview'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { unloadPlan, vehicleAdvice } from '../../utils/cargoPlan'
 import { CARGO_TYPES, PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, num, orNull, phoneFormat, vehicleLabel, won } from '../../utils/format'
+import { loadKakaoMaps } from '../../utils/kakaoMaps'
+import { restoreRequest } from '../../utils/requestCopy'
 import { saveRecentAddresses } from '../../utils/recentAddress'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
@@ -76,39 +79,16 @@ function VehicleAdvice({ advice, onApply }) {
 const CARGO_SELECT_BUTTON = 'h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600'
 
 let postcodeScript
-let mapsScript
 
 async function findCoordinates(address) {
-  const key = import.meta.env.VITE_KAKAO_MAP_APP_KEY
-  if (!window.kakao?.maps?.services && !key) return null
-  if (!window.kakao?.maps?.services) {
-    mapsScript ??= new Promise((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false&libraries=services`
-      script.onload = () => {
-        if (window.kakao?.maps?.load) window.kakao.maps.load(resolve)
-        else reject(new Error('Kakao Maps unavailable'))
-      }
-      script.onerror = reject
-      document.head.append(script)
-    })
-    await mapsScript
-  }
-  const { Geocoder, Status } = window.kakao.maps.services
+  const maps = await loadKakaoMaps()
+  const { Geocoder, Status } = maps.services
   return new Promise((resolve) => {
     new Geocoder().addressSearch(address, (results, status) => {
       const result = results?.[0]
       resolve(status === Status.OK && result ? { lat: Number(result.y), lng: Number(result.x) } : null)
     })
   })
-}
-
-function estimateSegmentKm(from, to) {
-  if (!from || !to) return null
-  const rad = (degrees) => degrees * Math.PI / 180
-  const a = Math.sin(rad(to.lat - from.lat) / 2) ** 2
-    + Math.cos(rad(from.lat)) * Math.cos(rad(to.lat)) * Math.sin(rad(to.lng - from.lng) / 2) ** 2
-  return 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, a))) * 1.3
 }
 
 function loadPostcode() {
@@ -138,15 +118,16 @@ export default function RequestCreatePage() {
 function RequestCreateForm() {
   const location = useLocation()
   const copied = location.state?.copy ?? null // 요청 상세의 "같은 조건으로 다시 요청"에서 넘어온 값
-  const [form, setForm] = useState(() => (copied ? fromCopy(copied) : EMPTY))
-  const [fee, setFee] = useState(null)
+  const [restored] = useState(() => copied ? restoreRequest(copied, EMPTY) : null)
+  const [form, setForm] = useState(() => restored?.form ?? EMPTY)
+  const [storedFee, setFee] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [addressSearchLoading, setAddressSearchLoading] = useState(false)
   const [addressSearchError, setAddressSearchError] = useState('')
-  const [stopIds, setStopIds] = useState([])
-  const nextCargoId = useRef(1)
-  const [cargoItems, setCargoItems] = useState(() => [{
+  const [stopIds, setStopIds] = useState(() => restored?.stopIds ?? [])
+  const nextCargoId = useRef(restored?.cargoItems.length ?? 1)
+  const [cargoItems, setCargoItems] = useState(() => restored?.cargoItems ?? [{
     id: 0, from: 'pickup', name: '', packaging: copied?.cargoPackagingType ?? '',
     quantity: copied?.cargoQuantity ?? '', weight: copied?.cargoWeightKg ?? '',
   }])
@@ -172,14 +153,14 @@ function RequestCreateForm() {
       return updated
     }))
   }
-  const [roundTrip, setRoundTrip] = useState(false)
+  const [roundTrip, setRoundTrip] = useState(restored?.roundTrip ?? false)
   // 왕복을 해제해도 회수 입력은 보존하되 계산·전송에서는 제외합니다.
   const activeCargoItems = cargoItems.filter((item) => roundTrip || (!item.returnsToOrigin && item.from !== 'delivery'))
   // 긴급: (기본 + 거리 + 톤수)의 20% 할증 + 기사 목록 맨 위 (서버가 계산 · 정렬)
-  const [urgent, setUrgent] = useState(false)
+  const [urgent, setUrgent] = useState(copied?.urgent ?? false)
   const urgentNoteId = useId()
   const [sharedLoad, setSharedLoad] = useState(copied?.loadType === 'SHARED_ALLOWED')
-  const [coordinates, setCoordinates] = useState({})
+  const [coordinates, setCoordinates] = useState(() => restored?.coordinates ?? {})
   const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 목적지'], ...(roundTrip ? [['return', '복귀지 (출발지)']] : [])]
   const plannedUnloads = activeCargoItems.filter((item) => item.name.trim()).flatMap((item) =>
     unloadPlan(item, stopIds, { roundTrip }).map((visit) => ({
@@ -189,13 +170,50 @@ function RequestCreateForm() {
     })),
   )
   const pointAddress = (prefix) => form[(prefix === 'return' ? 'pickup' : prefix) + 'Address']
-  const segmentDistances = places.slice(0, -1).map(([prefix], index) => estimateSegmentKm(
-    coordinates[pointAddress(prefix)], coordinates[pointAddress(places[index + 1][0])],
-  ))
-  const autoDistance = segmentDistances.every((km) => km !== null)
-    ? Math.round(segmentDistances.reduce((sum, km) => sum + km, 0) * 10) / 10
-    : null
-  const distanceKm = autoDistance > 0 ? autoDistance : orNull(form.distanceKm)
+  const routeAddresses = JSON.stringify(places.map(([prefix]) => pointAddress(prefix)))
+  const routeKey = JSON.stringify({
+    points: places.map(([prefix]) => coordinates[pointAddress(prefix)] ?? null),
+    roundTrip,
+  })
+  const [roadDistance, setRoadDistance] = useState(null)
+  const [distanceError, setDistanceError] = useState('')
+  const [quoteError, setQuoteError] = useState('')
+  const [refreshRoute, setRefreshRoute] = useState(0)
+  const [now, setNow] = useState(Date.now)
+  const matchedDistance = roadDistance?.key === routeKey && roadDistance.addressKey === routeAddresses ? roadDistance : null
+  const segmentDistances = places.slice(1).map((_, i) => matchedDistance ? matchedDistance.segmentMeters[i] / 1000 : null)
+  const autoDistance = matchedDistance ? Math.round(matchedDistance.distanceMeters / 100) / 10 : null
+  const distanceKm = autoDistance
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  useEffect(() => {
+    let active = true
+    for (const address of new Set(JSON.parse(routeAddresses).filter(Boolean))) {
+      if (coordinates[address]) continue
+      findCoordinates(address).then((point) => {
+        if (active && point) setCoordinates((previous) => ({ ...previous, [address]: point }))
+      }).catch(() => {})
+    }
+    return () => { active = false }
+  }, [routeAddresses, coordinates])
+  useEffect(() => {
+    let active = true
+    const request = JSON.parse(routeKey)
+    const timer = setTimeout(async () => {
+      setDistanceError('')
+      if (request.points.some((p) => !p)) return
+      try {
+        const addresses = JSON.parse(routeAddresses)
+        const response = await getRoadDistance({ addresses: request.roundTrip ? addresses.slice(0, -1) : addresses, roundTrip: request.roundTrip, sourceShipmentId: copied?.shipmentId })
+        if (active) setRoadDistance({ ...response.data, key: routeKey, addressKey: routeAddresses })
+      } catch (e) {
+        if (active) setDistanceError(errorMessage(e, '도로 거리를 조회하지 못했어요.'))
+      }
+    }, 400)
+    return () => { active = false; clearTimeout(timer) }
+  }, [routeKey, routeAddresses, copied?.shipmentId, refreshRoute])
   const [vehicleCount, setVehicleCount] = useState(1)
   const [providedCount, setProvidedCount] = useState(() => copied?.vehicleProvisionType === 'COMPANY_PROVIDED' ? 1 : 0)
 
@@ -204,21 +222,15 @@ function RequestCreateForm() {
     // 여러 대의 회사 차량 제공은 별도 구현 전까지 기사 차량으로만 모집합니다.
     setProvidedCount((previous) => count > 1 ? 0 : Math.min(previous, count))
   }
-  const nextStopId = useRef(1)
-  // 경유지가 있으면 1대씩 등록 (서버도 400). 트럭마다 경로가 다르면 요청을 따로 만듭니다.
-  const hasStops = stopIds.length > 0
-  const singleVehicle = hasStops || roundTrip
+  const nextStopId = useRef((restored?.stopIds.length ?? 0) + 1)
   const changeTripType = (value) => {
     setRoundTrip(value)
     setForm((previous) => ({ ...previous, distanceKm: '' }))
-    if (value) changeVehicleCount(1)
   }
-  const stopCount = stopIds.length // 경유 할증 (예상 운임)
 
   const addStop = () => {
     const id = `stop${nextStopId.current++}`
     setStopIds((ids) => ids.length < MAX_STOPS ? [...ids, id] : ids)
-    if (vehicleCount > 1) changeVehicleCount(1)
   }
 
   const removeStop = (id) => {
@@ -281,31 +293,58 @@ function RequestCreateForm() {
     }
   }
 
-  // 요금 미리보기 (입력 멈추고 0.4초 뒤 호출)
+  const quoteKey = JSON.stringify({
+    routeId: matchedDistance?.routeId,
+    pricing: {
+      requiredTonnage: orNull(form.requiredTonnage),
+      requiredVehicleType: orNull(form.requiredVehicleType),
+      cargoTemperature: orNull(form.cargoTemperature),
+      fragile: false, urgent, vehicleCount,
+    },
+  })
+  const currentQuote = storedFee?.key === quoteKey ? storedFee : null
+  const expiredQuote = currentQuote && new Date(currentQuote.expiresAt).getTime() <= now
+  const fee = distanceKm > 0 && currentQuote && !expiredQuote ? currentQuote.fee : null
+  const reloadQuote = () => {
+    setRoadDistance(null)
+    setFee(null)
+    setQuoteError('')
+    setRefreshRoute((previous) => previous + 1)
+  }
+
+  // 서버가 보관하는 견적 ID와 금액을 함께 받아 등록 때 그대로 확정합니다.
   useEffect(() => {
+    let active = true
+    const request = JSON.parse(quoteKey)
+    if (!request.routeId || !request.pricing.requiredTonnage) return
     const t = setTimeout(async () => {
       try {
-        const res = await estimateFee({
-          distanceKm,
-          requiredTonnage: orNull(form.requiredTonnage),
-          requiredVehicleType: orNull(form.requiredVehicleType),
-          cargoTemperature: orNull(form.cargoTemperature),
-          fragile: false,
-          urgent,
-          stopCount,
-          tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY',
-        })
-        setFee(res.data)
-      } catch {
-        setFee(null)
+        const res = await getRegistrationQuote(request)
+        if (active) {
+          setFee({ ...res.data, key: quoteKey })
+          setQuoteError('')
+        }
+      } catch (e) {
+        if (active) {
+          setFee(null)
+          setQuoteError(errorMessage(e, '견적을 조회하지 못했어요. 다시 조회해 주세요.'))
+        }
       }
     }, 400)
-    return () => clearTimeout(t)
-  }, [distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature, urgent, stopCount, roundTrip])
+    return () => { active = false; clearTimeout(t) }
+  }, [quoteKey])
 
   const onSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    if (!(distanceKm > 0)) {
+      setError(distanceError || '주소를 선택하고 도로 거리 조회가 완료될 때까지 기다려 주세요.')
+      return
+    }
+    if (!fee || !currentQuote || Date.parse(currentQuote.expiresAt) <= Date.now()) {
+      setError('유효한 견적이 필요해요. 견적을 다시 조회하고 금액을 확인해 주세요.')
+      return
+    }
     if (!form.deliveryContactName.trim() || !PHONE_RE.test(form.deliveryContactPhone)) {
       setError('최종 하차지 담당자 이름과 연락처 11자리를 입력해 주세요.')
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -368,6 +407,7 @@ function RequestCreateForm() {
     setLoading(true)
     try {
       const body = Object.fromEntries(Object.keys(EMPTY).map((key) => [key, orNull(form[key])]))
+      body.sourceShipmentId = copied?.shipmentId ?? null
       body.stops = stops
       body.tripType = roundTrip ? 'ROUND_TRIP' : 'ONE_WAY'
       // 화물은 전체 총량을 한 번만 보냅니다. 서버가 모집 수만큼 배분하여 같은 group_id로 저장합니다.
@@ -388,6 +428,7 @@ function RequestCreateForm() {
       body.loadType = sharedLoad ? 'SHARED_ALLOWED' : 'EXCLUSIVE'
       body.urgent = urgent
       body.distanceKm = distanceKm
+      body.quoteId = currentQuote.quoteId
       for (const prefix of ['pickup', 'delivery']) {
         const point = coordinates[form[prefix + 'Address']]
         if (point) {
@@ -453,15 +494,24 @@ function RequestCreateForm() {
       <form onSubmit={onSubmit} className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:pb-0">
         <div className="space-y-4">
           <Alert>{error}</Alert>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm">
+            <p role="status" className="text-slate-700">
+              {expiredQuote ? '견적이 만료됐어요. 다시 조회한 금액을 확인해 주세요.'
+                : quoteError || (fee ? `견적 유효시간: ${new Date(currentQuote.expiresAt).toLocaleTimeString('ko-KR')}까지 · 등록 시 같은 거리와 운임으로 확정돼요.`
+                  : '주소와 차량 조건을 입력하면 서버 견적을 조회해요.')}
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={reloadQuote}>견적 다시 조회</Button>
+          </div>
           {copied && (
             <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
-              요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">상차 희망 시각만 새로 정해 주세요.</b>
+              요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">운송 일정과 경유 예정 시각을 새로 정하고, 제외 화물 안내에 다시 동의해 주세요.</b>
             </p>
           )}
 
           <Step n="1" title="어디서 어디로 보내나요?">
             <RoutePanel
-              form={form} onChange={onChange} places={places} segmentDistances={segmentDistances} autoDistance={autoDistance}
+              headerAction={import.meta.env.DEV && <RequestMapPreview form={form} places={places} coordinates={coordinates} />}
+              form={form} onChange={onChange} places={places} segmentDistances={segmentDistances} autoDistance={autoDistance} distanceError={distanceError}
               roundTrip={roundTrip} onRoundTripChange={changeTripType}
               addressSearchLoading={addressSearchLoading} addressSearchError={addressSearchError} onSearchAddress={searchAddress}
               canAddStop={stopIds.length < MAX_STOPS} onAddStop={addStop} onRemoveStop={removeStop}
@@ -481,10 +531,8 @@ function RequestCreateForm() {
             <div className="grid gap-4 border-b border-slate-200 pb-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <p className="text-sm font-semibold">모집 기사 수</p>
-                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={singleVehicle ? 1 : 100} onChange={changeVehicleCount} unit="명" />
-                {singleVehicle ? (
-                  <p className="text-[13px] text-slate-600">경유 또는 왕복 요청은 1대씩 등록해요. 트럭마다 경로가 다르면 따로 등록해 주세요.</p>
-                ) : vehicleCount > 1 && (
+                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={100} onChange={changeVehicleCount} unit="명" />
+                {vehicleCount > 1 && (
                   <p className="text-[13px] text-slate-600">입력한 전체 화물을 포장 수량 기준으로 균등 배분해요. 남는 수량은 앞 차량부터 나누며, 배분 후 차량별 적재 한도를 확인해요.</p>
                 )}
               </div>
@@ -576,7 +624,7 @@ function RequestCreateForm() {
                 ))}
               </dl>
             )}
-            <p className="mt-4 text-[13px] leading-relaxed text-slate-600">등록할 때 서버에서 같은 공식으로 다시 계산해요. 100원 단위로 올리고, 표에 없는 요금은 받지 않아요.</p>
+            <p className="mt-4 text-[13px] leading-relaxed text-slate-600">유효시간 안에는 서버가 보관한 견적의 거리·운임으로 등록해요. 조건이 바뀌거나 만료되면 새 견적을 확인해 주세요.</p>
             <Button type="submit" size="lg" className="mt-5 h-12 w-full text-[16px]" disabled={loading}>{loading ? '등록 중…' : '이 내용으로 요청 등록'}</Button>
           </Sheet>
         </div>
@@ -608,21 +656,4 @@ function Step({ n, title, children }) {
       <div className="mt-5 space-y-4">{children}</div>
     </section>
   )
-}
-
-/** 복사해 온 요청 → 폼 값 (날짜는 지났을 테니 비움, 품목은 목록에 있는 코드만) */
-function fromCopy(c) {
-  const str = (v) => (v == null ? '' : String(v))
-  const cargo = CARGO_TYPES.find((t) => t.value === c.cargoType)?.value ?? CARGO_TYPES[0].value
-  const ton = c.requiredTonnage == null ? '1' : String(Number(c.requiredTonnage))
-  return {
-    ...EMPTY,
-    pickupAddress: str(c.pickupAddress), deliveryAddress: str(c.deliveryAddress),
-    pickupDetailAddress: str(c.pickupDetailAddress), deliveryDetailAddress: str(c.deliveryDetailAddress),
-    pickupContactName: str(c.pickupContactName), pickupContactPhone: str(c.pickupContactPhone),
-    deliveryContactName: str(c.deliveryContactName), deliveryContactPhone: str(c.deliveryContactPhone),
-    cargoType: cargo, cargoDescription: str(c.cargoDescription), cargoTemperature: str(c.cargoTemperature),
-    requiredVehicleType: str(c.requiredVehicleType),
-    requiredTonnage: ton, distanceKm: str(c.distanceKm), notes: str(c.notes).slice(0, 500),
-  }
 }

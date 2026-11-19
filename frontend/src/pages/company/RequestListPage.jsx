@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { cancelRequest, getMyRequests, getSummary } from '../../api/requestApi'
+import { cancelRequest, getRequest, getMyRequests, getSummary } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, Empty, FOCUS, Loading, Pagination, StatusIcon, Tabs } from '../../components/common/ui'
 import { ShipmentCard, ShipmentTable } from '../../components/company/ShipmentViews'
@@ -132,7 +132,16 @@ export default function RequestListPage() {
   }
 
   // 같은 조건으로 다시 요청 (상세의 "같은 조건으로 다시 요청"과 같은 길 — 날짜 · 받는 분은 요청 화면에서 채움)
-  const onCopy = (r) => navigate('/company/requests/new', { state: { copy: r } })
+  const onCopy = async (r) => {
+    setBusyId(r.shipmentId)
+    setCancelError('')
+    try {
+      const response = await getRequest(r.shipmentId)
+      navigate('/company/requests/new', { state: { copy: response.data } })
+    } catch (e) {
+      setCancelError(errorMessage(e, '기존 요청을 불러오지 못했어요. 다시 시도해 주세요.'))
+    } finally { setBusyId(null) }
+  }
   // 배차 대기 요청 취소 (상세와 같은 확인 문구)
   const onCancel = async (r) => {
     const ok = await confirm({

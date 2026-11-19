@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "frontend/src/pages/driver/open-list/RequestRow.jsx"
+        ],
+        "createdAt": "2026-11-19T02:00:52.449Z",
+        "reason": "user spec: selected row bg-indigo-50 + 4px indigo-700 left bar (task brief + mockup 기사요청찾기_분할.html .r.sel::before)"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "frontend/src/pages/driver/ongoing/ActionPanel.jsx"
+        ],
+        "createdAt": "2026-11-19T07:12:33.320Z",
+        "reason": "user specified in the redesign spec: note boxes 'border-l-4 border-neutral-900, bg-neutral-100' and error box 'border-l-4 border-red-700', matching mockup 기사진행중.html .note/.err"
+      }
+    ]
+  }
+}

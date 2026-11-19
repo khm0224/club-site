@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.file.ProfileImageUrls;
 import com.bootcamp.backend.request.entity.LoadType;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStop;
@@ -35,14 +36,16 @@ public record ShipmentDetailResponse(
 		List<StopInfo> stops,
 		List<CargoInfo> cargoItems,
 		List<ShipmentSummary> groupRequests,
-		long confirmedVehicleCount) {
+		long confirmedVehicleCount, String pickupZonecode, String deliveryZonecode,
+        BigDecimal pickupLat, BigDecimal pickupLng, BigDecimal deliveryLat, BigDecimal deliveryLng) {
 
 	/** 담당자 정보가 포함되므로 화주 소유권 검사를 통과한 상세 응답에서만 사용합니다. */
 	public record StopInfo(Long stopId, int seq, StopType stopType, String address, String detailAddress,
-			String contactName, String contactPhone, String memo, LocalDateTime scheduledAt) {
+			String contactName, String contactPhone, String memo, LocalDateTime scheduledAt,
+            String zonecode, String sido, String sigungu, BigDecimal lat, BigDecimal lng) {
 		public static StopInfo from(ShipmentStop stop) {
 			return new StopInfo(stop.getStopId(), stop.getSeq(), stop.getStopType(), stop.getAddress(),
-					stop.getDetailAddress(), stop.getContactName(), stop.getContactPhone(), stop.getMemo(), stop.getScheduledAt());
+					stop.getDetailAddress(), stop.getContactName(), stop.getContactPhone(), stop.getMemo(), stop.getScheduledAt(), stop.getZonecode(), stop.getSido(), stop.getSigungu(), stop.getLat(), stop.getLng());
 		}
 	}
 
@@ -56,11 +59,15 @@ public record ShipmentDetailResponse(
 		}
 	}
 
-	/** 배차 정보 (1차 DispatchInfo). acceptDeadline = PENDING 일 때 기사 응답 기한 (10번 #16, 계산 값), 아니면 null */
+	/**
+	 * 배차 정보 (1차 DispatchInfo). acceptDeadline = PENDING 일 때 기사 응답 기한 (10번 #16, 계산 값), 아니면 null
+	 * driverProfileImageUrl = 기사 프로필 사진 주소 (3차 A1, 없으면 null)
+	 */
 	public record AssignmentInfo(Long shipmentAssignmentId, AssignmentStatus status, Long driverId, String driverName,
 			String driverPhone, String plateNumber, VehicleType vehicleType, BigDecimal tonnage,
 			LocalDateTime assignedAt, LocalDateTime acceptedAt, LocalDateTime departedAt, LocalDateTime pickedUpAt,
-			LocalDateTime deliveredAt, LocalDateTime endedAt, LocalDateTime acceptDeadline) {
+			LocalDateTime deliveredAt, LocalDateTime endedAt, LocalDateTime acceptDeadline,
+			String driverProfileImageUrl) {
 
 		public static AssignmentInfo from(ShipmentAssignment a) {
 			Vehicle v = a.getVehicle();
@@ -68,7 +75,7 @@ public record ShipmentDetailResponse(
 					a.getDriver().getUser().getName(), a.getDriver().getUser().getPhone(),
 					v.getPlateNumber(), v.getVehicleType(), v.getTonnage(),
 					a.getAssignedAt(), a.getAcceptedAt(), a.getDepartedAt(), a.getPickedUpAt(), a.getDeliveredAt(),
-					a.getEndedAt(), a.acceptDeadline());
+					a.getEndedAt(), a.acceptDeadline(), ProfileImageUrls.of(a.getDriver().getProfileImagePath()));
 		}
 	}
 
@@ -86,6 +93,7 @@ public record ShipmentDetailResponse(
 				s.getAgreedFare(), s.getDeliveryAt(),
 				assignment == null ? null : AssignmentInfo.from(assignment), s.getMaxOnboardWeightKg(),
 				stops.stream().map(StopInfo::from).toList(), cargoItems.stream().map(CargoInfo::from).toList(),
-				groupRequests.stream().map(ShipmentSummary::from).toList(), confirmedVehicleCount);
+				groupRequests.stream().map(ShipmentSummary::from).toList(), confirmedVehicleCount,
+                s.getPickupZonecode(), s.getDeliveryZonecode(), s.getPickupLat(), s.getPickupLng(), s.getDeliveryLat(), s.getDeliveryLng());
 	}
 }

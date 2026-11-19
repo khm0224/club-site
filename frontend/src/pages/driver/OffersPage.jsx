@@ -2,17 +2,24 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { acceptOffer, getMyOffers, rejectOffer } from '../../api/offerApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Empty, LineIcon, Loading, PageHead } from '../../components/common/ui'
+import { Alert, Empty, Loading } from '../../components/common/ui'
 import { useConfirm } from '../../components/common/useConfirm'
-import { dateTime, num, shortAddr, won } from '../../utils/format'
+import { dateTime, num, perKm, shortAddr, won } from '../../utils/format'
+import { dayTime } from './open-list/requestText'
+import TripButton from './trip-row/TripButton'
+import TripHead from './trip-row/TripHead'
+import { TripList, TripPanel } from './trip-row/TripPanel'
+import TripRow from './trip-row/TripRow'
+import { dueClass } from './trip-row/tripStyle'
 
 /*
  * 기사: 정기 운송 우선 제안 (P5-4, /driver/offers)
  * 화주가 정기 배송으로 만든 운송을 "먼저 해 주시겠어요" 하고 보낸 제안. 기한 안에 [수락]하면 바로 배차가 확정(진행 중으로 이동),
  * [거절]하거나 기한이 지나면 일반 요청으로 공개돼요. 제안이 걸린 동안 다른 기사에게는 안 보여요.
+ * 모양: 기사 "운송 줄" (trip-row). 한 줄 = 경로(주소 앞 두 낱말) / 상차 · km · 톤 / [정기 제안] · 응답 기한 · 남은 시간 / 운송비 · km당 / [거절] [수락하기]
+ *   응답에 화주 이름이 없어서 화주는 안 씀
  * 데이터: getMyOffers() / acceptOffer(offerId) → { shipmentAssignmentId } / rejectOffer(offerId)
  */
-const ICON = 'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3'
 
 /** 기한까지 남은 시간 "3시간 20분 남음" (지났으면 "기한이 지났어요") */
 function remaining(expiresAt, now) {
@@ -30,7 +37,7 @@ export default function OffersPage() {
   const [notice, setNotice] = useState('')
   const [busyId, setBusyId] = useState(null)
   const [now, setNow] = useState(() => Date.now())
-  const [confirm, confirmDialog] = useConfirm()
+  const [confirm, confirmDialog] = useConfirm({ tone: 'console' })
 
   const load = async () => {
     try { setOffers((await getMyOffers()).data ?? []) } catch (err) { setError(errorMessage(err)) }
@@ -66,35 +73,44 @@ export default function OffersPage() {
   }
 
   return (
-    <>
+    <div className="break-keep">
       {confirmDialog}
-      <PageHead icon={<LineIcon d={ICON} />} group="일감" title="정기 운송 제안" count={offers?.length} desc="화주가 정기 배송으로 만든 운송을 먼저 제안했어요. 기한 안에 수락하면 바로 배차가 확정돼요." />
-      <div aria-live="polite" className="mb-4 space-y-2"><Alert>{error}</Alert><Alert type="success">{notice}</Alert></div>
+      <TripHead title="받은 제안" count={offers ? num(offers.length) : null} desc="정기 배송의 우선 기사로 먼저 받은 운송이에요. 기한 안에 수락하면 바로 배차돼요." />
+      <div aria-live="polite" className="space-y-2 not-empty:mt-4"><Alert tone="console">{error}</Alert><Alert tone="console" type="success">{notice}</Alert></div>
 
-      {!offers ? (error ? null : <Loading />) : offers.length === 0 ? (
-        <Empty title="받은 제안이 없어요" desc="정기 배송의 우선 기사로 정해지면 새 운송이 만들어질 때 여기에 와요." />
-      ) : (
-        <ul className="space-y-3">
-          {offers.map((o) => (
-            <li key={o.offerId} className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-[17px] font-bold text-slate-900">{shortAddr(o.pickupAddress)} → {shortAddr(o.deliveryAddress)}</p>
-                  <p className="mt-1.5 text-[15px] text-slate-700">상차 <b className="font-semibold tabular-nums text-slate-900">{dateTime(o.pickupAt)}</b> · {num(o.distanceKm, 'km')} · {num(o.requiredTonnage, '톤')}</p>
-                  <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-slate-900">{won(o.estimatedFare)}</p>
-                  <p className={`mt-1.5 text-[13.5px] font-semibold ${new Date(o.expiresAt).getTime() - now < 3600000 ? 'text-rose-700' : 'text-amber-700'}`}>
-                    응답 기한 <span className="tabular-nums">{dateTime(o.expiresAt)}</span> · {remaining(o.expiresAt, now)}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" className="h-11 px-5" onClick={() => onReject(o)} disabled={busyId === o.offerId}>거절</Button>
-                  <Button className="h-11 px-6" onClick={() => onAccept(o)} busy={busyId === o.offerId}>{busyId === o.offerId ? '처리 중…' : '수락하기'}</Button>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+      {!offers ? (error ? null : <Loading tone="console" />) : (
+        <TripPanel left="경로 · 상차 · 응답 기한" right="금액" className="mt-3 sm:mt-4">
+          {offers.length === 0 ? (
+            <Empty tone="console" bare title="받은 제안이 없어요" desc="정기 배송의 우선 기사로 정해지면 새 운송이 만들어질 때 여기에 와요." />
+          ) : (
+            <TripList>
+              {offers.map((o, i) => {
+                const unit = perKm(o.estimatedFare, o.distanceKm)
+                const busy = busyId === o.offerId
+                return (
+                  <li key={o.offerId}>
+                    <TripRow
+                      striped={i % 2 === 1}
+                      route={{ from: shortAddr(o.pickupAddress), to: shortAddr(o.deliveryAddress) }}
+                      when={[o.pickupAt ? `${dayTime(o.pickupAt)} 상차` : '상차 시각 없음', o.distanceKm != null && num(o.distanceKm, 'km'), o.requiredTonnage != null && num(o.requiredTonnage, '톤')].filter(Boolean).join(' · ')}
+                      status={{ tone: 'wait', label: '정기 제안' }}
+                      meta={[<span key="due" className={dueClass(o.expiresAt, now)}>응답 기한 {dayTime(o.expiresAt)} · {remaining(o.expiresAt, now)}</span>]}
+                      amount={o.estimatedFare}
+                      amountSub={unit ? `km당 ${num(unit)}원` : null}
+                      actions={(
+                        <>
+                          <TripButton onClick={() => onReject(o)} disabled={busy}>거절</TripButton>
+                          <TripButton variant="primary" onClick={() => onAccept(o)} busy={busy}>{busy ? '처리 중…' : '수락하기'}</TripButton>
+                        </>
+                      )}
+                    />
+                  </li>
+                )
+              })}
+            </TripList>
+          )}
+        </TripPanel>
       )}
-    </>
+    </div>
   )
 }

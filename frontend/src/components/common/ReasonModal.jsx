@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { DialogFrame } from './ConfirmDialog'
-import { Alert, Field, Textarea } from './ui'
+import { Alert, FOCUS, Field, Textarea } from './ui'
+import { Icon } from './consoleIcons'
 import { errorMessage } from '../../api/axios'
 
 const REASON_MAX = 500 // 서버 RejectRequest 와 같은 한도
@@ -11,13 +12,14 @@ const REASON_MAX = 500 // 서버 RejectRequest 와 같은 한도
  * onSubmit(reason) 을 판 안에서 부름 → 실패하면 서버 문구를 판 안에 보이고 판은 그대로, 성공하면 onClose(결과)
  * 글자 수는 앞뒤 공백을 뺀 길이 (서버와 같은 기준)
  */
-export default function ReasonModal({ title, desc, label = '사유', placeholder, okLabel = '보내기', cancelLabel = '취소', danger = false, onSubmit, onClose }) {
+export default function ReasonModal({ title, desc, label = '사유', placeholder, okLabel = '보내기', cancelLabel, danger = false, tone, onSubmit, onClose }) {
   const [text, setText] = useState('')
   const [touched, setTouched] = useState(false) // 한 번 보내 본 뒤부터 칸 아래 오류를 보임
   const [busy, setBusy] = useState(false)
   const [serverError, setServerError] = useState('')
   const inputRef = useRef(null)
   const countId = useId()
+  const fieldId = useId() // console 칸 id (기본은 Field 가 만듦)
 
   const reason = text.trim()
   const over = reason.length > REASON_MAX
@@ -36,6 +38,44 @@ export default function ReasonModal({ title, desc, label = '사유', placeholder
       setServerError(errorMessage(err))
       setBusy(false)
     }
+  }
+
+  if (tone === 'console') {
+    // 기사 화면 (규칙 8 · 11 · 15): 이름표 17px 800 · 칸 2px 검정 · 모서리 0 · 18px · 오류 줄(경고 그림 + red-700 16px 800) · 글자 수 15px
+    // 칸 연결은 Field 와 같음: label htmlFor · aria-describedby = 오류 줄 → 글자 수 · aria-invalid
+    const errId = `${fieldId}-note`
+    const change = (e) => { setText(e.target.value); setServerError('') }
+    return (
+      <DialogFrame tone="console" title={title} desc={desc} okLabel={okLabel} cancelLabel={cancelLabel ?? '돌아가기'} danger={danger} busy={busy} focusRef={inputRef} onOk={submit} onCancel={() => onClose(null)}>
+        <div className="mt-4">
+          <label htmlFor={fieldId} className={`mb-1.5 block text-[17px] font-extrabold leading-6 ${fieldError ? 'text-red-700' : 'text-neutral-900'}`}>
+            {label} <span className="text-red-700" aria-hidden="true">*</span>
+          </label>
+          <textarea
+            id={fieldId}
+            ref={inputRef}
+            value={text}
+            onChange={change}
+            readOnly={busy}
+            placeholder={placeholder}
+            aria-required="true"
+            aria-invalid={fieldError ? true : undefined}
+            aria-describedby={fieldError ? `${errId} ${countId}` : countId}
+            className={`block min-h-28 w-full rounded-none border-2 bg-white px-3 py-2.5 text-[18px] font-bold leading-7 text-neutral-900 placeholder:font-semibold placeholder:text-neutral-500 ${fieldError ? 'border-red-700' : 'border-neutral-900'} ${FOCUS}`}
+          />
+          {fieldError && (
+            <p id={errId} className="mt-2 flex items-start gap-2 text-[16px] font-extrabold leading-6 text-red-700">
+              <Icon name="warn" className="mt-0.5" />
+              <span className="min-w-0">{fieldError}</span>
+            </p>
+          )}
+          <p id={countId} className={`mt-1 text-right text-[15px] font-bold tabular-nums ${over ? 'text-red-700' : 'text-neutral-600'}`}>
+            {reason.length} / {REASON_MAX}자
+          </p>
+        </div>
+        <Alert live tone="console" className="mt-3">{serverError}</Alert>
+      </DialogFrame>
+    )
   }
 
   return (

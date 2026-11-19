@@ -1,9 +1,11 @@
 # ver18 테이블 설명
 
-> **기준**: [화물_ver18.dbml](../../db/화물_ver18.dbml) · [수정_단순.md](../기획/수정_단순.md) · [2차_내용.md](../기획/2차_내용.md) (2026-11-06)
+> **기준**: [화물_ver18.dbml](../../db/화물_ver18.dbml) · [수정_단순.md](../기획/수정_단순.md) · [2차_내용.md](../기획/2차_내용.md) (2026-11-19 현재 구조 동기화)
 > **읽는 사람**: 2차를 만드는 조원. 테이블마다 **무엇을 저장하는지 · 언제 행이 생기는지 · DB가 막는 규칙 · 칸 목록 · 연결**을 적었습니다.
 > **칸 목록(타입 · 필수 · 기본값 · FK)은 ver18에서 그대로 뽑았습니다.** ver18을 고치면 이 문서도 같이 고칩니다.
 > **DB가 직접 막는 규칙(CHECK · UNIQUE · NOT NULL · FK)만 적었습니다.** 서버가 막는 규칙(다른 테이블과 비교, "지금"과 비교, 권한 등)은 [수정_단순.md](../기획/수정_단순.md) · [2차_내용.md](../기획/2차_내용.md)에 있습니다.
+
+> 자동 증가 키는 `GENERATED ALWAYS AS IDENTITY`입니다. 참고용 덤프에서 생략된 제약·타입 정보의 처리 범위는 [DB 안내](../../db/README.md)를 봅니다.
 
 ---
 
@@ -25,7 +27,7 @@
 
 ## 0. 전체 구조
 
-- 테이블 **27개**, CHECK **142개**, 외래키 **79개**, 부분 UNIQUE 인덱스 **13개** (DBML 주석 → SQL에 따로 붙임)
+- 테이블 **29개**, CHECK **153개**, 외래키 **87개**, 부분 UNIQUE 인덱스 **15개** (DBML 주석 → SQL에 따로 붙임)
 
 ```
 회원 · 회사                      기사 · 차량
@@ -653,8 +655,8 @@
 
 - **요청자**: 회사 요청이면 회사 필수, 개인이면 NULL (`chk_shipment_requester`). 등록한 사람 · 채널(WEB / PHONE / OTHER) 필수
 - **경로**: 상 · 하차 우편번호 · 시도 · 시군구 · 좌표 · 주소 · 담당자 이름 · 연락처 필수, 좌표 범위 CHECK, 거리 > 0
-- **왕복**: `ROUND_TRIP`이면 하차지 좌표 = 상차지 좌표 (`chk_shipment_round_trip_return`)
-- **화물**: 품목 7개 (기타면 품명 필수), 포장 4개 + 수량 > 0, 무게 > 0, 온도 3개 (기본값 없음), 취급 주의 3칸
+- **왕복**: delivery는 납품지, pickup은 출발·복귀지. 복귀 방문은 RETURN으로 기록
+- **화물**: 품목 7개 (기타면 품명 필수), 포장 10개 + 수량 > 0, 무게 > 0, 온도 3개 (기본값 없음), 취급 주의 3칸
 - **차량**: 차종 5개 또는 NULL(무관), 톤수 10개 값 중 하나 (필수), **구간별 최대 동시 적재량 ≤ 총 무게 · ≤ 톤수 × 1,000** (합계가 아니라 동시에 실린 무게로 비교)
 - **온도 ↔ 차종**: 냉장 → 냉장 · 냉동탑차, 냉동 → 냉동탑차, 냉장 · 냉동이면 차종 무관 불가 (`chk_shipment_temperature_vehicle`)
 - **확인 기록 (1-5)**: 취급 불가 화물 아님 확인 시각 · 문구 버전 필수
@@ -670,7 +672,7 @@
 | `load_type` | varchar(20) | ✓ | `EXCLUSIVE` | EXCLUSIVE / SHARED_ALLOWED. 혼적 허용은 동의 조건이며 실제 혼적 운행 묶음은 별도 |
 | `vehicle_provision_type` | varchar(20) |  |  | 차량 제공 방식 (선택): DRIVER_PROVIDED(기사 차량) / COMPANY_PROVIDED(회사 차량). NULL = 무관 (차종 무관과 같은 뜻) |
 | `group_id` | uuid |  |  | 여러 차량 요청을 묶는 공통 ID. 단독 요청은 NULL. 서버에서 UUID 생성 · 복합 FK `(recurring_run_id, recurring_id, group_id)` → `recurring_shipment_runs` |
-| `trip_type` | varchar(20) | ✓ | `ONE_WAY` | ONE_WAY(편도, 기본) / ROUND_TRIP(왕복: 최종 도착지 = 출발지, 실제 도착지는 경유지 1) |
+| `trip_type` | varchar(20) | ✓ | `ONE_WAY` | ONE_WAY(편도, 기본) / ROUND_TRIP(왕복: delivery는 납품지, 복귀지는 pickup) |
 | `recurring_id` | bigint |  |  | 어느 정기 배송 규칙에서 생겼는지 (정기 요청일 때) · → `recurring_shipments.recurring_id` |
 | `recurring_run_id` | bigint |  |  | 정기 배송 회차 (정기 요청일 때) · 복합 FK `(recurring_run_id, recurring_id, group_id)` → `recurring_shipment_runs` |
 | `recurring_slot_no` | int |  |  | 회차 안에서 몇 번째 트럭인지 (1부터) |
@@ -694,8 +696,8 @@
 | `delivery_zonecode` | varchar(10) | ✓ |  | 하차지 우편번호 |
 | `delivery_sido` | varchar(30) | ✓ |  | 하차지 시 · 도 |
 | `delivery_sigungu` | varchar(50) | ✓ |  | 하차지 시 · 군 · 구 |
-| `delivery_lat` | decimal(10,7) | ✓ |  | 하차지 위도 (왕복이면 상차지와 같음) |
-| `delivery_lng` | decimal(10,7) | ✓ |  | 하차지 경도 (왕복이면 상차지와 같음) |
+| `delivery_lat` | decimal(10,7) | ✓ |  | 납품지 위도 |
+| `delivery_lng` | decimal(10,7) | ✓ |  | 납품지 경도 |
 | `delivery_address` | varchar(255) | ✓ |  | 하차지(최종 도착지) 도로명 주소 |
 | `delivery_detail_address` | varchar(255) |  |  | 하차지 상세 주소 |
 | `delivery_contact_name` | varchar(100) | ✓ |  | 하차지 담당자(받는 분) 이름 |
@@ -703,7 +705,7 @@
 | `delivery_memo` | text |  |  | 하차지 안내. 예: 하차 예약 09~16시, 출입 등록 필요 |
 | `cargo_type` | varchar(30) | ✓ |  | 품목: GENERAL_GOODS / FOOD_AGRI / CONSTRUCTION / FURNITURE_APPLIANCE / PACKAGED_MACHINERY / HOUSEHOLD / OTHER |
 | `cargo_description` | text |  |  | 품명 자유 입력 (예: 볼트 M8). 품목이 OTHER면 필수 |
-| `cargo_packaging_type` | varchar(20) | ✓ |  | 포장 형태: PALLET / BOX / UNPACKED / OTHER |
+| `cargo_packaging_type` | varchar(20) | ✓ |  | 포장 형태: PALLET / BOX / BUNDLE / SACK / TON_BAG / DRUM / ROLL / CRATE / UNPACKED / OTHER |
 | `cargo_quantity` | int | ✓ |  | 포장 단위 수량 |
 | `cargo_weight_kg` | decimal(10,2) | ✓ |  | 총 화물 무게 (kg, 0보다 큼). 모든 상차 항목 합계, 직행이면 실린 무게 그대로 |
 | `max_onboard_weight_kg` | decimal(10,2) | ✓ |  | 구간별 최대 동시 적재량 (kg, 0보다 큼, 총 무게 이하, 톤수 × 1,000 이하). 출발 → 경유지 → 도착 각 구간에 실린 무게 중 가장 큰 값. 서버가 화물 항목으로 계산 |
@@ -722,7 +724,8 @@
 | `requires_driver_loading` | boolean | ✓ | `false` | 기사 상하차 작업 필요 여부 |
 | `pickup_at` | timestamp | ✓ |  | 상차 예정 일시 |
 | `delivery_at` | timestamp |  |  | 하차 예정 일시 |
-| `delivery_due_at` | timestamp |  |  | 도착 기한 |
+| `delivery_due_at` | timestamp |  |  | 전체 운송 완료 기한. 왕복은 복귀 기한 |
+| `return_at` | timestamp |  |  | 예상 복귀 일시. 현재 미사용 |
 | `estimated_fare` | decimal(12,2) |  |  | 서버가 계산한 예상 운임 |
 | `agreed_fare` | decimal(12,2) |  |  | 배차 확정 시점의 최종 운임 (견적 협의 단계는 없음). 기사 지급액과 별개 |
 | `vat_included` | boolean | ✓ | `false` | 운임에 부가세 포함 여부 |
@@ -749,7 +752,7 @@
 - 이 테이블 → `sender_user_id` → `users.user_id`, `sender_company_id` → `companies.company_id`, `created_by_user_id` → `users.user_id`, `pickup_location_id` → `saved_locations.location_id` (지우면 NULL), `delivery_location_id` → `saved_locations.location_id` (지우면 NULL), `recurring_id` → `recurring_shipments.recurring_id`, `(recurring_run_id, recurring_id, group_id)` → `recurring_shipment_runs.(recurring_run_id, recurring_id, group_id)`
 - 이 테이블을 가리키는 곳 ← `notifications`, `recurring_shipment_offers`, `recurring_shipments`, `shipment_applications`, `shipment_assignments`, `shipment_cargo_items`, `shipment_status_histories`, `shipment_stops`
 
-<details><summary>CHECK 원문 (35개)</summary>
+<details><summary>CHECK 원문 (34개)</summary>
 
 | 이름 | 조건 |
 |---|---|
@@ -758,7 +761,6 @@
 | `chk_shipment_vehicle_provision` | `vehicle_provision_type IS NULL OR vehicle_provision_type IN ('DRIVER_PROVIDED', 'COMPANY_PROVIDED')` |
 | `chk_shipment_recurrence_link` | `(recurring_id IS NULL AND recurring_run_id IS NULL AND recurring_slot_no IS NULL) OR (recurring_id IS NOT NULL AND recurring_run_id IS NOT NULL AND recurring_slot_no IS NOT NULL AND recurring_slot_no > 0 AND group_id IS NOT NULL)` |
 | `chk_shipment_trip_type` | `trip_type IN ('ONE_WAY', 'ROUND_TRIP')` |
-| `chk_shipment_round_trip_return` | `trip_type <> 'ROUND_TRIP' OR (delivery_lat = pickup_lat AND delivery_lng = pickup_lng)` |
 | `chk_shipment_delivery_lng` | `delivery_lng BETWEEN -180 AND 180` |
 | `chk_shipment_delivery_lat` | `delivery_lat BETWEEN -90 AND 90` |
 | `chk_shipment_pickup_lng` | `pickup_lng BETWEEN -180 AND 180` |
@@ -778,7 +780,7 @@
 | `chk_shipment_weight_tonnage` | `max_onboard_weight_kg <= required_tonnage * 1000` |
 | `chk_shipment_cargo_type` | `cargo_type IN ('GENERAL_GOODS', 'FOOD_AGRI', 'CONSTRUCTION', 'FURNITURE_APPLIANCE', 'PACKAGED_MACHINERY', 'HOUSEHOLD', 'OTHER')` |
 | `chk_shipment_other_cargo_description` | `cargo_type <> 'OTHER' OR length(trim(coalesce(cargo_description, ''))) > 0` |
-| `chk_shipment_packaging_type` | `cargo_packaging_type IN ('PALLET', 'BOX', 'UNPACKED', 'OTHER')` |
+| `chk_shipment_packaging_type` | `cargo_packaging_type IN ('PALLET', 'BOX', 'BUNDLE', 'SACK', 'TON_BAG', 'DRUM', 'ROLL', 'CRATE', 'UNPACKED', 'OTHER')` |
 | `chk_shipment_cargo_temperature` | `cargo_temperature IN ('AMBIENT', 'CHILLED', 'FROZEN')` |
 | `chk_shipment_temperature_vehicle` | `cargo_temperature = 'AMBIENT' OR (cargo_temperature = 'CHILLED' AND COALESCE(required_vehicle_type, '') IN ('REFRIGERATED', 'FREEZER')) OR (cargo_temperature = 'FROZEN' AND COALESCE(required_vehicle_type, '') = 'FREEZER')` |
 | `chk_shipment_excluded_cargo_version` | `length(trim(excluded_cargo_notice_version)) > 0` |
@@ -853,8 +855,9 @@
 
 **DB가 막는 규칙**
 
-- 상차 지점 NULL = 최초 출발지, 하차 지점 NULL = 최종 도착지, 상차 지점 ≠ 하차 지점
-- 무게 > 0 · 수량 > 0, 수량 단위는 포장 형태 4개 (`chk_cargo_item_quantity_unit`)
+- 일반 화물은 상차 지점 NULL = 출발지, 하차 지점 NULL = 납품지. 두 경유지가 지정되면 서로 달라야 함
+- 복귀 화물은 returns_to_origin=true, delivery_stop_id=NULL. pickup_stop_id=NULL이면 납품지에서 상차
+- 무게 > 0 · 수량 > 0, 수량 단위는 포장 형태 10개 (`chk_cargo_item_quantity_unit`)
 - 무게 `decimal(10,2)` · 수량 `int` → 요청의 요약 무게 · 수량과 단위가 같아 합계가 정확히 맞음
 - 상 · 하차 지점은 복합 FK로 **같은 요청의 경유지**만 가리킬 수 있음
 
@@ -866,9 +869,10 @@
 | `description` | text |  |  | 항목 설명 |
 | `weight_kg` | decimal(10,2) | ✓ |  | shipments.cargo_weight_kg와 같은 자리수 (합계가 정확히 맞도록) |
 | `quantity` | int | ✓ |  | shipments.cargo_quantity와 같은 정수 |
-| `quantity_unit` | varchar(20) | ✓ |  | PALLET / BOX / UNPACKED / OTHER. shipments.cargo_packaging_type과 같은 값 |
-| `pickup_stop_id` | bigint |  |  | NULL이면 shipments의 최초 상차지 · 복합 FK `(pickup_stop_id, shipment_id)` → `shipment_stops` |
-| `delivery_stop_id` | bigint |  |  | NULL이면 shipments의 최종 하차지 · 복합 FK `(delivery_stop_id, shipment_id)` → `shipment_stops` |
+| `quantity_unit` | varchar(20) | ✓ |  | PALLET / BOX / BUNDLE / SACK / TON_BAG / DRUM / ROLL / CRATE / UNPACKED / OTHER. shipments.cargo_packaging_type과 같은 값 |
+| `pickup_stop_id` | bigint |  |  | NULL이면 최초 상차지. 복귀 화물은 NULL이면 납품지에서 상차 · 복합 FK `(pickup_stop_id, shipment_id)` → `shipment_stops` |
+| `delivery_stop_id` | bigint |  |  | NULL이면 납품지. returns_to_origin이면 출발지 복귀 시 하차 · 복합 FK `(delivery_stop_id, shipment_id)` → `shipment_stops` |
+| `returns_to_origin` | boolean | ✓ | `false` | 출발지 복귀 시 하차 여부 |
 | `created_at` | timestamp | ✓ |  | 행을 만든 시각 |
 
 **인덱스**
@@ -883,13 +887,14 @@
 - 이 테이블 → `shipment_id` → `shipments.shipment_id`, `(pickup_stop_id, shipment_id)` → `shipment_stops.(stop_id, shipment_id)`, `(delivery_stop_id, shipment_id)` → `shipment_stops.(stop_id, shipment_id)`
 - 이 테이블을 가리키는 곳 ← `shipment_cargo_operations`
 
-<details><summary>CHECK 원문 (4개)</summary>
+<details><summary>CHECK 원문 (5개)</summary>
 
 | 이름 | 조건 |
 |---|---|
 | `chk_cargo_item_weight` | `weight_kg > 0` |
 | `chk_cargo_item_quantity` | `quantity > 0` |
-| `chk_cargo_item_quantity_unit` | `quantity_unit IN ('PALLET', 'BOX', 'UNPACKED', 'OTHER')` |
+| `chk_cargo_item_quantity_unit` | `quantity_unit IN ('PALLET', 'BOX', 'BUNDLE', 'SACK', 'TON_BAG', 'DRUM', 'ROLL', 'CRATE', 'UNPACKED', 'OTHER')` |
+| `chk_cargo_item_return_route` | `NOT returns_to_origin OR delivery_stop_id IS NULL` |
 | `chk_cargo_item_route` | `pickup_stop_id IS NULL OR delivery_stop_id IS NULL OR pickup_stop_id <> delivery_stop_id` |
 
 </details>
@@ -1026,10 +1031,10 @@
 
 **DB가 막는 규칙**
 
-- 방문 종류 `PICKUP`(출발지) / `STOP`(경유지) / `DELIVERY`(최종 도착지). 경유지 번호는 `STOP`일 때만
-- 배차당 출발지 · 최종 도착지 실행 각 1건, 경유지별 1건 (`ux_assignment_pickup_execution` · `delivery` · `stop`)
+- 방문 종류 `PICKUP`(출발지) / `STOP`(경유지) / `DELIVERY`(납품지) / `RETURN`(복귀지). 경유지 번호는 `STOP`일 때만
+- 배차당 출발지 · 납품지 · 복귀지 실행 각 1건, 경유지별 1건 (`ux_assignment_pickup_execution` · `delivery` · `stop`)
 - 완료하려면 도착 시각이 먼저 있어야 하고 완료 ≥ 도착
-- **최종 하차를 완료하면 인수자 이름 필수** (`chk_execution_delivery_receiver`)
+- **납품·복귀 하차를 완료하면 인수자 이름 필수** (`chk_execution_delivery_receiver`)
 - 배차 · 경유지 모두 복합 FK로 같은 요청인지 DB가 확인
 
 | 칸 | 타입 | 필수 | 기본값 | 설명 |
@@ -1037,11 +1042,11 @@
 | `stop_execution_id` | bigint | ✓ |  | 기본키 (자동 증가) |
 | `shipment_assignment_id` | bigint | ✓ |  | 어느 배차의 실행인지 · 복합 FK `(shipment_assignment_id, shipment_id)` → `shipment_assignments` |
 | `shipment_id` | bigint | ✓ |  | 요청 번호 (배차 · 경유지와 같은 요청인지 DB가 확인) · 복합 FK `(shipment_assignment_id, shipment_id)` → `shipment_assignments` |
-| `visit_role` | varchar(20) | ✓ |  | PICKUP / STOP / DELIVERY |
-| `stop_id` | bigint |  |  | STOP일 때 경유지. 최초 상차/최종 하차는 NULL · 복합 FK `(stop_id, shipment_id)` → `shipment_stops` |
+| `visit_role` | varchar(20) | ✓ |  | PICKUP / STOP / DELIVERY / RETURN |
+| `stop_id` | bigint |  |  | STOP일 때 경유지. 최초 상차/납품/복귀는 NULL · 복합 FK `(stop_id, shipment_id)` → `shipment_stops` |
 | `arrived_at` | timestamp |  |  | 기사가 그 지점에 도착한 시각 |
 | `completed_at` | timestamp |  |  | 그 지점 작업을 끝낸 시각 (도착 이후) |
-| `receiver_name` | varchar(100) |  |  | 인수자 이름 (최종 하차 완료 시 필수) |
+| `receiver_name` | varchar(100) |  |  | 인수자 이름 (납품·복귀 완료 시 필수) |
 | `recorded_by_user_id` | bigint |  |  | 기록한 사람 (보통 기사) · → `users.user_id` |
 | `memo` | text |  |  | 현장 메모 |
 | `created_at` | timestamp | ✓ |  | 행을 만든 시각 |
@@ -1052,6 +1057,7 @@
 - `(shipment_assignment_id, shipment_id)`
 - `(stop_id, shipment_id)`
 - 부분 UNIQUE: `ux_assignment_pickup_execution` — `(shipment_assignment_id)` WHERE `visit_role = 'PICKUP'`
+- 부분 UNIQUE: `ux_assignment_return_execution` — `(shipment_assignment_id)` WHERE `visit_role = 'RETURN'`
 - 부분 UNIQUE: `ux_assignment_delivery_execution` — `(shipment_assignment_id)` WHERE `visit_role = 'DELIVERY'`
 - 부분 UNIQUE: `ux_assignment_stop_execution` — `(shipment_assignment_id, stop_id)` WHERE `visit_role = 'STOP'`
 
@@ -1064,10 +1070,10 @@
 
 | 이름 | 조건 |
 |---|---|
-| `chk_execution_role` | `visit_role IN ('PICKUP', 'STOP', 'DELIVERY')` |
-| `chk_execution_stop` | `(visit_role = 'STOP' AND stop_id IS NOT NULL) OR (visit_role IN ('PICKUP', 'DELIVERY') AND stop_id IS NULL)` |
+| `chk_execution_role` | `visit_role IN ('PICKUP', 'STOP', 'DELIVERY', 'RETURN')` |
+| `chk_execution_stop` | `(visit_role = 'STOP' AND stop_id IS NOT NULL) OR (visit_role IN ('PICKUP', 'DELIVERY', 'RETURN') AND stop_id IS NULL)` |
 | `chk_execution_completion` | `completed_at IS NULL OR (arrived_at IS NOT NULL AND completed_at >= arrived_at)` |
-| `chk_execution_delivery_receiver` | `visit_role <> 'DELIVERY' OR completed_at IS NULL OR length(trim(coalesce(receiver_name, ''))) > 0` |
+| `chk_execution_delivery_receiver` | `visit_role NOT IN ('DELIVERY', 'RETURN') OR completed_at IS NULL OR length(trim(coalesce(receiver_name, ''))) > 0` |
 
 </details>
 
@@ -1568,7 +1574,7 @@
 
 ## 부분 UNIQUE 인덱스 모음
 
-DBML은 `WHERE`가 붙은 인덱스를 표현하지 못해서 ver18에는 주석으로만 있습니다. **SQL을 만든 뒤 아래 13개를 꼭 붙여야** 규칙이 동작합니다 (2차_내용 P0-1).
+DBML은 `WHERE`가 붙은 인덱스를 표현하지 못해서 ver18에는 주석으로만 있습니다. **SQL을 만든 뒤 아래 기존 14개와 아래 신고·제재 절의 제재 부분 UNIQUE 1개를 꼭 붙여야** 규칙이 동작합니다 (2차_내용 P0-1).
 
 | 이름 | 테이블 | 칸 | 조건 | 막는 것 |
 |---|---|---|---|---|
@@ -1581,6 +1587,7 @@ DBML은 `WHERE`가 붙은 인덱스를 표현하지 못해서 ver18에는 주석
 | `ux_assignment_one_active_per_shipment` | `shipment_assignments` | `shipment_id` | `status NOT IN ('REJECTED', 'CANCELLED')` | 요청 1건(트럭 1대)에 진행 중 배차 2건 이상 |
 | `ux_vehicle_one_active_assignment` | `vehicle_assignments` | `vehicle_id` | `ended_at IS NULL` | 차 1대를 기사 2명이 동시에 사용 (2-1) |
 | `ux_assignment_pickup_execution` | `shipment_stop_executions` | `shipment_assignment_id` | `visit_role = 'PICKUP'` | 배차당 출발지 실행 기록 중복 |
+| `ux_assignment_return_execution` | `shipment_stop_executions` | `shipment_assignment_id` | `visit_role = 'RETURN'` | 배차당 복귀 실행 기록 중복 |
 | `ux_assignment_delivery_execution` | `shipment_stop_executions` | `shipment_assignment_id` | `visit_role = 'DELIVERY'` | 배차당 최종 도착지 실행 기록 중복 |
 | `ux_assignment_stop_execution` | `shipment_stop_executions` | `shipment_assignment_id, stop_id` | `visit_role = 'STOP'` | 배차당 같은 경유지 실행 기록 중복 |
 | `ux_recurring_pending_offer` | `recurring_shipment_offers` | `shipment_id` | `status = 'PENDING'` | 같은 요청에 대기 중 우선 제안 2건 이상 |
@@ -1596,8 +1603,73 @@ CREATE UNIQUE INDEX ux_shipment_vehicle_slot ON shipment_assignments (shipment_i
 CREATE UNIQUE INDEX ux_assignment_one_active_per_shipment ON shipment_assignments (shipment_id) WHERE status NOT IN ('REJECTED', 'CANCELLED');
 CREATE UNIQUE INDEX ux_vehicle_one_active_assignment ON vehicle_assignments (vehicle_id) WHERE ended_at IS NULL;
 CREATE UNIQUE INDEX ux_assignment_pickup_execution ON shipment_stop_executions (shipment_assignment_id) WHERE visit_role = 'PICKUP';
+CREATE UNIQUE INDEX ux_assignment_return_execution ON shipment_stop_executions (shipment_assignment_id) WHERE visit_role = 'RETURN';
 CREATE UNIQUE INDEX ux_assignment_delivery_execution ON shipment_stop_executions (shipment_assignment_id) WHERE visit_role = 'DELIVERY';
 CREATE UNIQUE INDEX ux_assignment_stop_execution ON shipment_stop_executions (shipment_assignment_id, stop_id) WHERE visit_role = 'STOP';
 CREATE UNIQUE INDEX ux_recurring_pending_offer ON recurring_shipment_offers (shipment_id) WHERE status = 'PENDING';
 CREATE UNIQUE INDEX ux_user_block_active ON user_blocks (blocker_user_id, blocked_user_id) WHERE released_at IS NULL;
 ```
+
+
+## 최신 신고·제재 구조
+
+기존 ver18 SQL·DBML에 최신 첨부의 두 테이블을 통합했습니다. Docker와 테스트는 기존 파일명으로 29개 테이블을 생성합니다.
+기존 ver19 준비본의 제약·인덱스·RLS 설정을 동일하게 유지하며, 기존 DB에는 초기화 SQL을 재실행하지 않습니다.
+
+### reports
+
+신고 기록: 12개 컬럼. 신고 사유 7종, 내용은 공백 제거 후 10자 이상, 자기 신고 금지.
+상태는 RECEIVED / IN_REVIEW / ACTION_TAKEN / DISMISSED이며 처리 완료 시 관리자와 처리 시각이 필요합니다.
+
+| 컬럼 | 타입 | 필수 | 기본값 |
+|---|---|---|---|
+| report_id | bigint identity | O | 자동 생성 |
+| reporter_user_id | bigint | O | |
+| reported_user_id | bigint | O | |
+| shipment_id | bigint | O | |
+| shipment_assignment_id | bigint | O | |
+| reason_code | varchar(30) | O | |
+| description | text | O | |
+| status | varchar(20) | O | RECEIVED |
+| admin_memo | text | | |
+| handled_by_user_id | bigint | | |
+| handled_at | timestamp | | |
+| created_at | timestamp | O | |
+
+신고자·대상자·처리자는 users를 참조하고, 배차+운송 복합 FK는 같은 운송의 배차임을 보장합니다.
+신고자+배차 UNIQUE로 중복 신고를 막습니다. 상태+생성 시각, 신고 대상+생성 시각 인덱스가 있습니다.
+
+### user_sanctions
+
+제재 기록: 16개 컬럼. WARNING / SUSPENSION / BAN을 허용합니다.
+SUSPENSION만 종료 시각이 필수이며 종료는 시작보다 늦어야 합니다. 철회 시각·처리자와 이의 제기 글·시각을 짝으로 검사합니다.
+
+| 컬럼 | 타입 | 필수 |
+|---|---|---|
+| sanction_id | bigint identity | O |
+| user_id | bigint | O |
+| report_id | bigint | |
+| sanction_type | varchar(20) | O |
+| reason | text | O |
+| starts_at | timestamp | O |
+| ends_at | timestamp | |
+| created_by_user_id | bigint | O |
+| created_at | timestamp | O |
+| revoked_at | timestamp | |
+| revoked_by_user_id | bigint | |
+| revoke_reason | text | |
+| appeal_text | text | |
+| appealed_at | timestamp | |
+| appeal_reply | text | |
+| appeal_replied_at | timestamp | |
+
+대상·생성자·철회자는 users, 근거 신고는 reports를 참조합니다.
+사용자+제재 종류+종료 시각 인덱스와 다음 부분 UNIQUE가 있습니다.
+
+```sql
+CREATE UNIQUE INDEX ux_sanction_active_ban ON public.user_sanctions (user_id)
+WHERE sanction_type = 'BAN' AND revoked_at IS NULL;
+```
+
+두 테이블의 RLS는 켜져 있고 정책은 정의하지 않았습니다(기존 ver19 파일 설정 유지).
+SQL·DBML의 기존 길이·정밀도와 상세 제약은 참고용 첨부에 모두 나타나는 정보가 아니며, 실제 DB 전체와의 일치는 별도 덤프 대조가 필요합니다.

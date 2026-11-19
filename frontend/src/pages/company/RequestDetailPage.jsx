@@ -11,6 +11,7 @@ import { useConfirm } from '../../components/common/useConfirm'
 import { useReason } from '../../components/common/useReason'
 import { cancelCompanyAssignment } from '../../api/assignmentApi'
 import TripProgressCard from '../../components/company/TripProgressCard'
+import DriverAvatar from '../../components/common/DriverAvatar'
 import ReportCard from '../../components/report/ReportCard'
 
 /*
@@ -481,7 +482,7 @@ function DriverCard({ data }) {
   return (
     <Sheet title="배차 기사" right={<AssignmentBadge status={d.status} />} bodyClassName="px-5 py-4">
       <div className="flex items-center gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-indigo-50 text-[17px] font-bold text-indigo-700" aria-hidden="true">{d.driverName?.slice(0, 1)}</span>
+        <DriverAvatar url={d.driverProfileImageUrl} name={d.driverName} />
         <div className="min-w-0">
           <p className="text-[18px] font-bold text-slate-900">{d.driverName} 기사님</p>
           <p className="text-[13px] tabular-nums text-slate-500">

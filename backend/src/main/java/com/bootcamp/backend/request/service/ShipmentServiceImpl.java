@@ -18,6 +18,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
@@ -71,11 +72,16 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private final CompanyMemberRepository companyMemberRepository;
 	private final StatusHistoryService statusHistoryService;
 	private final RecurringOfferService recurringOfferService;
+	private final RoadRouteService roadRoutes;
+    private final SavedRequestRouteService savedRoutes;
+    private final RegistrationTransactions registrationTransactions;
+    private final RegistrationQuoteService quotes;
 	private final SanctionService sanctionService;
 
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public FeeCalculator.Breakdown estimate(EstimateRequest req) {
+        // Public calculator: numeric input only. Never spend routing API quota here.
 		return FeeCalculator.breakdown(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
 				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStopCount(), req.isUrgent());
 	}
@@ -84,17 +90,16 @@ public class ShipmentServiceImpl implements ShipmentService {
 	 * 기존 서비스 호출과의 호환용입니다. 등록 결과 중 첫 요청 ID를 반환합니다.
 	 */
 	@Override
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public Long create(Long userId, ShipmentCreateRequest req) {
 		return createWithResult(userId, req).shipmentId();
 	}
 
-	/** 모집 인원만큼 요청을 만들고 같은 group_id로 묶습니다. 실패 시 클래스의 트랜잭션이 전체를 롤백합니다. */
+	/** API 조회 동안 DB 연결을 보유하지 않고, 모든 차량의 저장만 한 트랜잭션으로 묶습니다. */
 	@Override
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public ShipmentCreateResponse createWithResult(Long userId, ShipmentCreateRequest req) {
 		boolean roundTrip = req.getTripType() == TripType.ROUND_TRIP;
-		if (roundTrip && req.getVehicleCount() != 1) {
-			throw BusinessException.badRequest("왕복 운송은 1대씩 등록해 주세요.");
-		}
 		if (roundTrip && req.getCargoItems().isEmpty()) {
 			throw BusinessException.badRequest("왕복 운송은 화물별 상·하차 계획을 입력해 주세요.");
 		}
@@ -105,10 +110,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 		if (req.getDeliveryDueAt() != null && req.getDeliveryDueAt().isBefore(req.getPickupAt())) {
 			throw BusinessException.badRequest("도착 희망 시각은 상차 희망 시각 이후여야 합니다.");
 		}
-		// 경유지가 있으면 1대씩 등록합니다 (11-12 팀 결정 D1). 정기 배송 자동 생성의 행마다 복사는 그대로입니다.
-		if (!req.getStops().isEmpty() && req.getVehicleCount() > 1) {
-			throw BusinessException.badRequest("경유지가 있는 요청은 1대씩 등록해 주세요.");
-		}
+
 
 		LocalDateTime previousAt = req.getPickupAt();
 		
@@ -129,7 +131,62 @@ public class ShipmentServiceImpl implements ShipmentService {
 		}
 		
 		
-		User sender = userRepository.getReferenceById(userId);
+		registrationTransactions.read(() -> {
+            requireRegistrationPermission(userId, req.getSourceShipmentId());
+            return null;
+        });
+
+        if (req.getQuoteId() != null) {
+            var confirmed = quotes.reserve(userId, req);
+            boolean success = false;
+            try {
+                var result = registrationTransactions.write(() -> {
+                    requireRegistrationPermission(userId, req.getSourceShipmentId());
+                    return persistRegistration(userId, req, confirmed.route(), confirmed.fee().total());
+                });
+                success = true;
+                return result;
+            } finally {
+                quotes.finish(req.getQuoteId(), success);
+            }
+        }
+
+        var addresses = new ArrayList<String>();
+        addresses.add(req.getPickupAddress());
+        req.getStops().forEach(stop -> addresses.add(stop.address()));
+        addresses.add(req.getDeliveryAddress());
+        var confirmedRoute = req.getSourceShipmentId() == null
+            ? roadRoutes.fromAddresses(addresses, roundTrip)
+            : savedRoutes.resolve(userId, req.getSourceShipmentId(), addresses, roundTrip);
+
+        return registrationTransactions.write(() -> {
+            // API 호출 중 변경된 권한·인증·소유권을 저장 직전에 재검사합니다.
+            requireRegistrationPermission(userId, req.getSourceShipmentId());
+            return persistRegistration(userId, req, confirmedRoute, null);
+        });
+    }
+
+    private void requireRegistrationPermission(Long userId, Long sourceId) {
+        User sender = userRepository.getReferenceById(userId);
+        Company company = companyMemberRepository.findFirstByUser_UserIdAndStatus(userId, MemberStatus.ACTIVE)
+            .map(m -> m.getCompany()).orElse(null);
+        if (company != null && company.isApproved() && !sender.isPhoneVerified())
+            throw BusinessException.forbidden(NEEDS_REVERIFY);
+        if (!(company != null ? company.isApproved() : sender.isPhoneVerified()))
+            throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
+        // 일시 정지 중이면 새 요청을 못 올림 (3차 C1). 이미 올린 요청 · 하던 운송은 그대로
+        // 카카오 조회 전(읽기)과 저장 직전(쓰기) 두 번 다 이 메서드를 지나므로 여기서 확인
+        sanctionService.requireNotSuspended(userId, "새 운송 요청을 등록할");
+        if (sourceId != null) {
+            Shipment source = shipmentRepository.findById(sourceId)
+                .orElseThrow(() -> BusinessException.notFound("원본 요청을 찾을 수 없습니다."));
+            if (!source.isOwnedBy(userId)) throw BusinessException.forbidden("내 요청만 다시 요청할 수 있습니다.");
+        }
+    }
+
+    private ShipmentCreateResponse persistRegistration(Long userId, ShipmentCreateRequest req,
+            RoadRouteService.AddressRoute confirmedRoute, Integer quotedFare) {
+        User sender = userRepository.getReferenceById(userId);
 		Company company = companyMemberRepository.findFirstByUser_UserIdAndStatus(userId, MemberStatus.ACTIVE)
 				.map(m -> m.getCompany())
 				.orElse(null);
@@ -144,11 +201,9 @@ public class ShipmentServiceImpl implements ShipmentService {
 			throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
 		}
 
+        var confirmedDistance = confirmedRoute.km();
 		// stopCount는 실제 사용자 경유지 수이며 납품지·복귀지는 포함하지 않습니다.
-		// 일시 정지 중이면 새 요청을 못 올림 (3차 C1). 이미 올린 요청 · 하던 운송은 그대로
-		sanctionService.requireNotSuspended(userId, "새 운송 요청을 등록할");
-
-		int fare = FeeCalculator.calculate(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
+		int fare = quotedFare != null ? quotedFare : FeeCalculator.calculate(confirmedDistance, req.getRequiredTonnage(), req.getRequiredVehicleType(),
 				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStops().size(), req.isUrgent());
 
 		CargoPlan cargoPlan = req.getCargoItems().isEmpty() ? null : planCargo(req);
@@ -169,7 +224,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 		UUID groupId = req.getVehicleCount() > 1 ? UUID.randomUUID() : null;
 		var shipmentIds = new ArrayList<Long>();
 		for (int index = 0; index < plans.size(); index++) {
-			Shipment shipment = saveVehicleRequest(req, sender, company, fare, groupId, plans.get(index), index);
+			Shipment shipment = saveVehicleRequest(req, sender, company, fare, groupId, plans.get(index), index, confirmedRoute);
 			statusHistoryService.recordShipment(shipment, null, userId, null);
 			shipmentIds.add(shipment.getShipmentId());
 		}
@@ -178,7 +233,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 
 	/** 공통 주소·조건은 유지하고 화물·최대 적재량은 차량별 값으로 저장합니다. 운임은 기존 공식의 1대분입니다. */
 	private Shipment saveVehicleRequest(ShipmentCreateRequest req, User sender, Company company, int fare,
-			UUID groupId, CargoPlan cargoPlan, int vehicleIndex) {
+			UUID groupId, CargoPlan cargoPlan, int vehicleIndex, RoadRouteService.AddressRoute confirmedRoute) {
 		Shipment shipment = Shipment.builder()
 				.tripType(req.getTripType())
 				.groupId(groupId)
@@ -194,8 +249,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.pickupZonecode(req.getPickupZonecode().trim())
 				.pickupSido(req.getPickupSido().trim())
 				.pickupSigungu(req.getPickupSigungu().trim())
-				.pickupLat(req.getPickupLat())
-				.pickupLng(req.getPickupLng())
+				.pickupLat(BigDecimal.valueOf(confirmedRoute.points().getFirst().lat()))
+				.pickupLng(BigDecimal.valueOf(confirmedRoute.points().getFirst().lng()))
 				.pickupAddress(req.getPickupAddress().trim())
 				.pickupDetailAddress(blankToNull(req.getPickupDetailAddress()))
 				.pickupContactName(req.getPickupContactName().trim())
@@ -205,8 +260,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.deliveryZonecode(req.getDeliveryZonecode().trim())
 				.deliverySido(req.getDeliverySido().trim())
 				.deliverySigungu(req.getDeliverySigungu().trim())
-				.deliveryLat(req.getDeliveryLat())
-				.deliveryLng(req.getDeliveryLng())
+				.deliveryLat(BigDecimal.valueOf(confirmedRoute.points().getLast().lat()))
+				.deliveryLng(BigDecimal.valueOf(confirmedRoute.points().getLast().lng()))
 				.deliveryAddress(req.getDeliveryAddress().trim())
 				.deliveryDetailAddress(blankToNull(req.getDeliveryDetailAddress()))
 				.deliveryContactName(req.getDeliveryContactName().trim())
@@ -228,7 +283,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.excludedCargoNoticeVersion(PolicyVersions.EXCLUDED_CARGO)
 				.requiredVehicleType(req.getRequiredVehicleType())
 				.requiredTonnage(req.getRequiredTonnage())
-				.distanceKm(req.getDistanceKm())
+				.distanceKm(confirmedRoute.km())
 				.requiresLift(req.isRequiresLift())
 				.requiresDriverLoading(req.isRequiresDriverLoading())
 				.pickupAt(req.getPickupAt())
@@ -264,8 +319,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 		            .zonecode(stop.zonecode().trim())
 		            .sido(stop.sido().trim())
 		            .sigungu(stop.sigungu().trim())
-		            .lat(stop.lat())
-		            .lng(stop.lng())
+		            .lat(BigDecimal.valueOf(confirmedRoute.points().get(index + 1).lat()))
+		            .lng(BigDecimal.valueOf(confirmedRoute.points().get(index + 1).lng()))
 		            .contactName(stop.contactName().trim())
 		            .contactPhone(stop.contactPhone().trim())
 		            .memo(blankToNull(stop.memo()))

@@ -46,3 +46,8 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+// Always load this backend's local config, independent of the shell's directory.
+tasks.named('bootRun') {
+	systemProperty 'app.backend-dir', projectDir.absolutePath
+}
