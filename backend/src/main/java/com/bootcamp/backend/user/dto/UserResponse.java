@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 import com.bootcamp.backend.common.entity.VerificationStatus;
+import com.bootcamp.backend.file.ProfileImageUrls;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.entity.User;
@@ -36,11 +37,12 @@ public record UserResponse(
 
 	public record DriverInfo(Long driverId, VerificationStatus verificationStatus, String mainLocation,
 			String licenseNumber, LocalDate licenseExpiryDate, boolean drivable, LocalTime preferredStartTime,
-			LocalTime preferredEndTime) {
+			LocalTime preferredEndTime, String profileImageUrl) {
+		/** profileImageUrl = 내 프로필 사진 주소 (3차 A1, 없으면 null) */
 		static DriverInfo from(Driver d) {
 			return new DriverInfo(d.getDriverId(), d.getVerificationStatus(), d.getMainLocation(),
 					d.getLicenseNumber(), d.getLicenseExpiryDate(), d.isDrivable(), d.getPreferredStartTime(),
-					d.getPreferredEndTime());
+					d.getPreferredEndTime(), ProfileImageUrls.of(d.getProfileImagePath()));
 		}
 	}
 

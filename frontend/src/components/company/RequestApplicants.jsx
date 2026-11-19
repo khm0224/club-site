@@ -3,6 +3,7 @@ import { assignDriver, getApplicants, getAssignableDrivers, rejectApplication, s
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, Empty, FOCUS, FOCUS_IN, Loading, Plate, Segment, Sheet } from '../common/ui'
 import { useConfirm } from '../common/useConfirm'
+import DriverAvatar from '../common/DriverAvatar'
 import { useReason } from '../common/useReason'
 import { APPLICATION_STATUS, affiliationLabel, elapsedText, num, toMs, vehicleLabel, won } from '../../utils/format'
 
@@ -192,11 +193,14 @@ function ApplicantRow({ a, now, bundle, busy, locked, onSelect, onReject }) {
   return (
     <li className="px-5 py-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="break-words text-[16px] font-bold text-slate-900">{a.driver?.name} 기사님</p>
-          <p className="mt-0.5 text-[13px] tabular-nums text-slate-600">
-            {[ratingText(a.driver), applied, bundle && `요청 #${a.shipmentId}`].filter(Boolean).join(' · ')}
-          </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <DriverAvatar url={a.driver?.profileImageUrl} name={a.driver?.name} />
+          <div className="min-w-0">
+            <p className="break-words text-[16px] font-bold text-slate-900">{a.driver?.name} 기사님</p>
+            <p className="mt-0.5 text-[13px] tabular-nums text-slate-600">
+              {[ratingText(a.driver), applied, bundle && `요청 #${a.shipmentId}`].filter(Boolean).join(' · ')}
+            </p>
+          </div>
         </div>
         <p className="flex shrink-0 items-center gap-2 text-[14px] font-semibold text-slate-800">
           <span className={`h-2 w-2 shrink-0 rounded-full ${st?.dot ?? 'bg-slate-400'}`} aria-hidden="true" />
