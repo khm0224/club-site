@@ -22,6 +22,7 @@ import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository.
 import com.bootcamp.backend.assignment.service.ReviewSupport.Owner;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.file.ProfileImageUrls;
+import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.notification.entity.NotificationType;
 import com.bootcamp.backend.notification.service.NotificationService;
 import com.bootcamp.backend.rating.dto.RatingSummary;
@@ -77,6 +78,7 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 	private final EligibilityService eligibilityService;
 	private final AssignmentCreator assignmentCreator;
 	private final ReviewSupport support;
+	private final SanctionService sanctionService;
 	private final NotificationService notificationService;
 	private final RatingService ratingService;
 	private final UserBlockService userBlockService;
@@ -158,6 +160,8 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 		ReviewRef ref = applicationRepository.findReviewRef(shipmentApplicationId)
 				.orElseThrow(() -> BusinessException.notFound(APP_NOT_FOUND));
 		support.requireReviewer(userId, Owner.of(ref), OUTSIDER_REVIEW, REVIEWER_ONLY);
+		// 선정하는 사람이 일시 정지 중이면 새 배차를 못 만듦 (3차 C1). 정지 중인 기사를 고르는 쪽은 EligibilityService 가 막음
+		sanctionService.requireNotSuspended(userId, "지원자를 선정할");
 		LocalDateTime now = LocalDateTime.now(clock);
 
 		Shipment row = support.lockRow(ref.getShipmentId(), ref.getGroupId(), now);

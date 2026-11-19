@@ -18,6 +18,7 @@ import com.bootcamp.backend.recurring.entity.RecurringShipmentRun;
 import com.bootcamp.backend.recurring.repository.RecurringShipmentExceptionRepository;
 import com.bootcamp.backend.recurring.repository.RecurringShipmentRepository;
 import com.bootcamp.backend.recurring.repository.RecurringShipmentRunRepository;
+import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentCargoItem;
 import com.bootcamp.backend.request.entity.ShipmentStop;
@@ -46,6 +47,7 @@ public class RecurringRunCreator {
 	private final RecurringShipmentRunRepository runRepository;
 	private final RecurringShipmentExceptionRepository exceptionRepository;
 	private final ShipmentRepository shipmentRepository;
+	private final SanctionService sanctionService;
 	private final ShipmentStopRepository stopRepository;
 	private final ShipmentCargoItemRepository cargoItemRepository;
 	private final StatusHistoryService statusHistoryService;
@@ -67,6 +69,10 @@ public class RecurringRunCreator {
 		// 안 맞으면 규칙은 그대로 두고 그 날짜만 건너뜀 → 다시 인증하면 다음 확인 때부터 이어서 만들어짐
 		// 규칙이 들고 있는 원본은 지연 로딩 프록시 — Shipment.recurringCopy 가 필드를 직접 읽으므로 실제 객체로 풀어서 씀
 		Shipment template = Hibernate.unproxy(rule.getTemplateShipment(), Shipment.class);
+		if (sanctionService.activeSuspension(template.getSenderUser().getUserId()).isPresent()) {
+			log.warn("정기 배송 {} {} 회차를 만들지 않음: 원본 요청자가 일시 정지 중", recurringId, serviceDate);
+			return false;
+		}
 		if (!RecurringEligibility.canRequest(template)) {
 			log.warn("정기 배송 {} {} 회차를 만들지 않음: 원본 요청자가 이용 중이 아니거나 인증이 풀림", recurringId, serviceDate);
 			return false;

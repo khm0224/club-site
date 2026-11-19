@@ -117,6 +117,22 @@ public class User extends BaseTimeEntity {
 		this.tokenVersion++;
 	}
 
+	/**
+	 * 영구 정지 (3차 C1 ④): 상태 SUSPENDED + 지금까지 발급한 토큰 모두 무효 → 로그인 · 모든 요청이 막힘.
+	 * 개인정보는 그대로 둠 (탈퇴와 달리 풀 수 있게). 진행 중 운송 확인 · 열린 일 정리는 부르는 쪽(OpenWorkService)이 먼저 함
+	 */
+	public void ban() {
+		this.status = UserStatus.SUSPENDED;
+		invalidateTokens();
+	}
+
+	/** 영구 정지 해제: 다시 로그인할 수 있게. 정지 때 올린 토큰 버전은 그대로라 옛 토큰은 되살아나지 않음 */
+	public void liftBan() {
+		if (status == UserStatus.SUSPENDED) {
+			this.status = UserStatus.ACTIVE;
+		}
+	}
+
 	/** S3 비밀번호 변경 · 재설정: 새 해시 저장 + 모든 기기 토큰 무효 (S5) */
 	public void changePassword(String passwordHash) {
 		this.passwordHash = passwordHash;

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.common.policy.PolicyVersions;
 import com.bootcamp.backend.recurring.dto.RecurringCreateRequest;
 import com.bootcamp.backend.recurring.dto.RecurringResponse;
@@ -37,6 +38,7 @@ public class RecurringService {
 
 	private final RecurringShipmentRepository recurringRepository;
 	private final ShipmentRepository shipmentRepository;
+	private final SanctionService sanctionService;
 	private final DriverRepository driverRepository;
 	private final UserRepository userRepository;
 
@@ -54,6 +56,8 @@ public class RecurringService {
 		if (!RecurringEligibility.isVerified(template)) {
 			throw BusinessException.forbidden("인증을 완료해야 정기 배송을 만들 수 있습니다.");
 		}
+		// 일시 정지 중이면 새 정기 배송을 못 만듦 (3차 C1). 이미 있는 규칙은 아래 자동 생성이 건너뜀
+		sanctionService.requireNotSuspended(userId, "새 정기 배송을 만들");
 		if (!Boolean.TRUE.equals(req.excludedCargoConfirmed())) {
 			throw BusinessException.badRequest("위험물 · 정밀 장비 · 해외 운송 화물이 아닌지 확인해 주세요.");
 		}

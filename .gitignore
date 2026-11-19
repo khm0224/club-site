@@ -2,7 +2,7 @@
 node_modules/
 dist/
 .env*
-!backend/.env.example
+!.env.example
 
 # Spring / Gradle
 build/

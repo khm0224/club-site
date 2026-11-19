@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Propagation;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.common.policy.PolicyVersions;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.history.service.StatusHistoryService;
@@ -75,6 +76,7 @@ public class ShipmentServiceImpl implements ShipmentService {
     private final SavedRequestRouteService savedRoutes;
     private final RegistrationTransactions registrationTransactions;
     private final RegistrationQuoteService quotes;
+	private final SanctionService sanctionService;
 
 	@Override
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -172,6 +174,9 @@ public class ShipmentServiceImpl implements ShipmentService {
             throw BusinessException.forbidden(NEEDS_REVERIFY);
         if (!(company != null ? company.isApproved() : sender.isPhoneVerified()))
             throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
+        // 일시 정지 중이면 새 요청을 못 올림 (3차 C1). 이미 올린 요청 · 하던 운송은 그대로
+        // 카카오 조회 전(읽기)과 저장 직전(쓰기) 두 번 다 이 메서드를 지나므로 여기서 확인
+        sanctionService.requireNotSuspended(userId, "새 운송 요청을 등록할");
         if (sourceId != null) {
             Shipment source = shipmentRepository.findById(sourceId)
                 .orElseThrow(() -> BusinessException.notFound("원본 요청을 찾을 수 없습니다."));

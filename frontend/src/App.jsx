@@ -34,7 +34,12 @@ const VehiclesPage = lazy(() => import('./pages/driver/VehiclesPage'))
 const VehicleRegisterPage = lazy(() => import('./pages/driver/VehicleRegisterPage'))
 const DriverVerifyPage = lazy(() => import('./pages/driver/VerifyPage'))
 const SettlementsPage = lazy(() => import('./pages/driver/SettlementsPage'))
+const AdminLayout = lazy(() => import('./components/layout/AdminLayout'))
 const AdminSettlementsPage = lazy(() => import('./pages/admin/AdminSettlementsPage'))
+const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage'))
+const AdminReportDetailPage = lazy(() => import('./pages/admin/AdminReportDetailPage'))
+const AdminSanctionsPage = lazy(() => import('./pages/admin/AdminSanctionsPage'))
+const ReportsPage = lazy(() => import('./pages/shared/ReportsPage')) // 화주 · 기사 공용 (내 신고 · 제재)
 
 export default function App() {
   return (
@@ -60,6 +65,7 @@ export default function App() {
           <Route path="members" element={<CompanyMembersPage />} />
           <Route path="me" element={<CompanyMyInfoPage />} />
           <Route path="verify" element={<CompanyVerifyPage />} />
+          <Route path="reports" element={<ReportsPage />} />
         </Route>
       </Route>
 
@@ -77,13 +83,19 @@ export default function App() {
           <Route path="vehicles" element={<VehiclesPage />} />
           <Route path="vehicles/new" element={<VehicleRegisterPage />} />
           <Route path="verify" element={<DriverVerifyPage />} />
+          <Route path="reports" element={<ReportsPage />} />
         </Route>
       </Route>
 
-      {/* ===== 플랫폼 관리자 (정산, P6-1) ===== */}
+      {/* ===== 플랫폼 관리자 (정산 P6-1 · 신고 · 제재 3차 C1) ===== */}
       <Route element={<ProtectedRoute role="ADMIN" />}>
-        <Route path="/admin" element={<Navigate to="/admin/settlements" replace />} />
-        <Route path="/admin/settlements" element={<AdminSettlementsPage />} />
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<Navigate to="settlements" replace />} />
+          <Route path="settlements" element={<AdminSettlementsPage />} />
+          <Route path="reports" element={<AdminReportsPage />} />
+          <Route path="reports/:id" element={<AdminReportDetailPage />} />
+          <Route path="sanctions" element={<AdminSanctionsPage />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

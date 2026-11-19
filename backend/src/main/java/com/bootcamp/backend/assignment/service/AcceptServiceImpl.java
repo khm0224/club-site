@@ -36,6 +36,7 @@ import com.bootcamp.backend.request.repository.ShipmentRepository.GroupCount;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
+import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.user.service.UserBlockService;
 
 import lombok.RequiredArgsConstructor;
@@ -46,6 +47,7 @@ import lombok.RequiredArgsConstructor;
  * P3-1: 목록은 M1(상차 전) + 묶음(group_id) 1줄, 상세는 M5(공개 또는 내 배차만, 아니면 404).
  * 배차는 지원(P3-3) → 선정(P3-4, PENDING) → 기사 수락(P3-5, AssignmentDecisionService)으로만 생김 (1차 바로 수락은 P3-5 에서 없앰).
  * P6 차단: 목록은 findOpenRepresentatives, 상세는 hiddenByBlock.
+ * 3차 C1 일시 정지한 화주의 공고: 목록은 같은 쿼리, 상세는 hiddenBySuspension.
  */
 @Service
 @Transactional
@@ -69,6 +71,7 @@ public class AcceptServiceImpl implements AcceptService {
 	private final DriverRepository driverRepository;
 	private final EligibilityService eligibilityService;
 	private final UserBlockService userBlockService;
+	private final SanctionService sanctionService;
 	private final RecurringOfferService recurringOfferService;
 	private final Clock clock;
 
@@ -178,7 +181,7 @@ public class AcceptServiceImpl implements AcceptService {
 
 	/** 공개면 배차 조회 없이 OPEN. 아니면 내 배차(REJECTED · CANCELLED 제외)를 한 번만 조회 */
 	private Access access(Driver driver, Shipment shipment, LocalDateTime now) {
-		if (shipment.isOpenAt(now) && !hiddenByBlock(driver, shipment)) {
+		if (shipment.isOpenAt(now) && !hiddenByBlock(driver, shipment) && !hiddenBySuspension(shipment)) {
 			return Access.OPEN;
 		}
 		return assignmentRepository.existsByShipment_ShipmentIdAndDriver_DriverIdAndStatusNotIn(
@@ -192,6 +195,14 @@ public class AcceptServiceImpl implements AcceptService {
 	 */
 	private boolean hiddenByBlock(Driver driver, Shipment shipment) {
 		return userBlockService.isBlockedBetween(driver.getUser().getUserId(), shipment.getSenderUser().getUserId());
+	}
+
+	/**
+	 * 3차 C1 일시 정지: 요청 화주가 지금 일시 정지 중이면 공개 요청이라도 상세 404 (목록은 findOpenRepresentatives 쿼리에서 뺌).
+	 * 이미 배차받은 기사는 영향 없음 (access 의 MINE)
+	 */
+	private boolean hiddenBySuspension(Shipment shipment) {
+		return sanctionService.activeSuspension(shipment.getSenderUser().getUserId()).isPresent();
 	}
 
 	private Driver getDriver(Long userId) {

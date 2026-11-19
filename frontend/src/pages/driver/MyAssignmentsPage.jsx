@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getAssignmentRating, getMyAssignments, rateShipper } from '../../api/assignmentApi'
 import RatingPanel from '../../components/common/RatingPanel'
+import ReportButton from '../../components/report/ReportButton'
 import { errorMessage } from '../../api/axios'
 import { Alert, Empty, Loading, Plate } from '../../components/common/ui'
 import { ASSIGNMENT_STATUS, asPage, cargoTypeLabel, dateTime, driveTime, fullDateTime, handlingLabels, num, perKm, toMs, won } from '../../utils/format'
@@ -337,6 +338,13 @@ function Detail({ d, id, striped }) {
       </dl>
       {/* P6-3 화주 완료 확인 뒤: 화주 평가 */}
       {d.assignmentStatus === 'COMPLETED' && <RatingBox id={d.shipmentAssignmentId} />}
+      {/* 3차 C1: 내가 수락한 운송이면 화주를 신고할 수 있음 (수락 전 · 거절은 서버가 409) */}
+      {d.acceptedAt && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
+          <p className="text-[14px] text-slate-700">운송 중 문제가 있었나요? 관리자가 확인한 뒤 처리해요.</p>
+          <ReportButton assignmentId={d.shipmentAssignmentId} targetName={d.companyName} />
+        </div>
+      )}
     </div>
   )
 }
