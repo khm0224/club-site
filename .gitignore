@@ -2,6 +2,7 @@
 node_modules/
 dist/
 .env*
+!.env.example
 
 # Spring / Gradle
 build/
@@ -21,7 +22,7 @@ out/
 
 # OS
 .DS_Store
-Thumbs.db!.env.example
+Thumbs.db
 
 # AI 도구 (개인 설정 · 검사 결과물)
 .hallmark/
