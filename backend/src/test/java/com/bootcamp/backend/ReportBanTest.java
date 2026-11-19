@@ -44,6 +44,8 @@ class ReportBanTest extends ReportTestBase {
 		Res ban = post("/api/admin/reports/" + id + "/sanction", "{\"sanctionType\":\"BAN\",\"reason\":\"" + SAMPLE_REASON + "\"}", admin);
 		assertEquals(409, ban.status(), ban.body());
 		assertTrue(field(ban.body(), "message").startsWith("진행 중인 운송이 있어 영구 정지할 수 없습니다."), ban.body());
+		// 막고 있는 것의 번호 · 상태를 같이 알려 줌 (관리자가 목록에서 안 보여도 찾을 수 있게)
+		assertTrue(field(ban.body(), "message").contains("막고 있는 것: 운송번호 "), ban.body());
 		// 아무것도 안 바뀜: 신고는 접수 그대로, 제재 줄 없음, 계정 그대로 (로그인 · 옛 토큰 모두 됨)
 		assertEquals("RECEIVED", jdbc.queryForObject("select status from reports where report_id = ?", String.class, Long.parseLong(id)));
 		assertEquals(0, jdbc.queryForObject("select count(*) from user_sanctions", Integer.class));
@@ -69,6 +71,7 @@ class ReportBanTest extends ReportTestBase {
 			Res blocked = post(url, ban, admin);
 			assertEquals(409, blocked.status(), blocked.body());
 			assertTrue(field(blocked.body(), "message").startsWith("진행 중인 운송 요청이 있어 영구 정지할 수 없습니다."), blocked.body());
+			assertTrue(field(blocked.body(), "message").contains("막고 있는 것: 운송번호 " + f.shipmentId() + " ("), blocked.body());
 			assertEquals("ACTIVE", status(parkMail));
 
 			// 끝난 뒤에는 가능. 기간은 못 정함 · 사유 필수

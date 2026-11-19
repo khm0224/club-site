@@ -2,6 +2,7 @@ package com.bootcamp.backend.user.service;
 
 import java.time.LocalDateTime;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -64,6 +65,25 @@ public class OpenWorkService {
 			return Blocker.DRIVER;
 		}
 		return Blocker.NONE;
+	}
+
+	/**
+	 * 계정을 못 닫게 막는 것을 사람이 찾을 수 있게 적은 글 (영구 정지 거절 문구용). 예: "운송번호 37 (배차 대기) 외 1건".
+	 * 목록 화면에서 안 보이는 것(상차 시각이 지난 채 배차 대기로 남은 요청, 완료 확인 전 하차 완료 등)도 번호와 상태로 알 수 있음
+	 */
+	@Transactional(readOnly = true)
+	public String describeBlocker(Long userId, Blocker blocker) {
+		List<String> items = switch (blocker) {
+		case REQUESTER -> shipmentRepository.findBySenderUser_UserIdAndStatusInOrderByShipmentIdAsc(userId, REQUESTER_BLOCKING).stream()
+				.map(s -> "운송번호 " + s.getShipmentId() + " (" + s.getStatus().getLabel() + ")").toList();
+		case DRIVER -> shipmentAssignmentRepository.findByDriver_User_UserIdAndStatusInOrderByShipmentAssignmentIdAsc(userId, DRIVER_BLOCKING).stream()
+				.map(a -> "운송번호 " + a.getShipment().getShipmentId() + " (" + a.getStatus().getLabel() + ")").toList();
+		case NONE -> List.of();
+		};
+		if (items.isEmpty()) {
+			return "";
+		}
+		return items.get(0) + (items.size() > 1 ? " 외 " + (items.size() - 1) + "건" : "");
 	}
 
 	/**

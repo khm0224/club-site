@@ -37,6 +37,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	/** 이 화주에게 이 상태의 요청이 있는지 (탈퇴 S6 차단) */
 	boolean existsBySenderUser_UserIdAndStatusIn(Long userId, Collection<ShipmentStatus> statuses);
 
+	/** 영구 정지 거절 안내용: 이 사람이 올린 요청 중 해당 상태인 것 (번호 순) */
+	List<Shipment> findBySenderUser_UserIdAndStatusInOrderByShipmentIdAsc(Long userId, Collection<ShipmentStatus> statuses);
+
 	long countBySenderUser_UserIdAndStatusAndUpdatedAtGreaterThanEqual(Long userId, ShipmentStatus status,
 			LocalDateTime from);
 

@@ -210,11 +210,14 @@ public class AdminReportServiceImpl implements AdminReportService {
 		if (target.getStatus() != UserStatus.ACTIVE) {
 			throw BusinessException.conflict("이미 이용할 수 없는 계정입니다.");
 		}
-		switch (openWorkService.blocker(target.getUserId())) {
+		OpenWorkService.Blocker blocker = openWorkService.blocker(target.getUserId());
+		// 막고 있는 것의 번호 · 상태를 같이 알려 줌 (목록 화면에서 안 보이는 요청도 찾을 수 있게)
+		String which = " (막고 있는 것: " + openWorkService.describeBlocker(target.getUserId(), blocker) + ")";
+		switch (blocker) {
 		case REQUESTER -> throw BusinessException.conflict(
-				"진행 중인 운송 요청이 있어 영구 정지할 수 없습니다. 먼저 일시 정지로 새 일을 막고, 요청이 끝나거나 취소된 뒤 다시 시도해 주세요.");
+				"진행 중인 운송 요청이 있어 영구 정지할 수 없습니다. 먼저 일시 정지로 새 일을 막고, 요청이 끝나거나 취소된 뒤 다시 시도해 주세요." + which);
 		case DRIVER -> throw BusinessException.conflict(
-				"진행 중인 운송이 있어 영구 정지할 수 없습니다. 먼저 일시 정지로 새 일을 막고, 운송이 끝난 뒤 다시 시도해 주세요.");
+				"진행 중인 운송이 있어 영구 정지할 수 없습니다. 먼저 일시 정지로 새 일을 막고, 운송이 끝난 뒤 다시 시도해 주세요." + which);
 		case NONE -> {
 		}
 		}
