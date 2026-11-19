@@ -7,7 +7,8 @@ import { dateTime, num, packagingLabel } from '../../utils/format'
 /*
  * P4-5 화주 상세: 지점별 진행 (도착 · 완료 시각 · 인수자 · 실제 상하차 양)
  * 하차 완료(DELIVERED) 뒤에는 [완료 확인] → 배차 · 요청 둘 다 COMPLETED
- * 출발 전(지점 행 없음)이면 아무것도 그리지 않음
+ * 출발 전(지점 행 없음)이면 아무것도 그리지 않음. 단 하차 완료(DELIVERED)면 지점 행이 없어도 [완료 확인] 은 보임
+ * (시드 · 예전 데이터처럼 지점 기록이 없는 운송도 화주가 끝낼 수 있게 — 서버의 완료 확인은 지점 기록과 무관)
  * status: 요청 상태 (부모가 30초마다 다시 불러오면 여기도 다시 불러옴)
  */
 export default function TripProgressCard({ shipmentId, status, onChanged }) {
@@ -40,11 +41,14 @@ export default function TripProgressCard({ shipmentId, status, onChanged }) {
     }
   }
 
-  if (!visits || visits.length === 0) return error ? <Alert live>{error}</Alert> : null
+  const hasVisits = Array.isArray(visits) && visits.length > 0
+  const canConfirm = status === 'DELIVERED'
+  if (!hasVisits && !canConfirm) return error ? <Alert live>{error}</Alert> : null
 
   return (
     <Sheet title="운행 진행" bodyClassName="px-5 py-4">
       <Alert live className="mb-3">{error}</Alert>
+      {hasVisits && (
       <ol className="space-y-3">
         {visits.map((v) => (
           <li key={v.executionId} className="border-l-2 pl-3 text-[14px] text-slate-700" style={{ borderColor: v.completedAt ? '#059669' : v.current ? '#4f46e5' : '#cbd5e1' }}>
@@ -64,8 +68,9 @@ export default function TripProgressCard({ shipmentId, status, onChanged }) {
           </li>
         ))}
       </ol>
-      {status === 'DELIVERED' && (
-        <div className="mt-4 rounded-lg bg-indigo-50 p-3">
+      )}
+      {canConfirm && (
+        <div className={`${hasVisits ? 'mt-4 ' : ''}rounded-lg bg-indigo-50 p-3`}>
           <p className="text-[14px] text-indigo-950">하차가 끝났어요. 짐을 잘 받았는지 확인하고 완료해 주세요.</p>
           <Button className="mt-2 w-full" busy={busy} onClick={onConfirm}>{busy ? '처리 중…' : '완료 확인'}</Button>
         </div>
