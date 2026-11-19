@@ -14,17 +14,17 @@ import org.junit.jupiter.api.Test;
 
 import com.bootcamp.backend.support.Ver18Database;
 
-/** ver18 + 왕복 테스트 마이그레이션: 테이블 27 · CHECK 142 · FK 79 · 부분 UNIQUE 14. */
+/** ver18 + 왕복 테스트 마이그레이션 + ver19 신고 · 제재 테이블: 테이블 29 · CHECK 153 · FK 87 · 부분 UNIQUE 15. */
 class Ver18SchemaTest {
 
 	private final DataSource ds = Ver18Database.get().getPostgresDatabase();
 
 	@Test
-	void ver18에_왕복_마이그레이션을_적용한_구조가_맞다() throws SQLException {
-		assertEquals(27, count("select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"));
-		assertEquals(142, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='c' and c.conname like 'chk\\_%'"));
-		assertEquals(79, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='f'"));
-		assertEquals(14, count("select count(*) from pg_indexes where schemaname='public' and indexdef like 'CREATE UNIQUE INDEX%WHERE%'"));
+	void ver18에_왕복_마이그레이션과_신고_제재_테이블을_적용한_구조가_맞다() throws SQLException {
+		assertEquals(29, count("select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"));
+		assertEquals(153, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='c' and c.conname like 'chk\\_%'"));
+		assertEquals(87, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='f'"));
+		assertEquals(15, count("select count(*) from pg_indexes where schemaname='public' and indexdef like 'CREATE UNIQUE INDEX%WHERE%'"));
 		assertEquals(1, count("select count(*) from pg_indexes where schemaname='public' and indexname='ux_users_email_lower'"));
 	}
 

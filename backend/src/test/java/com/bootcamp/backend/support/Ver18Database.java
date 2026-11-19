@@ -13,7 +13,8 @@ import javax.sql.DataSource;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 
 /**
- * 테스트용 내장 PostgreSQL 16 하나를 띄우고 db/화물_ver18.sql + db/화물_ver18_seed.sql 을 적용합니다.
+ * 테스트용 내장 PostgreSQL 16 하나를 띄우고 db/화물_ver18.sql + db/화물_ver18_seed.sql
+ * + db/왕복_테스트_마이그레이션.sql + db/ver19_신고_제재_테이블.sql 을 차례로 적용합니다.
  * JVM 안에서 한 번만 만들어 여러 테스트가 같이 씁니다 (Docker 불필요).
  */
 public final class Ver18Database {
@@ -30,6 +31,7 @@ public final class Ver18Database {
 				runScript(postgres.getPostgresDatabase(), "화물_ver18.sql");
 				runScript(postgres.getPostgresDatabase(), "화물_ver18_seed.sql");
 				runScript(postgres.getPostgresDatabase(), "왕복_테스트_마이그레이션.sql");
+				runScript(postgres.getPostgresDatabase(), "ver19_신고_제재_테이블.sql"); // 3차 C1: reports · user_sanctions
 			} catch (IOException | SQLException e) {
 				throw new IllegalStateException("ver18 테스트 DB 준비 실패: " + e.getMessage(), e);
 			}
