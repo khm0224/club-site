@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class EstimateRequest {
 	private BigDecimal distanceKm;
+    private java.util.List<String> addresses;
 	private BigDecimal requiredTonnage;
 	private VehicleType requiredVehicleType;
 	private CargoTemperature cargoTemperature;

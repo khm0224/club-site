@@ -70,12 +70,16 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private final CompanyMemberRepository companyMemberRepository;
 	private final StatusHistoryService statusHistoryService;
 	private final RecurringOfferService recurringOfferService;
+	private final RoadRouteService roadRoutes;
 
 	@Override
 	@Transactional(readOnly = true)
 	public FeeCalculator.Breakdown estimate(EstimateRequest req) {
-		return FeeCalculator.breakdown(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
-				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStopCount(), req.isUrgent());
+        BigDecimal distance = req.getAddresses() == null ? req.getDistanceKm()
+            : roadRoutes.fromAddresses(req.getAddresses(), req.getTripType() == TripType.ROUND_TRIP).km();
+        int stops = req.getAddresses() == null ? req.getStopCount() : req.getAddresses().size() - 2;
+		return FeeCalculator.breakdown(distance, req.getRequiredTonnage(), req.getRequiredVehicleType(),
+				req.getCargoTemperature(), req.isFragile(), req.getTripType(), stops, req.isUrgent());
 	}
 
 	/**
@@ -142,8 +146,14 @@ public class ShipmentServiceImpl implements ShipmentService {
 			throw BusinessException.forbidden("인증을 완료해야 운송 요청을 등록할 수 있습니다.");
 		}
 
+        var addresses = new ArrayList<String>();
+        addresses.add(req.getPickupAddress());
+        req.getStops().forEach(stop -> addresses.add(stop.address()));
+        addresses.add(req.getDeliveryAddress());
+        var confirmedRoute = roadRoutes.fromAddresses(addresses, roundTrip);
+        var confirmedDistance = confirmedRoute.km();
 		// stopCount는 실제 사용자 경유지 수이며 납품지·복귀지는 포함하지 않습니다.
-		int fare = FeeCalculator.calculate(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
+		int fare = FeeCalculator.calculate(confirmedDistance, req.getRequiredTonnage(), req.getRequiredVehicleType(),
 				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStops().size(), req.isUrgent());
 
 		CargoPlan cargoPlan = req.getCargoItems().isEmpty() ? null : planCargo(req);
@@ -164,7 +174,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 		UUID groupId = req.getVehicleCount() > 1 ? UUID.randomUUID() : null;
 		var shipmentIds = new ArrayList<Long>();
 		for (int index = 0; index < plans.size(); index++) {
-			Shipment shipment = saveVehicleRequest(req, sender, company, fare, groupId, plans.get(index), index);
+			Shipment shipment = saveVehicleRequest(req, sender, company, fare, groupId, plans.get(index), index, confirmedRoute);
 			statusHistoryService.recordShipment(shipment, null, userId, null);
 			shipmentIds.add(shipment.getShipmentId());
 		}
@@ -173,7 +183,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 
 	/** 공통 주소·조건은 유지하고 화물·최대 적재량은 차량별 값으로 저장합니다. 운임은 기존 공식의 1대분입니다. */
 	private Shipment saveVehicleRequest(ShipmentCreateRequest req, User sender, Company company, int fare,
-			UUID groupId, CargoPlan cargoPlan, int vehicleIndex) {
+			UUID groupId, CargoPlan cargoPlan, int vehicleIndex, RoadRouteService.AddressRoute confirmedRoute) {
 		Shipment shipment = Shipment.builder()
 				.tripType(req.getTripType())
 				.groupId(groupId)
@@ -189,8 +199,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.pickupZonecode(req.getPickupZonecode().trim())
 				.pickupSido(req.getPickupSido().trim())
 				.pickupSigungu(req.getPickupSigungu().trim())
-				.pickupLat(req.getPickupLat())
-				.pickupLng(req.getPickupLng())
+				.pickupLat(BigDecimal.valueOf(confirmedRoute.points().getFirst().lat()))
+				.pickupLng(BigDecimal.valueOf(confirmedRoute.points().getFirst().lng()))
 				.pickupAddress(req.getPickupAddress().trim())
 				.pickupDetailAddress(blankToNull(req.getPickupDetailAddress()))
 				.pickupContactName(req.getPickupContactName().trim())
@@ -200,8 +210,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.deliveryZonecode(req.getDeliveryZonecode().trim())
 				.deliverySido(req.getDeliverySido().trim())
 				.deliverySigungu(req.getDeliverySigungu().trim())
-				.deliveryLat(req.getDeliveryLat())
-				.deliveryLng(req.getDeliveryLng())
+				.deliveryLat(BigDecimal.valueOf(confirmedRoute.points().getLast().lat()))
+				.deliveryLng(BigDecimal.valueOf(confirmedRoute.points().getLast().lng()))
 				.deliveryAddress(req.getDeliveryAddress().trim())
 				.deliveryDetailAddress(blankToNull(req.getDeliveryDetailAddress()))
 				.deliveryContactName(req.getDeliveryContactName().trim())
@@ -223,7 +233,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.excludedCargoNoticeVersion(PolicyVersions.EXCLUDED_CARGO)
 				.requiredVehicleType(req.getRequiredVehicleType())
 				.requiredTonnage(req.getRequiredTonnage())
-				.distanceKm(req.getDistanceKm())
+				.distanceKm(confirmedRoute.km())
 				.requiresLift(req.isRequiresLift())
 				.requiresDriverLoading(req.isRequiresDriverLoading())
 				.pickupAt(req.getPickupAt())
@@ -259,8 +269,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 		            .zonecode(stop.zonecode().trim())
 		            .sido(stop.sido().trim())
 		            .sigungu(stop.sigungu().trim())
-		            .lat(stop.lat())
-		            .lng(stop.lng())
+		            .lat(BigDecimal.valueOf(confirmedRoute.points().get(index + 1).lat()))
+		            .lng(BigDecimal.valueOf(confirmedRoute.points().get(index + 1).lng()))
 		            .contactName(stop.contactName().trim())
 		            .contactPhone(stop.contactPhone().trim())
 		            .memo(blankToNull(stop.memo()))

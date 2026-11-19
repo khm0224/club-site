@@ -211,14 +211,15 @@ function RequestCreateForm() {
       setDistanceError('')
       if (request.points.some((p) => !p)) return
       try {
-        const response = await getRoadDistance(request)
+        const addresses = JSON.parse(routeAddresses)
+        const response = await getRoadDistance({ addresses: request.roundTrip ? addresses.slice(0, -1) : addresses, roundTrip: request.roundTrip })
         if (active) setRoadDistance({ ...response.data, key: routeKey })
       } catch (e) {
         if (active) setDistanceError(errorMessage(e, '도로 거리를 조회하지 못했어요.'))
       }
     }, 400)
     return () => { active = false; clearTimeout(timer) }
-  }, [routeKey])
+  }, [routeKey, routeAddresses])
   const [vehicleCount, setVehicleCount] = useState(1)
   const [providedCount, setProvidedCount] = useState(() => copied?.vehicleProvisionType === 'COMPANY_PROVIDED' ? 1 : 0)
 
@@ -311,7 +312,7 @@ function RequestCreateForm() {
     const t = setTimeout(async () => {
       try {
         const res = await estimateFee({
-          distanceKm,
+          addresses: roundTrip ? JSON.parse(routeAddresses).slice(0, -1) : JSON.parse(routeAddresses),
           requiredTonnage: orNull(form.requiredTonnage),
           requiredVehicleType: orNull(form.requiredVehicleType),
           cargoTemperature: orNull(form.cargoTemperature),
@@ -326,7 +327,7 @@ function RequestCreateForm() {
       }
     }, 400)
     return () => { active = false; clearTimeout(t) }
-  }, [distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature, urgent, stopCount, roundTrip])
+  }, [routeAddresses, distanceKm, form.requiredTonnage, form.requiredVehicleType, form.cargoTemperature, urgent, stopCount, roundTrip])
 
   const onSubmit = async (e) => {
     e.preventDefault()
