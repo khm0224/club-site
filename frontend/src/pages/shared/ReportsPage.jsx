@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { getMyReports } from '../../api/reportApi'
+import { getMyReports, getMySanctions } from '../../api/reportApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Empty, FOCUS, LineIcon, Loading, PageHead } from '../../components/common/ui'
+import { Alert, Button, Empty, FOCUS, LineIcon, Loading, PageHead } from '../../components/common/ui'
+import AppealDialog from '../../components/report/AppealDialog'
+import { useModal } from '../../components/report/useModal'
 import { dateTime } from '../../utils/format'
 
 /*
  * 내 신고 · 제재 (화주 · 기사 공용, /company/reports · /driver/reports)
- * 지금은 "내가 낸 신고"만 (D-17). 받은 제재 · 이의 제기는 이 화면에 이어서 붙음 (D-19)
- * 내가 신고당한 건은 여기 없음 — 서버가 내려 주지 않고, 처리되기 전에는 본인이 알 수도 없음
+ * ① 받은 제재 (D-19): 있을 때만. 사유 · 기간 · 이의 제기 (제재 1건에 한 번) · 관리자 답
+ * ② 내가 낸 신고 (D-17): 처리 상황
+ * 내가 신고당한 건은 여기 없음 — 서버가 내려 주지 않고, 처리되기 전에는 본인이 알 수도 없음.
+ * 두 목록은 따로 불러와서 한쪽이 실패해도 다른 쪽은 보임
  */
 const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5'
 
@@ -23,39 +27,73 @@ const STATUS = {
 
 export default function ReportsPage() {
   const role = useSelector((s) => s.user?.userType)
-  const [rows, setRows] = useState(null)
-  const [error, setError] = useState('')
+  const [reports, setReports] = useState(null)
+  const [sanctions, setSanctions] = useState(null)
+  const [reportsError, setReportsError] = useState('')
+  const [sanctionsError, setSanctionsError] = useState('')
+  const [askAppeal, appealDialog] = useModal(AppealDialog)
 
-  const load = useCallback(async () => {
+  const loadReports = useCallback(async () => {
     try {
       const res = await getMyReports()
-      setRows(res.data)
-      setError('')
+      setReports(res.data)
+      setReportsError('')
     } catch (err) {
-      setError(errorMessage(err))
+      setReportsError(errorMessage(err))
+    }
+  }, [])
+  const loadSanctions = useCallback(async () => {
+    try {
+      const res = await getMySanctions()
+      setSanctions(res.data)
+      setSanctionsError('')
+    } catch (err) {
+      setSanctionsError(errorMessage(err))
     }
   }, [])
 
-  useEffect(() => { Promise.resolve().then(load) }, [load])
+  useEffect(() => {
+    Promise.resolve().then(() => { loadReports(); loadSanctions() })
+  }, [loadReports, loadSanctions])
+
+  const onAppeal = async (s) => {
+    const res = await askAppeal({ sanction: s })
+    if (res) await loadSanctions()
+  }
 
   const where = role === 'DRIVER' ? '운송 내역에서 운송을 펼치면' : '요청 상세 화면에서'
+  const loadingAll = !reports && !sanctions && !reportsError && !sanctionsError
 
   return (
     <>
+      {appealDialog}
       <PageHead icon={<LineIcon d={FLAG} />} tile="bg-rose-100 text-rose-700" group={role === 'DRIVER' ? '내 정보' : '계정'} title="신고 · 제재"
-        count={rows ? rows.length : null} desc="내가 낸 신고의 처리 상황을 볼 수 있어요." />
-      <Alert live className="mb-4">{error}</Alert>
-      {!rows && !error && <Loading />}
-      {error && !rows && <button type="button" onClick={load} className={`rounded text-[14px] font-semibold text-slate-700 underline underline-offset-4 ${FOCUS}`}>다시 불러오기</button>}
+        desc="내가 낸 신고의 처리 상황과, 받은 제재가 있으면 사유와 이의 제기를 볼 수 있어요." />
+      {loadingAll && <Loading />}
 
-      {rows && (
+      {/* ① 받은 제재: 없으면 이 칸 자체를 그리지 않음 (제재가 없는 대부분의 사람에게 겁을 주지 않게) */}
+      <Alert live className="mb-4">{sanctionsError}</Alert>
+      {sanctionsError && !sanctions && <Button variant="outline" className="mb-4" onClick={loadSanctions}>받은 제재 다시 불러오기</Button>}
+      {sanctions?.length > 0 && (
+        <section aria-labelledby="my-sanctions-h" className="mb-8">
+          <h2 id="my-sanctions-h" className="mb-3 text-[17px] font-bold text-slate-900">받은 제재</h2>
+          <ul className="space-y-3">
+            {sanctions.map((s) => <SanctionCard key={s.sanctionId} s={s} onAppeal={() => onAppeal(s)} />)}
+          </ul>
+        </section>
+      )}
+
+      {/* ② 내가 낸 신고 */}
+      <Alert live className="mb-4">{reportsError}</Alert>
+      {reportsError && !reports && <Button variant="outline" className="mb-4" onClick={loadReports}>신고 다시 불러오기</Button>}
+      {reports && (
         <section aria-labelledby="my-reports-h">
           <h2 id="my-reports-h" className="mb-3 text-[17px] font-bold text-slate-900">내가 낸 신고</h2>
-          {rows.length === 0 ? (
+          {reports.length === 0 ? (
             <Empty title="낸 신고가 없어요" desc={`${where} 신고할 수 있어요. 기사님이 수락한 운송부터 신고할 수 있어요.`} />
           ) : (
             <ul className="space-y-3">
-              {rows.map((r) => {
+              {reports.map((r) => {
                 const s = STATUS[r.status] ?? { dot: 'bg-slate-400', note: '' }
                 return (
                   <li key={r.reportId} className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
@@ -88,5 +126,40 @@ export default function ReportsPage() {
         </section>
       )}
     </>
+  )
+}
+
+/* 상태: 취소됨 > 효력 중 > 경고(기록) > 기간 끝남. 사유는 본인에게만 내려오는 글 */
+function SanctionCard({ s, onAppeal }) {
+  const state = s.revoked ? { text: '취소됨', cls: 'text-slate-600' }
+    : s.active ? { text: '효력 중', cls: 'font-bold text-rose-700' }
+      : s.sanctionType === 'WARNING' ? { text: '경고 기록', cls: 'text-slate-600' } : { text: '기간 끝남', cls: 'text-slate-600' }
+  return (
+    <li className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[16px] font-bold text-slate-900">{s.typeLabel} <span className={`ml-1 text-[14px] ${state.cls}`}>{state.text}</span></p>
+          <p className="text-[13px] tabular-nums text-slate-600">
+            {dateTime(s.createdAt)} 받음
+            {s.sanctionType === 'SUSPENSION' && ` · ${dateTime(s.startsAt)} ~ ${dateTime(s.endsAt)}`}
+          </p>
+        </div>
+        {s.canAppeal && <Button variant="outline" onClick={onAppeal}>이의 제기하기</Button>}
+      </div>
+      <p className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-rose-50 px-3 py-2.5 text-[14px] leading-relaxed text-slate-900">
+        <span className="block text-[13px] font-semibold text-rose-800">사유</span>{s.reason}
+      </p>
+      {s.sanctionType === 'SUSPENSION' && s.active && (
+        <p className="mt-2 text-[14px] text-slate-700">정지 기간에는 새 일(요청 등록 · 지원 · 수락 등)만 막혀요. 하던 운송과 정산은 그대로 할 수 있어요.</p>
+      )}
+      {s.appealText && (
+        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-[14px]">
+          <p className="whitespace-pre-wrap break-words"><b className="font-semibold text-slate-900">내 이의 제기</b> <span className="tabular-nums text-slate-600">{dateTime(s.appealedAt)}</span><br />{s.appealText}</p>
+          {s.appealReply
+            ? <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3 py-2.5"><b className="font-semibold text-slate-900">관리자 답</b> <span className="tabular-nums text-slate-600">{dateTime(s.appealRepliedAt)}</span><br />{s.appealReply}</p>
+            : <p className="font-semibold text-amber-700">관리자가 확인하고 있어요. 답이 오면 알림으로 알려 드려요.</p>}
+        </div>
+      )}
+    </li>
   )
 }

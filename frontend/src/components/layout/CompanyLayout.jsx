@@ -10,6 +10,8 @@ import { needsReverify } from '../verification/useLayoutMe'
 import AccountCard from './AccountCard'
 import ErrorBoundary from '../common/ErrorBoundary'
 import NotificationBell from '../notification/NotificationBell'
+import SuspensionBanner from '../report/SuspensionBanner'
+import { useSuspension } from '../report/useSuspension'
 
 /*
  * 화주 화면 틀 (design.md 4.5)
@@ -77,6 +79,7 @@ export default function CompanyLayout() {
   const location = useLocation()
   const { pathname } = location
   const [open, setOpen] = useState(false)
+  const suspension = useSuspension() // 일시 정지 중이면 맨 위 안내 띠 (3차 C1)
 
   // 인증 상태는 쿠키가 아니라 매번 서버에서 (인증 직후 바로 바뀌어야 함). 페이지는 useLayoutMe() 로 받음
   const [me, setMe] = useState(undefined)
@@ -187,6 +190,7 @@ export default function CompanyLayout() {
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8 xl:px-10">
         {/* 가운데 정렬 대신 사이드바에 붙여 왼쪽부터 (넓은 화면에서 양옆이 비지 않게) */}
         <div className="max-w-[1480px]">
+          {suspension && pathname !== '/company/reports' && <SuspensionBanner suspension={suspension} role="COMPANY" to="/company/reports" />}
           {/* 인증 전이면 맨 위 안내 띠 (인증 화면 자신에서는 숨김) */}
           {me && me.verificationStatus !== 'APPROVED' && pathname !== '/company/verify' && (
             <VerifyBanner status={me.verificationStatus} to="/company/verify" what="운송 요청을 등록" />

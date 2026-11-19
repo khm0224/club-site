@@ -11,6 +11,8 @@ import { needsReverify } from '../verification/useLayoutMe'
 import AccountCard from './AccountCard'
 import ErrorBoundary from '../common/ErrorBoundary'
 import NotificationBell from '../notification/NotificationBell'
+import SuspensionBanner from '../report/SuspensionBanner'
+import { useSuspension } from '../report/useSuspension'
 
 /*
  * 기사 화면 틀 (design.md 4.6)
@@ -52,6 +54,7 @@ export default function DriverLayout() {
   const { pathname, search } = useLocation()
   const filter = pathname === '/driver/history' ? new URLSearchParams(search).get('filter') : null
   const historyFilter = HISTORY.some((h) => h.filter === filter) ? filter : null
+  const suspension = useSuspension() // 일시 정지 중이면 맨 위 안내 띠 (3차 C1)
 
   // 인증 상태는 쿠키가 아니라 매번 서버에서 (인증 직후 바로 바뀌어야 함). 페이지는 useLayoutMe() 로 받음
   const [me, setMe] = useState(undefined)
@@ -123,6 +126,7 @@ export default function DriverLayout() {
 
       <main className="min-w-0 flex-1 px-4 pb-8 pt-5 sm:px-8 sm:pt-8 xl:px-10">
         <div className="max-w-[1480px]">
+          {suspension && pathname !== '/driver/reports' && <SuspensionBanner suspension={suspension} role="DRIVER" to="/driver/reports" />}
           {/* 인증 전이면 맨 위 안내 띠 (인증 화면 자신에서는 숨김) */}
           {me && me.verificationStatus !== 'APPROVED' && pathname !== '/driver/verify' && (
             <VerifyBanner status={me.verificationStatus} to="/driver/verify" what="차량을 등록하고 요청에 지원" />

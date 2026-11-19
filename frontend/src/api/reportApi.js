@@ -26,3 +26,10 @@ export const getAdminSanctions = (params) => api.get('/api/admin/sanctions', { p
 export const revokeSanction = (id, reason) => api.post(`/api/admin/sanctions/${id}/revoke`, { reason })
 // 이의 제기에 답: decision UPHOLD(유지) · REVOKE(취소), reply 필수 (1000자까지, 당사자에게 보임). 답은 한 번
 export const replyAppeal = (id, decision, reply) => api.post(`/api/admin/sanctions/${id}/appeal-reply`, { decision, reply })
+
+// ===== 내가 받은 제재 (화주 · 기사) =====
+// 내 제재 → SanctionItem[]: { sanctionId, sanctionType, typeLabel, reason, startsAt, endsAt, active, revoked, canAppeal, appealText, appealReply, ... }
+// reason 은 본인에게만 보임. 맨 위 "정지 중" 띠는 active 인 일시 정지 중 endsAt 이 가장 늦은 것
+export const getMySanctions = () => api.get('/api/sanctions/me')
+// 이의 제기 (제재 1건에 한 번): text 10~1000자 → 갱신된 제재 1건. 404 = 남의 제재, 409 = 이미 냄 · 이미 취소됨
+export const appealSanction = (id, text) => api.post(`/api/sanctions/${id}/appeal`, { text })
