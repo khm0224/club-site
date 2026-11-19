@@ -33,6 +33,7 @@ import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
+import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.user.service.UserBlockService;
 
 import lombok.RequiredArgsConstructor;
@@ -65,6 +66,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 	private final EligibilityService eligibilityService;
 	private final NotificationService notificationService;
 	private final UserBlockService userBlockService;
+	private final SanctionService sanctionService;
 	private final RecurringOfferService recurringOfferService;
 	private final Clock clock;
 
@@ -89,6 +91,8 @@ public class ApplicationServiceImpl implements ApplicationService {
 				.filter(s -> s.isOpenAt(now))
 				// P6 차단 (B5): 화주와 차단 관계면 여기서도 404 (AcceptServiceImpl.hiddenByBlock 과 같은 판단)
 				.filter(s -> !userBlockService.isBlockedBetween(userId, s.getSenderUser().getUserId()))
+				// 3차 C1: 화주가 일시 정지 중이면 공고가 숨겨지므로 지원도 404 (AcceptServiceImpl.hiddenBySuspension 과 같은 판단)
+				.filter(s -> sanctionService.activeSuspension(s.getSenderUser().getUserId()).isEmpty())
 				.orElseThrow(() -> BusinessException.notFound(NOT_FOUND));
 		// P5-4: 이 행에 정기 우선 제안이 걸려 있으면 409 (다른 기사 · 우선 기사 모두, 기사 잠금 전 · 읽기만)
 		String offerReason = recurringOfferService.driverBlockReason(shipment, userId);

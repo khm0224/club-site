@@ -59,6 +59,8 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 	 * P6 차단 (B5): 보는 기사(viewerUserId)와 화주 사이에 진행 중 차단이 있으면(어느 쪽이 차단했든) 빠짐.
 	 *   where 와 countQuery 에 같은 조건. Java 에서 결과를 걸러 내면 쪽 크기 · 전체 건수가 틀어지므로 쿼리 안에서 거름.
 	 *   viewerUserId 가 null 이면 비교가 모두 거짓 → 거르지 않음.
+	 * 3차 C1 일시 정지: 화주가 지금 일시 정지 중이면(취소 안 됨, 시작 ≤ 지금 < 끝) 그 화주가 올려 둔 공고는 빠짐 (정지가 풀리면 다시 나타남).
+	 *   이미 배차받은 기사의 운송에는 영향 없음 (여기는 공개 목록뿐)
 	 * 공개 목록 (P5-4): 배차 대기(REQUESTED)이면서, 정기 운송 우선 기사에게 제안 중(PENDING · 기한 전)인 요청은 뺀 것.
 	 * 제안이 거절 · 만료되면 (또는 기한이 지나면) 자동으로 목록에 나타남.
 	 * 정기 회차는 늘 묶음이고 제안은 순번 1(묶음의 가장 작은 번호)에 걸리므로, 대표 행(min)도 제안 걸린 행을 빼고 고름
@@ -83,6 +85,11 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			      and ((ub.blockerUser.userId = :viewerUserId and ub.blockedUser = s.senderUser)
 			        or (ub.blockedUser.userId = :viewerUserId and ub.blockerUser = s.senderUser)))
 			  and not exists (
+			    select 1 from UserSanction us
+			    where us.user = s.senderUser
+			      and us.sanctionType = com.bootcamp.backend.report.entity.SanctionType.SUSPENSION
+			      and us.revokedAt is null and us.startsAt <= :now and us.endsAt > :now)
+			  and not exists (
 			    select 1 from RecurringShipmentOffer o
 			    where o.shipment = s
 			      and o.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
@@ -104,6 +111,11 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 			    where ub.releasedAt is null
 			      and ((ub.blockerUser.userId = :viewerUserId and ub.blockedUser = s.senderUser)
 			        or (ub.blockedUser.userId = :viewerUserId and ub.blockerUser = s.senderUser)))
+			  and not exists (
+			    select 1 from UserSanction us
+			    where us.user = s.senderUser
+			      and us.sanctionType = com.bootcamp.backend.report.entity.SanctionType.SUSPENSION
+			      and us.revokedAt is null and us.startsAt <= :now and us.endsAt > :now)
 			  and not exists (
 			    select 1 from RecurringShipmentOffer o
 			    where o.shipment = s
