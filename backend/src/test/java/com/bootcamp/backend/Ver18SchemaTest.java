@@ -1,6 +1,7 @@
 package com.bootcamp.backend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Connection;
@@ -14,13 +15,13 @@ import org.junit.jupiter.api.Test;
 
 import com.bootcamp.backend.support.Ver18Database;
 
-/** ver18 + 왕복 테스트 마이그레이션: 테이블 27 · CHECK 142 · FK 79 · 부분 UNIQUE 14. */
+/** 최신 구조를 통합한 ver18: 테이블 27 · CHECK 142 · FK 79 · 부분 UNIQUE 14. */
 class Ver18SchemaTest {
 
 	private final DataSource ds = Ver18Database.get().getPostgresDatabase();
 
 	@Test
-	void ver18에_왕복_마이그레이션을_적용한_구조가_맞다() throws SQLException {
+	void 최신_ver18_구조가_맞다() throws SQLException {
 		assertEquals(27, count("select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"));
 		assertEquals(142, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='c' and c.conname like 'chk\\_%'"));
 		assertEquals(79, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='f'"));
@@ -46,6 +47,33 @@ class Ver18SchemaTest {
 			assertTrue(definition.startsWith("CREATE UNIQUE INDEX"), definition);
 			assertTrue(definition.contains("(shipment_assignment_id)"), definition);
 			assertTrue(definition.contains("WHERE") && definition.contains("'RETURN'"), definition);
+		}
+	}
+
+	@Test
+	void 포장_10종을_두_테이블에서_저장하고_목록_밖_값은_거절한다() throws SQLException {
+		String[] units = { "PALLET", "BOX", "BUNDLE", "SACK", "TON_BAG", "DRUM", "ROLL", "CRATE", "UNPACKED", "OTHER" };
+		try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+			c.setAutoCommit(false);
+			try {
+				for (String unit : units) {
+					assertEquals(1, st.executeUpdate("update shipments set cargo_packaging_type='" + unit
+							+ "' where shipment_id=(select min(shipment_id) from shipments)"));
+					assertEquals(1, st.executeUpdate("insert into shipment_cargo_items"
+							+ " (shipment_id, name, weight_kg, quantity, quantity_unit, created_at)"
+							+ " select min(shipment_id), '포장 검증', 1, 1, '" + unit + "', localtimestamp from shipments"));
+				}
+				var shipmentSavepoint = c.setSavepoint();
+				SQLException shipmentError = assertThrows(SQLException.class, () -> st.executeUpdate(
+						"update shipments set cargo_packaging_type='INVALID' where shipment_id=(select min(shipment_id) from shipments)"));
+				assertEquals("23514", shipmentError.getSQLState());
+				c.rollback(shipmentSavepoint);
+				SQLException cargoError = assertThrows(SQLException.class, () -> st.executeUpdate(
+						"update shipment_cargo_items set quantity_unit='INVALID' where name='포장 검증'"));
+				assertEquals("23514", cargoError.getSQLState());
+			} finally {
+				c.rollback();
+			}
 		}
 	}
 
