@@ -5,13 +5,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -30,31 +26,8 @@ public abstract class Ver18SpringTest {
 
 	private final HttpClient http = HttpClient.newHttpClient();
 
-	/**
-	 * 올린 파일(프로필 사진 등)을 두는 폴더: 테스트마다 임시 폴더로 돌려서 실제 업로드 폴더를 건드리지 않음.
-	 * 테스트가 끝나면(JVM 종료) 통째로 지움
-	 */
-	protected static final Path UPLOAD_DIR = createUploadDir();
-
-	private static Path createUploadDir() {
-		try {
-			Path dir = Files.createTempDirectory("clubsite-upload-test");
-			Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-				try (Stream<Path> walk = Files.walk(dir)) {
-					walk.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
-				} catch (IOException ignored) {
-					// 임시 폴더 정리 실패는 무시
-				}
-			}));
-			return dir;
-		} catch (IOException e) {
-			throw new IllegalStateException("테스트 업로드 폴더를 만들지 못했습니다.", e);
-		}
-	}
-
 	@DynamicPropertySource
 	static void ver18Database(DynamicPropertyRegistry registry) {
-		registry.add("com.clubsite.upload.path", UPLOAD_DIR::toString);
 		registry.add("spring.datasource.url", Ver18Database::jdbcUrl);
 		registry.add("spring.datasource.username", () -> "postgres");
 		registry.add("spring.datasource.password", () -> "postgres");

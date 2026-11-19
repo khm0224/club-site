@@ -21,7 +21,6 @@ import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
 import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository.ReviewRef;
 import com.bootcamp.backend.assignment.service.ReviewSupport.Owner;
 import com.bootcamp.backend.common.exception.BusinessException;
-import com.bootcamp.backend.file.ProfileImageService;
 import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.notification.entity.NotificationType;
 import com.bootcamp.backend.notification.service.NotificationService;
@@ -136,8 +135,7 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 		// P6-3 기사 평균 점수 (지원자는 몇 명이라 지원자마다 1번 조회)
 		RatingSummary rating = ratingService.summary(d.getUser().getUserId());
 		return new ApplicantItem(ApplicationResponse.from(a),
-				new ApplicantItem.DriverBrief(d.getDriverId(), d.getUser().getName(), rating.average(), rating.count(),
-						ProfileImageService.urlOf(d.getProfileImagePath())),
+				new ApplicantItem.DriverBrief(d.getDriverId(), d.getUser().getName(), rating.average(), rating.count()),
 				vehicle, check);
 	}
 

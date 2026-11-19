@@ -17,8 +17,7 @@ public record ApplicantItem(
 		Check check) {
 
 	/** ratingAverage: 받은 평가 평균 (소수 1자리, 평가 없으면 NULL), ratingCount: 받은 평가 수 (P6-3) */
-	/** profileImageUrl: 프로필 사진 주소 (없으면 null → 화면은 이름 첫 글자 동그라미, 3차 A1) */
-	public record DriverBrief(Long driverId, String name, Double ratingAverage, long ratingCount, String profileImageUrl) {
+	public record DriverBrief(Long driverId, String name, Double ratingAverage, long ratingCount) {
 	}
 
 	public record VehicleBrief(Long vehicleId, String plateNumber, VehicleType vehicleType, BigDecimal tonnage,

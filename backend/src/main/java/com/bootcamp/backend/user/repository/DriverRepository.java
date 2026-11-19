@@ -18,9 +18,6 @@ public interface DriverRepository extends JpaRepository<Driver, Long> {
 
 	Optional<Driver> findByUser_UserId(Long userId);
 
-	/** 프로필 사진 식별자로 그 기사를 찾음 (사진을 내려 줄 때, 사용자가 보낸 값이 아니라 DB 에 있는 값만 파일로 연결) */
-	Optional<Driver> findByProfileImagePath(String profileImagePath);
-
 	/** 기사 인증 신청: 같은 기사가 버튼을 두 번 눌러도 순서대로 처리되게 잠금 (5단계 1번) */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select d from Driver d where d.user.userId = :userId")
