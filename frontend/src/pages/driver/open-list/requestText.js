@@ -1,5 +1,5 @@
 import {
-  areaShort, cargoTypeLabel, dayLabel, handlingLabels, hourMinute, num, packagingCountUnit, paymentLabel, shortAddr, temperatureLabel, toMs, vehicleLabel,
+  areaShort, cargoTypeLabel, dayLabel, driveTime, handlingLabels, hourMinute, num, packagingCountUnit, paymentLabel, shortAddr, temperatureLabel, toMs, vehicleLabel,
 } from '../../../utils/format'
 
 /*
@@ -16,11 +16,12 @@ export const toOf = (r) => placeOf(r.deliverySido, r.deliverySigungu, r.delivery
 export const dayTime = (s) => (s ? `${dayLabel(s).text} ${hourMinute(s)}` : null)
 const sameDay = (a, b) => !!a && !!b && String(a).slice(0, 10) === String(b).slice(0, 10)
 
-/** 시각 줄 조각: 상차 "오늘 14:00 상차" · 하차 기한 (상차와 같은 날이면 시각만) "19:00까지" · 거리 "75km" */
+/** 시각 줄 조각: 상차 "오늘 14:00 상차" · 하차 기한 (상차와 같은 날이면 시각만) "19:00까지" · 거리 "75km" · 운행 "약 1시간 40분" */
 export const whenParts = (r) => ({
   pickup: r.pickupAt ? `${dayTime(r.pickupAt)} 상차` : null,
   due: r.deliveryDueAt ? `${sameDay(r.pickupAt, r.deliveryDueAt) ? hourMinute(r.deliveryDueAt) : dayTime(r.deliveryDueAt)}까지` : null,
   km: r.distanceKm != null ? num(r.distanceKm, 'km') : null,
+  drive: driveTime(r.distanceKm),
 })
 
 /** 상차가 3시간 안 (지나지 않음) — 지금까지 이 화면 카드(OrderCard)가 쓰던 규칙 그대로. now = 1분마다 바뀌는 시각 */
@@ -48,6 +49,28 @@ export const tagsOf = (r) => [
   ...(r.requiresLift ? [{ label: '리프트', tone: 'plain' }] : []),
   ...(r.stopCount > 0 ? [{ label: `경유 ${num(r.stopCount)}곳`, tone: 'plain' }] : []),
   ...(r.paymentMethod ? [{ label: paymentLabel(r.paymentMethod), tone: 'plain' }] : []),
+]
+
+/** 휴대폰 한 줄 태그 순서 (상차 임박은 TagLine 이 맨 앞에): 긴급 → 냉장/냉동 → 취급 주의 → 차량 → 결제 → 리프트 → 경유 */
+export const lineTagsOf = (r) => [
+  ...(r.urgent ? [{ label: '긴급', tone: 'hot' }] : []),
+  ...(coldLabel(r) ? [{ label: coldLabel(r), tone: 'cold' }] : []),
+  ...handlingLabels(r).map((label) => ({ label, tone: 'care' })),
+  { label: vehicleText(r), tone: 'veh' },
+  ...(r.paymentMethod ? [{ label: paymentLabel(r.paymentMethod), tone: 'plain' }] : []),
+  ...(r.requiresLift ? [{ label: '리프트', tone: 'plain' }] : []),
+  ...(r.stopCount > 0 ? [{ label: `경유 ${num(r.stopCount)}곳`, tone: 'plain' }] : []),
+]
+
+/** 미리보기 태그 줄 순서: 차량 → 결제 → 취급 주의(긴급 · 냉장/냉동 · 파손 · 쌓기 금지 · 습기) → 리프트 → 경유 */
+export const previewTagsOf = (r) => [
+  { label: vehicleText(r), tone: 'veh' },
+  ...(r.paymentMethod ? [{ label: paymentLabel(r.paymentMethod), tone: 'plain' }] : []),
+  ...(r.urgent ? [{ label: '긴급', tone: 'hot' }] : []),
+  ...(coldLabel(r) ? [{ label: coldLabel(r), tone: 'cold' }] : []),
+  ...handlingLabels(r).map((label) => ({ label, tone: 'care' })),
+  ...(r.requiresLift ? [{ label: '리프트', tone: 'plain' }] : []),
+  ...(r.stopCount > 0 ? [{ label: `경유 ${num(r.stopCount)}곳`, tone: 'plain' }] : []),
 ]
 
 /** 미리보기 화물 줄 "식품 · 농산물 · 팔레트 12개 · 4,200kg" + 굵게 보일 주의 낱말 */

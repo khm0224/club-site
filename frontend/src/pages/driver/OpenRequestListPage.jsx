@@ -22,7 +22,7 @@ const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fare', label: 
  * 기사: 배차 대기(REQUESTED) 요청 찾기 — 시안 "Claude outputs/3차_계획서/시안/기사요청찾기_분할.html"
  * 위: 제목 "요청 찾기" + 운행 스위치 / 거르기 한 줄 [정렬] [내 차로 가능한 것만] 건수 · (PC lg 이상) 검색
  * 목록 = 줄 목록 (open-list/RequestRow). 먹색 머리 줄 + 1px 괘선 + 짝수 줄 옅은 회색
- *   PC 1280px 이상: 왼쪽 목록 · 오른쪽 미리보기 420px (open-list/RequestPreview). 줄 = 버튼, 첫 줄이 기본 선택
+ *   PC 1280px 이상: 왼쪽 목록 · 오른쪽 미리보기 380px · 1536px 이상 480px (open-list/RequestPreview). 줄 = 버튼, 첫 줄이 기본 선택
  *     지원은 미리보기의 [지원하기] 에서만 (목록 응답 값만 씀, 상세 API 더 부르지 않음)
  *   그보다 좁으면: 미리보기 없음, 줄 = 상세(/driver/open/:id) 링크 → 지원은 상세 화면에서
  * 지원하기 = P3-3 지원 API (applyRequest, 차량 · 메시지 없이). 바로 배차되지 않고 화주가 검토 → 선정
@@ -233,32 +233,32 @@ export default function OpenRequestListPage() {
       {confirmDialog}
       {/* 제목 + 운행 스위치 */}
       <div className="flex min-h-14 items-center justify-between gap-3">
-        <h1 className="text-[22px] font-bold leading-7 text-slate-900 lg:text-[24px] lg:leading-8">요청 찾기</h1>
+        <h1 className="text-[22px] font-black leading-7 text-neutral-900 lg:text-[24px] lg:leading-8">요청 찾기</h1>
         {me && <DriveSwitch on={drivable !== false} busy={toggling} onToggle={() => setDrive(drivable === false)} />}
       </div>
       <div ref={errRef} className="scroll-mt-20"><Alert live className="mt-2">{error}</Alert></div>
 
       {/* 거르기 한 줄: 정렬 · 내 차로 가능한 것만 · 건수(휴대폰) · 검색(PC lg 이상)
           휴대폰은 화면 끝까지 흰 띠 + 아래 2px 먹색 선 (바로 아래 목록과 이어짐) */}
-      <div className="-mx-4 flex h-12 items-center gap-3 whitespace-nowrap border-b-2 border-slate-900 bg-white px-4 sm:mx-0 sm:mt-4 sm:gap-2 sm:border-0 sm:bg-transparent sm:px-0">
+      <div className="-mx-4 flex h-12 items-center gap-3 whitespace-nowrap border-b-2 border-neutral-900 bg-white px-4 sm:mx-0 sm:mt-4 sm:box-content sm:gap-2 sm:bg-transparent sm:px-0 sm:pb-3">
         <span id="open-sort-label" className="sr-only">정렬</span>
         <Dropdown id="open-sort" labelledBy="open-sort-label" value={sort} onChange={(v) => { setError(''); setNotice(''); setParams({ sort: v }) }} options={SORTS}
-          buttonClassName="h-12 gap-1 rounded-lg text-[16px] font-semibold text-slate-900 sm:border sm:border-slate-300 sm:bg-white sm:px-4" />
+          buttonClassName="h-12 gap-1 rounded-none text-[16px] font-bold text-neutral-900 sm:border sm:border-neutral-900 sm:bg-white sm:px-4" />
         {vehicles && !locked && (
-          <label className="inline-flex h-12 cursor-pointer select-none items-center gap-2 rounded-lg text-[16px] font-semibold text-slate-900 sm:border sm:border-slate-300 sm:bg-white sm:px-4">
-            <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-5 w-5 shrink-0 rounded border-slate-500 accent-indigo-700" />
+          <label className="inline-flex h-12 cursor-pointer select-none items-center gap-2 rounded-none text-[16px] font-bold text-neutral-900 sm:border sm:border-neutral-900 sm:bg-white sm:px-4">
+            <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-5 w-5 shrink-0 rounded-none border-neutral-900 accent-neutral-900" />
             내 차로 가능한 것만
           </label>
         )}
-        <p className="ml-auto font-semibold tabular-nums text-slate-900 sm:hidden">{total}</p>
+        <p className="ml-auto text-[16px] font-black tabular-nums text-neutral-900 sm:hidden">{total}</p>
         <label className="relative ml-auto hidden w-[280px] lg:block">
           <span className="sr-only">지역 · 업체명 검색</span>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-900" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="지역 · 업체명 검색"
-            className="h-12 w-full rounded-lg border border-slate-300 bg-white pl-11 pr-3 text-[16px] outline-none placeholder:text-slate-600 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600" />
+            className="h-12 w-full rounded-none border border-neutral-900 bg-white pl-11 pr-3 text-[16px] font-bold text-neutral-900 outline-none placeholder:font-bold placeholder:text-neutral-600 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600" />
         </label>
       </div>
-      {info && <p className="mt-2 text-[14px] leading-5 text-slate-600">{info}</p>}
+      {info && <p className="mt-2 text-[14px] font-bold leading-5 text-neutral-600">{info}</p>}
       {/* 낭독기용: 늘 그려 두는 칸 (sr-only 는 absolute 라 줄 배치 간격에 끼지 않음) */}
       <p className="sr-only" aria-live="polite">{filtering && showList ? `이 쪽 ${rows.length}건 중 ${shown.length}건` : ''}</p>
       <p className="sr-only" role="status">{notice}</p>
@@ -273,11 +273,11 @@ export default function OpenRequestListPage() {
       </Alert>
 
       {/* 목록 판 (+ PC 1280px 이상 오른쪽 미리보기). 쪽을 넘기면 목록 판 머리로 스크롤 · 포커스 */}
-      <div ref={areaRef} className="sm:mt-4 xl:grid xl:grid-cols-[minmax(0,1fr)_420px] 2xl:grid-cols-[minmax(0,1fr)_480px] xl:items-start xl:gap-6">
-        <section ref={listRef} tabIndex={-1} aria-label="요청 목록" className="-mx-4 scroll-mt-20 overflow-hidden bg-white outline-none sm:mx-0 sm:rounded-lg sm:border sm:border-slate-200">
-          <div className="hidden h-11 items-center justify-between gap-4 bg-slate-800 px-5 text-[14px] font-semibold leading-5 text-white sm:flex">
-            <span>경로 · 상차 · 조건 <span className="ml-1 tabular-nums">전체 {total}</span></span>
-            <span>운송비 · km당</span>
+      <div ref={areaRef} className="mt-4 xl:grid xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_480px] xl:items-start xl:gap-6">
+        <section ref={listRef} tabIndex={-1} aria-label="요청 목록" className="-mx-4 scroll-mt-20 overflow-hidden rounded-none border-y border-neutral-900 bg-white outline-none sm:mx-0 sm:border">
+          <div className="hidden h-12 items-center justify-between gap-4 bg-neutral-800 px-4 text-[16px] font-bold leading-6 text-white sm:flex">
+            <span>상하차 정보 / 태그 <span className="tabular-nums">· 전체 {total}</span></span>
+            <span>운송비 / km당</span>
           </div>
           {!data && !listError && <Loading />}
           {/* 다시 불러오는 동안: 이전 목록을 그대로 두고 흐리게만 */}
@@ -286,10 +286,10 @@ export default function OpenRequestListPage() {
               {rows.length === 0 && <Empty bare title="지금은 올라온 요청이 없어요" desc="잠시 후 다시 확인해 주세요." />}
               {rows.length > 0 && shown.length === 0 && (
                 <Empty bare title={onlyMine && !words ? '이 쪽에는 내 차로 갈 수 있는 요청이 없어요' : '조건에 맞는 요청이 없어요'} desc={onlyMine && !words ? '다음 쪽을 보거나, 다른 차종 · 톤수 차량을 등록해 보세요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
-                  action={<button type="button" onClick={() => { setQ(''); setOnlyMine(false) }} className={`inline-flex h-12 items-center rounded-lg px-5 text-[16px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>전체 보기</button>} />
+                  action={<button type="button" onClick={() => { setQ(''); setOnlyMine(false) }} className={`inline-flex h-12 items-center rounded-none border-2 border-neutral-900 bg-white px-5 text-[16px] font-bold text-neutral-900 hover:bg-neutral-100 ${FOCUS}`}>전체 보기</button>} />
               )}
               {shown.length > 0 && (
-                <ul className="divide-y divide-slate-200">
+                <ul className="divide-y divide-neutral-300">
                   {shown.map((r, i) => (
                     <li key={r.shipmentId}>
                       <RequestRow r={r} fit={fitOf(r)} state={rowState(r)} now={now} wide={wide} striped={i % 2 === 1}

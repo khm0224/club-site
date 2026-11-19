@@ -13,11 +13,11 @@ export default function DriveSwitch({ on, busy = false, onToggle }) {
       aria-busy={busy || undefined}
       disabled={busy}
       onClick={onToggle}
-      className={`inline-flex h-12 shrink-0 items-center gap-3 rounded-lg px-1 text-[16px] disabled:cursor-progress disabled:opacity-60 ${FOCUS}`}
+      className={`inline-flex h-12 shrink-0 items-center gap-3 rounded-none px-1 text-[16px] disabled:cursor-progress disabled:opacity-60 ${FOCUS}`}
     >
-      <span className={on ? 'font-bold text-emerald-700' : 'font-semibold text-slate-700'}>{on ? '운행 켬' : '운행 끔'}</span>
-      <span aria-hidden="true" className={`relative h-8 w-[52px] shrink-0 rounded-lg transition-colors motion-reduce:transition-none ${on ? 'bg-emerald-600' : 'bg-slate-500'}`}>
-        <span className={`absolute top-1 h-6 w-6 rounded-md bg-white shadow-sm transition-[left] motion-reduce:transition-none ${on ? 'left-6' : 'left-1'}`} />
+      <span className={on ? 'font-black text-emerald-700' : 'font-bold text-neutral-700'}>{on ? '운행 켬' : '운행 끔'}</span>
+      <span aria-hidden="true" className={`relative h-8 w-[52px] shrink-0 rounded-none transition-colors motion-reduce:transition-none ${on ? 'bg-emerald-600' : 'bg-neutral-500'}`}>
+        <span className={`absolute top-1 h-6 w-6 rounded-none bg-white shadow-sm transition-[left] motion-reduce:transition-none ${on ? 'left-6' : 'left-1'}`} />
       </span>
     </button>
   )
