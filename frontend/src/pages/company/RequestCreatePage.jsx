@@ -229,20 +229,15 @@ function RequestCreateForm() {
     setProvidedCount((previous) => count > 1 ? 0 : Math.min(previous, count))
   }
   const nextStopId = useRef(1)
-  // 경유지가 있으면 1대씩 등록 (서버도 400). 트럭마다 경로가 다르면 요청을 따로 만듭니다.
-  const hasStops = stopIds.length > 0
-  const singleVehicle = hasStops || roundTrip
   const changeTripType = (value) => {
     setRoundTrip(value)
     setForm((previous) => ({ ...previous, distanceKm: '' }))
-    if (value) changeVehicleCount(1)
   }
   const stopCount = stopIds.length // 경유 할증 (예상 운임)
 
   const addStop = () => {
     const id = `stop${nextStopId.current++}`
     setStopIds((ids) => ids.length < MAX_STOPS ? [...ids, id] : ids)
-    if (vehicleCount > 1) changeVehicleCount(1)
   }
 
   const removeStop = (id) => {
@@ -512,10 +507,8 @@ function RequestCreateForm() {
             <div className="grid gap-4 border-b border-slate-200 pb-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <p className="text-sm font-semibold">모집 기사 수</p>
-                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={singleVehicle ? 1 : 100} onChange={changeVehicleCount} unit="명" />
-                {singleVehicle ? (
-                  <p className="text-[13px] text-slate-600">경유 또는 왕복 요청은 1대씩 등록해요. 트럭마다 경로가 다르면 따로 등록해 주세요.</p>
-                ) : vehicleCount > 1 && (
+                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={100} onChange={changeVehicleCount} unit="명" />
+                {vehicleCount > 1 && (
                   <p className="text-[13px] text-slate-600">입력한 전체 화물을 포장 수량 기준으로 균등 배분해요. 남는 수량은 앞 차량부터 나누며, 배분 후 차량별 적재 한도를 확인해요.</p>
                 )}
               </div>

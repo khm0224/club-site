@@ -11,6 +11,19 @@ import com.bootcamp.backend.support.Ver18SpringTest;
 
 /** 등록 API와 실제 저장 내용을 검증합니다. RETURN 운행은 다음 단계에서 구현합니다. */
 class P4RoundTripRegistrationTest extends Ver18SpringTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.bootcamp.backend.request.service.RoadRouteService roads;
+    @org.junit.jupiter.api.BeforeEach
+    void mockRoadProvider() {
+        org.mockito.Mockito.when(roads.fromAddresses(org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyBoolean()))
+            .thenAnswer(inv -> {
+                java.util.List<String> addresses = inv.getArgument(0);
+                var points = addresses.stream().map(a -> new com.bootcamp.backend.request.service.RoadRouteService.Point(37.5 + addresses.indexOf(a) * 0.01,127)).toList();
+                return new com.bootcamp.backend.request.service.RoadRouteService.AddressRoute(
+                    new com.bootcamp.backend.request.service.RoadRouteService.Distance(100000L, java.util.List.of(100000L)), points);
+            });
+    }
+
 
     static String cargo(String name, int from, int quantity, int weight, String unloads) {
         return """
@@ -161,7 +174,7 @@ class P4RoundTripRegistrationTest extends Ver18SpringTest {
     }
 
     @Test
-    void 출발화물_직접복귀와_복귀지상차와_왕복여러대는_거절한다() throws Exception {
+    void 잘못된복귀화물은_거절하고_왕복여러대는_허용한다() throws Exception {
         String token = login("hwaju@test.com");
         for (String items : new String[] {
                 cargo("원점 회귀", 0, 1, 100, "[{\"stopSeq\":2,\"quantity\":1}]"),
@@ -170,6 +183,31 @@ class P4RoundTripRegistrationTest extends Ver18SpringTest {
             assertEquals(400, r.status(), r.body());
         }
         Res r = post("/api/requests", request(false, "ROUND_TRIP", 2, cargo("납품품", 0, 2, 100, "[]")), token);
-        assertEquals(400, r.status(), r.body());
+        assertEquals(201, r.status(), r.body());
     }
+    @Test
+    void 왕복여러대의_납품회수총량과_개별적재한도를_DB에_보존한다() throws Exception {
+        String items = cargo("납품",0,4,8000,"[]") + "," + cargo("회수",1,4,6000,"[]");
+        Res response = post("/api/requests", request(false,"ROUND_TRIP",2,items),login("hwaju@test.com"));
+        assertEquals(201,response.status(),response.body());
+        assertEquals("2",field(response.body(),"vehicleCount"));
+        var group = java.util.UUID.fromString(field(response.body(),"groupId"));
+        try (var c = Ver18Database.get().getPostgresDatabase().getConnection();
+             var s = c.prepareStatement("select count(*),sum(cargo_weight_kg),max(max_onboard_weight_kg) from shipments where group_id=?")) {
+            s.setObject(1,group);
+            try (var r = s.executeQuery()) {
+                assertTrue(r.next()); assertEquals(2,r.getInt(1));
+                assertEquals(0,new BigDecimal("14000").compareTo(r.getBigDecimal(2)));
+                assertEquals(0,new BigDecimal("4000").compareTo(r.getBigDecimal(3)));
+            }
+            try (var q = c.prepareStatement("select sum(i.quantity),sum(i.weight_kg) from shipment_cargo_items i join shipments s using(shipment_id) where s.group_id=? and i.returns_to_origin")) {
+                q.setObject(1,group);
+                try (var r=q.executeQuery()) {
+                    assertTrue(r.next()); assertEquals(4,r.getInt(1));
+                    assertEquals(0,new BigDecimal("6000").compareTo(r.getBigDecimal(2)));
+                }
+            }
+        }
+    }
+
 }

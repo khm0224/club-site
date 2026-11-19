@@ -121,11 +121,47 @@ export function vehicleLoads(cargoItems, vehicleCount) {
 
 /**
  * 1대가 실어야 하는 최대 무게(kg).
- * 경유지 있음(1대): 최대 동시 적재량 / 직행 N대: 서버와 같은 배분에서 가장 무거운 1대
+ * 경유·왕복을 포함해 서버와 같은 화물 줄 배분 후 차량별 최대 동시 적재량
  */
 export function perVehicleMaxKg(cargoItems, stopIds, vehicleCount, options = {}) {
-  if (stopIds.length > 0 || options.roundTrip) return maxOnboardKg(cargoItems, stopIds, options)
-  return Math.max(0, ...vehicleLoads(cargoItems, vehicleCount).map((load) => load.weightKg))
+  if (!stopIds.length && !options.roundTrip) return Math.max(0, ...vehicleLoads(cargoItems, vehicleCount).map((load) => load.weightKg))
+  const count = Math.max(1, toQuantity(vehicleCount))
+  const ids = ['pickup', ...stopIds, 'delivery', ...(options.roundTrip ? ['return'] : [])]
+  const changes = Array.from({ length: count }, () => Array(ids.length).fill(0))
+  let next = 0
+  for (const item of cargoItems) {
+    const quantity = toQuantity(item.quantity)
+    const cents = toCents(item.weight)
+    const pickup = ids.indexOf(item.from)
+    if (!quantity || cents <= 0 || pickup < 0) continue
+    let unloaded = 0
+    let unloadedCents = 0
+    for (const visit of unloadPlan(item, stopIds, options)) {
+      if (visit.quantity <= 0) continue
+      unloaded += visit.quantity
+      const cumulative = Math.round(cents * unloaded / quantity)
+      const rowCents = cumulative - unloadedCents
+      unloadedCents = cumulative
+      let allocated = 0
+      let allocatedCents = 0
+      for (let offset = 0; offset < count; offset++) {
+        const share = Math.floor(visit.quantity / count) + (offset < visit.quantity % count ? 1 : 0)
+        if (!share) continue
+        allocated += share
+        const weight = Math.round(rowCents * allocated / visit.quantity)
+        const delta = weight - allocatedCents
+        allocatedCents = weight
+        const vehicle = (next + offset) % count
+        changes[vehicle][pickup] += delta
+        changes[vehicle][ids.indexOf(visit.id)] -= delta
+      }
+      next = (next + visit.quantity % count) % count
+    }
+  }
+  return Math.max(0, ...changes.map((deltas) => {
+    let onboard = 0
+    return Math.max(0, ...deltas.map((delta) => { onboard += delta; return onboard / 100 }))
+  }))
 }
 
 /** TONNAGES 중 kg 을 실을 수 있는 가장 작은 톤수(문자열). 25톤으로도 안 되면 null */
@@ -144,16 +180,16 @@ export function recommendCount(totalKg) {
 }
 
 /**
- * 직행을 몇 대로 나눠야 1대분이 25톤 이하가 되는지: recommendCount 부터 1씩 올려 가장 작은 대수.
+ * 운송을 몇 대로 나눠야 차량별 최대 동시 적재량이 25톤 이하가 되는지: recommendCount 부터 1씩 올려 가장 작은 대수.
  * 전체 포장 수량 · 100대를 넘으면(한 포장이 25톤을 넘는 경우 등) null
  */
-function recommendSplit(cargoItems) {
+function recommendSplit(cargoItems, stopIds = [], options = {}) {
   const totalQuantity = cargoItems
     .filter((item) => toCents(item.weight) > 0)
     .reduce((sum, item) => sum + toQuantity(item.quantity), 0)
   const limit = Math.min(totalQuantity, MAX_VEHICLES)
-  for (let count = Math.max(1, recommendCount(totalWeightKg(cargoItems))); count <= limit; count++) {
-    const kg = perVehicleMaxKg(cargoItems, [], count)
+  for (let count = Math.max(1, recommendCount(stopIds.length || options.roundTrip ? maxOnboardKg(cargoItems, stopIds, options) : totalWeightKg(cargoItems))); count <= limit; count++) {
+    const kg = perVehicleMaxKg(cargoItems, stopIds, count, options)
     if (kg <= MAX_TONNAGE_KG) return { count, tonnage: recommendTonnage(kg) }
   }
   return null
@@ -162,16 +198,14 @@ function recommendSplit(cargoItems) {
 /**
  * 3번 칸 추천 줄에 보일 내용 (design 4-4 표). 계산할 화물이 없으면 null
  * - tonnage: 추천 톤수(+ 온도에 맞는 차종)
- * - split: 직행인데 1대분이 25톤 초과 → count 대로 나누면 tonnage 톤
- * - unsplittable: 직행인데 몇 대로 나눠도 25톤 초과
- * - overStops: 경유지가 있고 25톤 초과
+ * - split: 1대분이 25톤 초과 → count 대로 나누면 tonnage 톤
+ * - unsplittable: 몇 대로 나눠도 25톤 초과
  */
 export function vehicleAdvice(cargoItems, stopIds, vehicleCount, temperature, options = {}) {
   const kg = perVehicleMaxKg(cargoItems, stopIds, vehicleCount, options)
   if (!(kg > 0)) return null
   const tonnage = recommendTonnage(kg)
   if (tonnage) return { kind: 'tonnage', kg, tonnage, vehicleType: recommendVehicleType(temperature) }
-  if (stopIds.length > 0 || options.roundTrip) return { kind: 'overStops', kg }
-  const split = recommendSplit(cargoItems)
+  const split = recommendSplit(cargoItems, stopIds, options)
   return split ? { kind: 'split', kg, ...split, vehicleType: recommendVehicleType(temperature) } : { kind: 'unsplittable', kg }
 }
