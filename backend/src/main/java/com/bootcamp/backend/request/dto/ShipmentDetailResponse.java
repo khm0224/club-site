@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.file.ProfileImageService;
 import com.bootcamp.backend.request.entity.LoadType;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStop;
@@ -58,14 +59,15 @@ public record ShipmentDetailResponse(
 
 	/** 배차 정보 (1차 DispatchInfo). acceptDeadline = PENDING 일 때 기사 응답 기한 (10번 #16, 계산 값), 아니면 null */
 	public record AssignmentInfo(Long shipmentAssignmentId, AssignmentStatus status, Long driverId, String driverName,
-			String driverPhone, String plateNumber, VehicleType vehicleType, BigDecimal tonnage,
+			String driverProfileImageUrl, String driverPhone, String plateNumber, VehicleType vehicleType, BigDecimal tonnage,
 			LocalDateTime assignedAt, LocalDateTime acceptedAt, LocalDateTime departedAt, LocalDateTime pickedUpAt,
 			LocalDateTime deliveredAt, LocalDateTime endedAt, LocalDateTime acceptDeadline) {
 
 		public static AssignmentInfo from(ShipmentAssignment a) {
 			Vehicle v = a.getVehicle();
 			return new AssignmentInfo(a.getShipmentAssignmentId(), a.getStatus(), a.getDriver().getDriverId(),
-					a.getDriver().getUser().getName(), a.getDriver().getUser().getPhone(),
+					a.getDriver().getUser().getName(), ProfileImageService.urlOf(a.getDriver().getProfileImagePath()),
+					a.getDriver().getUser().getPhone(),
 					v.getPlateNumber(), v.getVehicleType(), v.getTonnage(),
 					a.getAssignedAt(), a.getAcceptedAt(), a.getDepartedAt(), a.getPickedUpAt(), a.getDeliveredAt(),
 					a.getEndedAt(), a.acceptDeadline());

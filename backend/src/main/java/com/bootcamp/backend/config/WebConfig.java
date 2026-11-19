@@ -13,9 +13,6 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH");
     }
 
-    @Override
-    public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registry.addResourceHandler("/uploads/**")
-                .addResourceLocations("file:///C:/upload/clubsite/");
-    }
+    // 올린 파일은 웹으로 바로 열리는 폴더가 아니라 /api/files/… 로 서버가 권한을 확인하고 내려 줌 (3차 A1, 02_보안 SD1).
+    // 예전 /uploads/** 고정 경로(C:/upload/clubsite)는 지움
 }

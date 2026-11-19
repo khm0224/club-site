@@ -124,6 +124,15 @@ public class Driver extends BaseTimeEntity {
 		return verificationStatus == VerificationStatus.APPROVED;
 	}
 
+	/** 프로필 사진 저장 식별자 (FileStorage key). 경로가 아니라 서버가 만든 값 (3차 A1) */
+	public void changeProfileImage(String storageKey) {
+		this.profileImagePath = storageKey;
+	}
+
+	public void clearProfileImage() {
+		this.profileImagePath = null;
+	}
+
 	public void changeDrivable(boolean drivable) {
 		this.drivable = drivable;
 	}

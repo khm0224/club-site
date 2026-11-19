@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.file.ProfileImageService;
 import com.bootcamp.backend.user.entity.CompanyMember;
 import com.bootcamp.backend.user.entity.MemberStatus;
 import com.bootcamp.backend.user.entity.User;
@@ -35,6 +36,7 @@ public class WithdrawalService {
 	private final CompanyMemberRepository companyMemberRepository;
 	private final VehicleAssignmentRepository vehicleAssignmentRepository;
 	private final OpenWorkService openWorkService;
+	private final ProfileImageService profileImageService;
 	private final PasswordEncoder passwordEncoder;
 
 	/** 비밀번호가 틀리면 400 (401 이면 화면이 로그인으로 튕김, S3 와 같은 이유) */
@@ -55,7 +57,10 @@ public class WithdrawalService {
 		}
 
 		// 기사: 배차 안 받게 끄고, 쓰던 회사 차 배정 종료 (검토 중 지원서 철회는 아래 공통 정리)
-		driverRepository.findByUser_UserId(userId).ifPresent(d -> d.changeDrivable(false));
+		driverRepository.findByUser_UserId(userId).ifPresent(d -> {
+			d.changeDrivable(false);
+			profileImageService.dropFrom(d); // 프로필 사진: 칸을 비우고 DB 저장이 성공한 뒤 파일 삭제 (실패해도 탈퇴는 그대로)
+		});
 		vehicleAssignmentRepository.findByDriver_User_UserIdAndEndedAtIsNull(userId)
 				.forEach(VehicleAssignment::end);
 

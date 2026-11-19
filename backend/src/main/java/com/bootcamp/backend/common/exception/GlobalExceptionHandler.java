@@ -15,6 +15,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.bootcamp.backend.common.response.ApiResponse;
@@ -63,6 +66,18 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
 	public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
 		return ResponseEntity.badRequest().body(ApiResponse.fail("'" + e.getName() + "' 값이 올바르지 않습니다."));
+	}
+
+	/** 서버 설정 한도(한 파일 10MB)를 넘긴 업로드. 5MB 규칙은 서비스가 따로 검사 */
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ResponseEntity<ApiResponse<Void>> handleTooLarge(MaxUploadSizeExceededException e) {
+		return ResponseEntity.badRequest().body(ApiResponse.fail("파일이 너무 큽니다. 사진은 5MB 이하만 올릴 수 있습니다."));
+	}
+
+	/** 파일 칸(file)이 빠졌거나 파일 형식(multipart)이 아닌 요청 */
+	@ExceptionHandler({ MissingServletRequestPartException.class, MultipartException.class })
+	public ResponseEntity<ApiResponse<Void>> handleMultipart(Exception e) {
+		return ResponseEntity.badRequest().body(ApiResponse.fail("사진 파일을 선택해 주세요."));
 	}
 
 	@ExceptionHandler(NoResourceFoundException.class)
