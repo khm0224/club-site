@@ -229,7 +229,7 @@ export default function OpenRequestListPage() {
   const goPage = (p) => { setError(''); setNotice(''); pendingFocus.current = true; setParams({ sort, page: p }) }
 
   return (
-    <div className="max-w-[1200px] break-keep">
+    <div className="break-keep">
       {confirmDialog}
       {/* 제목 + 운행 스위치 */}
       <div className="flex min-h-14 items-center justify-between gap-3">
@@ -273,7 +273,7 @@ export default function OpenRequestListPage() {
       </Alert>
 
       {/* 목록 판 (+ PC 1280px 이상 오른쪽 미리보기). 쪽을 넘기면 목록 판 머리로 스크롤 · 포커스 */}
-      <div ref={areaRef} className="sm:mt-4 xl:grid xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-6">
+      <div ref={areaRef} className="sm:mt-4 xl:grid xl:grid-cols-[minmax(0,1fr)_420px] 2xl:grid-cols-[minmax(0,1fr)_480px] xl:items-start xl:gap-6">
         <section ref={listRef} tabIndex={-1} aria-label="요청 목록" className="-mx-4 scroll-mt-20 overflow-hidden bg-white outline-none sm:mx-0 sm:rounded-lg sm:border sm:border-slate-200">
           <div className="hidden h-11 items-center justify-between gap-4 bg-slate-800 px-5 text-[14px] font-semibold leading-5 text-white sm:flex">
             <span>경로 · 상차 · 조건 <span className="ml-1 tabular-nums">전체 {total}</span></span>

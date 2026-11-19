@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { FOCUS, FOCUS_IN } from '../../../components/common/ui'
+import { FOCUS, FOCUS_IN, Plate } from '../../../components/common/ui'
 import { driveTime, num, paymentLabel, perKm, won } from '../../../utils/format'
 import { cargoKeys, cargoText, dayTime, fromOf, isSoon, toOf, vehicleText } from './requestText'
 
@@ -80,6 +80,8 @@ export default function RequestPreview({ r, fit, state, now, busy = false, disab
 const MORE = 'flex h-12 items-center justify-center rounded-lg font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900'
 const CTA = 'mt-3 grid h-14 w-full place-items-center rounded-lg text-[18px] font-bold'
 const CTA_MAIN = `${CTA} bg-indigo-700 text-white transition-colors hover:bg-indigo-800 active:bg-indigo-900 disabled:opacity-60 motion-reduce:transition-none ${FOCUS}`
+// 운행이 꺼져 있을 때 [운행 켜고 지원하기]: 운행 스위치와 같은 초록 계열
+const CTA_DRIVE = `${CTA} bg-emerald-700 text-white transition-colors hover:bg-emerald-800 active:bg-emerald-900 disabled:opacity-60 motion-reduce:transition-none ${FOCUS}`
 const CTA_LINE = `${CTA} border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 ${FOCUS}`
 const CTA_OFF = `${CTA} cursor-not-allowed bg-slate-200 text-slate-600`
 const LINE = 'flex items-start gap-2 text-[16px] leading-6'
@@ -93,8 +95,9 @@ function Info({ label, children }) {
   )
 }
 
-function Check() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-0.5 shrink-0"><path d="M5 12l4 4 10-10" /></svg>
+// center: 키 큰 번호판과 한 줄에 둘 때 (위 여백 없이 가운데 맞춤)
+function Check({ center = false }) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`${center ? '' : 'mt-0.5 '}shrink-0`}><path d="M5 12l4 4 10-10" /></svg>
 }
 
 function Footer({ r, fit, state, busy, disabled, onApply }) {
@@ -136,14 +139,24 @@ function Footer({ r, fit, state, busy, disabled, onApply }) {
     : fit.state === 'unknown'
       ? <p className={`${LINE} text-slate-800`}>내 정보를 못 불러왔어요. 지원하면 서버가 확인해요</p>
       : fit.car
-        ? <p className={`${LINE} font-bold text-emerald-700`}><Check /><span>내 차 <span className="tabular-nums">{fit.car.plateNumber}</span> 으로 지원할 수 있어요{off && <span className="font-normal text-slate-800"> · 운행이 꺼져 있어요</span>}</span></p>
+        ? (
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[16px] font-bold leading-6 text-emerald-700">
+            <Check center /><span>내 차</span><Plate number={fit.car.plateNumber} /><span>으로 지원할 수 있어요</span>
+          </p>
+        )
         : fit.carError
           ? <p className={`${LINE} text-slate-800`}>내 차 정보를 못 불러왔어요. 지원하면 서버가 확인해요</p>
           : <p className={`${LINE} text-slate-600`}>내 차 확인 중…</p>
   return (
     <>
       {line}
-      <button type="button" onClick={() => onApply?.(r, fit)} disabled={busy || disabled} className={CTA_MAIN}>
+      {off && (
+        <p className={`${LINE} mt-2 text-amber-800`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="mt-0.5 shrink-0"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.01" /></svg>
+          운행이 꺼져 있어요. 지원하면 운행도 같이 켜져요
+        </p>
+      )}
+      <button type="button" onClick={() => onApply?.(r, fit)} disabled={busy || disabled} className={off ? CTA_DRIVE : CTA_MAIN}>
         {busy ? '지원 중…' : off ? '운행 켜고 지원하기' : '지원하기'}
       </button>
     </>
