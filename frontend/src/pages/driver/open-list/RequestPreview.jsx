@@ -31,7 +31,7 @@ export default function RequestPreview({ r, fit, state, now, busy = false, disab
 
         <dl className="mt-3 space-y-2">
           <Stop label="상차" tone="text-blue-700" place={fromOf(r)} address={r.pickupAddress}>
-            {r.pickupAt ? `${dayTime(r.pickupAt)} 상차` : '상차 시각 없음'}{soon && <span className="font-black text-red-700"> · 상차 임박</span>}
+            {r.pickupAt ? `${dayTime(r.pickupAt)} 상차` : '상차 시각 없음'}{soon && <span className="font-black text-amber-800"> · 상차 임박</span>}
           </Stop>
           <Stop label="하차" tone="text-red-700" place={toOf(r)} address={r.deliveryAddress}>
             {r.deliveryDueAt ? `${dayTime(r.deliveryDueAt)}까지` : '기한 없음'}

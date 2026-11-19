@@ -9,7 +9,7 @@ const TAG_TEXT = {
   veh: 'text-neutral-900',
   plain: 'text-neutral-900',
 }
-const BOX = 'inline-flex shrink-0 items-center rounded-none border border-neutral-800 px-2 font-bold'
+const BOX = 'inline-flex shrink-0 items-center rounded-none border border-neutral-800 px-2'
 const SIZE = {
   sm: 'h-[26px] bg-white text-[14px] leading-5', // 휴대폰 한 줄
   md: 'h-7 bg-white text-[15px] leading-5', // 640px 이상 목록
@@ -17,15 +17,15 @@ const SIZE = {
 }
 const GAP = 6 // gap-x-1.5
 
-/** 태그 한 칸. size: sm(휴대폰 26px · 14px) · md(목록 28px · 15px) · preview(미리보기 옅은 회색 · 16px) */
-export function Tag({ tone = 'plain', size = 'md', children }) {
-  return <span className={`${BOX} ${SIZE[size]} ${TAG_TEXT[tone]}`}>{children}</span>
+/** 태그 한 칸. size: sm(휴대폰 26px · 14px) · md(목록 28px · 15px) · preview(미리보기 옅은 회색 · 16px). strong: 900 굵기 (요청 상세 차량 · 작업) */
+export function Tag({ tone = 'plain', size = 'md', strong = false, children }) {
+  return <span className={`${BOX} ${strong ? 'font-black' : 'font-bold'} ${SIZE[size]} ${TAG_TEXT[tone]}`}>{children}</span>
 }
 
-const SOON = 'inline-flex shrink-0 items-center font-black text-red-700'
+const SOON = 'inline-flex shrink-0 items-center font-black text-amber-800'
 
 /**
- * 태그 줄: 맨 앞 "상차 임박"(red-700 900) + 태그들
+ * 태그 줄: 맨 앞 "상차 임박"(amber-800 900 — 빨강은 금액 · [하] · 안 되는 조건에만) + 태그들
  *   640px 이상: 넘치면 다음 줄로 (자르거나 숨기지 않음)
  *   640px 미만(휴대폰): 한 줄만. 넘치는 태그는 숨기고 끝에 "+n" 칸. 화면 낭독기는 숨김 글자로 전체 목록을 읽음
  * status: 휴대폰에서 줄 끝에 붙는 "지원함 · 검토 중" 같은 글자 (PC 는 오른쪽 운송비 칸 아래). 휴대폰에서는 숨기지 않음
