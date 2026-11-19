@@ -7,3 +7,22 @@ import api from './axios'
 export const createReport = (body) => api.post('/api/reports', body)
 // 내가 낸 신고 (최근 50건) → ReportItem[]. 내가 신고당한 건은 없음
 export const getMyReports = () => api.get('/api/reports/me')
+
+// ===== 관리자 (ADMIN) =====
+// 신고 목록: { status?('RECEIVED,IN_REVIEW' 처럼 쉼표, 비우면 전체), page(1부터), size(최대 100) } → PageResponse, 오래된 것부터
+export const getAdminReports = (params) => api.get('/api/admin/reports', { params })
+// 신고 상세 (글 · 양쪽 기록 · 운송 기록). 처리 요청 4개의 응답도 갱신된 상세
+export const getAdminReport = (id) => api.get(`/api/admin/reports/${id}`)
+// 검토 시작 (접수 → 검토 중, 접수 상태에서만)
+export const reviewReport = (id) => api.post(`/api/admin/reports/${id}/review`)
+// 기각: memo 필수 (1000자까지)
+export const dismissReport = (id, memo) => api.post(`/api/admin/reports/${id}/dismiss`, { memo })
+// 제재: { sanctionType(WARNING · SUSPENSION · BAN), reason(당사자에게 보임, 필수 500자), memo?(관리자만), days?(일시 정지 1~90 필수) }
+// 영구 정지는 진행 중인 운송이 없을 때만 (409)
+export const sanctionReport = (id, body) => api.post(`/api/admin/reports/${id}/sanction`, body)
+// 제재 목록: { activeOnly?, appealPending?, page, size } → PageResponse, 최근 것부터 (이의 제기 대기는 오래된 것부터)
+export const getAdminSanctions = (params) => api.get('/api/admin/sanctions', { params })
+// 제재 취소: reason 필수 (1000자까지). 영구 정지를 취소하면 다시 로그인할 수 있음
+export const revokeSanction = (id, reason) => api.post(`/api/admin/sanctions/${id}/revoke`, { reason })
+// 이의 제기에 답: decision UPHOLD(유지) · REVOKE(취소), reply 필수 (1000자까지, 당사자에게 보임). 답은 한 번
+export const replyAppeal = (id, decision, reply) => api.post(`/api/admin/sanctions/${id}/appeal-reply`, { decision, reply })

@@ -248,4 +248,4 @@
 - **신고 사진**: 3차 A1의 파일 저장 부품이 생긴 뒤 `report_attachments`로.
 - **영구 정지를 먼저 거치게 하는 순서**: "일시 정지 + 이의 제기 기회를 거친 뒤에만 영구 정지"는 계획서의 제안(회의 질문 7)이라 서버가 강제하지 않습니다. 관리자가 단계를 고릅니다.
 - **신고 없이 관리자가 직접 제재**: 지금 제재는 신고를 근거로만 줄 수 있습니다 (DB는 `report_id` 없이도 가능하게 열려 있음).
-- 화면: **D-17 신고하기는 만들어짐** (`ReportButton` · `ReportDialog` · `/company/reports` · `/driver/reports`). D-18 관리자 · D-19 정지 안내는 아직.
+- 화면: **D-17 신고하기**(`ReportButton` · `ReportDialog` · `/company/reports` · `/driver/reports`)와 **D-18 관리자**(`/admin/reports` 목록 · `/admin/reports/:id` 상세에서 검토 · 기각 · 제재, `/admin/sanctions` 제재 취소 · 이의 제기 답)는 만들어짐. D-19 정지 안내(정지 띠 · 받은 제재 · 이의 제기 양식)는 아직.

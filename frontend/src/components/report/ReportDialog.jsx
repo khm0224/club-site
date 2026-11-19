@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { DialogFrame } from '../common/ConfirmDialog'
 import { Alert, Field, Textarea } from '../common/ui'
+import RadioList from './RadioList'
 import { errorMessage } from '../../api/axios'
 import { createReport } from '../../api/reportApi'
 import { DESC_MAX, DESC_MIN, reasonOptions } from './reportReasons'
@@ -20,9 +21,7 @@ export default function ReportDialog({ assignmentId, targetName, role, onClose }
   const [serverError, setServerError] = useState('')
   const textRef = useRef(null)
   const firstRef = useRef(null)
-  const groupId = useId()
   const countId = useId()
-  const reasonErrId = useId()
 
   const description = text.trim()
   const reasonError = reason ? '' : '신고 사유를 골라 주세요.'
@@ -57,33 +56,10 @@ export default function ReportDialog({ assignmentId, targetName, role, onClose }
       onOk={submit}
       onCancel={() => onClose(null)}
     >
-      <fieldset className="mt-4" aria-describedby={touched && reasonError ? reasonErrId : undefined} disabled={busy}>
-        <legend className={`mb-1.5 text-sm font-medium ${touched && reasonError ? 'text-rose-700' : 'text-slate-700'}`}>
-          신고 사유 <span className="text-rose-500" aria-hidden="true">*</span>
-        </legend>
-        <div className="grid gap-1.5">
-          {options.map((o, i) => (
-            <label
-              key={o.value}
-              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[15px] ring-1 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-600 ${
-                reason === o.value ? 'bg-slate-900 font-semibold text-white ring-slate-900' : 'bg-white text-slate-800 ring-slate-300 hover:bg-slate-50'
-              }`}
-            >
-              <input
-                ref={i === 0 ? firstRef : undefined}
-                type="radio"
-                name={groupId}
-                value={o.value}
-                checked={reason === o.value}
-                onChange={() => { setReason(o.value); setServerError('') }}
-                className="size-4 shrink-0 accent-indigo-600"
-              />
-              {o.label}
-            </label>
-          ))}
-        </div>
-        {touched && reasonError && <p id={reasonErrId} className="mt-1 text-xs text-rose-600">{reasonError}</p>}
-      </fieldset>
+      <div className="mt-4">
+        <RadioList legend="신고 사유" required options={options} value={reason} firstRef={firstRef} disabled={busy}
+          error={touched ? reasonError : ''} onChange={(v) => { setReason(v); setServerError('') }} />
+      </div>
 
       <div className="mt-4">
         <Field label="신고 내용" required error={textShown}>

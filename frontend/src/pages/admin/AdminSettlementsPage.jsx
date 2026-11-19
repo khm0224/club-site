@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
 import { changeSettlement, changeSettlementFare, getAdminSettlements } from '../../api/settlementApi'
 import { errorMessage } from '../../api/axios'
-import { logoutMe } from '../../api/userApi'
-import { logout } from '../../store/userSlice'
-import { Alert, Button, Empty, FOCUS, Loading, Logo, Pagination, SettlementBadge } from '../../components/common/ui'
+import { Alert, AppTitle, Button, Empty, FOCUS, Loading, Pagination, SettlementBadge } from '../../components/common/ui'
 import { asPage, dateTime, SETTLEMENT_STATUS, won } from '../../utils/format'
 
 /*
@@ -16,9 +12,6 @@ import { asPage, dateTime, SETTLEMENT_STATUS, won } from '../../utils/format'
 const FILTERS = [['', '전체'], ...Object.entries(SETTLEMENT_STATUS).map(([k, v]) => [k, v.label])]
 
 export default function AdminSettlementsPage() {
-  const user = useSelector((s) => s.user)
-  const dispatch = useDispatch()
-  const navigate = useNavigate()
   const [status, setStatus] = useState('PENDING')
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
@@ -59,17 +52,11 @@ export default function AdminSettlementsPage() {
     if (v == null) return
     run(row, () => changeSettlementFare(row.settlementId, Number(v.replace(/[^0-9.]/g, ''))))
   }
-  const onLogout = () => logoutMe().catch(() => {}).finally(() => { dispatch(logout()); navigate('/') })
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-8">
-        <span className="flex items-center gap-3"><Logo /><b className="text-[15px] text-slate-700">관리자 · 정산</b></span>
-        <span className="flex items-center gap-3 text-[14px] text-slate-600">{user?.name}
-          <button type="button" onClick={onLogout} className={`rounded px-2 py-1 font-semibold hover:text-slate-900 ${FOCUS}`}>로그아웃</button>
-        </span>
-      </header>
-      <main className="mx-auto max-w-[1200px] px-4 py-6 sm:px-8">
+    <>
+      <AppTitle title="정산" />
+      {/* 머리줄 · 메뉴 · 로그아웃은 AdminLayout 에 있음 */}
+      <div>
         <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="정산 상태">
           {FILTERS.map(([k, label]) => (
             <button key={k || 'ALL'} type="button" aria-pressed={status === k} onClick={() => { setStatus(k); setPage(1) }}
@@ -119,7 +106,7 @@ export default function AdminSettlementsPage() {
           </div>
         )}
         {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={setPage} />}
-      </main>
-    </div>
+      </div>
+    </>
   )
 }
