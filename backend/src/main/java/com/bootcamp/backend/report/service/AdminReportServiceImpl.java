@@ -1,0 +1,226 @@
+package com.bootcamp.backend.report.service;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.assignment.entity.ShipmentStopExecution;
+import com.bootcamp.backend.assignment.entity.VisitRole;
+import com.bootcamp.backend.assignment.repository.ShipmentStopExecutionRepository;
+import com.bootcamp.backend.common.exception.BusinessException;
+import com.bootcamp.backend.common.response.PageResponse;
+import com.bootcamp.backend.notification.entity.NotificationType;
+import com.bootcamp.backend.notification.service.NotificationService;
+import com.bootcamp.backend.rating.repository.RatingRepository;
+import com.bootcamp.backend.report.dto.AdminReportDetail;
+import com.bootcamp.backend.report.dto.AdminReportDetail.AssignmentInfo;
+import com.bootcamp.backend.report.dto.AdminReportDetail.Party;
+import com.bootcamp.backend.report.dto.AdminReportDetail.ShipmentInfo;
+import com.bootcamp.backend.report.dto.AdminReportDetail.VisitLine;
+import com.bootcamp.backend.report.dto.AdminReportListItem;
+import com.bootcamp.backend.report.dto.ReportSanctionRequest;
+import com.bootcamp.backend.report.entity.Report;
+import com.bootcamp.backend.report.entity.ReportStatus;
+import com.bootcamp.backend.report.entity.SanctionType;
+import com.bootcamp.backend.report.entity.UserSanction;
+import com.bootcamp.backend.report.repository.ReportRepository;
+import com.bootcamp.backend.report.repository.UserSanctionRepository;
+import com.bootcamp.backend.request.entity.Shipment;
+import com.bootcamp.backend.user.entity.User;
+import com.bootcamp.backend.user.entity.UserStatus;
+import com.bootcamp.backend.user.repository.UserRepository;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 3차 C1 ② 관리자 신고 처리 (01_추가기능 C1 ④ · ⑨, 02_보안 SD3 ③ · SD5).
+ * - 신고를 바꾸는 작업(검토 시작 · 기각 · 제재)은 실행 직전에 DB 에서 관리자 표시를 한 번 더 읽음.
+ *   관리자 판정이 토큰의 역할 글자(2시간 유효)라서, 관리자 표시를 내린 뒤에도 옛 토큰으로 남의 계정을 못 바꾸게 (SD3 ③). 조회는 토큰만 봄.
+ * - 같은 신고를 두 관리자가 동시에 처리하지 못하게 신고 행을 잠금.
+ * - 처리자 · 시각 · 사유를 꼭 저장 (신고 · 제재 줄은 지우거나 고치지 않음).
+ * - 관리자는 제재할 수 없음 (자기 자신 · 다른 관리자).
+ * - 알림(NOTICE): 신고한 사람에게 "검토가 끝났어요"(상대가 받은 제재 내용은 안 알림), 제재 받은 사람에게 종류 · 사유 (신고한 사람 · 신고 글은 안 넣음).
+ *   접수 사실은 처리 전에 상대에게 알리지 않음.
+ */
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class AdminReportServiceImpl implements AdminReportService {
+
+	private static final int MAX_PAGE_SIZE = 100;
+	private static final String NOT_FOUND = "신고를 찾을 수 없습니다.";
+
+	private final ReportRepository reportRepository;
+	private final UserSanctionRepository sanctionRepository;
+	private final UserRepository userRepository;
+	private final RatingRepository ratingRepository;
+	private final ShipmentStopExecutionRepository executionRepository;
+	private final NotificationService notificationService;
+	private final Clock clock;
+
+	@Override
+	@Transactional(readOnly = true)
+	public PageResponse<AdminReportListItem> list(String status, int page, int size) {
+		PageRequest pageable = PageRequest.of(Math.max(page, 1) - 1, Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
+				Sort.by(Sort.Direction.ASC, "createdAt", "reportId"));
+		Set<ReportStatus> statuses = parseStatuses(status);
+		Page<Report> result = statuses.isEmpty() ? reportRepository.findAll(pageable)
+				: reportRepository.findByStatusIn(statuses, pageable);
+		return PageResponse.of(result, AdminReportListItem::from);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public AdminReportDetail detail(Long reportId) {
+		return toDetail(reportRepository.findById(reportId).orElseThrow(() -> BusinessException.notFound(NOT_FOUND)));
+	}
+
+	@Override
+	public AdminReportDetail startReview(Long adminUserId, Long reportId) {
+		requireAdmin(adminUserId);
+		Report r = lock(reportId);
+		r.startReview();
+		return toDetail(r);
+	}
+
+	@Override
+	public AdminReportDetail dismiss(Long adminUserId, Long reportId, String memo) {
+		User admin = requireAdmin(adminUserId);
+		Report r = lock(reportId);
+		r.dismiss(admin, memo, now());
+		notifyReporter(r, "신고를 검토했지만 이번에는 조치하지 않았어요.");
+		return toDetail(r);
+	}
+
+	@Override
+	public AdminReportDetail sanction(Long adminUserId, Long reportId, ReportSanctionRequest request) {
+		User admin = requireAdmin(adminUserId);
+		if (request.sanctionType() != SanctionType.WARNING) {
+			throw BusinessException.badRequest("일시 정지 · 영구 정지는 아직 쓸 수 없습니다. 지금은 경고만 줄 수 있습니다.");
+		}
+		Report r = lock(reportId);
+		User target = r.getReportedUser();
+		if (target.isPlatformAdmin() || target.getUserId().equals(adminUserId)) {
+			throw BusinessException.badRequest("관리자는 제재할 수 없습니다.");
+		}
+
+		LocalDateTime now = now();
+		r.actionTaken(admin, request.memo(), now); // 이미 처리한 신고면 여기서 409 (제재 줄이 먼저 생기지 않게 앞에서)
+		String reason = request.reason().trim();
+		sanctionRepository.save(UserSanction.warning(target, r, reason, admin, now));
+
+		notificationService.send(target.getUserId(), NotificationType.NOTICE, "경고를 받았어요",
+				"종류: 경고\n사유: " + reason + "\n경고는 기록에 남고 이용에는 바로 영향이 없어요. 같은 일이 반복되면 일시 정지나 영구 정지가 될 수 있어요.",
+				null);
+		notifyReporter(r, "신고를 검토해 필요한 조치를 했어요. 조치 내용은 상대방 정보 보호를 위해 알려 드리지 않아요.");
+		return toDetail(r);
+	}
+
+	// ===== 내부 =====
+
+	/** 지금 DB 에서 관리자인지 다시 확인 (토큰의 역할 글자는 믿지 않음) */
+	private User requireAdmin(Long userId) {
+		User u = userRepository.findById(userId).orElse(null);
+		if (u == null || !u.isPlatformAdmin() || u.getStatus() != UserStatus.ACTIVE) {
+			throw BusinessException.forbidden("관리자만 할 수 있습니다.");
+		}
+		return u;
+	}
+
+	private Report lock(Long reportId) {
+		return reportRepository.findByIdForUpdate(reportId).orElseThrow(() -> BusinessException.notFound(NOT_FOUND));
+	}
+
+	private LocalDateTime now() {
+		return LocalDateTime.now(clock);
+	}
+
+	/** 신고한 사람에게 "검토가 끝났어요" (그 운송으로 이동). 신고 글 · 상대가 받은 제재는 넣지 않음 */
+	private void notifyReporter(Report r, String outcome) {
+		notificationService.send(r.getReporterUser().getUserId(), NotificationType.NOTICE, "신고 검토가 끝났어요",
+				"「" + titleOf(r.getShipment()) + "」 운송에 대해 접수하신 신고의 검토가 끝났어요. " + outcome,
+				r.getShipment().getShipmentId());
+	}
+
+	private static String titleOf(Shipment s) {
+		return s.getTitle() == null || s.getTitle().isBlank() ? "해당" : s.getTitle();
+	}
+
+	private static Set<ReportStatus> parseStatuses(String status) {
+		Set<ReportStatus> set = EnumSet.noneOf(ReportStatus.class);
+		if (status == null || status.isBlank()) {
+			return set;
+		}
+		try {
+			Arrays.stream(status.split(",")).map(String::trim).filter(s -> !s.isEmpty())
+					.forEach(s -> set.add(ReportStatus.valueOf(s.toUpperCase())));
+		} catch (IllegalArgumentException e) {
+			throw BusinessException.badRequest("알 수 없는 신고 상태입니다. (RECEIVED · IN_REVIEW · ACTION_TAKEN · DISMISSED)");
+		}
+		return set;
+	}
+
+	private AdminReportDetail toDetail(Report r) {
+		ShipmentAssignment a = r.getShipmentAssignment();
+		Shipment s = r.getShipment();
+		AssignmentInfo assignment = new AssignmentInfo(a.getShipmentAssignmentId(), a.getStatus().getLabel(),
+				a.getAcceptedAt(), a.getDepartedAt(), a.getPickedUpAt(), a.getDeliveredAt(), a.getEndedAt(),
+				a.getCancellationReason());
+		ShipmentInfo shipment = new ShipmentInfo(s.getShipmentId(), s.getTitle(), s.getStatus().getLabel(),
+				s.getPickupAddress(), s.getDeliveryAddress());
+		return new AdminReportDetail(r.getReportId(), r.getStatus(), r.getStatus().getLabel(), r.getReasonCode(),
+				r.getReasonCode().getLabel(), r.getDescription(), r.getAdminMemo(),
+				r.getHandledByUser() == null ? null : r.getHandledByUser().getName(), r.getHandledAt(), r.getCreatedAt(),
+				party(r.getReporterUser()), party(r.getReportedUser()), shipment, assignment, visits(a, s));
+	}
+
+	private Party party(User u) {
+		Long id = u.getUserId();
+		RatingRepository.Summary rating = ratingRepository.summarize(id);
+		Double average = rating.getAverage() == null ? null : Math.round(rating.getAverage() * 10) / 10.0;
+		return new Party(id, u.getName(), u.getUserType().name(), reportRepository.countByReporterUser_UserId(id),
+				reportRepository.countByReporterUser_UserIdAndStatus(id, ReportStatus.DISMISSED),
+				reportRepository.countByReportedUser_UserId(id), sanctionRepository.countByUser_UserId(id), average,
+				rating.getCount());
+	}
+
+	/** 지점별 운행 기록: 최초 상차지 → 경유지(순서대로) → 최종 하차지 → 복귀지 */
+	private List<VisitLine> visits(ShipmentAssignment a, Shipment s) {
+		return executionRepository.findByShipmentAssignment_ShipmentAssignmentId(a.getShipmentAssignmentId()).stream()
+				.sorted(Comparator.comparingInt(AdminReportServiceImpl::order))
+				.map(e -> new VisitLine(e.getVisitRole(), e.getVisitRole().getLabel(), addressOf(e, s), e.getArrivedAt(),
+						e.getCompletedAt(), e.getReceiverName(), e.getMemo()))
+				.toList();
+	}
+
+	private static int order(ShipmentStopExecution e) {
+		VisitRole role = e.getVisitRole();
+		int base = switch (role) {
+		case PICKUP -> 0;
+		case STOP -> 1000;
+		case DELIVERY -> 2000;
+		case RETURN -> 3000;
+		};
+		return role == VisitRole.STOP && e.getStop() != null && e.getStop().getSeq() != null ? base + e.getStop().getSeq()
+				: base;
+	}
+
+	private static String addressOf(ShipmentStopExecution e, Shipment s) {
+		return switch (e.getVisitRole()) {
+		case PICKUP, RETURN -> s.getPickupAddress();
+		case DELIVERY -> s.getDeliveryAddress();
+		case STOP -> e.getStop() == null ? null : e.getStop().getAddress();
+		};
+	}
+}
