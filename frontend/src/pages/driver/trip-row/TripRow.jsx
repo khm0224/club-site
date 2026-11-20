@@ -29,7 +29,7 @@ export default function TripRow({ route, title, when, whenTail, status, meta = [
   return (
     <div
       onClick={onRowClick}
-      className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 py-3 sm:gap-x-6 sm:px-5 sm:py-4 ${actions ? 'lg:grid-cols-[minmax(0,1fr)_220px_236px]' : 'lg:grid-cols-[minmax(0,1fr)_220px]'} ${bg} ${onRowClick ? 'cursor-pointer' : ''} ${rowLink ? 'relative' : ''} ${inMeta ? 'max-sm:grid-cols-[minmax(0,1fr)_auto_6rem]' : ''} ${className}`}
+      className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 py-3 sm:gap-x-6 sm:px-5 sm:py-4 ${actions ? 'xl:grid-cols-[minmax(0,1fr)_220px_236px]' : 'xl:grid-cols-[minmax(0,1fr)_220px]'} ${bg} ${onRowClick ? 'cursor-pointer' : ''} ${rowLink ? 'relative' : ''} ${inMeta ? 'max-sm:grid-cols-[minmax(0,1fr)_auto_6rem]' : ''} ${className}`}
     >
       {/* ① 경로 (휴대폰 두 줄 · 그 밖 한 줄) 또는 제목 */}
       <div className={`min-w-0 ${dim ? '[&_.text-neutral-900]:text-neutral-500' : ''}`}>
@@ -67,7 +67,7 @@ export default function TripRow({ route, title, when, whenTail, status, meta = [
 
       {/* ⑤ 버튼 (할 일이 있는 줄에만) */}
       {actions && (
-        <div onClick={(e) => e.stopPropagation()} className={`col-span-2 mt-3 flex flex-wrap items-start gap-2 sm:justify-end lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:mt-0 ${inMeta ? 'max-sm:col-span-1 max-sm:col-start-3 max-sm:row-start-3 max-sm:mt-2 max-sm:self-center max-sm:justify-end' : ''} ${rowLink ? 'max-sm:hidden' : ''}`}>
+        <div onClick={(e) => e.stopPropagation()} className={`col-span-2 mt-3 flex flex-wrap items-start gap-2 sm:justify-end xl:col-span-1 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:mt-0 ${inMeta ? 'max-sm:col-span-1 max-sm:col-start-3 max-sm:row-start-3 max-sm:mt-2 max-sm:self-center max-sm:justify-end' : ''} ${rowLink ? 'max-sm:hidden' : ''}`}>
           {actions}
         </div>
       )}

@@ -180,12 +180,12 @@ export default function DashboardPage() {
       {(summary || !error) && (
         <section ref={kpiRef} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
           {!summary ? <Loading /> : (
-            <div className="grid grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.3fr)]">
+            <div className="grid grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.3fr)]">
               {cells.map((c, i) => (
                 <Link
                   key={c.label}
                   to={c.to}
-                  className={`border-slate-100 px-6 py-5 transition-colors hover:bg-slate-50 motion-reduce:transition-none ${i % 2 === 0 ? 'border-r' : ''} ${i < 2 ? 'border-b lg:border-b-0' : ''} lg:border-r ${FOCUS_IN}`}
+                  className={`border-slate-100 px-6 py-5 transition-colors hover:bg-slate-50 motion-reduce:transition-none ${i % 2 === 0 ? 'border-r' : ''} ${i < 2 ? 'border-b xl:border-b-0' : ''} xl:border-r ${FOCUS_IN}`}
                 >
                   {/* 0건이면 아이콘을 멈춤: 없는 움직임을 있는 것처럼 보이지 않게 */}
                   <p className="flex items-center gap-2 text-[15px] font-semibold text-slate-700"><StatusIcon status={c.s} className={`h-[18px] w-[18px] ${STATUS_COLOR[c.s]}`} animate={c.value > 0} />{c.label}</p>
@@ -194,7 +194,7 @@ export default function DashboardPage() {
                   </p>
                 </Link>
               ))}
-              <div className="col-span-2 border-t border-slate-100 px-6 py-5 lg:col-span-1 lg:border-t-0">
+              <div className="col-span-2 border-t border-slate-100 px-6 py-5 xl:col-span-1 xl:border-t-0">
                 <p className="text-[15px] font-medium text-slate-600">이번 달 운송비</p>
                 <p className="mt-2 whitespace-nowrap text-[28px] font-bold leading-none tabular-nums tracking-tight text-slate-900">{won(summary.fareThisMonth)}</p>
                 <p className="mt-2 text-[13px] text-slate-600">하차 완료된 운송 기준</p>

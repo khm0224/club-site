@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { CargoTag, FOCUS, ShipmentBadge, UrgentTag, VehicleIcon } from '../common/ui'
+import { CargoTag, FOCUS, PendingAcceptBadge, ShipmentBadge, UrgentTag, VehicleIcon } from '../common/ui'
 import { dayLabel, driveMinutes, driveTime, elapsedText, isColdVehicle, num, toMs, vehicleLabel, won } from '../../utils/format'
 
 /*
@@ -152,7 +152,7 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
             >
               {/* 상태 + 번호 */}
               <div className="flex items-center gap-3 xl:block">
-                <ShipmentBadge status={r.status} />
+                {r.status === 'ASSIGNED' && r.assignmentPending ? <PendingAcceptBadge /> : <ShipmentBadge status={r.status} />}
                 <p className="mt-1.5 text-[13px] tabular-nums text-slate-500">#{r.shipmentId}</p>
               </div>
 
@@ -213,7 +213,7 @@ export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
     <article className={`flex h-full flex-col overflow-hidden rounded-xl border bg-white transition-shadow hover:shadow-[0_6px_20px_-10px_rgba(15,23,42,0.25)] motion-reduce:transition-none ${warn ? 'border-rose-200' : 'border-slate-200'}`}>
       <div className="px-4 pb-3 pt-3.5">
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2"><ShipmentBadge status={r.status} /><span className="text-[13px] tabular-nums text-slate-500">#{r.shipmentId}</span></span>
+          <span className="flex items-center gap-2">{r.status === 'ASSIGNED' && r.assignmentPending ? <PendingAcceptBadge /> : <ShipmentBadge status={r.status} />}<span className="text-[13px] tabular-nums text-slate-500">#{r.shipmentId}</span></span>
           <Progress status={r.status} compact />
         </div>
         <div className="mt-3 flex items-start justify-between gap-3">

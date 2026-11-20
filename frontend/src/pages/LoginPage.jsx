@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { useDispatch } from 'react-redux'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useDispatch, useSelector } from 'react-redux'
 import { useCookies } from 'react-cookie'
 import { login } from '../api/authApi'
 import { errorMessage } from '../api/axios'
@@ -26,6 +26,9 @@ function backTarget(from) {
   const search = typeof from === 'object' && typeof from.search === 'string' && from.search.startsWith('?') ? from.search : ''
   return { to: `${pathname}${search}`, state: typeof from === 'object' ? from.state : undefined }
 }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/ // 회원가입 · 내 정보와 같은 식
+const EMAIL_FORMAT = '이메일 형식이 올바르지 않습니다.'
 
 // 빈 칸 검사 (화면 순서대로 → 첫 오류 칸에 포커스)
 const REQUIRED = [
@@ -56,6 +59,8 @@ export default function LoginPage() {
   const emailRef = useRef(null)
   const passwordRef = useRef(null)
   const dispatch = useDispatch()
+  const user = useSelector((s) => s.user)
+  const [leaving, setLeaving] = useState(false) // 방금 이 화면에서 로그인함 → 돌아갈 곳으로 직접 이동 (아래 자동 이동이 가로채지 않게)
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
@@ -90,6 +95,11 @@ export default function LoginPage() {
       (empty[0][0] === 'email' ? emailRef : passwordRef).current?.focus()
       return
     }
+    if (!EMAIL_RE.test(form.email.trim())) {
+      setFieldErrors({ email: EMAIL_FORMAT })
+      emailRef.current?.focus()
+      return
+    }
     setLoading(true)
     try {
       const email = form.email.trim()
@@ -97,6 +107,7 @@ export default function LoginPage() {
       // 이메일 저장 (C1): 성공한 이메일만. 체크를 풀고 로그인하면 지움
       if (saveEmail) setCookie(SAVED_EMAIL, email, SAVED_EMAIL_OPT)
       else removeCookie(SAVED_EMAIL, { path: '/' })
+      setLeaving(true)
       dispatch(loginSuccess(res.data))
       clearAuthFailure()
       const back = backTarget(location.state?.from)
@@ -109,6 +120,9 @@ export default function LoginPage() {
       setLoading(false)
     }
   }
+
+  // 이미 로그인한 채로 /login 에 들어오면 폼 대신 자기 홈으로
+  if (user && !leaving) return <Navigate to={homeOf(user.userType)} replace />
 
   return (
     <div className="min-h-screen bg-white">

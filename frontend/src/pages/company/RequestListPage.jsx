@@ -6,10 +6,10 @@ import { Alert, Button, Empty, FOCUS, Loading, Pagination, StatusIcon, Tabs } fr
 import { ShipmentCard, ShipmentTable } from '../../components/company/ShipmentViews'
 import { useConfirm } from '../../components/common/useConfirm'
 import ViewSwitch from '../../components/common/ViewSwitch'
-import { SHIPMENT_STATUS, STATUS_COLOR, asPage, num, shipmentIcon, toMs, won } from '../../utils/format'
+import { SHIPMENT_STATUS, STATUS_COLOR, asPage, num, shipmentIcon, won } from '../../utils/format'
 
 // 사이드바 운송 관리 메뉴에서 들어올 때 제목
-const STATUS_TITLE = { REQUESTED: '배차 대기', ASSIGNED: '배차 완료', PICKED_UP: '운송 중', DELIVERED: '하차 완료', COMPLETED: '완료 내역', CANCELLED: '취소 내역' }
+const STATUS_TITLE = { REQUESTED: '배차 대기', ASSIGNED: '배차됨', PICKED_UP: '운송 중', DELIVERED: '하차 완료', COMPLETED: '완료 내역', CANCELLED: '취소 내역' }
 
 // 머리 아이콘 타일 색 + 한 줄 설명
 const HEAD = {
@@ -25,7 +25,7 @@ const TABS = [
   { value: '', label: '전체' },
   ...['REQUESTED', 'ASSIGNED', 'PICKED_UP', 'DELIVERED', 'COMPLETED', 'CANCELLED'].map((v) => ({
     value: v,
-    label: SHIPMENT_STATUS[v].label,
+    label: v === 'ASSIGNED' ? '배차됨' : SHIPMENT_STATUS[v].label, // 수락 전(수락 대기)도 이 탭에 있어서 "완료"로 읽히지 않게
     // 색은 고른 탭에만 (나머지는 회색 아이콘). 아이콘 키는 상태 표의 icon (PICKED_UP = 트럭)
     icon: (on) => <StatusIcon status={shipmentIcon(v)} className={`h-4 w-4 ${on ? STATUS_COLOR[shipmentIcon(v)] : 'text-slate-400'}`} />,
   })),
@@ -38,11 +38,18 @@ const TABS = [
  * - 목록에서 바로: [다시 요청](같은 경로 · 화물 · 차량을 요청 화면에 채움) · 배차 대기는 [취소](확인 후)
  * - 탭 옆 숫자 = getSummary() (배차 대기 · 배차 완료 · 운송 중 · 이번 달 완료)
  * - 탭 + 목록을 흰 판 하나에 묶음: 탭은 그 판의 머리 (떠 있는 탭 줄 없음)
- * - 검색(주소 · 요청번호 · 기사 이름) · 상차 기간(오늘 · 이번 주 · 이번 달)은 지금 보이는 쪽 안에서만 거름
- *   (서버 검색이 생기기 전까지. 몇 건 중 몇 건인지 같이 보여 줌)
- * 데이터: getMyRequests({ status, page, size: 10 }) · getSummary() · cancelRequest(id) 그대로
+ * - 검색(주소 · 요청번호 · 기사 이름) · 상차 기간(오늘 · 이번 주 · 이번 달)은 서버가 전체 목록에서 거름 (쪽 · 건수도 검색 결과 기준)
+ *   검색어는 입력을 멈춘 뒤(0.4초)에 보냄
+ * 데이터: getMyRequests({ status, page, size: 10, keyword, from, to }) · getSummary() · cancelRequest(id) 그대로
  */
 const PERIODS = [{ value: '', label: '전체 기간' }, { value: 'today', label: '오늘' }, { value: 'week', label: '이번 주' }, { value: 'month', label: '이번 달' }]
+
+/** 서버로 보내는 시각 (시간대 없는 yyyy-MM-ddTHH:mm:ss, 이 브라우저의 지금 시간대 기준) */
+const toLocalIso = (ms) => {
+  const d = new Date(ms)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
 
 /** 상차 기간 [시작, 끝) — 이번 주는 월요일부터 */
 function periodRange(p) {
@@ -67,6 +74,7 @@ export default function RequestListPage() {
   const [cancelError, setCancelError] = useState('') // 취소 실패 → 판 위 안내만 (목록은 그대로)
   const navigate = useNavigate()
   const [q, setQ] = useState('')
+  const [keyword, setKeyword] = useState('') // q 를 0.4초 쉬고 서버에 보내는 값
   const [period, setPeriod] = useState('')
   const [reload, setReload] = useState(0)
   const [summary, setSummary] = useState(null)
@@ -78,6 +86,10 @@ export default function RequestListPage() {
     const t = setInterval(() => setNow(Date.now()), 60000)
     return () => clearInterval(t)
   }, [])
+  useEffect(() => {
+    const t = setTimeout(() => setKeyword(q.trim()), 400)
+    return () => clearTimeout(t)
+  }, [q])
   useEffect(() => {
     let alive = true
     getSummary().then((res) => alive && setSummary(res.data)).catch(() => {})
@@ -91,7 +103,13 @@ export default function RequestListPage() {
     const fetchList = async () => {
       setLoading(true)
       try {
-        const res = await getMyRequests({ status: status || undefined, page, size: 10 })
+        const range = periodRange(period)
+        const res = await getMyRequests({
+          status: status || undefined, page, size: 10,
+          keyword: keyword || undefined,
+          from: range ? toLocalIso(range[0]) : undefined,
+          to: range ? toLocalIso(range[1]) : undefined,
+        })
         // forStatus · forPage: 이 목록이 어느 탭 · 쪽 것인지 (다시 불러오는 동안 빈 화면 문구가 새 탭 것으로 바뀌지 않게)
         if (alive) { setData({ ...asPage(res.data), forStatus: status, forPage: page }); setListError('') }
       } catch (err) {
@@ -102,22 +120,12 @@ export default function RequestListPage() {
     }
     fetchList()
     return () => { alive = false }
-  }, [status, page, reload])
+  }, [status, page, keyword, period, reload])
 
-  // 지금 쪽 안에서 검색 · 기간 거르기
-  const words = q.trim().toLowerCase()
-  const range = periodRange(period)
-  const all = data?.content ?? []
-  const rows = all.filter((r) => {
-    if (words && ![r.shipmentId, r.pickupAddress, r.deliveryAddress, r.driverName].join(' ').toLowerCase().includes(words)) return false
-    if (range) {
-      const t = toMs(r.pickupAt)
-      if (t == null || t < range[0] || t >= range[1]) return false
-    }
-    return true
-  })
-  const filtering = !!words || !!period
-  const clearFilter = () => { setQ(''); setPeriod('') }
+  // 검색 · 기간은 서버가 이미 거른 목록
+  const rows = data?.content ?? []
+  const filtering = !!keyword || !!period
+  const clearFilter = () => { setQ(''); setKeyword(''); setPeriod(''); if (page !== 1) go({ page: 1 }) }
   // 다른 탭 · 쪽을 불러오다 실패하면 이전 탭 목록은 숨김 (새 탭 이름 아래 다른 탭 줄이 보이지 않게)
   const fresh = !!data && data.forStatus === status && data.forPage === page
   const showList = !!data && (fresh || !listError)
@@ -209,7 +217,7 @@ export default function RequestListPage() {
             <input
               type="search"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => { setQ(e.target.value); if (page !== 1) go({ page: 1 }) }}
               placeholder="주소 · 요청번호 · 기사 이름"
               className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-[14px] outline-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600"
             />
@@ -218,7 +226,7 @@ export default function RequestListPage() {
             {PERIODS.map((o) => {
               const on = o.value === period
               return (
-                <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => setPeriod(o.value)}
+                <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => { setPeriod(o.value); if (page !== 1) go({ page: 1 }) }}
                   className={`h-8 rounded-md px-3 text-[13px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>
                   {o.label}
                 </button>
@@ -228,12 +236,12 @@ export default function RequestListPage() {
           <span className="ml-auto"><ViewSwitch value={view} onChange={changeView} order={['list', 'card']} /></span>
           {filtering && showList && (
             <p className="text-[13px] text-slate-500">
-              이 쪽 <b className="font-semibold tabular-nums text-slate-800">{all.length}</b>건 중 <b className="font-semibold tabular-nums text-slate-800">{rows.length}</b>건
+              검색 결과 <b className="font-semibold tabular-nums text-slate-800">{num(data.totalElements)}</b>건
               <button type="button" onClick={clearFilter} className={`ml-2 rounded font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950 ${FOCUS}`}>지우기</button>
             </p>
           )}
           {/* 낭독기용: 늘 그려 두는 칸 (sr-only 는 absolute 라 줄 배치 간격에 끼지 않음) */}
-          <p className="sr-only" aria-live="polite">{filtering && showList ? `이 쪽 ${all.length}건 중 ${rows.length}건` : ''}</p>
+          <p className="sr-only" aria-live="polite">{filtering && showList ? `검색 결과 ${data.totalElements}건` : ''}</p>
         </div>
 
         {listError && (
@@ -251,9 +259,9 @@ export default function RequestListPage() {
         {/* 다시 불러오는 동안: 이전 목록을 그대로 두고 흐리게만 */}
         {showList && (
         <div className={`transition-opacity motion-reduce:transition-none ${loading ? 'opacity-60' : ''}`}>
-        {all.length === 0 && <Empty bare art={data.forStatus} title={EMPTY_TEXT[data.forStatus]?.[0] ?? '해당하는 요청이 없어요'} desc={EMPTY_TEXT[data.forStatus]?.[1]} />}
-        {all.length > 0 && rows.length === 0 && (
-          <Empty bare title="조건에 맞는 요청이 없어요" desc="검색어나 기간을 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요."
+        {rows.length === 0 && !filtering && <Empty bare art={data.forStatus} title={EMPTY_TEXT[data.forStatus]?.[0] ?? '해당하는 요청이 없어요'} desc={EMPTY_TEXT[data.forStatus]?.[1]} />}
+        {rows.length === 0 && filtering && (
+          <Empty bare title="조건에 맞는 요청이 없어요" desc="검색어나 기간을 바꿔 보세요."
             action={<button type="button" onClick={clearFilter} className={`inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}>검색 조건 지우기</button>} />
         )}
         {rows.length > 0 && (view === 'card' ? (

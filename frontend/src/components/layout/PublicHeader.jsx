@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { Logo, FOCUS } from '../common/ui'
@@ -43,6 +43,9 @@ export default function PublicHeader({ links = [] }) {
             </nav>
           )}
         </div>
+        <div className="flex items-center gap-2 sm:gap-5">
+        {/* 모바일(md 미만): 섹션 메뉴는 버튼으로 펼침 (로그인 후 레이아웃의 메뉴 버튼과 같은 자리) */}
+        {links.length > 0 && <MobileSectionMenu links={links} active={active} />}
         <nav aria-label="계정" className="flex items-center gap-2 text-[15px] font-semibold sm:gap-5">
           {/* 로그인 여부를 서버에서 받기 전에는 비워 둠 (로그인 · 시작하기가 잠깐 보였다 바뀌지 않게) */}
           {!ready ? null : user ? (
@@ -54,8 +57,40 @@ export default function PublicHeader({ links = [] }) {
             </>
           )}
         </nav>
+        </div>
       </div>
     </header>
+  )
+}
+
+/** 모바일 섹션 메뉴: 버튼 → 아래로 펼침. 글자를 고르거나 Esc · 바깥을 누르면 닫힘 */
+function MobileSectionMenu({ links, active }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    const onDown = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false) }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onDown)
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown) }
+  }, [open])
+  return (
+    <div ref={box} className="md:hidden">
+      <button type="button" aria-expanded={open} aria-controls="public-section-menu" onClick={() => setOpen((v) => !v)}
+        className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[14px] text-slate-700 hover:bg-slate-100 ${FOCUS}`}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d={open ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} /></svg>
+        메뉴
+      </button>
+      {open && (
+        <nav id="public-section-menu" aria-label="페이지 안내" className="absolute inset-x-0 top-16 border-b border-slate-200 bg-white px-4 py-2 shadow-lg">
+          {links.map((l) => (
+            <a key={l.href} href={l.href} onClick={() => setOpen(false)} aria-current={active === l.href ? 'location' : undefined}
+              className={`block rounded-md px-2 py-3 text-[16px] font-semibold ${FOCUS} ${active === l.href ? 'text-slate-900' : 'text-slate-600'}`}>{l.label}</a>
+          ))}
+        </nav>
+      )}
+    </div>
   )
 }
 

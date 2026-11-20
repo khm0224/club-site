@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import TruckPhoto from './TruckPhoto'
+import { dateTime } from '../../utils/format'
 
 /*
  * 차량 상태 그림 (내 차량 목록 가운데) — 컨셉 보드 화물차 사진 + 상태마다 짧은 연출
@@ -20,7 +21,8 @@ const TEXT = {
   pending: { dot: 'bg-slate-300', title: '승인 전', sub: '검증을 마치면 쓸 수 있어요', tone: 'text-slate-700' },
 }
 
-export default function VehicleScene({ status, type, approved = true, className = '' }) {
+// suspendedUntil: 기사가 일시 정지 중이면 끝나는 시각. 대기 중인 차의 설명을 "바로 지원할 수 있어요" 대신 지원 불가로 바꿈 (그림은 그대로)
+export default function VehicleScene({ status, type, approved = true, suspendedUntil = null, className = '' }) {
   const ref = useRef(null)
   const [visible, setVisible] = useState(true)
   useEffect(() => {
@@ -32,7 +34,9 @@ export default function VehicleScene({ status, type, approved = true, className 
   }, [])
 
   const mode = !approved ? 'pending' : status === 'MAINTENANCE' ? 'fix' : status === 'INACTIVE' ? 'off' : 'idle'
-  const txt = TEXT[mode]
+  const txt = mode === 'idle' && suspendedUntil
+    ? { ...TEXT.idle, sub: `일시 정지 중이라 지원할 수 없어요 (${dateTime(suspendedUntil)}까지)` }
+    : TEXT[mode]
   const photo = {
     idle: 'vs-idle',
     fix: '',

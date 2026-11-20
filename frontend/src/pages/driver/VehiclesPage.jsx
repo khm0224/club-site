@@ -6,6 +6,7 @@ import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, buttonClass, FOCUS, InfoRow, LineIcon, Loading, PageHead, Plate, Segment, Tabs, VehicleBadge, VehicleTag, VerifyBadge } from '../../components/common/ui'
 import { useConfirm } from '../../components/common/useConfirm'
+import { useSuspension } from '../../components/report/useSuspension'
 import { DRIVER_ICON } from '../../utils/driverIcons'
 import VehicleScene from '../../components/trucks/VehicleScene'
 import PasswordChangeSection from '../../components/account/PasswordChangeSection'
@@ -94,6 +95,7 @@ export default function VehiclesPage() {
   const headRef = useRef(null)
   const runs = useVehicleRuns(tab === 'vehicles') // 차량별 이번 달 운행 · 마지막 운행 · 지금 운행 (오른쪽 칸)
   const { reloadMe } = useLayoutMe()
+  const suspension = useSuspension() // 일시 정지 중이면 차량 카드 설명을 "지원 불가"로 (M5)
   // 내 정보 저장 뒤: 이 화면 값 바꾸고 레이아웃의 내 정보도 다시 → 본인인증이 풀렸으면 맨 위 안내 띠가 바로 뜸
   const onProfileSaved = (next) => { setMe(next); reloadMe() }
 
@@ -205,6 +207,7 @@ export default function VehiclesPage() {
       {confirmDialog}
       {me ? (
         <Content
+          suspension={suspension}
           me={me}
           vehicles={vehicles}
           verification={verification}
@@ -238,7 +241,7 @@ export default function VehiclesPage() {
   )
 }
 
-function Content({ me, vehicles, verification, tab, setParams, added, runs, headRef, rowError, verifyingId, savingId, onVerify, onStatus, onDetailsSaved, onProfileSaved }) {
+function Content({ suspension, me, vehicles, verification, tab, setParams, added, runs, headRef, rowError, verifyingId, savingId, onVerify, onStatus, onDetailsSaved, onProfileSaved }) {
   const drv = me.driver ?? {} // 기사 정보가 비어 와도 화면이 깨지지 않게
   const usable = vehicles?.filter((v) => v.status === 'AVAILABLE' && v.verificationStatus === 'APPROVED').length ?? 0
   const approved = me.verificationStatus === 'APPROVED'
@@ -321,7 +324,7 @@ function Content({ me, vehicles, verification, tab, setParams, added, runs, head
                       </div>
                       {/* 가운데: 상태 그림 + 한 줄 설명 (태블릿 이상) */}
                       <div className="hidden flex-col items-center md:flex">
-                        <VehicleScene status={v.status} type={v.vehicleType ?? TYPE_BY_LABEL[v.vehicleTypeLabel]} approved={v.verificationStatus === 'APPROVED'} />
+                        <VehicleScene status={v.status} type={v.vehicleType ?? TYPE_BY_LABEL[v.vehicleTypeLabel]} approved={v.verificationStatus === 'APPROVED'} suspendedUntil={suspension?.endsAt} />
                       </div>
                       {/* 오른쪽: 이 차 운행 기록 (상태 배지는 가운데 그림 설명과 겹쳐서 PC에서는 뺌, 휴대폰은 위 줄에 그대로) */}
                       <div className="hidden min-w-0 justify-self-end md:block">

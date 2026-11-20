@@ -153,7 +153,7 @@ function PartyCard({ title, p }) {
         {stat('낸 신고', `${p.reportsFiled}건`)}
         {stat('그중 기각', `${p.reportsDismissed}건`, p.reportsDismissed > 0)}
         {stat('받은 신고', `${p.reportsReceived}건`)}
-        {stat('받은 제재', `${p.sanctionsReceived}건`, p.sanctionsReceived > 0)}
+        {stat('받은 제재', `${p.sanctionsReceived}건${p.sanctionsRevoked > 0 ? ` (취소 ${p.sanctionsRevoked})` : ''}`, p.sanctionsReceived - (p.sanctionsRevoked ?? 0) > 0)}
         {stat('받은 평점', p.ratingAverage == null ? '-' : `${p.ratingAverage.toFixed(1)}점 (${p.ratingCount}건)`)}
       </dl>
     </Sheet>

@@ -18,7 +18,7 @@ import { TONNAGES, VEHICLE_TYPES, isCommercialPlate } from '../../utils/format'
  * 성공하면 차량 목록으로 돌아가 그 차량에 "방금 등록" 표시, 실패하면 이 화면에 사유 (서버 문구 그대로)
  *   번호 관련 사유(PLATE_WORDS) → 차량 번호 칸 아래 오류 + 칸에 포커스
  *   그 밖(차종 · 톤수 불일치, 인증, 서버 오류) → 버튼 위 Alert. 차종 · 톤수 불일치면 고른 차종으로 포커스
- *   화면에서는 빈 번호만 막음. 형식 · 자가용 여부는 서버가 판단
+ *   화면에서는 빈 번호 · 번호판 모양(PLATE_RE)까지 막음. 등록된 차량인지 · 자가용 여부는 서버가 판단
  * 기사 인증 전이면 폼 대신 인증 안내 (서버도 403)
  * 오른쪽(휴대폰은 위): 고른 차종 · 톤수대로 바뀌는 차고 미리보기 (GarageShowcase, 꾸밈용 — 보내는 값과 무관)
  * 데이터: registerVehicle({ plateNumber, vehicleType, tonnage, hasLift, cargoLengthCm, cargoWidthCm, cargoHeightCm })
@@ -27,6 +27,7 @@ const EMPTY = { plateNumber: '', vehicleType: 'CARGO', tonnage: '1', ...EMPTY_DE
 // 번호판 모양이 다 갖춰졌는지 (경기12바3456 · 12바3456 · 123바4567). 다 입력하기 전엔 경고를 띄우지 않으려고
 const PLATE_RE = /^(?:[가-힣]{2})?\d{2,3}[가-힣]\d{4}$/
 const EMPTY_PLATE = '차량 번호를 입력해 주세요.' // 백엔드 VehicleCreateRequest 와 같은 문구
+const BAD_PLATE = '차량 번호 형식이 올바르지 않아요. 예) 경기12바3456' // 서버(Formats.isPlateNumber)와 같은 모양만 보냄
 const SPEC_MISMATCH = '차종 또는 톤수가 등록 정보와 다릅니다.'
 // 이 말이 들어 있으면 차량 번호 칸 오류 (VehicleServiceImpl · MockVerifiers · VehicleOwnershipRule 문구 기준)
 const PLATE_WORDS = ['차량 번호', '차량번호', '자가용 차량', '명의', '운송사의 차량', '수탁 차주', '지입 차량', '운행 중인 차량']
@@ -57,6 +58,7 @@ export default function VehicleRegisterPage() {
     setServerErr('')
     const plate = form.plateNumber.trim()
     if (!plate) return showPlateError(EMPTY_PLATE)
+    if (!PLATE_RE.test(plate.replace(/\s/g, ''))) return showPlateError(BAD_PLATE)
     setBusy(true)
     try {
       const res = await registerVehicle({ ...form, plateNumber: plate, ...detailsBody(form) })

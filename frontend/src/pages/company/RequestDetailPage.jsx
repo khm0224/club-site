@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { cancelRequest, estimateFee, getRequest, getRequestRating, rateDriver } from '../../api/requestApi'
 import RatingPanel from '../../components/common/RatingPanel'
 import { errorMessage } from '../../api/axios'
-import { Alert, AppTitle, Button, AssignmentBadge, FOCUS, Loading, Plate, Sheet, ShipmentBadge } from '../../components/common/ui'
+import { Alert, AppTitle, Button, AssignmentBadge, FOCUS, Loading, PendingAcceptBadge, Plate, Sheet, ShipmentBadge } from '../../components/common/ui'
 import { RequestRouteCard, RequestCargoCard, RequestConditionsCard, RequestRecruitmentCard } from '../../components/company/RequestPlanPanels'
 import { ApplicantsCard, DirectAssignCard } from '../../components/company/RequestApplicants'
 import { dateTime, dayLabel, driveMinutes, driveTime, elapsedText, hourMinute, num, perKm, shortAddr, temperatureLabel, toMs, vehicleLabel, won } from '../../utils/format'
@@ -233,7 +233,11 @@ function RequestDetail({ id }) {
       {reasonDialog}
       <AppTitle
         back={<BackLink />}
-        title={<span className="flex flex-wrap items-center gap-3">{shortAddr(data.pickupAddress)} → {shortAddr(data.deliveryAddress)} <ShipmentBadge status={data.status} /></span>}
+        title={<span className="flex flex-wrap items-center gap-3">{shortAddr(data.pickupAddress)} → {shortAddr(data.deliveryAddress)}
+          {/* 선정만 되고 기사님이 아직 수락 전이면 "배차 완료"가 아니라 "수락 대기" (아래 안내 문구와 맞춤) */}
+          {data.status === 'ASSIGNED' && data.assignment?.status === 'PENDING'
+            ? <PendingAcceptBadge />
+            : <ShipmentBadge status={data.status} />}</span>}
         desc={`요청번호 ${data.shipmentId} · ${dateTime(data.requestedAt)} 등록`}
         right={
           <div className="flex flex-wrap gap-2">
@@ -270,7 +274,10 @@ function RequestDetail({ id }) {
       {/* 입력된 예정·기한과 거리 기반 도착 예상은 의미가 다르므로 별도 카드로 구분합니다. */}
       <dl className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <TimeCell label="예정 상차" value={when(data.pickupAt)} />
-        <TimeCell label="도착 예상 (약)" value={arriveMs != null && !canceled ? whenMs(arriveMs) : '—'} warn={overDue} />
+        {/* 하차 완료 뒤에는 계산한 예상이 아니라 실제 도착 시각 */}
+        {done
+          ? <TimeCell label="실제 하차" value={when(d?.deliveredAt)} />
+          : <TimeCell label="도착 예상 (약)" value={arriveMs != null && !canceled ? whenMs(arriveMs) : '—'} warn={overDue} />}
         <TimeCell label={data.tripType === 'ROUND_TRIP' ? '복귀 기한' : '하차 기한'} value={when(data.deliveryDueAt)} />
       </dl>
 
@@ -527,6 +534,12 @@ function FeeCard({ data, parts }) {
     ['톤수 요금', parts.tonnageFee, num(data.requiredTonnage, '톤')],
     ['차종 추가', parts.vehicleFee, vehicleLabel(data.requiredVehicleType)],
     ['화물 추가', parts.cargoFee, [temperatureLabel(data.cargoTemperature), data.fragile && '파손 주의'].filter(Boolean).join(' · ')],
+    // 경유 · 긴급 · 왕복 할인은 해당될 때만 줄을 보임 (빠뜨리면 줄 합계가 총액과 안 맞음). 할인은 음수로 더함
+    ...[
+      ['경유 추가', parts.stopFee, `경유지 ${data.stops?.length ?? 0}곳`],
+      ['긴급 운송', parts.urgentFee, '기본 · 거리 · 톤수의 20%'],
+      ['왕복 할인', -(parts.roundTripDiscount ?? 0), '거리 요금의 20%'],
+    ].filter((r) => Number(r[1]) !== 0),
   ]
   const sum = rows ? rows.reduce((a, r) => a + (Number(r[1]) || 0), 0) : 0
   const round = parts?.total != null ? parts.total - sum : 0

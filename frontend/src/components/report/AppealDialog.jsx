@@ -36,7 +36,7 @@ export default function AppealDialog({ sanction, onClose }) {
   }
 
   return (
-    <DialogFrame title="이의 제기하기" desc={`${sanction.typeLabel}이 억울하거나 사실과 다르다면 알려 주세요. 관리자가 다시 확인해요. 제재 1건에 한 번만 낼 수 있어요.`}
+    <DialogFrame title="이의 제기하기" desc={`「${sanction.typeLabel}」 제재가 억울하거나 사실과 다르다면 알려 주세요. 관리자가 다시 확인해요. 제재 1건에 한 번만 낼 수 있어요.`}
       okLabel="이의 제기" cancelLabel="돌아가기" busy={busy} focusRef={inputRef} onOk={submit} onCancel={() => onClose(null)}>
       <div className="mt-4">
         <Field label="이의 제기 내용" required error={touched || over ? err : ''}>

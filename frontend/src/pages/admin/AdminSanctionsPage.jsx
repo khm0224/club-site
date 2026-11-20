@@ -52,7 +52,7 @@ export default function AdminSanctionsPage() {
 
   const onRevoke = async (s) => {
     const res = await askReason({
-      title: `${s.userName}님의 ${s.typeLabel}을 취소할까요?`,
+      title: `${s.userName}님의 「${s.typeLabel}」 제재를 취소할까요?`,
       desc: s.sanctionType === 'BAN' ? '영구 정지를 취소하면 이 계정이 다시 로그인할 수 있어요. 정지 때 끊긴 이전 로그인은 되살아나지 않아서 다시 로그인해야 해요.' : '취소하면 바로 효력이 없어져요.',
       label: '취소 사유', okLabel: '제재 취소', cancelLabel: '돌아가기', danger: true,
       onSubmit: (reason) => revokeSanction(s.sanctionId, reason),
@@ -68,7 +68,7 @@ export default function AdminSanctionsPage() {
   const onDirect = async () => {
     const res = await askDirect({ direct: true })
     if (!res) return
-    setDone(`${res.userName}님에게 ${res.typeLabel}을 줬어요.`)
+    setDone(`${res.userName}님에게 「${res.typeLabel}」 제재를 줬어요.`)
     if (tab === '' && page === 1) await load('', 1)
     else { setTab(''); setPage(1); setData(null) }
   }

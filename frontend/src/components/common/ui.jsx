@@ -697,6 +697,11 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, inv
 // manual: 방향키는 포커스만, Space · Enter 로 고름 (고르는 즉시 저장 요청이 가는 곳)
 // disabled: 저장 중처럼 잠깐 못 고를 때. 기본 disabled 를 쓰면 포커스가 빠지므로 aria-disabled + 고르기만 막음 (방향키 이동은 됨)
 // labelClassName: 위 이름 글자 모양 (기본은 폼 칸 이름 15px). 목록 줄 안 작은 이름처럼 다를 때만 넘김
+/** 선정만 되고 기사님이 아직 수락 전인 요청 배지 (목록 · 상세 공통). 수락하면 일반 "배차 완료" 배지로 */
+export function PendingAcceptBadge() {
+  return <span className="inline-flex h-7 items-center rounded-md bg-amber-50 px-2.5 text-[13px] font-semibold text-amber-700 ring-1 ring-amber-200">수락 대기</span>
+}
+
 export function Segment({ label, labelledBy, value, onChange, options, manual = false, disabled = false, className = '', labelClassName = 'text-[15px] font-semibold text-slate-700' }) {
   const id = useId()
   const pick = disabled ? () => {} : onChange

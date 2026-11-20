@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { DialogFrame } from './ConfirmDialog'
-import { Alert, FOCUS, Field, Textarea } from './ui'
+import { Alert, FOCUS, Field, Input, Textarea } from './ui'
 import { Icon } from './consoleIcons'
 import { errorMessage } from '../../api/axios'
 
@@ -11,8 +11,9 @@ const REASON_MAX = 500 // 서버 RejectRequest 와 같은 한도
  * 확인 판(ConfirmDialog)과 같은 틀(DialogFrame) + 사유 칸(필수 · 500자 · 글자 수) + 서버 오류 한 줄
  * onSubmit(reason) 을 판 안에서 부름 → 실패하면 서버 문구를 판 안에 보이고 판은 그대로, 성공하면 onClose(결과)
  * 글자 수는 앞뒤 공백을 뺀 길이 (서버와 같은 기준)
+ * numeric: 사유 대신 숫자 한 줄을 받는 판 (기본 모양만 · 정산 운임 고치기). 숫자 자판 · 한 줄 · 글자 수 표시 없음, 값 검사는 onSubmit 이 함
  */
-export default function ReasonModal({ title, desc, label = '사유', placeholder, okLabel = '보내기', cancelLabel, danger = false, tone, onSubmit, onClose }) {
+export default function ReasonModal({ title, desc, label = '사유', placeholder, okLabel = '보내기', cancelLabel, danger = false, tone, numeric = false, onSubmit, onClose }) {
   const [text, setText] = useState('')
   const [touched, setTouched] = useState(false) // 한 번 보내 본 뒤부터 칸 아래 오류를 보임
   const [busy, setBusy] = useState(false)
@@ -82,19 +83,34 @@ export default function ReasonModal({ title, desc, label = '사유', placeholder
     <DialogFrame title={title} desc={desc} okLabel={okLabel} cancelLabel={cancelLabel} danger={danger} busy={busy} focusRef={inputRef} onOk={submit} onCancel={() => onClose(null)}>
       <div className="mt-4">
         <Field label={label} required error={fieldError}>
-          <Textarea
-            ref={inputRef}
-            value={text}
-            onChange={(e) => { setText(e.target.value); setServerError('') }}
-            readOnly={busy}
-            placeholder={placeholder}
-            aria-required="true"
-            aria-describedby={countId}
-          />
+          {numeric ? (
+            <Input
+              ref={inputRef}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={14}
+              value={text}
+              onChange={(e) => { setText(e.target.value); setServerError('') }}
+              readOnly={busy}
+              placeholder={placeholder}
+              aria-required="true"
+              className="tabular-nums"
+            />
+          ) : (
+            <Textarea
+              ref={inputRef}
+              value={text}
+              onChange={(e) => { setText(e.target.value); setServerError('') }}
+              readOnly={busy}
+              placeholder={placeholder}
+              aria-required="true"
+              aria-describedby={countId}
+            />
+          )}
         </Field>
-        <p id={countId} className={`mt-1 text-right text-xs tabular-nums ${over ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>
+        {!numeric && <p id={countId} className={`mt-1 text-right text-xs tabular-nums ${over ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>
           {reason.length} / {REASON_MAX}자
-        </p>
+        </p>}
       </div>
       <Alert live className="mt-3">{serverError}</Alert>
     </DialogFrame>

@@ -58,7 +58,7 @@ export default function RecurringExceptions({ rule }) {
         vehicleCount: form.type === 'SKIP' || form.count === '' ? null : Number(form.count),
         reason: form.reason.trim() || null,
       })
-      setNotice(res.data?.applied ? '그날 이미 만들어진 요청을 모두 취소했어요.' : '날짜 예외를 정했어요.')
+      setNotice(res.data?.applied ? '그날 이미 만들어진 요청을 모두 취소했어요.' : (res?.message ?? '날짜 예외를 정했어요.'))
       setForm(EMPTY)
       await load()
     } catch (err) {

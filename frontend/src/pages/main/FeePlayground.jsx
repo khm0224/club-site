@@ -129,10 +129,10 @@ export default function FeePlayground() {
         <div className="mt-1 flex justify-between text-[13px] text-slate-600 tabular-nums"><span>1km</span><span>300km</span></div>
       </div>
 
-      <div className="mt-6 grid gap-5 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+      <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className={`rounded-lg ${glow('ton')}`}><Segment label="톤수" value={f.ton} onChange={set('ton')} options={TONNAGE_OPTIONS} /></div>
         <div className={`rounded-lg ${glow('vehicle')}`}><Segment label="차종" value={f.vehicle} onChange={set('vehicle')} options={VEHICLE_TYPES} /></div>
-        <div className={`rounded-lg sm:col-span-2 ${glow('cargo')}`}>
+        <div className={`rounded-lg xl:col-span-2 ${glow('cargo')}`}>
           <Segment label="화물" value={f.cargo} onChange={set('cargo')} options={CARGO_OPTIONS} />
         </div>
       </div>
@@ -165,7 +165,7 @@ function FeeDonut({ parts, sum, total, children }) {
     <div className="grid gap-x-10 gap-y-6 sm:grid-cols-[minmax(0,1fr)_200px]">
       <div>
         <p className="text-[15px] font-semibold text-slate-600">예상 요금</p>
-        <p className="mt-1 text-[44px] font-bold leading-none tracking-tight tabular-nums">{won(total)}</p>
+        <p className="mt-1 whitespace-nowrap text-[36px] font-bold leading-none tracking-tight tabular-nums xl:text-[44px]">{won(total)}</p>
         <div className="mt-6 flex justify-center sm:justify-start">
           <div className="relative h-40 w-40 shrink-0">
             <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90" aria-hidden="true">

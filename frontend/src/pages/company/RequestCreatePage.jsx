@@ -28,6 +28,12 @@ const EMPTY = {
 }
 // 휴대폰 번호 11자리 (010-0000-0000)
 const PHONE_RE = /^01\d-\d{4}-\d{4}$/
+// datetime-local 의 min 값: 지금 + n분 (yyyy-MM-ddTHH:mm, 이 브라우저 시간대)
+const localMin = (plusMinutes) => {
+  const d = new Date(Date.now() + plusMinutes * 60000)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
 const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
 const MAX_STOPS = 1
 
@@ -349,6 +355,16 @@ function RequestCreateForm() {
   const onSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    // 1번(상차지) → 하차지 순서로 먼저 확인. 브라우저 기본 검증은 읽기 전용인 주소 칸을 건너뛰어서 아래 칸이 먼저 걸렸음 (noValidate + 직접 호출)
+    const fail = (message) => { setError(message); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+    if (!form.pickupAddress) return fail('상차지 주소를 검색해서 선택해 주세요.')
+    if (!form.pickupContactName.trim() || !PHONE_RE.test(form.pickupContactPhone)) return fail('상차지 담당자 이름과 연락처 11자리를 입력해 주세요.')
+    if (!form.deliveryAddress) return fail('하차지 주소를 검색해서 선택해 주세요.')
+    if (!form.deliveryContactName.trim() || !PHONE_RE.test(form.deliveryContactPhone)) return fail('최종 하차지 담당자 이름과 연락처 11자리를 입력해 주세요.')
+    // 서버(DB chk_shipment_pickup_lead)와 같은 기준: 상차는 지금부터 1시간 이후
+    if (form.pickupAt && new Date(form.pickupAt).getTime() < Date.now() + 3600000) return fail('상차 희망 시각은 지금부터 1시간 이후로 골라 주세요.')
+    // 나머지 칸(화물 · 시각 · 결제 · 동의)은 브라우저 검증이 화면 위에서 아래 순서로 첫 빈 칸을 알려 줌
+    if (!e.currentTarget.reportValidity()) return
     if (!(distanceKm > 0)) {
       setError(distanceError || '주소를 선택하고 도로 거리 조회가 완료될 때까지 기다려 주세요.')
       return
@@ -503,7 +519,7 @@ function RequestCreateForm() {
   return (
     <>
       <AppTitle title="운송 요청" desc="등록하면 조건이 맞는 기사님이 확인하고 수락해요. 예상 운송비는 입력하는 대로 바로 바뀌어요." />
-      <form onSubmit={onSubmit} className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:pb-0">
+      <form onSubmit={onSubmit} noValidate className="grid gap-4 pb-24 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6 xl:pb-0">
         <div className="space-y-4">
           <Alert>{error}</Alert>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm">
@@ -613,7 +629,7 @@ function RequestCreateForm() {
 
           <Step n="4" title="언제 보내나요?">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="상차 희망 시각" required><Input name="pickupAt" type="datetime-local" value={form.pickupAt} onChange={onChange} required /></Field>
+              <Field label="상차 희망 시각" required><Input name="pickupAt" type="datetime-local" min={localMin(60)} value={form.pickupAt} onChange={onChange} required /></Field>
               <Field label={roundTrip ? '복귀 기한' : '도착 기한'}><Input name="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} /></Field>
             </div>
             {/* "다른 화물과 함께 운송 허용"과 같은 모양. 설명은 라벨 밖에 두고 aria-describedby 로 이어 이름은 "긴급 운송"만 */}
@@ -641,7 +657,7 @@ function RequestCreateForm() {
         </div>
 
         {/* 예상 운송비: PC 오른쪽 고정 */}
-        <div className="hidden lg:sticky lg:top-8 lg:block lg:self-start">
+        <div className="hidden xl:sticky xl:top-8 xl:block xl:self-start">
           <Sheet bodyClassName="px-5 py-5">
             <p className="text-[14px] font-semibold text-slate-700">예상 운송비</p>
             <p className="mt-1 text-[32px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total) : '-'}</p>
@@ -662,7 +678,7 @@ function RequestCreateForm() {
         </div>
 
         {/* 예상 운송비: 휴대폰·태블릿 아래 고정 바 */}
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white px-4 py-3 xl:hidden">
           <div className="mx-auto flex max-w-6xl items-center gap-4">
             <div className="shrink-0">
               <p className="text-[12px] text-slate-600">예상 운송비</p>
