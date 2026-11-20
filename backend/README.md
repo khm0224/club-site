@@ -2,14 +2,14 @@
 
 ## 개인 API 키
 
-`backend/.env.example`을 `backend/.env`로 복사한 뒤 본인의 값을 입력합니다.
+`backend/.env` 파일을 새로 만들고 본인의 값을 입력합니다.
 
 ```properties
 KAKAO_REST_API_KEY=본인의_REST_API_키
 ```
 
 카카오모빌리티 길찾기 사용 권한이 있는 REST 키를 사용합니다. 값에 따옴표나 `export`를 붙이지 않습니다.
-키는 개인이 로컬에 설정하며 공유하거나 커밋하지 않습니다. `.env`는 Git에서 제외되고 예시 파일만 커밋합니다.
+키는 개인이 로컬에 설정하며 공유하거나 커밋하지 않습니다. `.env`는 Git에서 제외됩니다.
 프런트의 JavaScript 지도 키는 별도로 `frontend/.env.local`의 `VITE_KAKAO_MAP_APP_KEY`에 설정합니다.
 개발용 지도 경로 테스트의 REST 키는 기존처럼 `frontend/.env.local`에서 사용합니다.
 
