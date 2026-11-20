@@ -92,6 +92,7 @@ export default function OpenRequestListPage() {
     if (me === undefined) return null
     if (me === null) return { state: 'unknown' }
     if (locked) return { state: 'verify', reverify: needsReverify(me) }
+    if (r.vehicleProvisionType === 'COMPANY_PROVIDED') return { state: drivable === false ? 'off' : 'ok', companyProvided: true }
     const car = vehicles ? usableCars.find((v) => (!r.requiredVehicleType || v.vehicleType === r.requiredVehicleType) && (r.requiredTonnage == null || Number(v.tonnage) >= Number(r.requiredTonnage))) : undefined
     if (vehicles && !car) return { state: 'vehicle' }
     return { state: drivable === false ? 'off' : 'ok', car, carError: vehiclesFailed }
@@ -250,7 +251,7 @@ export default function OpenRequestListPage() {
         {vehicles && !locked && (
           <label className="inline-flex h-12 cursor-pointer select-none items-center gap-2 rounded-none text-[16px] font-bold text-neutral-900 sm:border sm:border-neutral-900 sm:bg-white sm:px-4">
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-5 w-5 shrink-0 rounded-none border-neutral-900 accent-neutral-900" />
-            내 차로 가능한 것만
+            차량 조건에 맞는 것만
           </label>
         )}
         <p className="ml-auto text-[16px] font-black tabular-nums text-neutral-900 sm:hidden">{total}</p>
@@ -288,7 +289,7 @@ export default function OpenRequestListPage() {
             <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
               {rows.length === 0 && <Empty tone="console" bare title="지금은 올라온 요청이 없어요" desc="잠시 후 다시 확인해 주세요." />}
               {rows.length > 0 && shown.length === 0 && (
-                <Empty tone="console" bare title={onlyMine && !words ? '이 쪽에는 내 차로 갈 수 있는 요청이 없어요' : '조건에 맞는 요청이 없어요'} desc={onlyMine && !words ? '다음 쪽을 보거나, 다른 차종 · 톤수 차량을 등록해 보세요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
+                <Empty tone="console" bare title={onlyMine && !words ? '이 쪽에는 차량 조건에 맞는 요청이 없어요' : '조건에 맞는 요청이 없어요'} desc={onlyMine && !words ? '다음 쪽을 보거나 회사 차량 제공 요청을 확인해 보세요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
                   action={<button type="button" onClick={() => { setQ(''); setOnlyMine(false) }} className={BTN_PRIMARY}>전체 보기</button>} />
               )}
               {shown.length > 0 && (

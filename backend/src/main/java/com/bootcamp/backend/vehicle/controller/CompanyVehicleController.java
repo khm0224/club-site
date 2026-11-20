@@ -27,6 +27,10 @@ public class CompanyVehicleController {
     public ApiResponse<Response> create(@AuthenticationPrincipal LoginUser user,@Valid @RequestBody Request request) {
         return ApiResponse.ok(service.create(user.userId(),request));
     }
+    @PostMapping("/{id}/approve") public ApiResponse<Response> approve(@AuthenticationPrincipal LoginUser user,
+            @PathVariable("id") Long id) {
+        return ApiResponse.ok(service.approve(user.userId(),id));
+    }
     @PutMapping("/{id}") public ApiResponse<Response> update(@AuthenticationPrincipal LoginUser user,
             @PathVariable("id") Long id,@Valid @RequestBody Request request) {
         return ApiResponse.ok(service.update(user.userId(),id,request));

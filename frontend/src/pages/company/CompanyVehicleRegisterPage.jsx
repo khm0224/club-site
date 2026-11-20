@@ -37,7 +37,7 @@ export default function CompanyVehicleRegisterPage() {
       <PageHead group="회사" title={id ? '차량 상세 수정' : '차량 상세 등록'}
         icon={<LineIcon d="M3 6h12v11H3zM15 10h4l3 4v3h-7M7 17a2 2 0 110 4 2 2 0 010-4M18 17a2 2 0 110 4 2 2 0 010-4" />}
         desc="차량 정보를 입력해 주세요. 담당 기사는 실제 배차에 따라 자동으로 표시돼요." />
-      <p className="mb-4 text-sm text-slate-600">등록 정보는 회사 차량 목록에 저장돼요. 신규 차량은 검증 전까지 미승인 상태이며 배차에 사용할 수 없어요.</p>
+      <p className="mb-4 text-sm text-slate-600">등록 정보는 회사 차량 목록에 저장돼요. 신규 차량은 미승인으로 등록되며, 임시로 회사 관리자가 목록의 ‘차량 승인’ 버튼으로 승인할 수 있어요.</p>
       {id && !original ? <Alert>차량 정보를 찾을 수 없어요. 목록으로 돌아가 차량을 다시 선택해 주세요.</Alert> : (
         <section className="max-w-5xl rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
           <h2 className="mb-6 text-lg font-bold">차량 기본 정보</h2>

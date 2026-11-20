@@ -37,11 +37,16 @@ export const vehicleText = (r) => [r.requiredVehicleType ? vehicleLabel(r.requir
 /** 냉장 · 냉동 (상온은 표시 안 함) */
 export const coldLabel = (r) => (r.cargoTemperature === 'CHILLED' || r.cargoTemperature === 'FROZEN' ? temperatureLabel(r.cargoTemperature) : null)
 
+const provisionTags = r => r.vehicleProvisionType === 'COMPANY_PROVIDED'
+  ? [{ label: '회사 차량 제공', tone: 'company' }]
+  : r.vehicleProvisionType === 'DRIVER_PROVIDED' ? [{ label: '기사 차량 이용', tone: 'plain' }] : []
+
 /*
  * 태그 줄 순서: 긴급 → 냉장/냉동 → 취급 주의(파손 · 쌓기 금지 · 습기) → 차량 → 리프트 → 경유 → 결제
  * tone: hot(긴급) · cold(냉장 · 냉동) · care(취급 주의) · veh(차량) · plain(나머지)
  */
 export const tagsOf = (r) => [
+  ...provisionTags(r),
   ...(r.urgent ? [{ label: '긴급', tone: 'hot' }] : []),
   ...(coldLabel(r) ? [{ label: coldLabel(r), tone: 'cold' }] : []),
   ...handlingLabels(r).map((label) => ({ label, tone: 'care' })),
@@ -53,6 +58,7 @@ export const tagsOf = (r) => [
 
 /** 휴대폰 한 줄 태그 순서 (상차 임박은 TagLine 이 맨 앞에): 긴급 → 냉장/냉동 → 취급 주의 → 차량 → 결제 → 리프트 → 경유 */
 export const lineTagsOf = (r) => [
+  ...provisionTags(r),
   ...(r.urgent ? [{ label: '긴급', tone: 'hot' }] : []),
   ...(coldLabel(r) ? [{ label: coldLabel(r), tone: 'cold' }] : []),
   ...handlingLabels(r).map((label) => ({ label, tone: 'care' })),
@@ -64,6 +70,7 @@ export const lineTagsOf = (r) => [
 
 /** 미리보기 태그 줄 순서: 차량 → 결제 → 취급 주의(긴급 · 냉장/냉동 · 파손 · 쌓기 금지 · 습기) → 리프트 → 경유 */
 export const previewTagsOf = (r) => [
+  ...provisionTags(r),
   { label: vehicleText(r), tone: 'veh' },
   ...(r.paymentMethod ? [{ label: paymentLabel(r.paymentMethod), tone: 'plain' }] : []),
   ...(r.urgent ? [{ label: '긴급', tone: 'hot' }] : []),
