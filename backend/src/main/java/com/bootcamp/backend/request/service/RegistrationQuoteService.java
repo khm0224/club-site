@@ -142,11 +142,21 @@ public class RegistrationQuoteService {
 
     public List<VehiclePlan> planVehicles(RoadRouteService.AddressRoute original, boolean roundTrip,
             List<CargoPlan> allocations, Pricing p) {
-        var results = new ArrayList<VehiclePlan>();
         var routeByStops = new HashMap<List<Integer>, RoadRouteService.AddressRoute>();
         int stopCount = original.points().size()-2;
         var allStops = java.util.stream.IntStream.range(0,stopCount).boxed().toList();
         routeByStops.put(allStops, original);
+        // One request-scoped route cache is shared by every candidate. Current UI supports one waypoint.
+        var optimized = stopCount <= 1 ? FareAllocationOptimizer.optimize(allocations, p.requiredTonnage(), roundTrip,
+            candidate -> planVehicleRoutes(original, roundTrip, candidate, p, routeByStops).stream()
+                .mapToLong(v -> v.fee().total()).sum()) : allocations;
+        return planVehicleRoutes(original, roundTrip, optimized, p, routeByStops);
+    }
+
+    private List<VehiclePlan> planVehicleRoutes(RoadRouteService.AddressRoute original, boolean roundTrip,
+            List<CargoPlan> allocations, Pricing p, Map<List<Integer>, RoadRouteService.AddressRoute> routeByStops) {
+        var results = new ArrayList<VehiclePlan>();
+        int stopCount = original.points().size()-2;
         for (CargoPlan allocation : allocations) {
             var selected = new ArrayList<Integer>();
             for (int i=0;i<stopCount;i++)

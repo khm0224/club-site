@@ -132,6 +132,10 @@ public final class CargoAllocation {
 		return allocations.stream().map(rows -> summarizeCargo(req, rows, unit, true, false)).toList();
 	}
 
+	static CargoPlan validatedPlan(Input input, List<CargoRow> rows, PackagingType unit) {
+        if (rows.isEmpty()) throw BusinessException.badRequest("작업이 없는 차량은 모집할 수 없습니다.");
+        return summarizeCargo(input, rows, unit, true, false);
+    }
 	private static BigDecimal proportional(BigDecimal total, int part, int quantity) {
 		return total.multiply(BigDecimal.valueOf(part)).divide(BigDecimal.valueOf(quantity), 2, RoundingMode.HALF_UP);
 	}

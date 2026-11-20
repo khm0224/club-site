@@ -6,7 +6,7 @@ import static org.mockito.ArgumentMatchers.*;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.bootcamp.backend.request.service.RoadRouteService;
@@ -17,8 +17,8 @@ import com.bootcamp.backend.support.*;
 class VehicleRouteFareIntegrationTest extends Ver18SpringTest {
     @MockitoBean RoadRouteService roads;
 
-    @ParameterizedTest @ValueSource(booleans={false,true})
-    void perVehicleRouteFareIsQuotedAndPersisted(boolean roundTrip) throws Exception {
+    @ParameterizedTest @CsvSource({"false,false","true,false","false,true","true,true"})
+    void perVehicleRouteFareIsQuotedAndPersisted(boolean roundTrip, boolean optimize) throws Exception {
         when(roads.fromAddresses(anyList(),eq(roundTrip))).thenAnswer(inv -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return new RoadRouteService.AddressRoute(new RoadRouteService.Distance(roundTrip?200000:100000,List.of(50000L,50000L)),
@@ -36,8 +36,9 @@ class VehicleRouteFareIntegrationTest extends Ver18SpringTest {
             {"addresses":["경기 평택시 포승읍 평택항로 100","경기 수원시 영통구 광교로 145","서울 성동구 성수이로 50"],"roundTrip":%s}
             """.formatted(roundTrip),token);
         assertEquals(200,route.status(),route.body());
-        String cargo=P4RoundTripRegistrationTest.cargo("B물품",0,1,200,"[{\"stopSeq\":1,\"quantity\":1}]")
-            +","+P4RoundTripRegistrationTest.cargo("C물품",0,3,300,"[]");
+        String cargo=P4RoundTripRegistrationTest.cargo("B물품",0,optimize?6:1,optimize?600:200,
+            "[{\"stopSeq\":1,\"quantity\":"+(optimize?6:1)+"}]")
+            +","+P4RoundTripRegistrationTest.cargo("C물품",0,optimize?6:3,optimize?600:300,"[]");
         if(roundTrip) cargo+=","+P4RoundTripRegistrationTest.cargo("회수",2,2,100,"[]");
         Res quote=post("/api/requests/quotes","""
             {"routeId":"%s","pricing":{"requiredTonnage":1,"requiredVehicleType":"CARGO","cargoTemperature":"AMBIENT",
@@ -50,7 +51,7 @@ class VehicleRouteFareIntegrationTest extends Ver18SpringTest {
         String body=P4RoundTripRegistrationTest.request(true,roundTrip?"ROUND_TRIP":"ONE_WAY",2,cargo)
             .replace("\"requiredTonnage\":5","\"requiredTonnage\":1")
             .replaceFirst("\\{","{\"quoteId\":\""+field(quote.body(),"quoteId")+"\",");
-        Res tampered=post("/api/requests",body.replace("\"weightKg\":300","\"weightKg\":301"),token);
+        Res tampered=post("/api/requests",body.replace("\"weightKg\":"+(optimize?600:300),"\"weightKg\":301"),token);
         assertEquals(409,tampered.status(),tampered.body());
         Res created=post("/api/requests",body,token);
         assertEquals(201,created.status(),created.body());
@@ -59,7 +60,7 @@ class VehicleRouteFareIntegrationTest extends Ver18SpringTest {
             var s=c.prepareStatement("""
                 select s.distance_km,s.estimated_fare,s.cargo_quantity,s.cargo_weight_kg,
                     (select count(*) from shipment_stops st where st.shipment_id=s.shipment_id) as stops
-                from shipments s where group_id=? order by shipment_id
+                from shipments s where group_id=? order by distance_km desc,shipment_id
                 """)) {
             s.setObject(1,java.util.UUID.fromString(field(created.body(),"groupId")));
             try(var r=s.executeQuery()) {
@@ -73,8 +74,8 @@ class VehicleRouteFareIntegrationTest extends Ver18SpringTest {
                 assertEquals(0,BigDecimal.valueOf(roundTrip?80:40).compareTo(r.getBigDecimal(1)));
                 assertEquals(0,BigDecimal.valueOf(roundTrip?166000:130000).compareTo(r.getBigDecimal(2)));
                 assertEquals(0,r.getInt("stops"));
-                assertEquals(0,BigDecimal.valueOf(roundTrip?600:500).compareTo(weight.add(r.getBigDecimal("cargo_weight_kg"))));
-                assertEquals(roundTrip?6:4,quantity+r.getInt("cargo_quantity"));
+                assertEquals(0,BigDecimal.valueOf((optimize?1200:500)+(roundTrip?100:0)).compareTo(weight.add(r.getBigDecimal("cargo_weight_kg"))));
+                assertEquals((optimize?12:4)+(roundTrip?2:0),quantity+r.getInt("cargo_quantity"));
                 assertFalse(r.next());
             }
         }

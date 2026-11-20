@@ -210,8 +210,10 @@ public class ShipmentServiceImpl implements ShipmentService {
 		var shipmentIds = new ArrayList<Long>();
 		for (int index = 0; index < plans.size(); index++) {
             var vehicle = vehicles.get(index);
+            // Older single-vehicle quotes contain pricing only; multi-vehicle quotes carry frozen allocations.
+            var allocation = vehicle.allocation() == null ? plans.get(index) : vehicle.allocation();
 			Shipment shipment = saveVehicleRequest(req, sender, company, vehicle.fee().total(), groupId,
-                plans.get(index), index, vehicle.route(), confirmedRoute);
+				allocation, index, vehicle.route(), confirmedRoute);
 			statusHistoryService.recordShipment(shipment, null, userId, null);
 			shipmentIds.add(shipment.getShipmentId());
 		}
