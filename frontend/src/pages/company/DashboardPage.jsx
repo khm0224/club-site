@@ -1,71 +1,98 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { getMyRequests, getSummary } from '../../api/requestApi'
+import { Link } from 'react-router-dom'
+import { cancelRequest, getMyRequests, getSummary } from '../../api/requestApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, AppTitle, Button, Empty, FOCUS, FOCUS_IN, Loading, Sheet, ShipmentBadge, SoonTag, StatusIcon, VehicleTag, buttonClass } from '../../components/common/ui'
+import { Alert, Empty, FOCUS, FOCUS_IN, Loading } from '../../components/common/ui'
+import { useConfirm } from '../../components/common/useConfirm'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
-import { STATUS_COLOR, dateTime, num, pickupSoon, shortAddr, vehicleLabel, won } from '../../utils/format'
+import ShipmentTable from '../../components/company/ShipmentTable'
+import OfficeToast from '../../components/company/OfficeToast'
+import { OfficeIcon, Tick } from '../../components/company/OfficeParts'
+import { CARD, ENTER, enterDelay, officeBtn } from '../../components/company/office'
+import { hhmm, isOverdue, nameOf } from '../../components/company/shipmentRow'
+import { num, toMs, won } from '../../utils/format'
 
 /*
- * 화주 홈 — 두 판만:
- * 1. 한눈에 보기 : 상태별 건수(누르면 그 상태 목록) + 이번 달 운송비
- * 2. 최근에 신청한 운송 : 표 한 장(최근 5건) + 전체보기
- * 상태별로 더 보는 건 사이드바 "운송 관리" 메뉴가 맡는다.
- * 데이터는 그대로: getSummary() + getMyRequests({ page: 1, size: 5 })
- * 이 화면을 열어 두면 1분마다(그리고 탭이 다시 보일 때) 숫자를 다시 보고, 바뀌면 화면 안내 + (허락했다면) 브라우저 알림
+ * 화주 홈 — 3차 시안 화주홈목록 3번 (사무용 겉모양). 위에서부터:
+ * 1. 지금 손볼 것 : 상차 시각이 지났는데 배차 전(빨강) · 하차가 끝나 완료 확인 필요. 없으면 초록 체크 한 줄
+ *    (지원한 기사님 수는 목록 API 에 없어 뺌)
+ * 2. 숫자 줄 : 배차 대기 · 배차 완료 · 운송 중 · 하차 완료 · 이번 달 완료 · 이번 달 운송비 (완료 확인한 운송 기준)
+ * 3. 오늘 · 내일 운송 : 배차 대기 · 배차 완료 · 운송 중 · 하차 완료 목록(각 50건)에서 상차일이 오늘 · 내일인 것 ("운송 한 줄", 오늘 위)
+ * 데이터: getSummary() + getMyRequests({ status, page: 1, size: 50 }) × 4. 상차 지남은 배차 대기 목록으로 화면에서 셈 (1분마다)
+ * 이 화면을 열어 두면 1분마다(그리고 탭이 다시 보일 때) 숫자를 다시 보고, 바뀌면 네 목록을 다시 받아
+ *   바뀐 줄 강조 + 오른쪽 아래 알림(role=status, 바뀐 때 한 번만 읽힘) + (허락했다면) 브라우저 알림 (지금과 같은 문구)
  * 처음 불러오기가 실패하면 판 대신 오류 + "다시 불러오기". 이미 그려진 뒤의 확인 실패는 조용히 넘기고 다음 확인 때 다시
  */
 const CAN_NOTIFY = typeof window !== 'undefined' && 'Notification' in window
 const POLL_MS = 60000
-const RECENT_PARAMS = { page: 1, size: 5 }
-const fetchAll = () => Promise.all([getSummary(), getMyRequests(RECENT_PARAMS)])
+const FLASH_MS = 3000 // 바뀐 줄 강조: 움직임 2.4초 (움직임 줄이기면 바탕만) → 3초에 class 뺌
+const DAY = 86400000
+const STATUSES = ['REQUESTED', 'ASSIGNED', 'PICKED_UP', 'DELIVERED']
+const fetchLists = async () => {
+  const res = await Promise.all(STATUSES.map((status) => getMyRequests({ status, page: 1, size: 50 })))
+  return res.flatMap((r) => (Array.isArray(r.data?.content) ? r.data.content : []))
+}
+const fetchAll = () => Promise.all([getSummary(), fetchLists()])
 const COUNT_KEYS = ['requested', 'assigned', 'pickedUp', 'delivered', 'completedThisMonth']
-// 숫자가 늘었을 때 알려 줄 말
+// 숫자가 늘었을 때 알려 줄 말 (브라우저 알림 문구 그대로)
 const CHANGE_TEXT = [
   ['assigned', '기사님이 배차를 수락했어요'],
   ['pickedUp', '운송이 시작됐어요'],
   ['delivered', '하차가 끝났어요'],
   ['completedThisMonth', '운송이 완료됐어요'],
 ]
+const statusMap = (rows) => new Map(rows.map((r) => [r.shipmentId, r.status]))
+
 export default function DashboardPage() {
   const [summary, setSummary] = useState(null)
-  const [recent, setRecent] = useState(null)
+  const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
+  const [actError, setActError] = useState('') // 요청 취소 실패
   const [retrying, setRetrying] = useState(false)
-  const navigate = useNavigate()
+  const [checkedAt, setCheckedAt] = useState(null) // 마지막으로 숫자를 확인한 시각
+  const [now, setNow] = useState(() => Date.now()) // 상차 지남 · 찾는 중 n시간째 (1분마다)
+  const [changed, setChanged] = useState(() => new Set()) // 자동 확인으로 바뀐 요청 id (3초)
+  const [toast, setToast] = useState(null)
+  const [busyId, setBusyId] = useState(null)
+  const [confirm, confirmDialog] = useConfirm()
   const { me } = useLayoutMe()
   const reverify = needsReverify(me) // 승인은 그대로, 본인인증만 풀림 → 다시 할 때까지 요청 등록 불가
-  const locked = me != null && (me.verificationStatus !== 'APPROVED' || reverify) // 인증 전: 빈 화면 안내를 "인증하고 요청하기"로
-  const [notice, setNotice] = useState('') // 화면 안 알림 띠
+  const locked = me != null && (me.verificationStatus !== 'APPROVED' || reverify) // 인증 전: "인증하고 요청하기"로
   const [perm, setPerm] = useState(() => (CAN_NOTIFY ? Notification.permission : 'denied'))
   const prev = useRef(null) // 직전 숫자 (바뀜 비교용). null = 아직 한 번도 못 불러옴
+  const prevRows = useRef(new Map()) // 직전 목록의 id → 상태 (바뀐 줄 찾기)
   const busy = useRef(false) // 불러오기 · 확인이 겹치지 않게
-  const noticeRef = useRef(null) // 알림 띠 (닫기 버튼에 포커스가 있었는지 확인용)
-  const kpiRef = useRef(null) // 한눈에 보기 판
-  const headingRef = useRef(null) // 제목 (첫 칸으로 못 갈 때 포커스 받을 곳)
+  const toastSeq = useRef(0)
+  const flashTimer = useRef(null)
+  const kpiRef = useRef(null)
+  const headingRef = useRef(null)
 
-  // 현황 숫자 + 최근 요청 5건을 함께 (다시 불러오기 · 처음 실패 뒤의 확인)
+  const apply = (s, list) => {
+    setSummary(s)
+    setRows(list)
+    setCheckedAt(Date.now())
+    prev.current = s
+    prevRows.current = statusMap(list)
+  }
+
+  // 현황 숫자 + 네 목록 (다시 불러오기 · 처음 실패 뒤의 확인 · 취소 뒤)
   const load = useCallback(async () => {
     try {
-      const [summaryRes, recentRes] = await fetchAll()
-      setSummary(summaryRes.data)
-      setRecent(recentRes.data.content)
+      const [summaryRes, list] = await fetchAll()
+      apply(summaryRes.data, list)
       setError('')
-      prev.current = summaryRes.data
     } catch (err) {
       setError(errorMessage(err))
     }
   }, [])
 
-  // 처음 한 번 (load 와 같은 일. effect 안에서 바로 정의해야 lint 규칙을 통과)
+  // 처음 한 번
   useEffect(() => {
     const first = async () => {
       busy.current = true
       try {
-        const [summaryRes, recentRes] = await fetchAll()
-        setSummary(summaryRes.data)
-        setRecent(recentRes.data.content)
-        prev.current = summaryRes.data
+        const [summaryRes, list] = await fetchAll()
+        apply(summaryRes.data, list)
       } catch (err) {
         setError(errorMessage(err))
       } finally {
@@ -73,9 +100,11 @@ export default function DashboardPage() {
       }
     }
     first()
+    const t = setInterval(() => setNow(Date.now()), 60000)
+    return () => { clearInterval(t); clearTimeout(flashTimer.current) }
   }, [])
 
-  // 숫자 확인 (탭이 안 보이면 쉼). 바뀌었으면 최근 목록도 다시 불러오고 알림
+  // 숫자 확인 (탭이 안 보이면 쉼). 바뀌었으면 네 목록을 다시 받아 바뀐 줄 강조 + 알림
   const check = useCallback(async () => {
     if (document.hidden || busy.current) return
     busy.current = true
@@ -86,13 +115,26 @@ export default function DashboardPage() {
       }
       const s = (await getSummary()).data
       const before = prev.current
-      if (COUNT_KEYS.every((k) => s[k] === before[k])) return
-      const recentRes = await getMyRequests(RECENT_PARAMS)
-      prev.current = s // 둘 다 받은 뒤에 바꿈 → 목록을 못 받으면 다음 확인 때 같은 바뀜을 다시 알림
-      setSummary(s)
-      setRecent(recentRes.data.content)
+      if (COUNT_KEYS.every((k) => s[k] === before[k])) {
+        setCheckedAt(Date.now())
+        return
+      }
+      const list = await fetchLists()
+      const old = prevRows.current
+      apply(s, list) // 둘 다 받은 뒤에 바꿈 → 목록을 못 받으면 다음 확인 때 같은 바뀜을 다시 알림
+      // 직전 응답과 id · 상태 비교 → 바뀐 줄 (새로 생긴 줄 포함)
+      const hit = list.filter((r) => old.get(r.shipmentId) !== r.status)
+      clearTimeout(flashTimer.current)
+      setChanged(new Set(hit.map((r) => r.shipmentId)))
+      flashTimer.current = setTimeout(() => setChanged(new Set()), FLASH_MS)
       const msg = CHANGE_TEXT.filter(([k]) => s[k] > before[k]).map(([, m]) => m).join(' · ') || '운송 현황이 바뀌었어요'
-      setNotice(msg)
+      const done = hit.filter((r) => r.status === 'DELIVERED')
+      toastSeq.current += 1
+      setToast(
+        done.length === 1 ? { id: toastSeq.current, text: `하차가 끝났어요 · ${nameOf(done[0])}`, to: `/company/requests/${done[0].shipmentId}` }
+          : done.length > 1 ? { id: toastSeq.current, text: `하차가 끝났어요 · ${done.length}건`, to: '/company/requests?status=DELIVERED' }
+            : { id: toastSeq.current, text: msg },
+      )
       if (CAN_NOTIFY && Notification.permission === 'granted') new Notification('화물잇다', { body: msg, icon: '/favicon.svg', tag: 'hwamul-status' })
     } catch {
       // 이미 그려진 숫자 · 목록은 그대로 두고 다음 확인 때 다시
@@ -122,182 +164,176 @@ export default function DashboardPage() {
     busy.current = false
   }
 
-  // 알림 띠 닫기: 닫기 버튼이 사라지며 포커스가 body 로 튀지 않게
-  // 키보드로 닫았으면 다음 읽을 곳인 첫 칸 "배차 대기"로, 그 칸이 링크 · 버튼이 아니면 제목으로
-  const closeNotice = () => {
-    const hadFocus = noticeRef.current?.contains(document.activeElement)
-    setNotice('')
+  // 알림 닫힘: 닫기 버튼이 사라지며 포커스가 body 로 튀지 않게 → 숫자 줄 첫 칸, 없으면 제목으로
+  const closeToast = (hadFocus) => {
+    setToast(null)
     if (!hadFocus) return
-    const first = kpiRef.current?.querySelector('a[href], button:not([disabled])')
-    ;(first ?? headingRef.current)?.focus()
+    ;(kpiRef.current?.querySelector('a[href]') ?? headingRef.current)?.focus()
   }
 
   const askPermission = async () => {
     try { setPerm(await Notification.requestPermission()) } catch { setPerm('denied') }
   }
 
-  const cells = summary && [
-    { s: 'REQUESTED', label: '배차 대기', value: summary.requested, to: '/company/requests?status=REQUESTED' },
-    { s: 'ASSIGNED', label: '배차 완료', value: summary.assigned, to: '/company/requests?status=ASSIGNED' },
-    { s: 'IN_TRANSIT', label: '운송 중', value: summary.pickedUp, to: '/company/requests?status=PICKED_UP' },
-    { s: 'COMPLETED', label: '이번 달 완료', value: summary.completedThisMonth, to: '/company/requests?status=COMPLETED' },
-  ]
+  // 상차 지난 배차 대기 취소 (목록과 같은 확인 문구). 줄이 사라지므로 끝나면 제목으로
+  const onCancel = async (r) => {
+    const ok = await confirm({
+      title: '이 요청을 취소할까요?',
+      desc: '취소하면 기사님 목록에서 바로 사라지고, 되돌릴 수 없어요.',
+      rows: [['요청번호', `#${r.shipmentId}`], ['출발', r.pickupAddress], ['도착', r.deliveryAddress], ['운송비', won(r.estimatedFare)]],
+      okLabel: '요청 취소', cancelLabel: '돌아가기', danger: true,
+    })
+    if (!ok) return
+    setBusyId(r.shipmentId)
+    setActError('')
+    try {
+      await cancelRequest(r.shipmentId)
+      busy.current = true
+      await load()
+      busy.current = false
+      headingRef.current?.focus()
+    } catch (err) {
+      setActError(errorMessage(err))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const ready = !!summary && !!rows
+  const overdueN = rows ? rows.filter((r) => isOverdue(r, now)).length : 0
+  // 오늘 · 내일 상차 (상차 시각 순)
+  const d0 = new Date(new Date(now).toDateString()).getTime()
+  const soon = (rows ?? [])
+    .filter((r) => { const t = toMs(r.pickupAt); return t != null && t >= d0 && t < d0 + 2 * DAY })
+    .sort((a, b) => toMs(a.pickupAt) - toMs(b.pickupAt) || a.shipmentId - b.shipmentId)
 
   return (
     <>
-      <AppTitle
-        title="운송 현황"
-        headingRef={headingRef}
-        right={
-          <>
-            {CAN_NOTIFY && perm === 'default' && (
-              <Button variant="outline" onClick={askPermission}>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0" /></svg>
-                상태 바뀌면 알림 받기
-              </Button>
-            )}
-            {CAN_NOTIFY && perm === 'granted' && (
-              <span className="inline-flex items-center gap-1.5 text-[14px] text-slate-600">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                이 창을 열어 두면 상태가 바뀔 때 알려 드려요
-              </span>
-            )}
-          </>
-        }
-      />
-      {/* 알림 띠: Alert 가 바깥 칸(role=status)을 늘 그려 두고 안의 띠만 넣고 뺌 → 새 문구를 화면 읽기 프로그램이 확실히 읽음 */}
-      <div ref={noticeRef}>
-        <Alert type="info" live onClose={closeNotice} className="mb-4">{notice}</Alert>
-      </div>
-      <Alert live>{error}</Alert>
-      {!summary && (error || retrying) && (
-        <div className="mb-5 mt-3">
-          <Button variant="outline" busy={retrying} onClick={retry}>다시 불러오기</Button>
+      {confirmDialog}
+      <header className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-3 ${ENTER}`} style={enterDelay(0)}>
+        <div>
+          <h1 ref={headingRef} tabIndex={-1} className={`rounded-md text-[24px] font-bold leading-8 text-gray-900 ${FOCUS}`}>홈</h1>
+          {checkedAt && <p className="mt-1 text-[14px] leading-5 tabular-nums text-gray-600">{hhmm(checkedAt)} 확인 · 1분마다 다시 확인해요</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {CAN_NOTIFY && perm === 'default' && (
+            <button type="button" onClick={askPermission} className={officeBtn('outline', 'lg')}>
+              <OfficeIcon name="bell" size={18} />상태 바뀌면 알림 받기
+            </button>
+          )}
+          {locked
+            ? <Link to="/company/verify" className={officeBtn('primary', 'lg')}>인증하고 요청하기</Link>
+            : <Link to="/company/requests/new" className={officeBtn('primary', 'lg')}><OfficeIcon name="plus" size={18} />운송 요청하기</Link>}
+        </div>
+      </header>
+
+      <Alert live className="mt-4">{error}</Alert>
+      <Alert className="mt-4">{actError}</Alert>
+      {!ready && (error || retrying) && (
+        <div className="mt-3">
+          <button type="button" aria-busy={retrying || undefined} onClick={retrying ? undefined : retry} className={officeBtn('outline')}>{retrying ? '불러오는 중…' : '다시 불러오기'}</button>
         </div>
       )}
+      {!ready && !error && !retrying && <Loading />}
 
-      {/* 1. 한눈에 보기 (처음 불러오기가 실패했으면 빈 판을 그리지 않음) */}
-      {(summary || !error) && (
-        <section ref={kpiRef} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-          {!summary ? <Loading /> : (
-            <div className="grid grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.3fr)]">
-              {cells.map((c, i) => (
-                <Link
-                  key={c.label}
-                  to={c.to}
-                  className={`border-slate-100 px-6 py-5 transition-colors hover:bg-slate-50 motion-reduce:transition-none ${i % 2 === 0 ? 'border-r' : ''} ${i < 2 ? 'border-b lg:border-b-0' : ''} lg:border-r ${FOCUS_IN}`}
-                >
-                  {/* 0건이면 아이콘을 멈춤: 없는 움직임을 있는 것처럼 보이지 않게 */}
-                  <p className="flex items-center gap-2 text-[15px] font-semibold text-slate-700"><StatusIcon status={c.s} className={`h-[18px] w-[18px] ${STATUS_COLOR[c.s]}`} animate={c.value > 0} />{c.label}</p>
-                  <p className="mt-2 text-[32px] font-bold leading-none tabular-nums tracking-tight text-slate-900">
-                    {num(c.value)}<span className="ml-1 text-[17px] font-semibold text-slate-500">건</span>
+      {ready && (
+        <>
+          {/* 1. 지금 손볼 것 */}
+          <Todo overdueN={overdueN} deliveredN={summary.delivered} />
+
+          {/* 2. 숫자 줄 */}
+          <section ref={kpiRef} aria-label="운송 현황" className={`mt-4 overflow-hidden ${CARD} ${ENTER}`} style={enterDelay(2)}>
+            <div className="@container">
+              <div className="-mb-px -mr-px grid grid-cols-2 @min-[720px]:grid-cols-3 @min-[960px]:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.7fr)]">
+                <Count label="배차 대기" value={summary.requested} to="/company/requests?status=REQUESTED" />
+                <Count label="배차 완료" value={summary.assigned} to="/company/requests?status=ASSIGNED" />
+                <Count label="운송 중" value={summary.pickedUp} to="/company/requests?status=PICKED_UP" />
+                <Count label="하차 완료" value={summary.delivered} to="/company/requests?status=DELIVERED" />
+                <Count label="이번 달 완료" value={summary.completedThisMonth} to="/company/requests?status=COMPLETED" />
+                <div className="grid min-h-[60px] grid-cols-1 content-center gap-x-2 border-b border-r border-gray-100 px-4 py-2 @min-[1180px]:grid-cols-[minmax(0,1fr)_auto] @min-[1180px]:items-center @min-[1180px]:[grid-template-areas:'k_v'_'s_v']">
+                  <p className="text-[14px] font-medium leading-5 text-gray-600 @min-[1180px]:[grid-area:k]">이번 달 운송비</p>
+                  <p className="whitespace-nowrap text-[24px] font-bold leading-8 tabular-nums text-gray-900 @min-[1180px]:[grid-area:v]">
+                    <Tick value={summary.fareThisMonth}>{num(summary.fareThisMonth)}</Tick><small className="ml-0.5 text-[14px] font-medium text-gray-600">원</small>
                   </p>
-                </Link>
-              ))}
-              <div className="col-span-2 border-t border-slate-100 px-6 py-5 lg:col-span-1 lg:border-t-0">
-                <p className="text-[15px] font-medium text-slate-600">이번 달 운송비</p>
-                <p className="mt-2 whitespace-nowrap text-[28px] font-bold leading-none tabular-nums tracking-tight text-slate-900">{won(summary.fareThisMonth)}</p>
-                <p className="mt-2 text-[13px] text-slate-600">하차 완료된 운송 기준</p>
+                  <p className="text-[14px] leading-5 text-gray-600 @min-[1180px]:[grid-area:s]">완료 확인한 운송 기준</p>
+                </div>
               </div>
             </div>
-          )}
-        </section>
+          </section>
+
+          {/* 3. 오늘 · 내일 운송 */}
+          <section aria-labelledby="soon-h" className={`mt-4 overflow-hidden ${CARD} ${ENTER}`} style={enterDelay(3)}>
+            <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-2">
+              <h2 id="soon-h" className="text-[16px] font-bold leading-6 text-gray-900">오늘 · 내일 운송 <span className="sr-only">{soon.length}건</span></h2>
+              <Link to="/company/requests" className={`group inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-[14px] font-semibold text-indigo-700 hover:text-indigo-800 ${FOCUS}`}>
+                전체 요청 보기<OfficeIcon name="right" size={16} className="transition-[translate] duration-(--co-d1) ease-(--co-eo) group-hover:translate-x-0.5 motion-reduce:transition-none" />
+              </Link>
+            </div>
+            {soon.length === 0 ? (
+              <Empty
+                bare
+                title="오늘 · 내일 상차할 운송이 없어요"
+                desc={reverify ? '본인인증을 다시 하면 바로 운송을 요청할 수 있어요.' : locked ? (me.company ? '본인인증과 사업자 인증을 마치면 바로 운송을 요청할 수 있어요.' : '본인인증만 마치면 바로 운송을 요청할 수 있어요.') : '주소와 차종만 넣으면 요금이 바로 나와요.'}
+                action={locked
+                  ? <Link to="/company/verify" className={officeBtn('primary')}>인증하고 요청하기</Link>
+                  : <Link to="/company/requests/new" className={officeBtn('outline')}>운송 요청하기</Link>}
+              />
+            ) : (
+              <ShipmentTable rows={soon} now={now} order="asc" actions="home" changed={changed} busyId={busyId} onCancel={onCancel} />
+            )}
+          </section>
+        </>
       )}
 
-      {/* 2. 최근에 신청한 운송 */}
-      {(recent || !error) && (
-        <Sheet
-          title="최근에 신청한 운송"
-          className="mt-5 overflow-hidden"
-          right={<Link to="/company/requests" className={`inline-flex items-center gap-1 rounded-md text-[15px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>전체보기<Chevron /></Link>}
-        >
-          {!recent && <Loading />}
-          {recent && recent.length === 0 && (
-            <Empty
-              bare
-              title="신청한 운송이 없어요"
-              desc={reverify ? '본인인증을 다시 하면 바로 운송을 요청할 수 있어요.' : locked ? (me.company ?'본인인증과 사업자 인증을 마치면 바로 운송을 요청할 수 있어요.' : '본인인증만 마치면 바로 운송을 요청할 수 있어요.') : '주소와 차종만 넣으면 요금이 바로 나와요.'}
-              action={
-                locked ? (
-                  <Link to="/company/verify" className={buttonClass('primary')}>
-                    인증하고 요청하기
-                  </Link>
-                ) : (
-                  <Link to="/company/requests/new" className={buttonClass('outline')}>
-                    운송 요청하기 <span aria-hidden="true">+</span>
-                  </Link>
-                )
-              }
-            />
-          )}
-          {recent && recent.length > 0 && (
-            <>
-              {/* PC(1280px~): 표. 칸 폭은 colgroup 고정, 차량 칸은 1536px 미만에서 숨겨 주소 칸 폭을 지킴 */}
-              <table className="hidden w-full table-fixed text-[16px] xl:table">
-                <colgroup>
-                  <col className="w-24" />
-                  <col className="w-32" />
-                  <col className="w-36" />
-                  <col className="hidden w-36 2xl:table-column" />
-                  <col />
-                  <col />
-                  <col className="w-28" />
-                  <col className="w-36" />
-                </colgroup>
-                <thead className="border-b border-slate-200 bg-slate-50 text-left text-[14px] text-slate-600">
-                  <tr>
-                    <th className="px-5 py-3 font-medium">번호</th>
-                    <th className="px-4 py-3 font-medium">상태</th>
-                    <th className="px-4 py-3 font-medium">상차 일시</th>
-                    <th className="hidden px-4 py-3 font-medium 2xl:table-cell">차량</th>
-                    <th className="px-4 py-3 font-medium">상차지</th>
-                    <th className="px-4 py-3 font-medium">하차지</th>
-                    <th className="px-4 py-3 font-medium">기사</th>
-                    <th className="px-5 py-3 font-medium">운송비</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {recent.map((r) => (
-                    <tr key={r.shipmentId} onClick={() => navigate(`/company/requests/${r.shipmentId}`)} className="cursor-pointer transition-colors hover:bg-slate-50 motion-reduce:transition-none">
-                      <td className="px-5 py-4 text-[14px] tabular-nums text-slate-500">
-                        <Link to={`/company/requests/${r.shipmentId}`} onClick={(e) => e.stopPropagation()} className={`rounded-md hover:text-slate-900 ${FOCUS}`} aria-label={`${r.shipmentId}번 요청 보기`}>{r.shipmentId}</Link>
-                      </td>
-                      <td className="px-4 py-4"><ShipmentBadge status={r.status} />{pickupSoon(r.status, r.pickupAt) && <div className="mt-1.5"><SoonTag at={r.pickupAt} /></div>}</td>
-                      <td className="whitespace-nowrap px-4 py-4 tabular-nums"><span className="font-semibold text-slate-900">{dateTime(r.pickupAt).split(' ')[0]}</span><span className="ml-1.5 text-slate-500">{dateTime(r.pickupAt).split(' ')[1]}</span></td>
-                      <td className="hidden whitespace-nowrap px-4 py-4 2xl:table-cell"><VehicleTag type={r.requiredVehicleType} label={vehicleLabel(r.requiredVehicleType)} ton={num(r.requiredTonnage, '톤')} /></td>
-                      <td className="truncate px-4 py-4 font-semibold text-slate-900">{shortAddr(r.pickupAddress)}</td>
-                      <td className="truncate px-4 py-4 font-semibold text-slate-900">{shortAddr(r.deliveryAddress)}</td>
-                      <td className="whitespace-nowrap px-4 py-4">{r.driverName ? <span className="font-semibold text-slate-900">{r.driverName}</span> : <span className="text-slate-500">배정 전</span>}</td>
-                      <td className={`whitespace-nowrap px-5 py-4 text-[17px] font-bold tabular-nums tracking-tight ${r.status === 'CANCELLED' ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {/* 1280px 미만: 줄 목록 */}
-              <ul className="divide-y divide-slate-100 xl:hidden">
-                {recent.map((r) => (
-                  <li key={r.shipmentId}>
-                    <Link to={`/company/requests/${r.shipmentId}`} className={`block px-5 py-4 ${FOCUS_IN}`}>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="inline-flex items-center gap-3"><span className="w-6 text-[14px] tabular-nums text-slate-500">{r.shipmentId}</span><ShipmentBadge status={r.status} /></span>
-                        <b className={`text-[16px] tabular-nums ${r.status === 'CANCELLED' ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</b>
-                      </div>
-                      <p className="mt-2 pl-9 text-[16px] font-semibold text-slate-900">{shortAddr(r.pickupAddress)} → {shortAddr(r.deliveryAddress)}</p>
-                      <p className="mt-1 pl-9 text-[14px] text-slate-600">상차 {dateTime(r.pickupAt)} · {r.driverName ?? '기사 대기'}</p>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </Sheet>
-      )}
+      <OfficeToast toast={toast} onClose={closeToast} />
     </>
   )
 }
 
+/** 지금 손볼 것: 건수가 있는 것만. 없으면 초록 체크 한 줄 */
+function Todo({ overdueN, deliveredN }) {
+  const items = [
+    overdueN > 0 && { key: 'od', icon: 'warn', text: '상차 시각이 지났는데 아직 배차 전이에요', n: overdueN, to: '/company/requests?status=REQUESTED', cls: 'bg-red-50 text-red-700 hover:bg-red-100' },
+    deliveredN > 0 && { key: 'dl', icon: 'check', text: '하차가 끝났어요. 완료 확인을 눌러 주세요', n: deliveredN, to: '/company/requests?status=DELIVERED', cls: 'text-amber-800 hover:bg-gray-50' },
+  ].filter(Boolean)
+  if (items.length === 0) {
+    return (
+      <p className={`mt-5 flex min-h-14 items-center gap-2 px-5 text-[15px] font-semibold text-green-700 ${CARD} ${ENTER}`} style={enterDelay(1)}>
+        <OfficeIcon name="check" />지금 손볼 것이 없어요
+      </p>
+    )
+  }
+  return (
+    <section aria-labelledby="todo-h" className={`mt-5 overflow-hidden ${CARD} ${ENTER}`} style={enterDelay(1)}>
+      <h2 id="todo-h" className="flex items-baseline gap-2 border-b border-gray-100 px-5 py-3 text-[16px] font-bold leading-6 text-gray-900">
+        지금 손볼 것 <span className="text-[15px] font-semibold text-gray-600">{items.length}가지</span>
+      </h2>
+      <ul className="[&>li:last-child>a]:border-b-0">
+        {items.map((it) => (
+          <li key={it.key}>
+            <Link to={it.to} className={`group grid min-h-[52px] grid-cols-[20px_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-gray-100 px-5 py-2 text-[15px] font-semibold leading-[22px] transition-colors duration-(--co-d1) ease-(--co-eio) motion-reduce:transition-none ${it.cls} ${FOCUS_IN}`}>
+              <OfficeIcon name={it.icon} />
+              <span>{it.text}</span>
+              <b className="text-[16px] font-bold tabular-nums"><Tick value={it.n} />건</b>
+              <span className="inline-flex items-center gap-1 text-[14px] font-semibold text-gray-700">
+                보기<OfficeIcon name="right" size={16} className="transition-[translate] duration-(--co-d1) ease-(--co-eo) group-hover:translate-x-0.5 motion-reduce:transition-none" />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
-function Chevron() {
-  return <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+/** 숫자 줄 한 칸: 이름 왼쪽 + 숫자 오른쪽 (본문이 좁으면 위아래) */
+function Count({ label, value, to }) {
+  return (
+    <Link to={to} className={`flex min-h-[60px] flex-col justify-center border-b border-r border-gray-100 px-4 py-2 transition-colors duration-(--co-d1) ease-(--co-eio) hover:bg-gray-50 motion-reduce:transition-none @min-[1180px]:flex-row @min-[1180px]:items-center @min-[1180px]:justify-between @min-[1180px]:gap-2 ${FOCUS_IN}`}>
+      <span className="text-[14px] font-medium leading-5 text-gray-600">{label}</span>
+      <span className="whitespace-nowrap text-[24px] font-bold leading-8 tabular-nums text-gray-900">
+        <Tick value={value}>{num(value)}</Tick><small className="ml-0.5 text-[14px] font-medium text-gray-600">건</small>
+      </span>
+    </Link>
+  )
 }

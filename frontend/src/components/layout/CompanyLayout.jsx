@@ -59,6 +59,11 @@ const HOVER_COLOR = {
 }
 const STATUS_ITEMS = ['REQUESTED', 'ASSIGNED', 'PICKED_UP', 'DELIVERED', 'COMPLETED', 'CANCELLED']
 
+// 본문 폭: 사무용으로 바꾼 화면만 최대 1600px 가운데 (기사 화면 B 와 같은 규칙). 정확히 이 경로만 (?status= 는 경로가 아니라 같이 들어감)
+// 홈 · 요청 목록 · 요청 상세(/company/requests/숫자). 나머지(요청 등록 · 정기 배송 설정 등)는 지금처럼 1480px 왼쪽 붙임
+const WIDE_PATHS = ['/company', '/company/requests']
+const isWide = (pathname) => WIDE_PATHS.includes(pathname) || /^\/company\/requests\/\d+$/.test(pathname)
+
 /** 주소(+?status=)로 지금 메뉴인지 판단 */
 function isActive(to, { pathname, search }) {
   const [path, query] = to.split('?')
@@ -189,7 +194,7 @@ export default function CompanyLayout() {
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8 xl:px-10">
         {/* 가운데 정렬 대신 사이드바에 붙여 왼쪽부터 (넓은 화면에서 양옆이 비지 않게) */}
-        <div className="max-w-[1480px]">
+        <div className={isWide(pathname) ? 'mx-auto max-w-[1600px]' : 'max-w-[1480px]'}>
           {suspension && pathname !== '/company/reports' && <SuspensionBanner suspension={suspension} role="COMPANY" to="/company/reports" />}
           {/* 인증 전이면 맨 위 안내 띠 (인증 화면 자신에서는 숨김) */}
           {me && me.verificationStatus !== 'APPROVED' && pathname !== '/company/verify' && (

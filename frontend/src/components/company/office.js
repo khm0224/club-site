@@ -1,0 +1,42 @@
+import { useState } from 'react'
+import { FOCUS } from '../common/ui'
+
+/*
+ * 화주 "사무용" 겉모양 (3차 시안 화주홈목록 9번 · 10번). 화주 홈 · 요청 목록에서만 씀
+ * 옅은 회색 1px 선 · 판 모서리 12 · 버튼 8 · 아주 옅은 그림자 · 굵기 500~700 · 가장 작은 글자 14px
+ * 회색 글자는 gray-600(#4A5565) 이 기본, 그보다 옅은 회색은 쓰지 않음 (대비 4.5:1 이상)
+ * 누르는 곳 40px, 주 버튼 44px. 움직임 시간 · 곡선은 index.css 의 --co-* 변수
+ */
+export const CARD = 'rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]'
+
+// 색만 바뀌는 곳 (마우스 올림 · 누름): 120ms. 움직임 줄이기면 0
+export const EASE_COLOR = 'transition-[background-color,border-color,color,box-shadow,translate] duration-(--co-d1) ease-(--co-eio) motion-reduce:transition-none'
+
+const BTN = `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border font-semibold ${EASE_COLOR} motion-safe:active:translate-y-px aria-busy:cursor-progress ${FOCUS}`
+const VARIANT = {
+  outline: 'border-gray-300 bg-white text-gray-800 shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:bg-gray-50',
+  primary: 'border-indigo-700 bg-indigo-700 text-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:border-indigo-800 hover:bg-indigo-800',
+  danger: 'border-red-300 bg-white text-red-700 shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:bg-red-50',
+}
+const SIZE = { md: 'h-10 px-3.5 text-[15px]', lg: 'h-11 px-[18px] text-[15px]' }
+
+/** 사무용 버튼 클래스 (<button> · <Link> 같이) */
+export const officeBtn = (variant = 'outline', size = 'md') => `${BTN} ${SIZE[size]} ${VARIANT[variant]}`
+
+// 화면을 처음 열 때 한 번: 판마다 50ms 차이로 8px 올라옴 (최대 4개). 자동 확인 때는 판이 그대로라 다시 안 함
+export const ENTER = 'motion-safe:animate-[co-up_var(--co-d3)_var(--co-eo)_both]'
+export const enterDelay = (i) => ({ animationDelay: `${Math.min(i, 3) * 50}ms` })
+
+/**
+ * 값이 바뀐 횟수 (처음 0). 바뀐 순간을 그리는 중에 알아냄 — effect 안 setState 대신 React 가 권하는 "이전 값 state" 방식
+ * 쓰는 곳: key={n} + n 이 0 이 아닐 때만 움직임 class → 처음 그릴 때는 가만히, 바뀔 때만 한 번
+ */
+export function useChangeCount(value) {
+  const [prev, setPrev] = useState(value)
+  const [n, setN] = useState(0)
+  if (prev !== value) {
+    setPrev(value)
+    setN(n + 1)
+  }
+  return n
+}
