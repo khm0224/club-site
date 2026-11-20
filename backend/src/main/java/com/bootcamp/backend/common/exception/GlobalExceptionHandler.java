@@ -12,6 +12,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -58,6 +59,12 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<ApiResponse<Void>> handleMediaType(HttpMediaTypeNotSupportedException e) {
 		return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
 				.body(ApiResponse.fail("JSON 형식(Content-Type: application/json)으로 보내 주세요."));
+	}
+
+	/** 꼭 필요한 주소 값(?email= 등)이 빠진 경우 — 처리하지 않으면 일반 오류(500)로 떨어짐 */
+	@ExceptionHandler(MissingServletRequestParameterException.class)
+	public ResponseEntity<ApiResponse<Void>> handleMissingParam(MissingServletRequestParameterException e) {
+		return ResponseEntity.badRequest().body(ApiResponse.fail("'" + e.getParameterName() + "' 값이 필요합니다."));
 	}
 
 	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
