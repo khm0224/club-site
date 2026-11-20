@@ -16,6 +16,13 @@ import com.bootcamp.backend.vehicle.service.CompanyVehicleService.*;
 @RequiredArgsConstructor
 public class CompanyVehicleController {
     private final CompanyVehicleService service;
+    @GetMapping("/{id}/image") public org.springframework.http.ResponseEntity<byte[]> image(@AuthenticationPrincipal LoginUser user,
+            @PathVariable("id") Long id) {
+        var image=service.photo(user.userId(),id);
+        return org.springframework.http.ResponseEntity.ok().header("Cache-Control","no-store")
+            .header("X-Content-Type-Options","nosniff")
+            .contentType(org.springframework.http.MediaType.parseMediaType(image.contentType())).body(image.bytes());
+    }
     @PostMapping("/available") public ApiResponse<List<Response>> available(@AuthenticationPrincipal LoginUser user,
         @RequestBody com.bootcamp.backend.request.dto.ShipmentCreateRequest request) {
         return ApiResponse.ok(service.available(user.userId(),request));

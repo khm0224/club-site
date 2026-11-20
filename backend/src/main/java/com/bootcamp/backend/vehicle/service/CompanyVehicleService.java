@@ -23,6 +23,7 @@ public class CompanyVehicleService {
     private final CompanyMemberRepository members;
     private final ShipmentAssignmentRepository jobs;
     private final CompanyVehicleReservationService reservations;
+    private final CompanyVehiclePhotoStore photos;
 
     @Transactional(readOnly=true)
     public List<Response> available(Long userId,com.bootcamp.backend.request.dto.ShipmentCreateRequest req) {
@@ -37,9 +38,9 @@ public class CompanyVehicleService {
 
     public record Request(@NotBlank @Size(max=20) String plate,
         @NotNull VehicleType type, @NotNull @DecimalMin("0.01") @DecimalMax("99.99") @Digits(integer=2,fraction=2) BigDecimal tonnage,
-        @NotNull VehicleStatus status) {}
+        @NotNull VehicleStatus status, @Size(max=7000000) String photoData) {}
     public record Response(Long id, String plate, VehicleType type, BigDecimal tonnage, String status,
-        String driver, boolean busy, String verificationStatus) {}
+        String driver, boolean busy, String verificationStatus, String imageUrl) {}
 
     @Transactional(readOnly=true)
     public List<Response> list(Long userId) {
@@ -55,6 +56,7 @@ public class CompanyVehicleService {
         vehicle.changeStatus(request.status());
         // Manual entry is not proof of ownership. Keep NOT_APPROVED until the existing verification flow passes.
         vehicles.saveAndFlush(vehicle);
+        photos.save(vehicle.getVehicleId(),request.photoData());
         return response(vehicle);
     }
     public Response update(Long userId, Long id, Request request) {
@@ -70,6 +72,7 @@ public class CompanyVehicleService {
             throw BusinessException.badRequest("승인된 차량의 차종·톤수는 변경할 수 없습니다.");
         vehicle.changeSpec(request.type(),request.tonnage());
         vehicle.changeStatus(request.status());
+        photos.save(vehicle.getVehicleId(),request.photoData());
         return response(vehicle);
     }
     // Temporary company self-approval until platform document review is connected.
@@ -80,6 +83,13 @@ public class CompanyVehicleService {
             .orElseThrow(() -> BusinessException.notFound("회사 차량을 찾을 수 없습니다."));
         if (!vehicle.isApproved()) vehicle.approve(member.getUser());
         return response(vehicle);
+    }
+    @Transactional(readOnly=true)
+    public CompanyVehiclePhotoStore.Photo photo(Long userId,Long id) {
+        var company=admin(userId).getCompany();
+        vehicles.findById(id).filter(v -> v.getOwnerType()==OwnerType.COMPANY && v.getOwnerCompany().getCompanyId().equals(company.getCompanyId()))
+            .orElseThrow(()->BusinessException.notFound("회사 차량을 찾을 수 없습니다."));
+        return photos.read(id);
     }
     private CompanyMember admin(Long userId) {
         var member=members.findFirstByUser_UserIdAndStatus(userId,MemberStatus.ACTIVE)
@@ -106,6 +116,6 @@ public class CompanyVehicleService {
         if (job!=null) status=(job.getStatus()==AssignmentStatus.PENDING || job.getStatus()==AssignmentStatus.ACCEPTED) ? "BOOKED" : "IN_USE";
         return new Response(vehicle.getVehicleId(),vehicle.getPlateNumber(),vehicle.getVehicleType(),vehicle.getTonnage(),status,
             job!=null && job.getStatus()!=AssignmentStatus.PENDING ? job.getDriver().getUser().getName() : "",
-            job!=null || reservations.hasOpenReservation(vehicle.getVehicleId()),vehicle.getVerificationStatus().name());
+            job!=null || reservations.hasOpenReservation(vehicle.getVehicleId()),vehicle.getVerificationStatus().name(),photos.url(vehicle.getVehicleId()));
     }
 }

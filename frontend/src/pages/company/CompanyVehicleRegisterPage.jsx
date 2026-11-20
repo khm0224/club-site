@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { Alert, Button, Field, Input, LineIcon, PageHead } from '../../components/common/ui'
 import { VEHICLE_TYPES } from '../../utils/format'
 import { createCompanyVehicle, updateCompanyVehicle } from '../../api/companyVehicleApi'
-import { errorMessage } from '../../api/axios'
+import { API_SERVER, errorMessage } from '../../api/axios'
 
 const EMPTY = { plate: '', type: 'CARGO', tonnage: '', status: 'AVAILABLE' }
 const STATES = { AVAILABLE: '운행 가능', MAINTENANCE: '정비 중', INACTIVE: '운행 중지' }
@@ -18,12 +18,32 @@ export default function CompanyVehicleRegisterPage() {
   const [form, setForm] = useState(() => ({ ...(original ?? EMPTY) }))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [photoData, setPhotoData] = useState(null)
+  const [readingPhoto, setReadingPhoto] = useState(false)
+  const readerRef = useRef(null)
+  useEffect(() => () => readerRef.current?.abort(), [])
+  const selectPhoto = event => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!['image/jpeg', 'image/png'].includes(file.type)) return setError('사진은 JPG 또는 PNG 파일로 선택해 주세요.')
+    if (file.size > 5 * 1024 * 1024) return setError('사진은 5MB 이하로 선택해 주세요.')
+    readerRef.current?.abort()
+    const reader = new FileReader()
+    readerRef.current = reader
+    setReadingPhoto(true)
+    setError('')
+    reader.onload = () => { setPhotoData(String(reader.result)); setReadingPhoto(false) }
+    reader.onerror = () => { setError('사진을 읽을 수 없습니다. 다시 선택해 주세요.'); setReadingPhoto(false) }
+    reader.readAsDataURL(file)
+  }
+  const preview = photoData === null ? original?.imageUrl ? `${API_SERVER}${original.imageUrl}` : null : photoData || null
   const change = (key, value) => setForm(f => ({ ...f, [key]: value }))
   const save = async event => {
     event.preventDefault()
-    if (busy || original?.busy) return
+    if (busy || readingPhoto || original?.busy) return
     if (!/^(?:[가-힣]{2})?\d{2,3}[가-힣]\d{4}$/.test(plateKey(form.plate))) return setError('차번 형식을 확인해 주세요. 예: 경기80바1234')
-    const body = { plate: form.plate.trim(), type: form.type, tonnage: Number(form.tonnage), status: form.status }
+    const body = { plate: form.plate.trim(), type: form.type, tonnage: Number(form.tonnage), status: form.status, photoData }
     setBusy(true); setError('')
     try {
       const response = id ? await updateCompanyVehicle(id, body) : await createCompanyVehicle(body)
@@ -48,6 +68,16 @@ export default function CompanyVehicleRegisterPage() {
               <Field label="최대 적재량 (t)" required><Input required type="number" min="0.01" max="99.99" step="0.01" placeholder="예: 2.5" value={form.tonnage} onChange={e => change('tonnage', e.target.value)} /></Field>
               <Field label="차량 상태" required><select aria-label="차량 상태" className={SELECT} value={form.status} onChange={e => change('status', e.target.value)}>{Object.entries(STATES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
             </div>
+            <section aria-labelledby="vehicle-photo-title" className="mt-8 border-t border-slate-100 pt-6">
+              <h2 id="vehicle-photo-title" className="text-lg font-bold">차량 사진 <span className="text-sm font-normal text-slate-500">선택</span></h2>
+              <p className="mt-2 text-sm text-slate-500">JPG·PNG 사진 1장, 최대 5MB. 사진 없이도 차량을 등록할 수 있어요.</p>
+              {preview && <img src={preview} alt="등록할 차량 사진 미리보기" className="mt-4 max-h-64 w-full max-w-md rounded-lg border border-slate-200 object-contain" />}
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <input aria-label="차량 사진 선택" type="file" accept="image/jpeg,image/png" disabled={busy || original?.busy} onChange={selectPhoto} className="max-w-full text-sm file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-4 file:py-2 file:font-semibold" />
+                {readingPhoto && <span role="status" className="text-sm text-slate-500">사진 읽는 중…</span>}
+                {preview && <Button type="button" variant="outline" disabled={busy || original?.busy} onClick={() => { readerRef.current?.abort(); setReadingPhoto(false); setPhotoData('') }}>사진 삭제</Button>}
+              </div>
+            </section>
             <section aria-labelledby="vehicle-documents-title" className="mt-8 border-t border-slate-100 pt-6">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 id="vehicle-documents-title" className="text-lg font-bold">증빙서류</h2>
@@ -70,7 +100,7 @@ export default function CompanyVehicleRegisterPage() {
             </section>
             <div className="mt-5" aria-live="polite"><Alert>{error}</Alert></div>
             {original?.busy && <Alert>배차 진행 중인 차량은 정보를 수정할 수 없어요.</Alert>}
-            <div className="mt-8 flex justify-end gap-3 border-t border-slate-100 pt-6"><Button type="button" variant="outline" onClick={() => navigate('/company/vehicles')}>취소</Button><Button type="submit" busy={busy} disabled={original?.busy}>{id ? '수정 완료' : '차량 등록'}</Button></div>
+            <div className="mt-8 flex justify-end gap-3 border-t border-slate-100 pt-6"><Button type="button" variant="outline" onClick={() => navigate('/company/vehicles')}>취소</Button><Button type="submit" busy={busy} disabled={readingPhoto || original?.busy}>{id ? '수정 완료' : '차량 등록'}</Button></div>
           </form>
         </section>
       )}
