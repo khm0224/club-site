@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { saveAuthFailure } from '../utils/authFailure'
 
 // 모든 API 요청은 이 인스턴스로 보냅니다.
 // 서버 응답 형식: { success, data, message }  →  호출한 곳에서는 res.data 를 바로 받습니다.
@@ -15,6 +16,7 @@ const api = axios.create({
   withCredentials: true,
   withXSRFToken: true,
 })
+let authRedirecting = false
 
 // 401(로그인 안 됨 · 만료)이면 로그인 화면으로. 새로 열리면서 앱이 로그인 상태를 서버에 다시 물어봄 (C4)
 api.interceptors.response.use(
@@ -24,7 +26,9 @@ api.interceptors.response.use(
     const url = err.config?.url ?? ''
     // 보내지 않는 경우: 로그인 · 가입 요청 / 로그아웃(이미 만료된 토큰) / 앱이 뜰 때 로그인 여부 확인(skipAuthRedirect)
     const skipRedirect = err.config?.skipAuthRedirect || url.includes('/api/auth/') || url.endsWith('/api/users/me/logout')
-    if (status === 401 && !skipRedirect && window.location.pathname !== '/login') {
+    if (status === 401 && !skipRedirect && window.location.pathname !== '/login' && !authRedirecting) {
+      authRedirecting = true
+      saveAuthFailure(err)
       window.location.href = '/login?expired=1'
     }
     return Promise.reject(err)

@@ -10,6 +10,7 @@ import com.bootcamp.backend.common.response.ApiResponse;
 import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.common.security.LoginUser;
 import com.bootcamp.backend.settlement.dto.SettlementResponse;
+import com.bootcamp.backend.settlement.dto.SettlementSummaryResponse;
 import com.bootcamp.backend.settlement.service.SettlementService;
 
 import lombok.RequiredArgsConstructor;
@@ -28,5 +29,11 @@ public class SettlementController {
 			@RequestParam(name = "page", defaultValue = "1") int page,
 			@RequestParam(name = "size", defaultValue = "10") int size) {
 		return ApiResponse.ok(settlementService.getMine(loginUser.userId(), page, size));
+	}
+
+	/** 내 정산 전체 합계 (D-30): 받을 돈 · 받은 돈 · 상태별 건수. 목록 쪽과 상관없이 전부 */
+	@GetMapping("/me/summary")
+	public ApiResponse<SettlementSummaryResponse> mySummary(@AuthenticationPrincipal LoginUser loginUser) {
+		return ApiResponse.ok(settlementService.getMySummary(loginUser.userId()));
 	}
 }

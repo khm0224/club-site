@@ -18,7 +18,7 @@ public class RoadDistanceController {
 
     @PostMapping("/api/requests/quotes")
     public ApiResponse<com.bootcamp.backend.request.service.RegistrationQuoteService.QuotePreview> quote(
-        @RequestBody com.bootcamp.backend.request.service.RegistrationQuoteService.QuoteRequest request,
+        @jakarta.validation.Valid @RequestBody com.bootcamp.backend.request.service.RegistrationQuoteService.QuoteRequest request,
         @org.springframework.security.core.annotation.AuthenticationPrincipal com.bootcamp.backend.common.security.LoginUser user) {
         return ApiResponse.ok(quotes.quote(user == null ? null : user.userId(), request));
     }

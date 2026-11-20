@@ -301,6 +301,16 @@ function RequestCreateForm() {
       cargoTemperature: orNull(form.cargoTemperature),
       fragile: false, urgent, vehicleCount,
     },
+    cargoItems: activeCargoItems.map((item) => {
+      const ids = ['pickup', ...stopIds, 'delivery', ...(roundTrip ? ['return'] : [])]
+      return {
+        name: item.name.trim(), quantityUnit: item.packaging || null,
+        quantity: Number(item.quantity), weightKg: Number(item.weight), pickupSeq: ids.indexOf(item.from),
+        unloads: unloadPlan(item,stopIds,{ roundTrip })
+          .filter((visit) => visit.id !== 'delivery' && visit.quantity > 0)
+          .map((visit) => ({ stopSeq: ids.indexOf(visit.id), quantity: visit.quantity })),
+      }
+    }),
   })
   const currentQuote = storedFee?.key === quoteKey ? storedFee : null
   const expiredQuote = currentQuote && new Date(currentQuote.expiresAt).getTime() <= now
@@ -317,6 +327,8 @@ function RequestCreateForm() {
     let active = true
     const request = JSON.parse(quoteKey)
     if (!request.routeId || !request.pricing.requiredTonnage) return
+    if (!request.cargoItems.length || request.cargoItems.some((item) => !item.name || !item.quantityUnit
+      || !(item.quantity > 0) || !(item.weightKg > 0) || item.pickupSeq < 0)) return
     const t = setTimeout(async () => {
       try {
         const res = await getRegistrationQuote(request)
@@ -498,10 +510,30 @@ function RequestCreateForm() {
             <p role="status" className="text-slate-700">
               {expiredQuote ? '견적이 만료됐어요. 다시 조회한 금액을 확인해 주세요.'
                 : quoteError || (fee ? `견적 유효시간: ${new Date(currentQuote.expiresAt).toLocaleTimeString('ko-KR')}까지 · 등록 시 같은 거리와 운임으로 확정돼요.`
-                  : '주소와 차량 조건을 입력하면 서버 견적을 조회해요.')}
+                  : '주소와 화물·차량 조건을 입력하면 차량별 견적을 조회해요.')}
             </p>
             <Button type="button" variant="outline" size="sm" onClick={reloadQuote}>견적 다시 조회</Button>
           </div>
+          {fee && currentQuote.vehicles?.length > 1 && (
+            <div className="rounded-lg border border-slate-200 bg-white p-5">
+              <p className="font-semibold text-slate-900">차량별 경로·예상 운송비</p>
+              <p className="mt-1 text-sm text-slate-600">화물을 배분한 뒤 작업이 없는 경유지는 제외해요. 차량마다 거리와 운송비가 달라질 수 있어요.</p>
+              <ol className="mt-3 divide-y divide-slate-200">
+                {currentQuote.vehicles.map((vehicle) => (
+                  <li key={vehicle.vehicleNumber} className="py-3 text-sm">
+                    <div className="flex flex-wrap justify-between gap-2 font-semibold">
+                      <span>{vehicle.vehicleNumber}번 차량 · {vehicle.distanceKm} km</span>
+                      <span>{won(vehicle.fee.total)}</span>
+                    </div>
+                    <p className="mt-1 break-words text-slate-600" title={vehicle.addresses.join(' → ')}>
+                      {['상차지', ...vehicle.stopIndexes.map((i) => `경유지 ${i+1}`), '최종 목적지', ...(roundTrip ? ['복귀지'] : [])].join(' → ')}
+                    </p>
+                    <p className="mt-1 text-slate-600">배정 {num(vehicle.quantity)}개 · {num(vehicle.weightKg)} kg / 최대 동시 적재 {num(vehicle.maxOnboardKg)} kg</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           {copied && (
             <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
               요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">운송 일정과 경유 예정 시각을 새로 정하고, 제외 화물 안내에 다시 동의해 주세요.</b>
@@ -511,7 +543,7 @@ function RequestCreateForm() {
           <Step n="1" title="어디서 어디로 보내나요?">
             <RoutePanel
               headerAction={import.meta.env.DEV && <RequestMapPreview form={form} places={places} coordinates={coordinates} />}
-              form={form} onChange={onChange} places={places} segmentDistances={segmentDistances} autoDistance={autoDistance} distanceError={distanceError}
+              form={form} onChange={onChange} places={places} segmentDistances={segmentDistances} autoDistance={autoDistance} distanceError={distanceError} multipleVehicles={vehicleCount > 1}
               roundTrip={roundTrip} onRoundTripChange={changeTripType}
               addressSearchLoading={addressSearchLoading} addressSearchError={addressSearchError} onSearchAddress={searchAddress}
               canAddStop={stopIds.length < MAX_STOPS} onAddStop={addStop} onRemoveStop={removeStop}
@@ -533,7 +565,7 @@ function RequestCreateForm() {
                 <p className="text-sm font-semibold">모집 기사 수</p>
                 <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={100} onChange={changeVehicleCount} unit="명" />
                 {vehicleCount > 1 && (
-                  <p className="text-[13px] text-slate-600">입력한 전체 화물을 포장 수량 기준으로 균등 배분해요. 남는 수량은 앞 차량부터 나누며, 배분 후 차량별 적재 한도를 확인해요.</p>
+                  <p className="text-[13px] text-slate-600">전체 화물을 포장 수량 기준으로 배분하고, 차량별 작업 경유지·거리·운임을 계산해요. 배분 후 차량별 적재 한도를 확인해요.</p>
                 )}
               </div>
               <div className="space-y-2">
@@ -612,8 +644,8 @@ function RequestCreateForm() {
         <div className="hidden lg:sticky lg:top-8 lg:block lg:self-start">
           <Sheet bodyClassName="px-5 py-5">
             <p className="text-[14px] font-semibold text-slate-700">예상 운송비</p>
-            <p className="mt-1 text-[32px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total * vehicleCount) : '-'}</p>
-            {vehicleCount > 1 && <p className="mt-2 text-sm text-slate-600">{vehicleCount}대 합계 · 1대당 {fee ? won(fee.total) : '-'}<br />아래 요금 항목은 1대 기준이에요.</p>}
+            <p className="mt-1 text-[32px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total) : '-'}</p>
+            {vehicleCount > 1 && <p className="mt-2 text-sm text-slate-600">{vehicleCount}대 견적 합계<br />아래 요금 항목은 전체 차량 합계예요.</p>}
             {feeRows && (
               <dl className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-[14px]">
                 {feeRows.map(([k, v]) => (
@@ -634,8 +666,8 @@ function RequestCreateForm() {
           <div className="mx-auto flex max-w-6xl items-center gap-4">
             <div className="shrink-0">
               <p className="text-[12px] text-slate-600">예상 운송비</p>
-              <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total * vehicleCount) : '-'}</p>
-              {vehicleCount > 1 && <p className="text-xs text-slate-600">{vehicleCount}대 합계 · 1대당 {fee ? won(fee.total) : '-'}</p>}
+              <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total) : '-'}</p>
+              {vehicleCount > 1 && <p className="text-xs text-slate-600">{vehicleCount}대 차량별 견적 합계</p>}
             </div>
             <Button type="submit" size="lg" className="h-12 flex-1 text-[16px]" disabled={loading}>{loading ? '등록 중…' : '요청 등록'}</Button>
           </div>

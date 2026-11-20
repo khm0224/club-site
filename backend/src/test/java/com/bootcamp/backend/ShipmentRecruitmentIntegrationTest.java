@@ -25,6 +25,9 @@ class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
                 return new com.bootcamp.backend.request.service.RoadRouteService.AddressRoute(
                     new com.bootcamp.backend.request.service.RoadRouteService.Distance(80000L, java.util.List.of(80000L)), points);
             });
+        org.mockito.Mockito.when(roads.distance(org.mockito.ArgumentMatchers.any())).thenReturn(
+            com.bootcamp.backend.common.response.ApiResponse.ok(
+                new com.bootcamp.backend.request.service.RoadRouteService.Distance(60000L,java.util.List.of(60000L))));
     }
 
 

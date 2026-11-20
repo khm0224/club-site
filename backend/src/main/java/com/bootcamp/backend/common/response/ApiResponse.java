@@ -34,4 +34,11 @@ public class ApiResponse<T> {
 		String escaped = message == null ? "" : message.replace("\\", "\\\\").replace("\"", "\\\"");
 		return "{\"success\":false,\"data\":null,\"message\":\"" + escaped + "\"}";
 	}
+
+    /** Fixed authentication reason code; never includes tokens or account identifiers. */
+    public static String authFailJson(String message, String reason) {
+        String json = failJson(message);
+        return json.substring(0, json.length() - 1) + ",\"authReason\":\""
+            + reason.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
+    }
 }

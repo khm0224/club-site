@@ -55,20 +55,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		try {
 			loginUser = jwtProvider.parse(token);
 		} catch (ExpiredJwtException e) {
-			writeUnauthorized(request, response, fromCookie, "로그인이 만료되었습니다. 다시 로그인해 주세요.");
+			writeUnauthorized(request, response, fromCookie, "로그인이 만료되었습니다. 다시 로그인해 주세요.", "TOKEN_EXPIRED");
 			return;
 		} catch (JwtException e) {
-			writeUnauthorized(request, response, fromCookie, "유효하지 않은 토큰입니다.");
+			writeUnauthorized(request, response, fromCookie, "유효하지 않은 토큰입니다.", "INVALID_TOKEN");
 			return;
 		}
 
 		TokenState state = userRepository.findTokenStateByUserId(loginUser.userId()).orElse(null);
 		if (state == null || state.getStatus() != UserStatus.ACTIVE) {
-			writeUnauthorized(request, response, fromCookie, "이용할 수 없는 계정입니다.");
+			writeUnauthorized(request, response, fromCookie, "이용할 수 없는 계정입니다.", "ACCOUNT_UNAVAILABLE");
 			return;
 		}
 		if (state.getTokenVersion() != loginUser.tokenVersion()) {
-			writeUnauthorized(request, response, fromCookie, "로그인이 만료되었습니다. 다시 로그인해 주세요.");
+			writeUnauthorized(request, response, fromCookie, "다른 로그아웃 또는 계정 보안 변경으로 로그인이 해제되었습니다.", "TOKEN_VERSION_CHANGED");
 			return;
 		}
 
@@ -91,13 +91,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 	/** 401 + 못 쓰는 토큰 쿠키는 지움 (화면 스크립트는 httpOnly 쿠키를 못 지우므로 서버가) */
 	private void writeUnauthorized(HttpServletRequest request, HttpServletResponse response, boolean fromCookie,
-			String message) throws IOException {
+			String message, String reason) throws IOException {
 		if (fromCookie) {
 			authCookie.clear(request, response);
 		}
 		response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 		response.setCharacterEncoding("UTF-8");
-		response.getWriter().write(ApiResponse.failJson(message));
+		response.getWriter().write(ApiResponse.authFailJson(message, reason));
 	}
 }
