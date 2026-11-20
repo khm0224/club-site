@@ -16,11 +16,12 @@ import com.bootcamp.backend.vehicle.service.CompanyVehicleService.*;
 @RequiredArgsConstructor
 public class CompanyVehicleController {
     private final CompanyVehicleService service;
+    @PostMapping("/available") public ApiResponse<List<Response>> available(@AuthenticationPrincipal LoginUser user,
+        @RequestBody com.bootcamp.backend.request.dto.ShipmentCreateRequest request) {
+        return ApiResponse.ok(service.available(user.userId(),request));
+    }
     @GetMapping public ApiResponse<List<Response>> list(@AuthenticationPrincipal LoginUser user) {
         return ApiResponse.ok(service.list(user.userId()));
-    }
-    @GetMapping("/drivers") public ApiResponse<List<DriverOption>> drivers(@AuthenticationPrincipal LoginUser user) {
-        return ApiResponse.ok(service.driverOptions(user.userId()));
     }
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<Response> create(@AuthenticationPrincipal LoginUser user,@Valid @RequestBody Request request) {

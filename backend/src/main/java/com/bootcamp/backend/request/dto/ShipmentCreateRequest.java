@@ -173,6 +173,19 @@ public class ShipmentCreateRequest {
 	private LoadType loadType;
 	/** null = 무관 */
 	private VehicleProvisionType vehicleProvisionType;
+    /** Explicit count for mixed groups; null preserves legacy provision type semantics. */
+    @jakarta.validation.constraints.Min(0)
+    @jakarta.validation.constraints.Max(100)
+    private Integer providedVehicleCount;
+    @jakarta.validation.Valid
+    @Size(max=100)
+    private java.util.List<com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Selection> providedVehicles = java.util.List.of();
+
+    @AssertTrue(message = "회사 제공 차량 수는 모집 기사 수 이하여야 합니다.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isProvidedVehicleCountValid() {
+        return providedVehicleCount == null || (vehicleCount != null && providedVehicleCount <= vehicleCount);
+    }
 
 	// ===== 일정 =====
 	@NotNull(message = "상차 희망 시각을 입력해 주세요.")

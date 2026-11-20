@@ -23,7 +23,7 @@ class CompanyVehicleIntegrationTest extends Ver18SpringTest {
         assertEquals(201,created.status(),created.body());
         String id=field(created.body(),"id");
         assertEquals("NOT_APPROVED",field(created.body(),"verificationStatus"));
-        assertEquals("null",field(created.body(),"driverMemberId"));
+        assertEquals("",field(created.body(),"driver"));
         assertTrue(get(API,token).body().contains("경기80바9123"));
         assertEquals(409,post(API,body("경기80바9123","AVAILABLE","null"),token).status());
         Res updated=put(id,body("경기80바9123","MAINTENANCE","null"),token);
@@ -32,18 +32,15 @@ class CompanyVehicleIntegrationTest extends Ver18SpringTest {
         assertEquals(1,number("select count(*) from vehicles where vehicle_id="+id+" and status='MAINTENANCE' and owner_type='COMPANY' and verification_status='NOT_APPROVED'"));
         assertEquals(400,post(API,body("경기80바9124","IN_USE","null"),token).status());
     }
-    @Test void companyScopeAndDriverMembershipAreEnforced() throws Exception {
+    @Test void companyScopeIsEnforced() throws Exception {
         String owner=login("hwaju@test.com");
         assertEquals(403,get(API,login("choi@test.com")).status());
         assertEquals(403,get(API,login("park@test.com")).status());
         long foreignVehicle=number("select vehicle_id from vehicles where plate_number='경기12바3456'");
         assertEquals(404,put(""+foreignVehicle,body("경기12바3456","AVAILABLE","null"),owner).status());
-        long foreignMember=number("select m.company_member_id from company_members m join users u on u.user_id=m.user_id where u.email='choi@test.com' limit 1");
-        Res rejected=post(API,body("경기80바9125","AVAILABLE",""+foreignMember),owner);
-        assertEquals(400,rejected.status(),rejected.body());
-        assertEquals(0,number("select count(*) from vehicles where plate_number='경기80바9125'"));
+
     }
-    @Test void driverAssignmentAndReleaseUseRealMembershipAndKeepHistory() throws Exception {
+    @Test void currentDriverComesFromTransportNotStandingAssignment() throws Exception {
         String token=login("hwaju@test.com");
         long member;
         try(var c=db();var s=c.createStatement()) {
@@ -56,12 +53,18 @@ class CompanyVehicleIntegrationTest extends Ver18SpringTest {
             s.executeUpdate("insert into company_member_roles(company_member_id,role) values ("+member+",'DRIVER')");
         }
         try {
-            assertTrue(get(API+"/drivers",token).body().contains("최직영"));
             Res created=post(API,body("경기80바9126","AVAILABLE",""+member),token);
             assertEquals(201,created.status(),created.body());
             String id=field(created.body(),"id");
-            assertEquals("최직영",field(created.body(),"driver"));
+            assertEquals("",field(created.body(),"driver"));
+            assertEquals(0,number("select count(*) from vehicle_assignments where vehicle_id="+id));
+            // Existing standing assignments must not appear as current use or be ended by edits.
+            try(var c=db();var s=c.createStatement()) {
+                s.executeUpdate("insert into vehicle_assignments(vehicle_id,driver_id,company_member_id,assigned_at) select "+id+",driver_id,"+member+",localtimestamp from drivers where user_id=(select user_id from company_members where company_member_id="+member+")");
+            }
+            assertEquals(200,put(id,body("경기80바9126","AVAILABLE","null"),token).status());
             assertEquals(1,number("select count(*) from vehicle_assignments where vehicle_id="+id+" and ended_at is null"));
+            assertEquals(200,get(API,token).status());
             try(var c=db();var s=c.createStatement()) {
                 s.executeUpdate("""
                     insert into shipment_assignments(shipment_id,driver_id,vehicle_id,carrier_company_id,
@@ -74,15 +77,19 @@ class CompanyVehicleIntegrationTest extends Ver18SpringTest {
             try {
                 assertTrue(get(API,token).body().contains("\"status\":\"BOOKED\""));
                 assertEquals(409,put(id,body("경기80바9126","MAINTENANCE","null"),token).status());
+                try(var c=db();var s=c.createStatement()) { s.executeUpdate("update shipment_assignments set status='ACCEPTED',accepted_at=localtimestamp where vehicle_id="+id); }
+                assertTrue(get(API,token).body().contains("최직영"));
                 try(var c=db();var s=c.createStatement()) { s.executeUpdate("update shipment_assignments set status='DEPARTED',accepted_at=localtimestamp,departed_at=localtimestamp where vehicle_id="+id); }
                 assertTrue(get(API,token).body().contains("\"status\":\"IN_USE\""));
+                try(var c=db();var s=c.createStatement()) { s.executeUpdate("update shipment_assignments set status='COMPLETED',ended_at=localtimestamp where vehicle_id="+id); }
+                assertFalse(get(API,token).body().contains("최직영"));
             } finally {
                 try(var c=db();var s=c.createStatement()) { s.executeUpdate("delete from shipment_assignments where vehicle_id="+id); }
             }
             Res release=put(id,body("경기80바9126","AVAILABLE","null"),token);
             assertEquals(200,release.status(),release.body());
-            assertEquals("null",field(release.body(),"driverMemberId"));
-            assertEquals(1,number("select count(*) from vehicle_assignments where vehicle_id="+id+" and ended_at is not null"));
+            assertEquals("",field(release.body(),"driver"));
+            assertEquals(1,number("select count(*) from vehicle_assignments where vehicle_id="+id+" and ended_at is null"));
         } finally {
             try(var c=db();var s=c.createStatement()) {
                 s.executeUpdate("delete from vehicle_assignments where company_member_id="+member);

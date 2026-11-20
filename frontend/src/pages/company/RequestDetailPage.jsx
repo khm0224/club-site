@@ -262,6 +262,10 @@ function RequestDetail({ id }) {
       )}
 
       {/* ① 지금 상황 + ② 타임라인 */}
+      {data.providedVehicle && <section className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
+        <p className="font-semibold">회사 제공 차량 · {data.providedVehicle.plate}</p>
+        <p className="mt-1">{vehicleLabel(data.providedVehicle.type)} · {data.providedVehicle.tonnage}톤 · {canceled || data.status === 'COMPLETED' ? '예약 종료 (이력)' : '이 운송에 예약됨'}</p>
+      </section>}
       <Sheet className="mb-4">
         <NowBar headRef={nowHeadRef} data={data} now={now} arriveMs={arriveMs} dueMs={dueMs} overDue={overDue} updatedAt={updatedAt} onReload={reload} />
         {!canceled && <Timeline data={data} arriveMs={arriveMs} />}

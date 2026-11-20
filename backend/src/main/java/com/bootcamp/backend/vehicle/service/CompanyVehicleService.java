@@ -20,30 +20,32 @@ import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 @RequiredArgsConstructor
 public class CompanyVehicleService {
     private final VehicleRepository vehicles;
-    private final VehicleAssignmentRepository assignments;
     private final CompanyMemberRepository members;
-    private final DriverRepository drivers;
     private final ShipmentAssignmentRepository jobs;
+    private final CompanyVehicleReservationService reservations;
+
+    @Transactional(readOnly=true)
+    public List<Response> available(Long userId,com.bootcamp.backend.request.dto.ShipmentCreateRequest req) {
+        if(req.getPickupAt()==null) throw BusinessException.badRequest("상차 일정을 먼저 입력해 주세요.");
+        var company=admin(userId).getCompany(); var w=reservations.window(req);
+        return vehicles.findByOwnerCompany_CompanyIdOrderByVehicleIdDesc(company.getCompanyId()).stream()
+            .filter(v -> v.isApproved() && v.canCarry(req.getRequiredVehicleType(),req.getRequiredTonnage(),req.isRequiresLift()))
+            .filter(v -> !reservations.conflicts(v.getVehicleId(),w[0],w[1],-1L))
+            .filter(v -> jobs.findVehicleIdsBookedBetween(List.of(v.getVehicleId()),ShipmentAssignment.IN_PROGRESS,-1L,w[0],w[1]).isEmpty())
+            .map(this::response).toList();
+    }
 
     public record Request(@NotBlank @Size(max=20) String plate,
         @NotNull VehicleType type, @NotNull @DecimalMin("0.01") @DecimalMax("99.99") @Digits(integer=2,fraction=2) BigDecimal tonnage,
-        @NotNull VehicleStatus status, @Positive Long driverMemberId) {}
+        @NotNull VehicleStatus status) {}
     public record Response(Long id, String plate, VehicleType type, BigDecimal tonnage, String status,
-        Long driverMemberId, String driver, boolean busy, String verificationStatus) {}
-    public record DriverOption(Long id, String name) {}
+        String driver, boolean busy, String verificationStatus) {}
 
     @Transactional(readOnly=true)
     public List<Response> list(Long userId) {
         var company = admin(userId).getCompany();
         return vehicles.findByOwnerCompany_CompanyIdOrderByVehicleIdDesc(company.getCompanyId()).stream()
             .map(this::response).toList();
-    }
-    @Transactional(readOnly=true)
-    public List<DriverOption> driverOptions(Long userId) {
-        var company = admin(userId).getCompany();
-        return members.findByCompanyAndStatusAndRole(company.getCompanyId(),MemberStatus.ACTIVE,CompanyRole.DRIVER)
-            .stream().filter(m -> drivers.findByUser_UserId(m.getUser().getUserId()).map(Driver::isApproved).orElse(false))
-            .map(m -> new DriverOption(m.getCompanyMemberId(),m.getUser().getName())).toList();
     }
     public Response create(Long userId, Request request) {
         var company = admin(userId).getCompany();
@@ -53,7 +55,6 @@ public class CompanyVehicleService {
         vehicle.changeStatus(request.status());
         // Manual entry is not proof of ownership. Keep NOT_APPROVED until the existing verification flow passes.
         vehicles.saveAndFlush(vehicle);
-        assign(vehicle,request.driverMemberId());
         return response(vehicle);
     }
     public Response update(Long userId, Long id, Request request) {
@@ -61,7 +62,7 @@ public class CompanyVehicleService {
         var vehicle = vehicles.findByIdForUpdate(id)
             .filter(v -> v.getOwnerType()==OwnerType.COMPANY && v.getOwnerCompany().getCompanyId().equals(company.getCompanyId()))
             .orElseThrow(() -> BusinessException.notFound("회사 차량을 찾을 수 없습니다."));
-        if (jobs.existsByVehicle_VehicleIdAndStatusIn(id,ShipmentAssignment.IN_PROGRESS))
+        if (jobs.existsByVehicle_VehicleIdAndStatusIn(id,ShipmentAssignment.IN_PROGRESS) || reservations.hasOpenReservation(id))
             throw BusinessException.conflict("배차 진행 중인 차량은 정보를 변경할 수 없습니다.");
         if (!vehicle.getPlateNumber().equals(plate(request.plate())))
             throw BusinessException.badRequest("등록된 차번은 변경할 수 없습니다. 다른 차량은 새로 등록해 주세요.");
@@ -69,7 +70,6 @@ public class CompanyVehicleService {
             throw BusinessException.badRequest("승인된 차량의 차종·톤수는 변경할 수 없습니다.");
         vehicle.changeSpec(request.type(),request.tonnage());
         vehicle.changeStatus(request.status());
-        assign(vehicle,request.driverMemberId());
         return response(vehicle);
     }
     private CompanyMember admin(Long userId) {
@@ -84,31 +84,19 @@ public class CompanyVehicleService {
         if (!Formats.isPlateNumber(plate)) throw BusinessException.badRequest("차량번호 형식을 확인해 주세요.");
         return plate;
     }
-    private void assign(Vehicle vehicle, Long memberId) {
-        CompanyMember member=null;
-        Driver driver=null;
-        if (memberId!=null) {
-            member=members.findByIdForUpdate(memberId)
-                .filter(m -> m.getCompany().getCompanyId().equals(vehicle.getOwnerCompany().getCompanyId())
-                    && m.getStatus()==MemberStatus.ACTIVE && m.hasRole(CompanyRole.DRIVER))
-                .orElseThrow(() -> BusinessException.badRequest("현재 회사의 재직 중인 기사를 선택해 주세요."));
-            driver=drivers.findByUser_UserId(member.getUser().getUserId()).filter(Driver::isApproved)
-                .orElseThrow(() -> BusinessException.badRequest("인증된 기사를 선택해 주세요."));
-        }
-        var current=assignments.findByVehicle_VehicleIdAndEndedAtIsNull(vehicle.getVehicleId()).orElse(null);
-        if (current!=null && member!=null && current.getCompanyMember()!=null
-            && current.getCompanyMember().getCompanyMemberId().equals(memberId)) return;
-        if (current!=null) { current.end(); assignments.flush(); }
-        if (member!=null) assignments.saveAndFlush(VehicleAssignment.assign(vehicle,driver,member));
-    }
     private Response response(Vehicle vehicle) {
-        var assignment=assignments.findByVehicle_VehicleIdAndEndedAtIsNull(vehicle.getVehicleId()).orElse(null);
-        var job=jobs.findFirstByVehicle_VehicleIdAndStatusInOrderByAssignedAtDesc(vehicle.getVehicleId(),ShipmentAssignment.IN_PROGRESS).orElse(null);
+        // Actual use takes precedence over a later reservation. Standing vehicle assignments are unrelated.
+        var job=jobs.findFirstByVehicle_VehicleIdAndStatusInOrderByAssignedAtDesc(vehicle.getVehicleId(),
+            EnumSet.of(AssignmentStatus.DEPARTED,AssignmentStatus.PICKED_UP,AssignmentStatus.DELIVERED)).orElse(null);
+        if (job==null) job=jobs.findFirstByVehicle_VehicleIdAndStatusInOrderByAssignedAtDesc(vehicle.getVehicleId(),
+            EnumSet.of(AssignmentStatus.ACCEPTED)).orElse(null);
+        if (job==null) job=jobs.findFirstByVehicle_VehicleIdAndStatusInOrderByAssignedAtDesc(vehicle.getVehicleId(),
+            EnumSet.of(AssignmentStatus.PENDING)).orElse(null);
         String status=vehicle.getStatus().name();
+        if(job==null && reservations.hasOpenReservation(vehicle.getVehicleId())) status="RESERVED";
         if (job!=null) status=(job.getStatus()==AssignmentStatus.PENDING || job.getStatus()==AssignmentStatus.ACCEPTED) ? "BOOKED" : "IN_USE";
         return new Response(vehicle.getVehicleId(),vehicle.getPlateNumber(),vehicle.getVehicleType(),vehicle.getTonnage(),status,
-            assignment==null || assignment.getCompanyMember()==null ? null : assignment.getCompanyMember().getCompanyMemberId(),
-            job!=null ? job.getDriver().getUser().getName() : assignment==null ? "" : assignment.getDriver().getUser().getName(),
-            job!=null,vehicle.getVerificationStatus().name());
+            job!=null && job.getStatus()!=AssignmentStatus.PENDING ? job.getDriver().getUser().getName() : "",
+            job!=null || reservations.hasOpenReservation(vehicle.getVehicleId()),vehicle.getVerificationStatus().name());
     }
 }

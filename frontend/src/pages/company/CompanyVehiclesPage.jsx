@@ -4,7 +4,7 @@ import { Button, Input, LineIcon, PageHead } from '../../components/common/ui'
 import { vehicleLabel } from '../../utils/format'
 
 const VEHICLE_ICON = 'M3 6h12v11H3zM15 10h4l3 4v3h-7M7 17a2 2 0 110 4 2 2 0 010-4M18 17a2 2 0 110 4 2 2 0 010-4'
-const STATES = { AVAILABLE: ['운행 가능', 'bg-emerald-100 text-emerald-800'], BOOKED: ['배차 예정', 'bg-indigo-100 text-indigo-800'], IN_USE: ['운송 중', 'bg-blue-100 text-blue-800'], MAINTENANCE: ['정비 중', 'bg-amber-100 text-amber-800'], INACTIVE: ['운행 중지', 'bg-slate-100 text-slate-600'] }
+const STATES = { AVAILABLE: ['운행 가능', 'bg-emerald-100 text-emerald-800'], RESERVED: ['운송 예약됨', 'bg-indigo-100 text-indigo-800'], BOOKED: ['배차 예정', 'bg-indigo-100 text-indigo-800'], IN_USE: ['운송 중', 'bg-blue-100 text-blue-800'], MAINTENANCE: ['정비 중', 'bg-amber-100 text-amber-800'], INACTIVE: ['운행 중지', 'bg-slate-100 text-slate-600'] }
 const SELECT = 'h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-indigo-600'
 const plateKey = value => value.replace(/\s/g, '')
 
@@ -40,7 +40,7 @@ export default function CompanyVehiclesPage() {
               {filtered.slice((current - 1) * 10, current * 10).map(v => <tr key={v.id}>
                 <td className="px-5 py-5 font-bold">{v.plate}{v.verificationStatus !== 'APPROVED' && <span className="mt-1 block text-xs font-normal text-amber-700">미승인</span>}</td><td className="px-5 py-5">{vehicleLabel(v.type)}</td><td className="px-5 py-5 tabular-nums">{v.tonnage} t</td>
                 <td className="px-5 py-5"><span className={`inline-block rounded-lg px-3 py-1 font-semibold ${STATES[v.status][1]}`}>{STATES[v.status][0]}</span></td>
-                <td className="px-5 py-5">{v.driver ? <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-full bg-indigo-50 font-bold text-indigo-800">{v.driver.slice(0, 1)}</span>{v.driver}</span> : <Button variant="outline" onClick={() => open(v)}>＋ 기사 지정</Button>}</td>
+                <td className="px-5 py-5">{v.driver ? <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-full bg-indigo-50 font-bold text-indigo-800">{v.driver.slice(0, 1)}</span>{v.driver}</span> : <span className="text-slate-500">없음</span>}</td>
                 <td className="px-5 py-5"><Button variant="outline" disabled={v.busy} aria-label={`${v.plate} 정보 수정`} onClick={() => open(v)}>{v.busy ? '배차 진행 중' : '수정'}</Button></td>
               </tr>)}
               {!filtered.length && <tr><td colSpan={6} className="px-5 py-16 text-center text-slate-500">{vehicles.length ? '검색 조건에 맞는 차량이 없어요.' : '등록된 차량이 없어요. 차량 등록 버튼으로 추가해 주세요.'}</td></tr>}
@@ -48,7 +48,7 @@ export default function CompanyVehiclesPage() {
           </table>
         </div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <div><p className="font-semibold">총 {filtered.length}대</p><p className="mt-1 text-sm text-slate-500">담당 기사가 없는 차량은 기사 지정 후 배차할 수 있어요.</p></div>
+          <div><p className="font-semibold">총 {filtered.length}대</p><p className="mt-1 text-sm text-slate-500">담당 기사는 확정된 배차·운송 기록을 기준으로 표시돼요. 완료·취소 후에는 없음으로 표시돼요.</p></div>
           <nav aria-label="차량 목록 페이지" className="flex items-center gap-2"><Button variant="outline" aria-label="이전 페이지" disabled={current === 1} onClick={() => setPage(current - 1)}>‹</Button><span aria-current="page" className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">{current}</span><Button variant="outline" aria-label="다음 페이지" disabled={current >= pages} onClick={() => setPage(current + 1)}>›</Button></nav>
         </div>
       </section>
