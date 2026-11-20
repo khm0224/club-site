@@ -140,7 +140,8 @@ export default function LoginPage() {
             {!hasError && params.get('expired') && <Alert type="info">
               {authFailure ? authFailureMessage(authFailure.reason) : '로그인 상태를 확인할 수 없어요.'} 다시 로그인해 주세요.
             </Alert>}
-            {DEMO && params.get('expired') && authFailure && (
+            {/* 개발용 진단 박스(어떤 API · 사유 코드). 다른 곳 로그인으로 풀린 것은 흔하고 이유가 분명해서 위 안내 문구만 보임 */}
+            {DEMO && params.get('expired') && authFailure && authFailure.reason !== 'TOKEN_VERSION_CHANGED' && (
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
                 <p className="font-semibold">로그인 해제 진단</p>
                 <p className="mt-1 break-all">{authFailure.method} {authFailure.path} · 401</p>
