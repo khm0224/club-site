@@ -62,6 +62,7 @@ public class EligibilityService {
 	private final VehicleRepository vehicleRepository;
 	private final SanctionService sanctionService;
 	private final Clock clock;
+    private final com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService vehicleReservations;
 
 	/** 읽기 전용 (잠금 없음): 상세 화면의 항목별 값 + 첫 실패 사유 */
 	public EligibilityResult evaluate(Driver driver, Shipment shipment, Long vehicleIdOrNull) {
@@ -129,7 +130,10 @@ public class EligibilityService {
 	 * 마지막 검사: 그 차로 운송할 사업체(AssignmentCreator 와 같은 규칙)가 ACTIVE 여야 함 (폐업 · 정지면 제외)
 	 */
 	private VehiclePick pickVehicle(Driver driver, Shipment shipment, Long vehicleIdOrNull) {
-		List<Vehicle> candidates = vehicleRepository.findUsableByUserId(driver.getUser().getUserId()).stream()
+        var reserved=vehicleReservations.forShipment(shipment.getShipmentId());
+        List<Vehicle> pool=reserved.isPresent() ? vehicleRepository.findById(reserved.get().vehicleId()).stream().toList()
+            : vehicleRepository.findUsableByUserId(driver.getUser().getUserId());
+		List<Vehicle> candidates = pool.stream()
 				.filter(v -> vehicleIdOrNull == null || v.getVehicleId().equals(vehicleIdOrNull))
 				.filter(Vehicle::isApproved)
 				.filter(v -> v.canCarry(shipment.getRequiredVehicleType(), shipment.getRequiredTonnage(),

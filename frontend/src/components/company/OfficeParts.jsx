@@ -45,6 +45,15 @@ export function StatusChip({ status, pending = false, pop = false }) {
   )
 }
 
+/**
+ * 차량 제공 여부 (ggm: 회사 차량 제공 / 기사 차량 이용). 회사 차량 = 옅은 남색, 기사 차량 = 옅은 회색. 값이 없으면(예전 요청) 그리지 않음
+ */
+export function ProvisionChip({ type }) {
+  if (type !== 'COMPANY_PROVIDED' && type !== 'DRIVER_PROVIDED') return null
+  const company = type === 'COMPANY_PROVIDED'
+  return <span className={`inline-flex h-[22px] shrink-0 items-center rounded px-1.5 text-[14px] font-semibold leading-5 ${company ? 'bg-indigo-50 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>{company ? '회사 차량 제공' : '기사 차량 이용'}</span>
+}
+
 /** 긴급 표시 (옅은 빨강 바탕) */
 export function UrgentChip() {
   return <span className="inline-flex h-[22px] shrink-0 items-center rounded px-1.5 text-[14px] font-semibold leading-5 bg-red-50 text-red-700">긴급</span>

@@ -21,6 +21,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 요청마다 로그인 토큰을 확인합니다 (C3).
@@ -33,6 +34,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * - 로그인 시간 연장: 쿠키 토큰의 남은 시간이 app.jwt.refresh-before-expiry-minutes 보다 적으면 새 토큰 쿠키를 내려 줌 (활동 중이면 계속 이어짐).
  *   단 화면이 X-Client-Idle 로 "한참 입력 없음"이라고 알린 요청은 연장하지 않음
  */
+@Slf4j
 public class JwtAuthFilter extends OncePerRequestFilter {
 
 	/** 화면이 "한참 화면 입력(마우스 · 키보드)이 없었다"고 알리는 요청 헤더. 이 헤더가 있으면 로그인 시간을 연장하지 않음 */
@@ -84,6 +86,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			return;
 		}
 		if (state.getTokenVersion() != loginUser.tokenVersion()) {
+			log.warn("Token version mismatch: userId={}, tokenVersion={}, databaseVersion={}, method={}, path={}",
+					loginUser.userId(), loginUser.tokenVersion(), state.getTokenVersion(), request.getMethod(), request.getRequestURI());
 			writeUnauthorized(request, response, fromCookie, "다른 곳에서 로그인했거나 로그아웃 · 계정 보안 변경으로 로그인이 해제되었습니다.", "TOKEN_VERSION_CHANGED");
 			return;
 		}

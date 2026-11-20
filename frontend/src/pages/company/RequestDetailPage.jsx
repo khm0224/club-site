@@ -5,7 +5,7 @@ import RatingPanel from '../../components/common/RatingPanel'
 import { errorMessage } from '../../api/axios'
 import { Alert, FOCUS, Loading } from '../../components/common/ui'
 import { ApplicantsCard, DirectAssignCard } from '../../components/company/RequestApplicants'
-import { shortAddr, toMs, won } from '../../utils/format'
+import { shortAddr, toMs, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 import { useReason } from '../../components/common/useReason'
 import { cancelCompanyAssignment } from '../../api/assignmentApi'
@@ -297,6 +297,14 @@ function RequestDetail({ id }) {
         <section role="status" className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-[15px] leading-[22px] text-indigo-950">
           <p className="font-semibold">모집 {registration.vehicleCount}명 · 차량별 요청 {registration.shipmentIds.length}건 등록이 완료되었습니다.</p>
           <p className="mt-0.5">아래 상세는 현재 선택한 차량 1대의 화물과 운임입니다.</p>
+        </section>
+      )}
+
+      {/* 회사 제공 차량 (ggm: 운송 계획별 회사 차량 예약). 등록 완료 안내와 같은 모양 */}
+      {data.providedVehicle && (
+        <section aria-label="회사 제공 차량" className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-[15px] leading-[22px] text-indigo-950">
+          <p className="font-semibold">회사 제공 차량 · <span className="tabular-nums">{data.providedVehicle.plate}</span></p>
+          <p className="mt-0.5">{vehicleLabel(data.providedVehicle.type)} · {data.providedVehicle.tonnage}톤 · {data.status === 'CANCELLED' || data.status === 'COMPLETED' ? '예약 종료 (이력)' : '이 운송에 예약됨'}</p>
         </section>
       )}
 

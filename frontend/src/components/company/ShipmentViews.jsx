@@ -177,6 +177,7 @@ export function ShipmentTable({ rows, now, onCopy, onCancel, busyId, onOpen }) {
                   <VehicleTile type={r.requiredVehicleType} />
                   <span className="truncate">{vehicleLabel(r.requiredVehicleType)} <b className="font-semibold text-slate-900">{num(r.requiredTonnage, '톤')}</b></span>
                 </p>
+                <VehicleProvisionTag type={r.vehicleProvisionType} />
               </div>
 
               {/* 상차 → 도착 예상 */}
@@ -223,6 +224,7 @@ export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
           </ol>
           <p className={`shrink-0 text-[21px] font-extrabold leading-none tracking-tight tabular-nums ${off ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{won(r.estimatedFare)}</p>
         </div>
+        <div className="mt-2.5"><VehicleProvisionTag type={r.vehicleProvisionType} /></div>
         {warn && <p className="mt-2.5 flex items-center gap-1.5 rounded-md bg-rose-50 px-2.5 py-1.5 text-[13px] font-bold text-rose-700"><Warn />{warn}</p>}
       </div>
       <dl className="grid grid-cols-2 gap-px border-y border-slate-200 bg-slate-200 sm:grid-cols-3">
@@ -236,6 +238,12 @@ export function ShipmentCard({ r, now, onCopy, onCancel, busy }) {
       <div className="mt-auto p-3"><Actions r={r} onCopy={onCopy} onCancel={onCancel} busy={busy} wide /></div>
     </article>
   )
+}
+
+function VehicleProvisionTag({ type }) {
+  const company = type === 'COMPANY_PROVIDED'
+  const label = company ? '회사 차량 제공' : type === 'DRIVER_PROVIDED' ? '기사 차량 이용' : '차량 제공 미지정'
+  return <span className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ${company ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200' : 'bg-slate-100 text-slate-600'}`}>{label}</span>
 }
 
 function Cell({ label, value }) {

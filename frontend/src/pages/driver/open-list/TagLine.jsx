@@ -3,6 +3,7 @@ import { lineTagsOf, tagsOf } from './requestText'
 
 // 태그 = 검은 테두리 네모 칸. 뜻은 글자 색으로만: 긴급 red-700 · 냉장/냉동 blue-700 · 취급 주의 amber-800 · 나머지 검정
 const TAG_TEXT = {
+  company: 'text-indigo-700',
   hot: 'text-red-700',
   cold: 'text-blue-700',
   care: 'text-amber-800',

@@ -23,6 +23,9 @@ import jakarta.persistence.QueryHint;
 
 /** 배차 저장소 (1차 DispatchRepository) */
 public interface ShipmentAssignmentRepository extends JpaRepository<ShipmentAssignment, Long> {
+    @EntityGraph(attributePaths = {"driver", "driver.user"})
+    Optional<ShipmentAssignment> findFirstByVehicle_VehicleIdAndStatusInOrderByAssignedAtDesc(
+        Long vehicleId, Collection<AssignmentStatus> statuses);
 
 	/** 요청의 현재 배차 (REJECTED · CANCELLED 가 아닌 행, 요청당 1건 = ux_assignment_one_active_per_shipment) */
 	@EntityGraph(attributePaths = { "driver", "driver.user", "vehicle" })

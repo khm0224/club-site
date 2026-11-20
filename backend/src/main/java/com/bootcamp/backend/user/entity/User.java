@@ -18,6 +18,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 모든 회원(화주 · 회사 담당자 · 기사 · 관리자)의 로그인 계정 - users (ver18).
@@ -28,6 +29,7 @@ import lombok.NoArgsConstructor;
 @Table(name = "users")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Slf4j
 public class User extends BaseTimeEntity {
 
 	@Id
@@ -114,6 +116,12 @@ public class User extends BaseTimeEntity {
 
 	/** S5: 지금까지 발급한 토큰을 모두 무효로 (로그아웃 · 비밀번호 변경 · 재설정 · 탈퇴) */
 	public void invalidateTokens() {
+		invalidateTokens("LOGOUT");
+	}
+
+	private void invalidateTokens(String reason) {
+		log.info("Token invalidation requested: userId={}, reason={}, version={} -> {}",
+				userId, reason, tokenVersion, tokenVersion + 1);
 		this.tokenVersion++;
 	}
 
@@ -123,7 +131,7 @@ public class User extends BaseTimeEntity {
 	 */
 	public void ban() {
 		this.status = UserStatus.SUSPENDED;
-		invalidateTokens();
+		invalidateTokens("ACCOUNT_BANNED");
 	}
 
 	/** 영구 정지 해제: 다시 로그인할 수 있게. 정지 때 올린 토큰 버전은 그대로라 옛 토큰은 되살아나지 않음 */
@@ -136,7 +144,7 @@ public class User extends BaseTimeEntity {
 	/** S3 비밀번호 변경 · 재설정: 새 해시 저장 + 모든 기기 토큰 무효 (S5) */
 	public void changePassword(String passwordHash) {
 		this.passwordHash = passwordHash;
-		invalidateTokens();
+		invalidateTokens("PASSWORD_CHANGED_OR_RESET");
 	}
 
 	/**
@@ -147,7 +155,7 @@ public class User extends BaseTimeEntity {
 	public void withdraw(String randomPasswordHash) {
 		this.status = UserStatus.WITHDRAWN;
 		this.withdrawnAt = LocalDateTime.now();
-		invalidateTokens();
+		invalidateTokens("ACCOUNT_WITHDRAWN");
 		this.email = "withdrawn-" + userId + "@deleted.invalid";
 		this.name = "탈퇴한 회원";
 		this.phone = null;
