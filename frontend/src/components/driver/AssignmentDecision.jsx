@@ -16,6 +16,8 @@ import { dateTime, deadlinePassed, toMs, untilText, won } from '../../utils/form
  * - layout: inline(목록 · 카드, 높이 44px, 휴대폰은 두 칸 꽉) / full(PC 판, 두 칸 꽉, 48px) / bar(휴대폰 아래 바, 두 칸, 48px)
  *           row(기사 운송 줄 · 내 지원: 48px 네모 [거절][배차 수락], 기한 줄은 화면 낭독기용)
  *           panel(기사 요청 상세 지원 판 · 아래 바: 56px 네모 [거절][배차 수락], 기한 줄 보임) — 모양만 다르고 동작은 같음
+ *           stack(기사 운송 줄 버튼 칸 · 내 지원: row 와 같은 48px 네모, 칸 폭 전체를 반반 [거절 | 배차 수락], 기한 줄은 화면 낭독기용)
+ *             바깥 칸에 data-trip-pair → TripRow 버튼 칸이 "두 개 한 쌍"으로 보고 휴대폰 두 칸 격자에서 한 줄을 다 줌 (받은 제안 TripPair 와 같은 모양)
  * - name: 목록에서 버튼 이름을 구분하는 말 (예: 경로) → "경기 이천시 → 서울 강남구 배차 수락"
  * - onBusy(true|false): 확인 · 사유 판이 열려 있거나 보내는 동안 true (부르는 쪽 자동 새로고침을 쉬게)
  * - 처리 중엔 disabled 가 아니라 busy → 포커스가 버튼에 남음
@@ -28,7 +30,7 @@ const DAY_MS = 86400000
 
 export default function AssignmentDecision({ assignmentId, summary = {}, deadline, onDone, onBusy, layout = 'inline', name }) {
   // row · panel(기사 화면 네모 모양): 확인 · 사유 판 · 오류 줄도 기사 화면 모양(tone="console", 작은모양_통일 규칙 9 · 11)
-  const tone = layout === 'row' || layout === 'panel' ? 'console' : undefined
+  const tone = layout === 'row' || layout === 'panel' || layout === 'stack' ? 'console' : undefined
   const [confirm, confirmDialog] = useConfirm({ tone })
   const [askReason, reasonDialog] = useReason({ tone })
   const [accepting, setAccepting] = useState(false)
@@ -116,10 +118,12 @@ export default function AssignmentDecision({ assignmentId, summary = {}, deadlin
   const row = layout === 'row'
   // panel(기사 요청 상세 지원 판 · 아래 바): 모양만 다름 — 56px 네모 버튼 [거절][배차 수락] (1 : 1.4), 기한 줄은 보이게 (1시간 안 · 지남 = red-700 900)
   const panel = layout === 'panel'
-  const square = row || panel
+  const stack = layout === 'stack'
+  const square = row || panel || stack
   const big = layout !== 'inline'
   const h = big ? 'h-12' : 'h-11'
   const wrap = row ? 'flex gap-2 sm:justify-end'
+    : stack ? 'grid grid-cols-2 gap-2'
     : panel ? 'grid grid-cols-[1fr_1.4fr] gap-2'
     : layout === 'inline' ? 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end'
     : layout === 'full' ? `${deadline ? '' : 'mt-4 '}grid grid-cols-2 gap-2`
@@ -133,6 +137,8 @@ export default function AssignmentDecision({ assignmentId, summary = {}, deadlin
     ? { className: primary ? PANEL_PRIMARY : PANEL_SECONDARY }
     : row
     ? { className: primary ? ROW_PRIMARY : ROW_SECONDARY }
+    : stack
+    ? { className: `${primary ? ROW_PRIMARY : ROW_SECONDARY} w-full` }
     : { variant: primary ? 'primary' : 'outline', size: big ? 'lg' : 'md', className: `${h} ${big ? 'text-[16px]' : 'px-5 text-[15px]'}` })
   const acceptBtn = (
     <Btn
@@ -162,12 +168,12 @@ export default function AssignmentDecision({ assignmentId, summary = {}, deadlin
   )
 
   return (
-    <div className={row ? 'flex min-w-0 flex-col max-sm:flex-1' : layout === 'bar' ? 'min-w-0 flex-1' : layout === 'inline' ? 'w-full sm:w-auto' : panel ? 'min-w-0' : ''}>
+    <div data-trip-pair={stack || undefined} className={row ? 'flex min-w-0 flex-col max-sm:flex-1' : layout === 'bar' ? 'min-w-0 flex-1' : layout === 'inline' ? 'w-full sm:w-auto' : panel || stack ? 'min-w-0' : ''}>
       {confirmDialog}
       {reasonDialog}
       {/* 응답 기한 한 줄 (지났으면 버튼을 누를 수 없는 이유) */}
       {deadline && (
-        <p id={lineId} className={row ? 'sr-only' : panel ? `mb-2 text-[16px] leading-6 tabular-nums ${soonDue(deadline, now) ? 'font-black text-red-700' : 'font-bold text-neutral-900'}` : `${lineClass} text-[13px] tabular-nums text-slate-600`}>
+        <p id={lineId} className={row || stack ? 'sr-only' : panel ? `mb-2 text-[16px] leading-6 tabular-nums ${soonDue(deadline, now) ? 'font-black text-red-700' : 'font-bold text-neutral-900'}` : `${lineClass} text-[13px] tabular-nums text-slate-600`}>
           {passed ? '수락 기한이 지났어요' : `${untilText(deadline)}까지 수락해 주세요`}
         </p>
       )}
@@ -175,7 +181,7 @@ export default function AssignmentDecision({ assignmentId, summary = {}, deadlin
         {square ? [rejectBtn, acceptBtn] : [acceptBtn, rejectBtn]}
       </div>
       {/* 수락 조건 실패 (400 · 403): 버튼은 그대로 두고 아래 한 줄 */}
-      <Alert live tone={tone} className={`mt-2 ${layout === 'bar' || panel ? '' : 'sm:justify-end'}`}>
+      <Alert live tone={tone} className={`mt-2 ${layout === 'bar' || panel || stack ? '' : 'sm:justify-end'}`}>
         {error && <span id={errId} className={layout === 'bar' || panel ? 'line-clamp-2' : undefined} title={layout === 'bar' || panel ? error : undefined}>{error}</span>}
       </Alert>
     </div>

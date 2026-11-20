@@ -354,6 +354,37 @@ body {
 @keyframes vs-lift { from { transform: translateY(0); } to { transform: translateY(-16%); } }
 @media (prefers-reduced-motion: reduce) { .vs-lift { animation: none; transform: translateY(-16%); } }
 
+/* ── 화주 사무용 움직임 (co-, 화주 홈 · 요청 목록 · 상세만. 기사 화면은 쓰지 않음) ──
+ * 시간 3가지 + 곡선 2가지. 쓰는 곳에서 Tailwind motion-safe: / motion-reduce: 로 나눔
+ * 끝없는 반복 없음. 최대 이동 8px. 바뀐 줄 강조는 바탕(indigo-50)만: 0~60% 유지했다가 원래 바탕으로 (끝 키프레임 없음 = 원래 값)
+ */
+:root {
+  --co-d1: 120ms;
+  --co-d2: 200ms;
+  --co-d3: 280ms;
+  --co-eo: cubic-bezier(.2, .8, .2, 1);
+  --co-eio: cubic-bezier(.4, 0, .2, 1);
+}
+@keyframes co-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes co-flash { 0%, 60% { background-color: #EEF2FF; } }
+@keyframes co-pop { from { opacity: .3; transform: scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes co-tick { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes co-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes co-toast-out { to { opacity: 0; transform: translateY(4px); } }
+/* 요청 상세: 글자 바뀜(4px) · 판이 사라짐 · 단계 선 채움 · 지금 단계 고리 한 번 · 새로고침 아이콘 한 바퀴 */
+@keyframes co-swap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes co-leave { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes co-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes co-ring { from { box-shadow: 0 0 0 0 rgb(67 56 202 / .35); } to { box-shadow: 0 0 0 8px rgb(67 56 202 / 0); } }
+@keyframes co-turn { to { transform: rotate(360deg); } }
+/* 확인 판 (ConfirmDialog · ReasonModal motion="office"): 바탕 150ms 흐려짐 + 판 0.98 → 1 · 8px (200ms). 기본 판(confirm-in)은 그대로 */
+@keyframes co-dialog { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes co-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .co-dialog-in { animation: co-dialog var(--co-d2) var(--co-eo) both; }
+  .co-dialog-in::backdrop { animation: co-fade 150ms var(--co-eio) both; }
+}
+
 /* 목록 줄 펼친 상세: 살짝 내려오며 나타남 (펼친 순간 한 번, design.md 2.6). 움직임 줄이기면 바로 */
 .detail-in { animation: detail-in 0.18s ease-out both; }
 @keyframes detail-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }

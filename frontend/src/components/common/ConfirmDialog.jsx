@@ -8,12 +8,13 @@ import { FOCUS } from './ui'
  * - busy: 확인 버튼 aria-busy + 누름 막음, Esc · 바깥 · [취소] 도 막음 (보내는 중에 닫히지 않게)
  * - 휴대폰은 아래에서 올라오는 판(엄지로 누르기 쉽게), PC는 가운데 판. 버튼 높이 52px
  * - tone="console": 기사 화면 모양 (아래 ConsoleFrame). 동작은 같음, 기본 모양은 그대로
+ * - skin="office"(화주 요청 상세만): 나타나는 움직임만 다름 — 바탕 150ms 흐려짐 + 판 0.98 → 1 · 8px (co-dialog-in). 없으면 기본(confirm-in) 그대로
  */
-export function DialogFrame({ title, desc, okLabel = '확인', cancelLabel = '취소', danger = false, busy = false, focusRef, onOk, onCancel, tone, children }) {
+export function DialogFrame({ title, desc, okLabel = '확인', cancelLabel = '취소', danger = false, busy = false, focusRef, onOk, onCancel, tone, skin, children }) {
   if (tone === 'console') {
     return <ConsoleFrame {...{ title, desc, okLabel, cancelLabel, danger, busy, focusRef, onOk, onCancel }}>{children}</ConsoleFrame>
   }
-  return <DefaultFrame {...{ title, desc, okLabel, cancelLabel, danger, busy, focusRef, onOk, onCancel }}>{children}</DefaultFrame>
+  return <DefaultFrame {...{ title, desc, okLabel, cancelLabel, danger, busy, focusRef, onOk, onCancel, skin }}>{children}</DefaultFrame>
 }
 
 /*
@@ -79,7 +80,7 @@ function ConsoleFrame({ title, desc, okLabel, cancelLabel, danger, busy, focusRe
   )
 }
 
-function DefaultFrame({ title, desc, okLabel, cancelLabel, danger, busy, focusRef, onOk, onCancel, children }) {
+function DefaultFrame({ title, desc, okLabel, cancelLabel, danger, busy, focusRef, onOk, onCancel, skin, children }) {
   const { ref, okRef, titleId, cancel } = useDialog({ busy, focusRef, onCancel })
   return (
     <dialog
@@ -87,7 +88,7 @@ function DefaultFrame({ title, desc, okLabel, cancelLabel, danger, busy, focusRe
       onCancel={(e) => { e.preventDefault(); cancel() }} // Esc
       onClick={(e) => { if (e.target === ref.current) cancel() }} // 바깥(배경) 누름
       aria-labelledby={titleId}
-      className="confirm-in fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-lg bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/45 sm:inset-0 sm:m-auto sm:h-fit sm:w-[min(460px,calc(100%-32px))] sm:rounded-lg"
+      className={`${skin === 'office' ? 'co-dialog-in' : 'confirm-in'} fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-lg bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/45 sm:inset-0 sm:m-auto sm:h-fit sm:w-[min(460px,calc(100%-32px))] sm:rounded-lg`}
     >
       <div className="px-6 pb-6 pt-6 sm:px-7">
         <h2 id={titleId} className="text-[19px] font-bold tracking-[-0.01em]">{title}</h2>
@@ -114,7 +115,7 @@ function DefaultFrame({ title, desc, okLabel, cancelLabel, danger, busy, focusRe
 }
 
 /** 확인 판 본체 — 직접 쓰지 말고 useConfirm() 으로 (useConfirm.jsx 설명 참고) */
-export default function ConfirmDialog({ title, desc, rows, okLabel = '확인', cancelLabel, danger = false, tone, onClose }) {
+export default function ConfirmDialog({ title, desc, rows, okLabel = '확인', cancelLabel, danger = false, tone, skin, onClose }) {
   if (tone === 'console') {
     // 기사 화면: 표도 모서리 0 · 검정 1px · 16px
     return (
@@ -133,7 +134,7 @@ export default function ConfirmDialog({ title, desc, rows, okLabel = '확인', c
     )
   }
   return (
-    <DialogFrame title={title} desc={desc} okLabel={okLabel} cancelLabel={cancelLabel} danger={danger} onOk={() => onClose(true)} onCancel={() => onClose(false)}>
+    <DialogFrame title={title} desc={desc} okLabel={okLabel} cancelLabel={cancelLabel} danger={danger} skin={skin} onOk={() => onClose(true)} onCancel={() => onClose(false)}>
       {rows?.length > 0 && (
         <dl className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200">
           {rows.map(([k, v]) => (

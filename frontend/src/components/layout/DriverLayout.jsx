@@ -125,7 +125,7 @@ export default function DriverLayout() {
       </header>
 
       <main className="min-w-0 flex-1 px-4 pb-8 pt-5 sm:px-8 sm:pt-8 xl:px-10">
-        <div className="max-w-[1480px]">
+        <div className="mx-auto max-w-[1600px]">
           {suspension && pathname !== '/driver/reports' && <SuspensionBanner suspension={suspension} role="DRIVER" to="/driver/reports" />}
           {/* 인증 전이면 맨 위 안내 띠 (인증 화면 자신에서는 숨김) */}
           {me && me.verificationStatus !== 'APPROVED' && pathname !== '/driver/verify' && (

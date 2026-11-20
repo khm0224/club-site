@@ -65,9 +65,9 @@ export default function TripRow({ route, title, when, whenTail, status, meta = [
         {reason && <p className={`mt-1.5 break-words text-[16px] font-bold leading-6 text-neutral-800 ${inMeta ? 'max-sm:col-span-3 max-sm:row-start-4' : ''}`}>{reason}</p>}
       </div>
 
-      {/* ⑤ 버튼 (할 일이 있는 줄에만) */}
+      {/* ⑤ 버튼 (할 일이 있는 줄에만). 모양은 아래 ACTIONS */}
       {actions && (
-        <div onClick={(e) => e.stopPropagation()} className={`col-span-2 mt-3 flex flex-wrap items-start gap-2 sm:justify-end xl:col-span-1 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:mt-0 ${inMeta ? 'max-sm:col-span-1 max-sm:col-start-3 max-sm:row-start-3 max-sm:mt-2 max-sm:self-center max-sm:justify-end' : ''} ${rowLink ? 'max-sm:hidden' : ''}`}>
+        <div onClick={(e) => e.stopPropagation()} className={`col-span-2 mt-3 ${ACTIONS} xl:col-span-1 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:mt-0 ${inMeta ? 'max-sm:col-span-1 max-sm:col-start-3 max-sm:row-start-3 max-sm:mt-2 max-sm:grid-cols-1 max-sm:self-center' : ''} ${rowLink ? 'max-sm:hidden' : ''}`}>
           {actions}
         </div>
       )}
@@ -78,6 +78,26 @@ export default function TripRow({ route, title, when, whenTail, status, meta = [
       {rowLink && <Link to={rowLink.to} aria-label={rowLink.label} className={`absolute inset-0 rounded-none active:bg-neutral-900/5 sm:hidden ${FOCUS_IN}`} />}
     </div>
   )
+}
+
+/*
+ * 버튼 칸 (네 화면 같은 규칙). 순서는 부르는 쪽: 할 일(철회 · 수락/거절 한 쌍) 먼저, 보러 가기 링크(BTN_GO) 나중
+ * - 640px 이상: 236px 칸에 48px 버튼을 폭 전체로 한 줄에 하나씩, 8px 간격 (640~1279px 는 오른쪽 정렬 236px 칸, 1280px 이상은 버튼 열 236px 그대로 — 열 기준은 xl, khm QA)
+ * - 640px 미만: 같은 폭 두 칸 격자. 혼자 남는 버튼(하나뿐 · 홀수 개의 마지막)은 한 줄 전체
+ * - 한 쌍(data-trip-pair: TripPair · AssignmentDecision layout="stack")은 늘 한 줄 전체를 차지하고 안에서 반반 [거절 | 수락]
+ *   한 쌍은 맨 앞에만 옴 → 그 뒤 버튼은 짝수 번째가 마지막일 때 혼자 남음
+ */
+const ACTIONS = [
+  'grid grid-cols-2 gap-2 [&>*]:w-full',
+  '[&>[data-trip-pair]]:col-span-2',
+  '[&>*:last-child:nth-child(odd):not([data-trip-pair]~*)]:col-span-2',
+  '[&>[data-trip-pair]~*:last-child:nth-child(even)]:col-span-2',
+  'sm:flex sm:w-[236px] sm:flex-col sm:justify-self-end',
+].join(' ')
+
+/** 할 일 두 개 한 쌍 (받은 제안 [거절][수락하기]): 버튼 칸 폭 전체를 반반. AssignmentDecision layout="stack" 과 같은 모양 */
+export function TripPair({ children }) {
+  return <div data-trip-pair className="grid min-w-0 grid-cols-2 gap-2 [&>*]:w-full">{children}</div>
 }
 
 /*

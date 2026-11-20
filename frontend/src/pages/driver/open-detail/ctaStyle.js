@@ -10,5 +10,8 @@ const BASE = `grid w-full place-items-center rounded-none px-3 text-center font-
 export const CTA = {
   main: `${BASE} h-16 bg-neutral-900 text-[24px] leading-8 text-white hover:bg-neutral-700 active:bg-neutral-800 disabled:border-2 disabled:border-neutral-300 disabled:bg-neutral-200 disabled:text-neutral-600 disabled:hover:bg-neutral-200`,
   bar: `${BASE} h-14 bg-neutral-900 text-[20px] leading-7 text-white hover:bg-neutral-700 active:bg-neutral-800 disabled:border-2 disabled:border-neutral-300 disabled:bg-neutral-200 disabled:text-neutral-600 disabled:hover:bg-neutral-200`,
+  // 운행이 꺼져 있을 때 [운행 켜고 지원하기]: 요청 찾기 미리보기 CTA_DRIVE 와 같은 초록 (main 64px · bar 56px)
+  drive: `${BASE} h-16 bg-emerald-700 text-[24px] leading-8 text-white hover:bg-emerald-800 active:bg-emerald-900`,
+  driveBar: `${BASE} h-14 bg-emerald-700 text-[20px] leading-7 text-white hover:bg-emerald-800 active:bg-emerald-900`,
   line: `${BASE} h-14 border-2 border-neutral-900 bg-white text-[20px] leading-7 text-neutral-900 hover:bg-neutral-100`,
 }

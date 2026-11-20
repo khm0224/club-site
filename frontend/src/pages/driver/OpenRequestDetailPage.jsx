@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { applyRequest, getOpenRequest, withdrawApplication } from '../../api/assignmentApi'
+import { changeDrivable } from '../../api/userApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Empty, FOCUS, Loading } from '../../components/common/ui'
 import { Icon } from '../../components/common/consoleIcons'
@@ -8,6 +9,7 @@ import { areaShort, dateTime, shipmentStatusLabel, won } from '../../utils/forma
 import { useConfirm } from '../../components/common/useConfirm'
 import AssignmentDecision from '../../components/driver/AssignmentDecision'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
+import { applyConfirmOf } from './open-list/applyConfirm'
 import { useWide } from './open-list/useWide'
 import TripButton from './trip-row/TripButton'
 import { BTN_PRIMARY } from './trip-row/tripStyle'
@@ -37,6 +39,9 @@ import { cargoSummary, conditionFacts, conditionSummary, pointsOf, routeSummary 
  * - 지원 · 철회 실패: 오류 안내(오른쪽 판)로 스크롤 + 포커스 (휴대폰에선 판이 맨 아래라 안 보이므로)
  * - 지원 못 할 때 (design.md 8.2 #4): 버튼 글자는 그대로 "이 요청에 지원하기" + 비활성(slate-200 · slate-600),
  *   이유는 버튼 밖 한 줄. 화면 읽기 프로그램은 aria-describedby 로 이유 + 조건 목록까지 읽음
+ * - 운행만 꺼져 있을 때(driveOnly, 다른 조건은 모두 충족): 막지 않고 초록 [운행 켜고 지원하기] + 위에 주황 안내 한 줄 (요청 찾기 미리보기와 같음)
+ *   지원 조건의 운행 줄은 실패가 아닌 참고(주황). 확인 판은 요청 찾기와 같은 내용(applyConfirmOf) → 운행 켜기 → 지원 → reloadMe
+ *   운행 켜기가 실패하면 오류만 보이고 지원하지 않음. 켜기에 성공했으면 지원이 실패해도 reloadMe (요청 찾기 스위치가 켜짐으로)
  * - 처음 불러오기 실패: 오류 + 다시 불러오기 (+ 위 "요청 찾기" 링크는 늘 보임)
  * - 404 (M5: 마감 · 남의 배차 · 없는 번호를 서버가 구분하지 않음): "이미 마감되었거나 볼 수 없는 요청" + 요청 찾기 링크 (다시 불러오기 없음)
  *   지원하다가 404 가 와도 같은 안내로
@@ -51,7 +56,7 @@ const CONFIRMED = ['ACCEPTED', 'DEPARTED', 'PICKED_UP']
 const FINISHED = ['DELIVERED', 'COMPLETED']
 export default function OpenRequestDetailPage() {
   const { id } = useParams()
-  const { me } = useLayoutMe() // 인증 항목이 "미완료"일 때 기사 인증 전인지 · 본인인증만 풀렸는지 구분용
+  const { me, reloadMe } = useLayoutMe() // 인증 항목이 "미완료"일 때 기사 인증 전인지 · 본인인증만 풀렸는지 구분용
   const navigate = useNavigate()
   const [confirm, confirmDialog] = useConfirm({ tone: 'console' })
   const wide = useWide() // 1280px 이상 = 오른쪽 지원 판 (요청 찾기 미리보기와 같은 기준)
@@ -149,25 +154,39 @@ export default function OpenRequestDetailPage() {
   // 확인 판이 닫히며 포커스가 body 로 빠지지 않게. 판이 아직 열려(모달) 있어서 다음 프레임에
   const restore = (trigger) => requestAnimationFrame(() => { if (!errRef.current?.contains(document.activeElement)) trigger.focus({ preventScroll: true }) })
 
-  const onApply = async (ev) => {
+  // driveOnly(운행만 꺼짐): 요청 찾기와 같은 확인 판 → 운행 켜기 → 지원 → (켜기에 성공했으면 지원 결과와 상관없이) reloadMe
+  //   켜기 실패 = 오류만 보이고 지원하지 않음
+  const onApply = async (ev, driveOnly = false) => {
     const trigger = ev.currentTarget // 버튼이 둘(휴대폰 아래 바 · PC 판)이라 누른 쪽으로 포커스를 돌려줌
-    const ok = await confirm({
-      title: '이 요청에 지원할까요?',
-      desc: '화주가 지원자를 검토한 뒤 선정 여부가 정해져요. 검토 중에는 철회할 수 있어요.',
-      rows: [['운송비', won(data.estimatedFare)], ['출발', data.pickupAddress], ['도착', data.deliveryAddress], ['상차', dateTime(data.pickupAt)]],
-      okLabel: '지원하기',
-    })
+    const ok = await confirm(driveOnly
+      ? applyConfirmOf(data, { off: true, car: data.eligibility?.suitablePlateNumber ?? null })
+      : {
+        title: '이 요청에 지원할까요?',
+        desc: '화주가 지원자를 검토한 뒤 선정 여부가 정해져요. 검토 중에는 철회할 수 있어요.',
+        rows: [['운송비', won(data.estimatedFare)], ['출발', data.pickupAddress], ['도착', data.deliveryAddress], ['상차', dateTime(data.pickupAt)]],
+        okLabel: '지원하기',
+      })
     restore(trigger)
     if (!ok) return
     setBusy(true)
     setActionError('')
     setNotice('')
+    let driveOn = false // 운행을 켰음 → 끝에 레이아웃 me 를 다시 받음 (요청 찾기 스위치가 켜짐으로)
     try {
+      if (driveOnly) {
+        try {
+          await changeDrivable(true)
+        } catch (err) {
+          showError(errorMessage(err))
+          return
+        }
+        driveOn = true
+      }
       const res = await applyRequest(id)
       const a = res.data
       pendingFocus.current = 'status'
       if ((await refresh()) === 'fail') patch({ myApplication: { shipmentApplicationId: a?.shipmentApplicationId, status: a?.status ?? 'PENDING', statusLabel: a?.statusLabel } })
-      setNotice('지원했어요. 화주가 검토 중이에요.')
+      setNotice(driveOn ? '운행을 켜고 지원했어요. 화주가 검토 중이에요.' : '지원했어요. 화주가 검토 중이에요.')
     } catch (err) {
       if (isGone(err)) { setLoaded(failed(id, err)); return } // 그사이 마감 → 마감 안내로
       // 409 이미 지원 · 400 지원 조건 · 지원 횟수 제한. 최신 상태 다시 보기 (실패해도 지원 오류는 그대로 둠)
@@ -177,6 +196,7 @@ export default function OpenRequestDetailPage() {
       showError(errorMessage(err))
     } finally {
       setBusy(false)
+      if (driveOn) reloadMe()
     }
   }
 
@@ -271,7 +291,30 @@ export default function OpenRequestDetailPage() {
   const reverifyOnly = !e.verified && needsReverify(me)
   // 지원서 없이 나에게 온 배차 (회사 직접 배차 등, 알림에서 열었을 때)
   const mineAssigned = !mine && !open && e.blockedReason === MY_ASSIGNMENT
-  const blocked = !open ? (mineAssigned ? '내가 배차받은 운송이에요' : '이미 배차된 요청이에요')
+  // 일정 줄: 서버 첫 실패 사유가 일정 문제면 그 문장(날짜 · 시각 포함)을 그대로
+  const scheduleBad = tooMany || e.scheduleConflict === true
+  const scheduleText = !scheduleBad ? '겹치는 운송이 없어요'
+    : tooMany || (e.blockedReason ?? '').includes('시간이 겹칩니다') ? e.blockedReason
+    : '다른 운송과 3시간 안으로 시간이 겹쳐요'
+  // 지원 조건 (서버 값 그대로, 화면에서 다시 계산하지 않음). short = 접힌 줄 요약 · 버튼 밖 이유와 같은 말
+  const checks = !elig ? [] : [
+    ...(e.pickupPassed === true ? [{ key: 'pickup', ok: false, text: '상차 시각이 지난 요청이에요', short: '상차 시각이 지났어요' }] : []),
+    { key: 'verified', ok: !!e.verified, text: e.verified ? '기사 인증을 마쳤어요' : reverifyOnly ? '이름이나 연락처가 바뀌어 본인인증을 다시 해야 해요' : '기사 인증이 필요해요',
+      short: reverifyOnly ? '본인인증을 다시 해야 해요' : '기사 인증이 필요해요' },
+    { key: 'drivable', ok: !!e.drivable, text: e.drivable ? '운행 가능 상태예요' : '운행이 꺼져 있어요. 요청 찾기 맨 위에서 켤 수 있어요', short: '운행이 꺼져 있어요' },
+    ...(e.licenseValid !== undefined ? [{ key: 'license', ok: !!e.licenseValid,
+      text: e.licenseValid ? '면허 유효기간이 남아 있어요' : '면허 유효기간이 지났어요. 기사 인증에서 면허를 갱신해 주세요', short: '면허 갱신이 필요해요' }] : []),
+    ...(e.scheduleConflict !== undefined ? [{ key: 'schedule', ok: !scheduleBad, text: scheduleText,
+      short: tooMany ? '진행 중인 운송이 꽉 찼어요' : '다른 운송과 시간이 겹쳐요' }] : []),
+    { key: 'vehicle', ok: !!e.hasSuitableVehicle,
+      text: !e.hasSuitableVehicle ? '조건에 맞는 승인된 운행 가능 차량이 없어요' : e.suitablePlateNumber ? '조건에 맞는 내 차' : '조건에 맞는 차량이 있어요',
+      plate: e.hasSuitableVehicle ? e.suitablePlateNumber : null, short: '맞는 차량이 없어요' },
+  ]
+  // 운행만 꺼져 있음 = 위 조건 목록(지원 조건 펼치기가 그리는 것과 같은 목록)에서 운행 말고는 모두 충족
+  //   → 막지 않고 [운행 켜고 지원하기] (요청 찾기 미리보기와 같음). 목록에 조건이 늘어도 그 조건이 안 되면 자연히 막힘
+  const driveOnly = open && !mine && !!elig && !e.drivable && checks.every((c) => c.ok || c.key === 'drivable')
+  const blocked = driveOnly ? ''
+    : !open ? (mineAssigned ? '내가 배차받은 운송이에요' : '이미 배차된 요청이에요')
     : !elig ? '지원 조건을 확인하지 못했어요'
     : e.pickupPassed === true ? '상차 시각이 지났어요'
     : !e.verified ? (reverifyOnly ? '본인인증을 다시 해야 해요' : '기사 인증이 필요해요')
@@ -282,12 +325,7 @@ export default function OpenRequestDetailPage() {
     : !e.hasSuitableVehicle ? '맞는 차량이 없어요'
     : !e.canApply ? (e.blockedReason || '지금은 지원할 수 없어요')
     : ''
-  // 일정 줄: 서버 첫 실패 사유가 일정 문제면 그 문장(날짜 · 시각 포함)을 그대로
-  const scheduleBad = tooMany || e.scheduleConflict === true
-  const scheduleText = !scheduleBad ? '겹치는 운송이 없어요'
-    : tooMany || (e.blockedReason ?? '').includes('시간이 겹칩니다') ? e.blockedReason
-    : '다른 운송과 3시간 안으로 시간이 겹쳐요'
-  const label = busy ? '지원 중…' : '이 요청에 지원하기'
+  const label = busy ? '지원 중…' : driveOnly ? '운행 켜고 지원하기' : '이 요청에 지원하기'
   const descId = 'apply-checks'
   const canGo = !mine && !blocked && open
   // 선정된 지원서의 배차 상태 (P3-5)
@@ -311,26 +349,18 @@ export default function OpenRequestDetailPage() {
   const textLink = `inline-flex min-h-12 items-center rounded-none text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 ${FOCUS}`
 
   // 해결 링크 (지금과 같은 규칙으로 한 개): 인증 · 면허 → 기사 인증, 아니면 차량 → 차량 등록, 아니면 운행 → 운행 켜러 (요청 찾기 맨 위 스위치)
-  const fix = mine ? null
+  //   운행만 꺼져 있으면 링크 없이 [운행 켜고 지원하기] 로 바로 (driveOnly)
+  const fix = mine || driveOnly ? null
     : !e.verified ? { key: 'verified', to: '/driver/verify', label: reverifyOnly ? '본인인증 다시 하러 가기' : '기사 인증하러 가기' }
     : e.licenseValid === false ? { key: 'license', to: '/driver/verify', label: '면허 갱신하러 가기' }
     : !e.hasSuitableVehicle ? { key: 'vehicle', to: '/driver/vehicles/new', label: '맞는 차량 등록하러 가기' }
     : !e.drivable ? { key: 'drivable', to: '/driver/open', label: '운행 상태 켜러 가기' }
     : null
-  // 지원 조건 (서버 값 그대로, 화면에서 다시 계산하지 않음). short = 접힌 줄 요약 · 버튼 밖 이유와 같은 말
-  const checks = !elig ? [] : [
-    ...(e.pickupPassed === true ? [{ key: 'pickup', ok: false, text: '상차 시각이 지난 요청이에요', short: '상차 시각이 지났어요' }] : []),
-    { key: 'verified', ok: !!e.verified, text: e.verified ? '기사 인증을 마쳤어요' : reverifyOnly ? '이름이나 연락처가 바뀌어 본인인증을 다시 해야 해요' : '기사 인증이 필요해요',
-      short: reverifyOnly ? '본인인증을 다시 해야 해요' : '기사 인증이 필요해요' },
-    { key: 'drivable', ok: !!e.drivable, text: e.drivable ? '운행 가능 상태예요' : '운행이 꺼져 있어요. 요청 찾기 맨 위에서 켤 수 있어요', short: '운행이 꺼져 있어요' },
-    ...(e.licenseValid !== undefined ? [{ key: 'license', ok: !!e.licenseValid,
-      text: e.licenseValid ? '면허 유효기간이 남아 있어요' : '면허 유효기간이 지났어요. 기사 인증에서 면허를 갱신해 주세요', short: '면허 갱신이 필요해요' }] : []),
-    ...(e.scheduleConflict !== undefined ? [{ key: 'schedule', ok: !scheduleBad, text: scheduleText,
-      short: tooMany ? '진행 중인 운송이 꽉 찼어요' : '다른 운송과 시간이 겹쳐요' }] : []),
-    { key: 'vehicle', ok: !!e.hasSuitableVehicle,
-      text: !e.hasSuitableVehicle ? '조건에 맞는 승인된 운행 가능 차량이 없어요' : e.suitablePlateNumber ? '조건에 맞는 내 차' : '조건에 맞는 차량이 있어요',
-      plate: e.hasSuitableVehicle ? e.suitablePlateNumber : null, short: '맞는 차량이 없어요' },
-  ].map((c) => (fix && c.key === fix.key ? { ...c, fix } : c))
+  // 펼치기에 그릴 줄: 해결 링크 한 개를 붙이고, 운행만 꺼짐이면 운행 줄은 실패가 아닌 참고(warn, 주황 네모)
+  const checkRows = checks.map((c) => (
+    driveOnly && c.key === 'drivable' ? { ...c, warn: true, text: '운행 꺼져 있음 · 지원하면 같이 켜져요', short: '운행은 지원하면 같이 켜져요' }
+      : fix && c.key === fix.key ? { ...c, fix } : c
+  ))
 
   // 상태 네모: 선정된 지원서 = 선정됨(파랑), 그 밖은 요청 상태 (배차 대기 = 주황)
   const statusBox = mine?.status === 'SELECTED' ? { tone: 'go', text: '선정됨' }
@@ -342,7 +372,7 @@ export default function OpenRequestDetailPage() {
   // 지원 판 (PC 오른쪽 · 좁으면 왼쪽 판 안). useWide 로 한 곳에만 그림 → ref 가 하나씩
   const panel = (
     <ApplyPanel data={data} showFare={wide}>
-      <EligibilityFold key={id} elig={elig} checks={checks} canGo={canGo} descId={descId} headRef={headRef} />
+      <EligibilityFold key={id} elig={elig} checks={checkRows} canGo={canGo} descId={descId} headRef={headRef} />
       {mine && (
         <p ref={statusRef} tabIndex={-1} className={`mt-4 flex items-start gap-2 text-[18px] font-black leading-7 ${mineTone} ${FOCUS}`}>
           {mine.status === 'PENDING' && <Icon name="check" className="mt-1" />}
@@ -361,7 +391,13 @@ export default function OpenRequestDetailPage() {
           : confirmedTo && <Link to={confirmedTo[0]} className={`mt-3 ${CTA.line}`}>{confirmedTo[1]}</Link>
       ) : (
         <>
-          <Cta ref={applyPcRef} className="mt-3" onClick={onApply} busy={busy} disabled={!!blocked} aria-describedby={blocked ? `apply-reason ${descId}` : descId}>{label}</Cta>
+          {driveOnly && (
+            <p id="apply-drive" className="mt-3 flex items-start gap-2 text-[16px] font-bold leading-6 text-amber-800">
+              <Icon name="info" className="mt-0.5" />운행이 꺼져 있어요. 지원하면 운행도 같이 켜져요
+            </p>
+          )}
+          <Cta ref={applyPcRef} look={driveOnly ? 'drive' : 'main'} className="mt-3" onClick={(ev) => onApply(ev, driveOnly)} busy={busy} disabled={!!blocked}
+            aria-describedby={blocked ? `apply-reason ${descId}` : driveOnly ? `apply-drive ${descId}` : descId}>{label}</Cta>
           {blocked && <p id="apply-reason" className="mt-2.5 text-[16px] font-extrabold leading-6 text-neutral-800">{blocked}</p>}
           {mineAssigned && <Link to="/driver/ongoing" className={textLink}>진행 중에서 확인하기</Link>}
         </>
@@ -401,6 +437,10 @@ export default function OpenRequestDetailPage() {
               <p id="apply-reason-m" className="line-clamp-2 min-w-0 text-[15px] font-extrabold leading-[22px] text-neutral-800">{blocked}</p>
               {mineAssigned && <Link to="/driver/ongoing" className={`shrink-0 ${textLink} text-[15px]`}>진행 중에서 확인하기</Link>}
             </div>
+          ) : driveOnly ? (
+            <p id="apply-drive-m" className="flex items-start gap-2 text-[15px] font-extrabold leading-[22px] text-amber-800">
+              <Icon name="info" size={18} className="mt-0.5" /><span className="line-clamp-2 min-w-0">운행이 꺼져 있어요. 지원하면 운행도 같이 켜져요</span>
+            </p>
           ) : mine && !awaiting ? (
             <p className={`truncate text-[15px] font-black leading-[22px] ${mineTone}`}>{mine.status === 'PENDING' ? '✓ ' : ''}{statusText}</p>
           ) : null}
@@ -410,7 +450,8 @@ export default function OpenRequestDetailPage() {
               : awaiting ? decision('panel')
               : confirmedTo && <Link to={confirmedTo[0]} className={CTA.line}>{confirmedTo[1]}</Link>
           ) : (
-            <Cta ref={applyMobileRef} look="bar" onClick={onApply} busy={busy} disabled={!!blocked} aria-describedby={blocked ? `apply-reason-m ${descId}` : descId}>{label}</Cta>
+            <Cta ref={applyMobileRef} look={driveOnly ? 'driveBar' : 'bar'} onClick={(ev) => onApply(ev, driveOnly)} busy={busy} disabled={!!blocked}
+              aria-describedby={blocked ? `apply-reason-m ${descId}` : driveOnly ? `apply-drive-m ${descId}` : descId}>{label}</Cta>
           )}
         </DetailBar>
       )}

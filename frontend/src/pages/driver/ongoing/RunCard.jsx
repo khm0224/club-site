@@ -5,7 +5,7 @@ import { isRound } from './trip'
 
 /*
  * 진행 중 카드 한 장 (배차 콘솔 모양: 먹색 테두리 · 모서리 없음, 휴대폰은 화면 끝까지 · 위아래 선만)
- * 먹색 띠 "화주 · 운송번호 (· 왕복)" + 번호판 → 1280px 이상 [할 일 | 운송 정보 460px], 그 밖은 위아래
+ * 먹색 띠 "화주 · 운송번호 (· 왕복)" + 번호판 → 1280px 이상 [할 일 | 운송 정보 460px 이상 · 카드의 40%], 그 밖은 위아래
  * ids: { heading(포커스 자리), btn(큰 버튼), error(오류 문구) }
  */
 export default function RunCard({ d, tg, entry, now, busy, error, ids, onDepart, onArrive, onComplete, onReload, onCancel }) {
@@ -17,7 +17,7 @@ export default function RunCard({ d, tg, entry, now, busy, error, ids, onDepart,
         </span>
         {d.plateNumber && <Plate tone="console" number={d.plateNumber} />}
       </div>
-      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_460px]">
+      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(460px,40%)]">
         <ActionPanel d={d} tg={tg} entry={entry} now={now} busy={busy} error={error} ids={ids}
           onDepart={onDepart} onArrive={onArrive} onComplete={onComplete} onReload={onReload} />
         <InfoPanel d={d} visits={entry?.visits} tg={tg} busy={busy} onCancel={onCancel} />
