@@ -189,15 +189,16 @@ class ApplicationReviewServiceTest extends Ver18SpringTest {
 	}
 
 	@Test
-	void 묶음에서_배차된_행의_지원서는_옮겨_갈_행_기준으로_검사() {
+	void 일정이_다른_묶음의_지원서는_다른_행으로_이동하지_않는다() {
 		UUID g = UUID.randomUUID();
-		// 배차된 행은 상차 시각이 지났지만 옮겨 갈 남은 행은 3일 뒤 → 남은 행 기준이면 통과
+		// 일정이 다른 운송은 별도 계획이므로 배차된 행의 지원서를 3일 뒤 행으로 옮기지 않음
 		long passedAssigned = grouped(shipment(now().minusHours(2), "ASSIGNED"), g);
 		grouped(shipment(now().plusDays(3), "REQUESTED"), g);
 		app(passedAssigned, d1, "PENDING", now().minusHours(5), null);
 
 		ApplicantItem.Check c = reviewService.getApplicants(hwaju, passedAssigned, null).get(0).check();
-		assertTrue(c.canSelect(), String.valueOf(c.blockedReason()));
+		assertFalse(c.canSelect());
+		assertEquals(TAKEN, c.blockedReason());
 
 		// 남은 행이 없으면 선정할 수 없음
 		UUID full = UUID.randomUUID();

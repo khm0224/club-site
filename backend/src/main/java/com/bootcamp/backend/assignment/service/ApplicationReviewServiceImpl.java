@@ -110,7 +110,7 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 				.toList();
 
 		LocalDateTime now = LocalDateTime.now(clock);
-		Shipment moveTarget = groupId == null ? null
+		Shipment moveTarget = groupId == null || shipmentRepository.hasDistinctPlans(groupId) ? null
 				: Optional.ofNullable(shipmentRepository.findOpenIdInGroup(groupId, now))
 						.flatMap(shipmentRepository::findById).orElse(null);
 		return apps.stream().filter(a -> status == null || a.getStatus() == status).sorted(ORDER)

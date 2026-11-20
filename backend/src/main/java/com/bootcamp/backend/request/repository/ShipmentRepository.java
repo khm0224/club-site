@@ -31,6 +31,25 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 	/** 묶음 전환은 현재 화주 소유의 요청만 반환합니다. */
 	List<Shipment> findByGroupIdAndSenderUser_UserIdOrderByShipmentIdAsc(UUID groupId, Long userId);
 
+    String DIFFERENT_PLAN = "(mixed.vehicleProvisionType is distinct from s.vehicleProvisionType"
+        + " or mixed.distanceKm is distinct from s.distanceKm or mixed.estimatedFare is distinct from s.estimatedFare"
+        + " or mixed.cargoWeightKg is distinct from s.cargoWeightKg or mixed.cargoQuantity <> s.cargoQuantity"
+        + " or mixed.requiredTonnage is distinct from s.requiredTonnage or mixed.requiredVehicleType is distinct from s.requiredVehicleType"
+        + " or mixed.tripType is distinct from s.tripType or mixed.pickupAddress is distinct from s.pickupAddress"
+        + " or mixed.deliveryAddress is distinct from s.deliveryAddress or mixed.pickupAt is distinct from s.pickupAt"
+        + " or mixed.deliveryDueAt is distinct from s.deliveryDueAt"
+        + " or exists (select p.stopId from ShipmentStop p where p.shipment = mixed and not exists"
+        + " (select q.stopId from ShipmentStop q where q.shipment = s and q.seq = p.seq and q.address = p.address and q.stopType = p.stopType))"
+        + " or exists (select p.stopId from ShipmentStop p where p.shipment = s and not exists"
+        + " (select q.stopId from ShipmentStop q where q.shipment = mixed and q.seq = p.seq and q.address = p.address and q.stopType = p.stopType)))";
+
+    @Query("select count(s) from Shipment s, Shipment mixed where s.groupId = :groupId and mixed.groupId = s.groupId and " + DIFFERENT_PLAN)
+    long countDifferentPlans(@Param("groupId") UUID groupId);
+
+    default boolean hasDistinctPlans(UUID groupId) {
+        return groupId != null && countDifferentPlans(groupId) > 0;
+    }
+
 	Page<Shipment> findBySenderUser_UserIdAndStatus(Long userId, ShipmentStatus status, Pageable pageable);
 
 	long countBySenderUser_UserIdAndStatus(Long userId, ShipmentStatus status);
@@ -59,7 +78,7 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 
 	/**
 	 * P3-1 기사 공개 목록 (M1): REQUESTED 이고 상차 시각이 지금 이후. 묶음(group_id)은 남은 행 중 번호가 가장 작은 1행만
-	 * → 묶음 1줄 = 지원 가능한 행 하나 (상세도 그 행으로 열림). 정렬 · 쪽 나누기는 이 대표 행 기준.
+	 * → 조건이 같은 묶음은 대표 1행. 차량 제공·경로·화물·운임·일정이 다른 묶음은 각 행을 노출합니다.
 	 * P6 차단 (B5): 보는 기사(viewerUserId)와 화주 사이에 진행 중 차단이 있으면(어느 쪽이 차단했든) 빠짐.
 	 *   where 와 countQuery 에 같은 조건. Java 에서 결과를 걸러 내면 쪽 크기 · 전체 건수가 틀어지므로 쿼리 안에서 거름.
 	 *   viewerUserId 가 null 이면 비교가 모두 거짓 → 거르지 않음.
@@ -74,7 +93,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 	@Query(value = """
 			select s from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
-			  and (s.groupId is null or s.shipmentId = (
+			  and (s.groupId is null or exists (select mixed.shipmentId from Shipment mixed where mixed.groupId = s.groupId and
+            """ + DIFFERENT_PLAN + """
+            ) or s.shipmentId = (
 			    select min(g.shipmentId) from Shipment g
 			    where g.groupId = s.groupId
 			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now
@@ -101,7 +122,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 			""", countQuery = """
 			select count(s) from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
-			  and (s.groupId is null or s.shipmentId = (
+			  and (s.groupId is null or exists (select mixed.shipmentId from Shipment mixed where mixed.groupId = s.groupId and
+            """ + DIFFERENT_PLAN + """
+            ) or s.shipmentId = (
 			    select min(g.shipmentId) from Shipment g
 			    where g.groupId = s.groupId
 			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now

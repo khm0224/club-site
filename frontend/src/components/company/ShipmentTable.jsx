@@ -75,7 +75,7 @@ function Row({ r, ctx }) {
         <p className="flex min-w-0 items-center gap-2 text-[16px] font-semibold leading-6">
           <Link to={detailTo(r.shipmentId)} data-row-link={r.shipmentId} className={`min-w-0 truncate ${ROW_LINK}`}><NameText r={r} /></Link>
           {r.urgent && <UrgentChip />}
-          <ProvisionChip type={r.vehicleProvisionType} />
+          <PlanTags rows={[r]} />
         </p>
         {r.title?.trim() && <p className="mt-0.5 truncate text-[15px] font-medium leading-[22px] text-gray-700"><RouteText r={r} /></p>}
         <p className="mt-0.5 text-[14px] leading-5 text-gray-600">
@@ -111,7 +111,7 @@ function GroupRows({ g, ctx, open, onToggle }) {
           <p className="flex min-w-0 items-center gap-2 text-[16px] font-semibold leading-6">
             <Link to={detailTo(first.shipmentId)} data-row-link={first.shipmentId} className={`min-w-0 truncate ${ROW_LINK}`}><NameText r={first} /></Link>
             {rows.some((r) => r.urgent) && <UrgentChip />}
-            <ProvisionChip type={rows[0].vehicleProvisionType} />
+            <PlanTags rows={rows} />
           </p>
           {first.title?.trim() && <p className="mt-0.5 truncate text-[15px] font-medium leading-[22px] text-gray-700"><RouteText r={first} /></p>}
           <p className="mt-0.5 text-[14px] leading-5 text-gray-600">
@@ -147,6 +147,7 @@ function GroupRows({ g, ctx, open, onToggle }) {
                         <Link to={detailTo(r.shipmentId)} data-row-link={r.shipmentId} className={ROW_LINK}>{n}대 중 {k + 1}번째</Link>
                       </p>
                       <p className="mt-0.5 text-[14px] leading-5 text-gray-600">요청 {r.shipmentId}</p>
+                      <div className="mt-1.5"><PlanTags rows={[r]} /></div>
                     </div>
                     <div className="hidden @min-[1360px]:block" />
                     <div className="hidden @min-[720px]:block" />
@@ -165,6 +166,28 @@ function GroupRows({ g, ctx, open, onToggle }) {
 
 /* ───────────── 칸 ───────────── */
 /** 경로 글자: 동 · 읍 · 면까지 (넘치면 말줄임) + 전체 주소는 title · 낭독기 (예전 목록 Addr 과 같음) */
+function PlanTags({ rows }) {
+  const company = rows.filter(r => r.vehicleProvisionType === 'COMPANY_PROVIDED').length
+  const driver = rows.filter(r => r.vehicleProvisionType === 'DRIVER_PROVIDED').length
+  const round = rows.filter(r => r.tripType === 'ROUND_TRIP').length
+  const oneWay = rows.filter(r => r.tripType === 'ONE_WAY').length
+  const stops = rows.map(r => r.stopCount).filter(n => n != null)
+  const grouped = rows.length > 1
+  const chip = 'inline-flex rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600'
+  return <span className="inline-flex flex-wrap items-center gap-1.5">
+    {grouped ? <>
+      {company > 0 && <span className="inline-flex rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">회사 제공 {company}대</span>}
+      {driver > 0 && <span className={chip}>기사 차량 {driver}대</span>}
+      {company + driver < rows.length && <span className={chip}>제공 미지정 {rows.length - company - driver}대</span>}
+    </> : <ProvisionChip type={rows[0].vehicleProvisionType} />}
+    {round > 0 && <span className={chip}>{grouped && oneWay > 0 ? `왕복 ${round}대` : '왕복'}</span>}
+    {oneWay > 0 && <span className={chip}>{grouped && round > 0 ? `편도 ${oneWay}대` : '편도'}</span>}
+    {stops.length > 0 && <span className={chip}>{grouped
+      ? stops.some(n => n > 0) ? `경유 있음 ${stops.filter(n => n > 0).length}대` : stops.length === rows.length ? '경유 없음' : '경유 정보 미확인'
+      : stops[0] > 0 ? `경유 ${stops[0]}곳` : '경유 없음'}</span>}
+  </span>
+}
+
 function RouteText({ r }) {
   return (
     <span title={fullRoute(r)}>

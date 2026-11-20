@@ -81,6 +81,7 @@ export default function OpenRequestListPage() {
   const drivable = drivableNow ?? me?.driver?.drivable
   const [toggling, setToggling] = useState(false)
   const [onlyMine, setOnlyMine] = useState(false) // 내 차로 지원 가능한 것만
+  const [provisionFilter, setProvisionFilter] = useState('')
   useEffect(() => {
     let alive = true
     getMyVehicles().then((res) => alive && setVehicles(Array.isArray(res.data) ? res.data : [])).catch(() => alive && setVehiclesFailed(true))
@@ -211,8 +212,8 @@ export default function OpenRequestListPage() {
     ? [...rows].sort((a, b) => (perKm(b.estimatedFare, b.distanceKm) ?? -1) - (perKm(a.estimatedFare, a.distanceKm) ?? -1))
     : rows
   const words = q.trim().toLowerCase()
-  const shown = sorted.filter((r) => (!onlyMine || ['ok', 'off'].includes(fitOf(r)?.state)) && (!words || [titleOf(r), r.pickupAddress, r.deliveryAddress, r.companyName].join(' ').toLowerCase().includes(words)))
-  const filtering = !!words || onlyMine
+  const shown = sorted.filter((r) => (!provisionFilter || r.vehicleProvisionType === provisionFilter) && (!onlyMine || ['ok', 'off'].includes(fitOf(r)?.state)) && (!words || [titleOf(r), r.pickupAddress, r.deliveryAddress, r.companyName].join(' ').toLowerCase().includes(words)))
+  const filtering = !!words || onlyMine || !!provisionFilter
   // 다른 정렬 · 쪽을 불러오다 실패하면 이전 목록은 숨김 (새 쪽 번호 아래 이전 쪽 줄이 보이지 않게)
   const fresh = !!data && data.forKey === listKey
   const showList = !!data && (fresh || !listError)
@@ -239,6 +240,7 @@ export default function OpenRequestListPage() {
       {/* 거르기 한 줄: 정렬 · 내 차로 가능한 것만 · 건수(휴대폰) · 검색(PC lg 이상)
           휴대폰은 화면 끝까지 흰 띠 + 아래 2px 먹색 선 (바로 아래 목록과 이어짐) */}
       <div className="-mx-4 flex h-12 items-center gap-3 whitespace-nowrap border-b-2 border-neutral-900 bg-white px-4 sm:mx-0 sm:mt-4 sm:box-content sm:gap-2 sm:bg-transparent sm:px-0 sm:pb-3">
+        <label className="text-[16px] font-bold">차량 제공 <select aria-label="차량 제공 여부" value={provisionFilter} onChange={e => setProvisionFilter(e.target.value)} className="h-12 border border-neutral-900 bg-white px-2"><option value="">전체</option><option value="COMPANY_PROVIDED">회사 차량 제공</option><option value="DRIVER_PROVIDED">기사 차량 이용</option></select></label>
         <span id="open-sort-label" className="sr-only">정렬</span>
         <Dropdown tone="console" id="open-sort" labelledBy="open-sort-label" value={sort} onChange={(v) => { setError(''); setNotice(''); setParams({ sort: v }) }} options={SORTS}
           buttonClassName="h-12 gap-1 rounded-none text-[16px] font-bold text-neutral-900 sm:border sm:border-neutral-900 sm:bg-white sm:px-4" />

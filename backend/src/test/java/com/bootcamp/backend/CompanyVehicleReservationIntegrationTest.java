@@ -11,6 +11,8 @@ import com.bootcamp.backend.request.service.RoadRouteService;
 
 class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
     @MockitoBean RoadRouteService roads;
+    @org.springframework.beans.factory.annotation.Autowired
+    com.bootcamp.backend.assignment.service.AcceptService openRequests;
     @BeforeEach void routes() {
         when(roads.fromAddresses(anyList(),anyBoolean())).thenReturn(new RoadRouteService.AddressRoute(
             new RoadRouteService.Distance(100000,List.of(100000L)),
@@ -49,6 +51,51 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         try(var c=Ver18Database.get().getPostgresDatabase().getConnection();var s=c.prepareStatement("update shipments set status='CANCELLED' where group_id=?")) { s.setObject(1,UUID.fromString(group)); s.executeUpdate(); }
         Res again=post("/api/requests",body(vehicle),token);
         assertEquals(201,again.status(),again.body());
+    }
+    @Test void mixedProvisionShowsBothPlansAndAppliesToSelectedCompanyVehiclePlan() throws Exception {
+        long vehicle=car(true,"CARGO",true);
+        Res created=post("/api/requests",body(vehicle),login("hwaju@test.com"));
+        assertEquals(201,created.status(),created.body());
+        String group=field(created.body(),"groupId");
+        long driverUser,first,second;
+        try(var c=Ver18Database.get().getPostgresDatabase().getConnection();var s=c.createStatement()) {
+            try(var r=s.executeQuery("select user_id from users where email='choi@test.com'")) { assertTrue(r.next());driverUser=r.getLong(1); }
+            s.executeUpdate("update drivers set is_drivable=true where user_id="+driverUser);
+            try(var r=s.executeQuery("select shipment_id from shipments where group_id='"+group+"' order by shipment_id")) {
+                assertTrue(r.next());first=r.getLong(1);assertTrue(r.next());second=r.getLong(1);
+            }
+        }
+        var rows=openRequests.getOpenList(driverUser,"latest",1,50).getContent().stream()
+            .filter(r -> UUID.fromString(group).equals(r.item().shipment().groupId())).toList();
+        assertEquals(2,rows.size());
+        assertTrue(rows.stream().anyMatch(r -> r.item().shipment().shipmentId()==first));
+        assertTrue(rows.stream().anyMatch(r -> r.item().shipment().shipmentId()==second));
+        Res applied=post("/api/requests/"+second+"/applications","{}",login("choi@test.com"));
+        assertEquals(201,applied.status(),applied.body());
+        assertEquals(""+second,field(applied.body(),"shipmentId"));
+    }
+    @Test void driverVehiclePlansWithDifferentRoutesAndFaresAreSeparate() throws Exception {
+        String request=P4RoundTripRegistrationTest.request(false,"ONE_WAY",2,
+            P4RoundTripRegistrationTest.cargo("납품",0,4,400,"[]"))
+            .replaceFirst("\\{","{\"providedVehicleCount\":0,");
+        Res created=post("/api/requests",request,login("hwaju@test.com"));
+        assertEquals(201,created.status(),created.body());
+        String group=field(created.body(),"groupId");
+        long driverUser,second;
+        long personalVehicle=car(true,"CARGO",true);
+        try(var c=Ver18Database.get().getPostgresDatabase().getConnection();var s=c.createStatement()) {
+            try(var r=s.executeQuery("select user_id from users where email='choi@test.com'")) { assertTrue(r.next());driverUser=r.getLong(1); }
+            s.executeUpdate("update drivers set is_drivable=true where user_id="+driverUser);
+            s.executeUpdate("update vehicles set owner_type='USER', owner_company_id=null, owner_user_id="+driverUser+" where vehicle_id="+personalVehicle);
+            try(var r=s.executeQuery("select max(shipment_id) from shipments where group_id='"+group+"'")) { assertTrue(r.next());second=r.getLong(1); }
+            s.executeUpdate("update shipments set distance_km=200,estimated_fare=500000 where shipment_id="+second);
+        }
+        var rows=openRequests.getOpenList(driverUser,"latest",1,50).getContent().stream()
+            .filter(r -> UUID.fromString(group).equals(r.item().shipment().groupId())).toList();
+        assertEquals(2,rows.size());
+        Res applied=post("/api/requests/"+second+"/applications","{}",login("choi@test.com"));
+        assertEquals(201,applied.status(),applied.body());
+        assertEquals(""+second,field(applied.body(),"shipmentId"));
     }
     @Test void rejectsWrongCompanyUnapprovedAndOverloadedVehicles() throws Exception {
         String token=login("hwaju@test.com");

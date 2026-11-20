@@ -125,7 +125,7 @@ class ReviewSupport {
 		if (row.getStatus() == ShipmentStatus.REQUESTED) {
 			return row;
 		}
-		Long openId = groupId == null ? null : shipmentRepository.findOpenIdInGroup(groupId, now);
+		Long openId = groupId == null || shipmentRepository.hasDistinctPlans(groupId) ? null : shipmentRepository.findOpenIdInGroup(groupId, now);
 		if (openId == null) {
 			throw BusinessException.conflict(TAKEN);
 		}
@@ -137,7 +137,7 @@ class ReviewSupport {
 		if (shipment.getStatus() == ShipmentStatus.REQUESTED) {
 			return shipment;
 		}
-		Long openId = shipment.getGroupId() == null ? null
+		Long openId = shipment.getGroupId() == null || shipmentRepository.hasDistinctPlans(shipment.getGroupId()) ? null
 				: shipmentRepository.findOpenIdInGroup(shipment.getGroupId(), now);
 		return openId == null ? null : shipmentRepository.findById(openId).orElse(null);
 	}

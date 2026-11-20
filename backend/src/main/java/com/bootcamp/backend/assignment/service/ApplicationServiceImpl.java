@@ -165,8 +165,10 @@ public class ApplicationServiceImpl implements ApplicationService {
 	 * (엔티티를 먼저 읽어 두면 잠금 조회가 영속성 컨텍스트의 옛 값을 돌려주므로, 잠그기 전에는 값만 조회)
 	 */
 	private Optional<Shipment> lockTarget(Long shipmentId, LocalDateTime now) {
+		// Distinct transport plans bind applications to the chosen job, never a sibling's conditions.
 		UUID groupId = shipmentRepository.findGroupIdById(shipmentId);
-		Long targetId = groupId == null ? shipmentId : shipmentRepository.findOpenIdInGroup(groupId, now);
+		Long targetId = groupId == null || shipmentRepository.hasDistinctPlans(groupId)
+            ? shipmentId : shipmentRepository.findOpenIdInGroup(groupId, now);
 		return targetId == null ? Optional.empty() : shipmentRepository.findByIdForShare(targetId);
 	}
 
