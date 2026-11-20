@@ -37,7 +37,9 @@ class P1AuthTests extends Ver18SpringTest {
 
 		Res again = get("/api/users/me", phone);
 		assertEquals(401, again.status(), again.body());
-		assertEquals("로그인이 만료되었습니다. 다시 로그인해 주세요.", field(again.body(), "message"));
+		// 로그아웃 · 계정 보안 변경으로 토큰 버전이 달라진 경우는 만료와 구분해서 알려 줌 (로그인 해제 진단, JwtAuthFilter)
+		assertEquals("다른 로그아웃 또는 계정 보안 변경으로 로그인이 해제되었습니다.", field(again.body(), "message"));
+		assertEquals("TOKEN_VERSION_CHANGED", field(again.body(), "authReason"));
 		assertEquals(401, get("/api/users/me", laptop).status(), "다른 기기 토큰도 무효");
 
 		assertEquals(200, get("/api/users/me", login(email)).status(), "다시 로그인하면 새 토큰은 정상");
