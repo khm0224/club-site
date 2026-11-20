@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { saveAuthFailure } from '../utils/authFailure'
+import { IDLE_HEADER, idleTracker, startIdleTracking } from '../utils/idleTracker'
 
 // 모든 API 요청은 이 인스턴스로 보냅니다.
 // 서버 응답 형식: { success, data, message }  →  호출한 곳에서는 res.data 를 바로 받습니다.
@@ -17,6 +18,14 @@ const api = axios.create({
   withXSRFToken: true,
 })
 let authRedirecting = false
+
+// 로그인 시간 연장 판단: 사람의 입력(마우스 · 키보드 · 터치 · 스크롤)을 재다가, 1시간 동안 없었으면 요청에 표시를 달아 보냄.
+// 서버는 이 표시가 있는 요청으로는 로그인 시간을 연장하지 않음 (알림 · 자동 새로고침 같은 백그라운드 요청이 로그인을 영원히 늘리지 못하게)
+startIdleTracking()
+api.interceptors.request.use((config) => {
+  if (idleTracker.isIdle()) config.headers[IDLE_HEADER] = '1'
+  return config
+})
 
 // 401(로그인 안 됨 · 만료)이면 로그인 화면으로. 새로 열리면서 앱이 로그인 상태를 서버에 다시 물어봄 (C4)
 api.interceptors.response.use(

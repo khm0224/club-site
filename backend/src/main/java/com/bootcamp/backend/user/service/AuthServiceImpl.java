@@ -115,8 +115,12 @@ public class AuthServiceImpl implements AuthService {
 		return user.getUserId();
 	}
 
+	/** true 면 새로 로그인할 때 그 계정의 이전 로그인이 모두 풀림 (한 곳에서만 로그인). false 면 여러 기기 동시 로그인 */
+	@org.springframework.beans.factory.annotation.Value("${app.auth.single-session:true}")
+	private boolean singleSession;
+
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional
 	public LoginResult login(LoginRequest req) {
 		String email = req.getEmail().trim();
 		// S1: 잠금 중이면 비밀번호가 맞아도 거절 (비밀번호 비교 전에 확인)
@@ -140,8 +144,14 @@ public class AuthServiceImpl implements AuthService {
 		}
 		loginAttemptLimiter.reset(email);
 
-		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType(),
-				user.getTokenVersion());
+		int tokenVersion = user.getTokenVersion();
+		if (singleSession) {
+			// 토큰 버전을 DB 에서 한 번에 올려 이 로그인 전에 받은 토큰을 모두 무효로 함 (다른 컴퓨터의 로그인은 다음 요청에서 401).
+			// 새 토큰은 올린 뒤의 버전으로 발급. 동시에 로그인해도 마지막 하나만 유효하도록 엔티티 ++ 대신 DB 갱신을 씀
+			userRepository.bumpTokenVersion(user.getUserId());
+			tokenVersion = userRepository.findTokenStateByUserId(user.getUserId()).map(UserRepository.TokenState::getTokenVersion).orElse(tokenVersion + 1);
+		}
+		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType(), tokenVersion);
 		return new LoginResult(token,
 				new LoginResponse(user.getUserId(), user.getEmail(), user.getName(), user.getUserType()));
 	}
