@@ -10,6 +10,7 @@ import { Alert, Button, Field, Input, FOCUS } from '../components/common/ui'
 import PublicHeader from '../components/layout/PublicHeader'
 import { ExistingAccounts, SignupCandidates } from '../components/auth/DemoAccountPanels'
 import { DEMO_PASSWORD } from '../components/auth/demoAccounts'
+import { readAuthFailure, clearAuthFailure, authFailureMessage } from '../utils/authFailure'
 
 /**
  * 로그인 뒤 돌아갈 곳 (ProtectedRoute 가 넘긴 from).
@@ -58,6 +59,7 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
+  const [authFailure] = useState(() => readAuthFailure())
   const hasError = !!error || Object.keys(fieldErrors).length > 0
 
   const onChange = (e) => {
@@ -96,6 +98,7 @@ export default function LoginPage() {
       if (saveEmail) setCookie(SAVED_EMAIL, email, SAVED_EMAIL_OPT)
       else removeCookie(SAVED_EMAIL, { path: '/' })
       dispatch(loginSuccess(res.data))
+      clearAuthFailure()
       const back = backTarget(location.state?.from)
       if (back) navigate(back.to, { replace: true, state: back.state })
       else navigate(homeOf(res.data.userType), { replace: true })
@@ -120,7 +123,16 @@ export default function LoginPage() {
           {/* 서버 오류 칸은 늘 그려 둠(문구만 넣고 뺌). 간격 묶음 밖이라 비어 있을 때 여백이 생기지 않음 */}
           <Alert live className="mb-4">{error}</Alert>
           <div className="space-y-4">
-            {!hasError && params.get('expired') && <Alert type="info">로그인이 만료되었습니다. 다시 로그인해 주세요.</Alert>}
+            {!hasError && params.get('expired') && <Alert type="info">
+              {authFailure ? authFailureMessage(authFailure.reason) : '로그인 상태를 확인할 수 없어요.'} 다시 로그인해 주세요.
+            </Alert>}
+            {DEMO && params.get('expired') && authFailure && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                <p className="font-semibold">로그인 해제 진단</p>
+                <p className="mt-1 break-all">{authFailure.method} {authFailure.path} · 401</p>
+                <p>{authFailure.reason} · {new Date(authFailure.at).toLocaleTimeString('ko-KR')}</p>
+              </div>
+            )}
             {!hasError && params.get('joined') && <Alert type="success">회원가입이 완료되었습니다. 로그인해 주세요.</Alert>}
             {!hasError && params.get('reset') && <Alert type="success">비밀번호를 바꿨습니다. 새 비밀번호로 로그인해 주세요.</Alert>}
             {!hasError && params.get('withdrawn') && <Alert type="success">탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.</Alert>}

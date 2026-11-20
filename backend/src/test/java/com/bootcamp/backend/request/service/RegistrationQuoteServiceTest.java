@@ -16,7 +16,7 @@ import com.bootcamp.backend.vehicle.entity.VehicleType;
 class RegistrationQuoteServiceTest {
     final SavedRequestRouteService routes = mock(SavedRequestRouteService.class);
     final Clock clock = mock(Clock.class);
-    final RegistrationQuoteService service = new RegistrationQuoteService(routes, clock);
+    final RegistrationQuoteService service = new RegistrationQuoteService(routes, mock(RoadRouteService.class), clock);
     final Instant start = Instant.parse("2026-11-19T00:00:00Z");
     RegistrationQuoteService.QuotePreview quote;
 

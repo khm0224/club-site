@@ -10,7 +10,7 @@ import { TRIP_TYPES } from '../../../utils/format'
 export default function RoutePanel({
   form, onChange, places, segmentDistances, autoDistance, roundTrip, onRoundTripChange,
   addressSearchLoading, addressSearchError, onSearchAddress, canAddStop, onAddStop, onRemoveStop,
-  headerAction, distanceError,
+  headerAction, distanceError, multipleVehicles,
 }) {
   const baseId = useId()
   return (
@@ -112,7 +112,7 @@ export default function RoutePanel({
 
       <div className="border-t border-slate-200 pt-4">
         {autoDistance > 0 ? (
-          <p className="text-[15px] font-semibold text-slate-900 tabular-nums">전체 도로 거리 약 {autoDistance.toFixed(1)} km</p>
+          <p className="text-[15px] font-semibold text-slate-900 tabular-nums">{multipleVehicles ? '전체 경유지를 포함한 참고 경로' : '전체 도로 거리'} 약 {autoDistance.toFixed(1)} km</p>
         ) : (
           <p role="status" className="text-sm text-slate-600">
             {distanceError || '주소를 선택하면 도로 거리를 자동으로 조회해요.'}

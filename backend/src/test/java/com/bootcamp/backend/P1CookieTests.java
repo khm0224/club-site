@@ -107,6 +107,7 @@ class P1CookieTests extends Ver18SpringTest {
 		// 브라우저가 쿠키를 안 지웠다고 해도 서버가 거절 (token_version) + 못 쓰는 쿠키는 다시 지우라고 응답
 		Res stale = request("GET", "/api/users/me", null, "Cookie", "access_token=" + token);
 		assertEquals(401, stale.status(), stale.body());
+        assertTrue(stale.body().contains("\"authReason\":\"TOKEN_VERSION_CHANGED\""), stale.body());
 		assertTrue(stale.setCookie("access_token").contains("Max-Age=0"), "못 쓰는 쿠키는 401 과 함께 삭제");
 
 		Res byHeader = get("/api/users/me", token);

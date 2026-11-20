@@ -147,6 +147,7 @@ public class SecurityConfig {
 		res.setStatus(status);
 		res.setContentType(MediaType.APPLICATION_JSON_VALUE);
 		res.setCharacterEncoding("UTF-8");
-		res.getWriter().write(ApiResponse.failJson(message));
+		res.getWriter().write(status == HttpServletResponse.SC_UNAUTHORIZED
+            ? ApiResponse.authFailJson(message, "AUTH_REQUIRED") : ApiResponse.failJson(message));
 	}
 }
