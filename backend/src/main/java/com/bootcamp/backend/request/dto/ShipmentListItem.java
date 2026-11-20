@@ -7,7 +7,9 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 public record ShipmentListItem(
 		@JsonUnwrapped ShipmentSummary shipment,
 		String driverName,
-		Long stopCount) {
+		Long stopCount,
+		/** 배차는 됐지만 기사님이 아직 수락 전 (목록 배지를 "수락 대기"로). 화주 목록에서만 채움, 나머지는 null */
+		Boolean assignmentPending) {
 
 	public static ShipmentListItem of(Shipment s, String driverName) {
 		// 아직 집계를 연결하지 않은 기존 호출은 '경유지 없음(0)' 대신 미조회(null)로 구분합니다.
@@ -16,6 +18,10 @@ public record ShipmentListItem(
 
 	/** 화주 목록에 실제 저장된 경유지 수를 추가합니다. 경유지 없는 요청은 0입니다. */
 	public static ShipmentListItem of(Shipment s, String driverName, Long stopCount) {
-		return new ShipmentListItem(ShipmentSummary.from(s), driverName, stopCount);
+		return new ShipmentListItem(ShipmentSummary.from(s), driverName, stopCount, null);
+	}
+
+	public static ShipmentListItem of(Shipment s, String driverName, Long stopCount, boolean assignmentPending) {
+		return new ShipmentListItem(ShipmentSummary.from(s), driverName, stopCount, assignmentPending);
 	}
 }

@@ -85,8 +85,10 @@ public final class FeeCalculator {
 				? percent(BASE_FEE + distanceFee - roundTripDiscount + tonnageFee, URGENT_RATE_PERCENT)
 				: 0;
 
-		int sum = BASE_FEE + distanceFee + tonnageFee + vehicleFee + cargoFee + stopFee + urgentFee - roundTripDiscount;
-		int total = (int) (Math.ceil(sum / 100.0) * 100); // 100원 단위 올림
+		// 합계는 long 으로 더하고 int 로 줄일 때 넘치면 예외 (조용히 틀린 금액이 나가지 않게)
+		long sum = (long) BASE_FEE + distanceFee + tonnageFee + vehicleFee + cargoFee + stopFee + urgentFee
+				- roundTripDiscount;
+		int total = Math.toIntExact((sum + 99) / 100 * 100); // 100원 단위 올림
 		return new Breakdown(BASE_FEE, distanceFee, tonnageFee, vehicleFee, cargoFee, total, stopFee, urgentFee,
 				roundTripDiscount);
 	}
@@ -101,6 +103,6 @@ public final class FeeCalculator {
 		if (value == null || value.signum() <= 0) {
 			return 0;
 		}
-		return value.multiply(BigDecimal.valueOf(unit)).setScale(0, RoundingMode.HALF_UP).intValue();
+		return value.multiply(BigDecimal.valueOf(unit)).setScale(0, RoundingMode.HALF_UP).intValueExact();
 	}
 }

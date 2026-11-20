@@ -18,10 +18,10 @@ public record AdminReportDetail(
 
 	/**
 	 * 신고한 사람 · 신고당한 사람 한쪽의 기록. reportsDismissed = 이 사람이 낸 신고 중 기각된 수 (거짓 신고가 반복되는지 보는 값, 01 C1 ⑧).
-	 * ratingAverage 는 받은 평가가 없으면 null
+	 * ratingAverage 는 받은 평가가 없으면 null. sanctionsReceived 는 취소된 것을 포함하고, 그중 취소된 수가 sanctionsRevoked
 	 */
 	public record Party(Long userId, String name, String userType, long reportsFiled, long reportsDismissed,
-			long reportsReceived, long sanctionsReceived, Double ratingAverage, long ratingCount) {
+			long reportsReceived, long sanctionsReceived, long sanctionsRevoked, Double ratingAverage, long ratingCount) {
 	}
 
 	public record ShipmentInfo(Long shipmentId, String title, String statusLabel, String pickupAddress,

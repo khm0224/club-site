@@ -35,6 +35,9 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 public class ShipmentCreateRequest {
+	/** 화면(RequestCreatePage PHONE_RE)과 같은 모양 */
+	private static final String PHONE_REGEX = "^01[0-9]-[0-9]{4}-[0-9]{4}$";
+
     private Long sourceShipmentId;
     private java.util.UUID quoteId;
 
@@ -72,6 +75,7 @@ public class ShipmentCreateRequest {
 	private String pickupContactName;
 
 	@NotBlank(message = "상차지 담당자 연락처를 입력해 주세요.")
+	@jakarta.validation.constraints.Pattern(regexp = PHONE_REGEX, message = "담당자 연락처는 010-0000-0000 형식으로 입력해 주세요.")
 	private String pickupContactPhone;
 
 	private String pickupMemo;
@@ -103,6 +107,7 @@ public class ShipmentCreateRequest {
 	private String deliveryContactName;
 
 	@NotBlank(message = "하차지 담당자 연락처를 입력해 주세요.")
+	@jakarta.validation.constraints.Pattern(regexp = PHONE_REGEX, message = "담당자 연락처는 010-0000-0000 형식으로 입력해 주세요.")
 	private String deliveryContactPhone;
 
 	private String deliveryMemo;
@@ -182,6 +187,6 @@ public class ShipmentCreateRequest {
 
 	private LocalDateTime deliveryDueAt;
 
-	@Size(max = 2000, message = "요청 사항은 2000자 이하로 입력해 주세요.")
+	@Size(max = 500, message = "요청 사항은 500자 이하로 입력해 주세요.")
 	private String notes;
 }

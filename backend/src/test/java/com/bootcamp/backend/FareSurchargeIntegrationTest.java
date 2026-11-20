@@ -108,4 +108,30 @@ class FareSurchargeIntegrationTest extends Ver18SpringTest {
 		assertEquals("24000", field(roundTrip.body(), "roundTripDiscount"));
 		assertEquals("20000", field(roundTrip.body(), "stopFee"));
 	}
+
+	@Test
+	void 예상_운임은_범위_밖_입력을_400으로_막는다() throws Exception {
+		String[] bad = {
+				// 거리: 0 · 음수 · 2,000km 초과 · 정수 범위를 넘는 값 · 빠짐
+				"{\"distanceKm\":0,\"requiredTonnage\":1}", "{\"distanceKm\":-5,\"requiredTonnage\":1}",
+				"{\"distanceKm\":2001,\"requiredTonnage\":1}", "{\"distanceKm\":1000000000,\"requiredTonnage\":1}",
+				"{\"requiredTonnage\":1}",
+				// 톤수: 없는 톤수 · 0 · 음수 · 빠짐
+				"{\"distanceKm\":80,\"requiredTonnage\":3}", "{\"distanceKm\":80,\"requiredTonnage\":100}",
+				"{\"distanceKm\":80,\"requiredTonnage\":0}", "{\"distanceKm\":80,\"requiredTonnage\":-1}",
+				"{\"distanceKm\":80}",
+				// 빈 바디 · 경유지 수 범위 밖
+				"{}", "{\"distanceKm\":80,\"requiredTonnage\":1,\"stopCount\":-1}",
+				"{\"distanceKm\":80,\"requiredTonnage\":1,\"stopCount\":51}" };
+		for (String body : bad) {
+			Res response = post("/api/requests/estimate", body, null);
+			assertEquals(400, response.status(), body + " → " + response.body());
+		}
+		// 화면 선택지와 경계값은 그대로 통과
+		for (String body : new String[] { "{\"distanceKm\":0.1,\"requiredTonnage\":1.4}",
+				"{\"distanceKm\":2000,\"requiredTonnage\":25}" }) {
+			Res response = post("/api/requests/estimate", body, null);
+			assertEquals(200, response.status(), body + " → " + response.body());
+		}
+	}
 }

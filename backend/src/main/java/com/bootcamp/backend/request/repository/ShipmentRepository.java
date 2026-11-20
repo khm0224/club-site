@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
@@ -22,7 +23,7 @@ import com.bootcamp.backend.request.entity.ShipmentStatus;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 
-public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
+public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSpecificationExecutor<Shipment> {
 
 	// ===== 회사: 내 요청 =====
 	Page<Shipment> findBySenderUser_UserId(Long userId, Pageable pageable);

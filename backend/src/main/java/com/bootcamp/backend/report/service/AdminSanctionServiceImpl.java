@@ -57,7 +57,7 @@ public class AdminSanctionServiceImpl implements AdminSanctionService {
 		revokeNow(s, admin, reason, now);
 
 		String what = s.getSanctionType() == SanctionType.WARNING ? "경고가 기록에서 취소됐어요."
-				: "「" + s.getSanctionType().getLabel() + "」이 취소돼 이제 정상적으로 이용할 수 있어요.";
+				: "「" + s.getSanctionType().getLabel() + "」 제재가 취소돼 이제 정상적으로 이용할 수 있어요.";
 		notificationService.send(s.getUser().getUserId(), NotificationType.NOTICE, "제재가 취소됐어요", what, null);
 		return AdminSanctionItem.from(s, now);
 	}
@@ -73,9 +73,9 @@ public class AdminSanctionServiceImpl implements AdminSanctionService {
 		String outcome;
 		if (decision == Decision.REVOKE) {
 			revokeNow(s, admin, "이의 제기 수용: " + reply.trim(), now);
-			outcome = "이의 제기가 받아들여져 「" + label + "」이 취소됐어요.";
+			outcome = "이의 제기가 받아들여져 「" + label + "」 제재가 취소됐어요.";
 		} else {
-			outcome = "검토 결과 「" + label + "」은 그대로 유지돼요.";
+			outcome = "검토 결과 「" + label + "」 제재는 그대로 유지돼요.";
 		}
 		// 알림 한 건: 결과 + 관리자의 답글 (취소 알림이 따로 가지 않음)
 		notificationService.send(s.getUser().getUserId(), NotificationType.NOTICE, "이의 제기 결과가 도착했어요",

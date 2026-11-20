@@ -104,10 +104,10 @@ class RegistrationTransactionBoundaryTest extends Ver18SpringTest {
     @Test
     void anonymousAddressOnlyPayloadCannotTriggerGeocoding() throws Exception {
         Res response = post("/api/requests/estimate", """
-            {"addresses":["출발","경유","도착"],"requiredTonnage":1,"stopCount":0}
+            {"addresses":["출발","경유","도착"],"distanceKm":0.1,"requiredTonnage":1,"stopCount":0}
             """, null);
         assertEquals(200, response.status(), response.body());
-        assertEquals("70000", field(response.body(), "total"));
+        assertEquals("70200", field(response.body(), "total"));
         assertEquals("0", field(response.body(), "stopFee"));
         verifyNoInteractions(roads);
     }
@@ -174,5 +174,44 @@ class RegistrationTransactionBoundaryTest extends Ver18SpringTest {
                 s.setTimestamp(1,original); s.executeUpdate();
             }
         }
+    }
+
+    @Test
+    void myRequestListSearchesWholeListOnServer() throws Exception {
+        String token = login("hwaju@test.com");
+        String body = P4RoundTripRegistrationTest.request(false, "ROUND_TRIP", 1,
+            P4RoundTripRegistrationTest.cargo("납품", 0, 2, 100, "[]"));
+        Res created = post("/api/requests", body, token);
+        assertEquals(201, created.status(), created.body());
+        String id = field(created.body(), "shipmentId");
+        String enc = java.nio.charset.StandardCharsets.UTF_8.name();
+        // 주소 조각 · 요청번호는 찾고, 없는 말 · % 는 아무것도 못 찾음 (검색은 쪽이 아니라 전체에서)
+        Res byAddress = get("/api/requests?size=50&keyword=" + java.net.URLEncoder.encode("평택항로", enc), token);
+        assertEquals(200, byAddress.status(), byAddress.body());
+        assertTrue(byAddress.body().contains("\"shipmentId\":" + id), byAddress.body());
+        Res byId = get("/api/requests?size=50&keyword=" + id, token);
+        assertTrue(byId.body().contains("\"shipmentId\":" + id), byId.body());
+        Res none = get("/api/requests?size=50&keyword=" + java.net.URLEncoder.encode("없는주소zzz", enc), token);
+        assertEquals("0", field(none.body(), "totalElements"), none.body());
+        Res wildcard = get("/api/requests?size=50&keyword=%25", token);
+        assertEquals("0", field(wildcard.body(), "totalElements"), wildcard.body());
+        // 상차 기간: 아주 먼 과거 기간에는 안 나옴
+        Res oldRange = get("/api/requests?size=50&from=2000-01-01T00:00:00&to=2000-02-01T00:00:00", token);
+        assertEquals("0", field(oldRange.body(), "totalElements"), oldRange.body());
+    }
+
+    @Test
+    void registrationRejectsBadPhoneLongNotesAndPastPickupWithClearMessage() throws Exception {
+        String token = login("hwaju@test.com");
+        String body = P4RoundTripRegistrationTest.request(false, "ROUND_TRIP", 1,
+            P4RoundTripRegistrationTest.cargo("납품", 0, 2, 100, "[]"));
+        Res phone = post("/api/requests", body.replaceAll("\"pickupContactPhone\"\\s*:\\s*\"[^\"]*\"", "\"pickupContactPhone\":\"abc\""), token);
+        assertEquals(400, phone.status(), phone.body());
+        assertTrue(phone.body().contains("연락처"), phone.body());
+        Res notes = post("/api/requests", body.replaceFirst("\\{", "{\"notes\":\"" + "가".repeat(501) + "\","), token);
+        assertEquals(400, notes.status(), notes.body());
+        Res past = post("/api/requests", body.replaceAll("\"pickupAt\"\\s*:\\s*\"[^\"]*\"","\"pickupAt\":\"2020-01-01T10:00:00\""), token);
+        assertEquals(400, past.status(), past.body());
+        assertTrue(past.body().contains("1시간 이후"), past.body());
     }
 }

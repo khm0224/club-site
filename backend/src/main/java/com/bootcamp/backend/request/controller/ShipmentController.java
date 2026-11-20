@@ -38,7 +38,7 @@ public class ShipmentController {
 
 	/** 운임 미리 계산 (로그인 없이도 가능) */
 	@PostMapping("/estimate")
-	public ApiResponse<FeeCalculator.Breakdown> estimate(@RequestBody EstimateRequest request) {
+	public ApiResponse<FeeCalculator.Breakdown> estimate(@Valid @RequestBody EstimateRequest request) {
 		return ApiResponse.ok(shipmentService.estimate(request));
 	}
 
@@ -51,13 +51,16 @@ public class ShipmentController {
 				"운송 요청이 등록되었습니다.");
 	}
 
-	/** 내 요청 목록 ?status=REQUESTED&page=1&size=10 */
+	/** 내 요청 목록 ?status=REQUESTED&keyword=부산&from=2026-11-01T00:00:00&to=2026-12-01T00:00:00&page=1&size=10 */
 	@GetMapping
 	public ApiResponse<PageResponse<ShipmentListItem>> myList(@AuthenticationPrincipal LoginUser loginUser,
 			@RequestParam(name = "status", required = false) ShipmentStatus status,
+			@RequestParam(name = "keyword", required = false) String keyword,
+			@RequestParam(name = "from", required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime from,
+			@RequestParam(name = "to", required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime to,
 			@RequestParam(name = "page", defaultValue = "1") int page,
 			@RequestParam(name = "size", defaultValue = "10") int size) {
-		return ApiResponse.ok(shipmentService.getMyList(loginUser.userId(), status, page, size));
+		return ApiResponse.ok(shipmentService.getMyList(loginUser.userId(), status, keyword, from, to, page, size));
 	}
 
 	/** 대시보드 현황 카드 */

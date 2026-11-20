@@ -110,7 +110,8 @@ public class ReportServiceImpl implements ReportService {
 			throw BusinessException.conflict(ALREADY);
 		}
 		// 신고한 사람에게만 "접수됐어요" (그 운송으로 이동). 신고당한 사람에게는 처리 전에 알리지 않음
-		String title = shipment.getTitle() == null || shipment.getTitle().isBlank() ? "해당" : shipment.getTitle();
+		String title = shipment.getTitle() == null || shipment.getTitle().isBlank() ? "#" + shipment.getShipmentId()
+				: shipment.getTitle();
 		notificationService.send(userId, NotificationType.NOTICE, "신고가 접수됐어요",
 				"「" + title + "」 운송에 대한 신고가 접수됐어요. 검토가 끝나면 알려 드릴게요.", shipment.getShipmentId());
 		return ReportItem.from(saved);

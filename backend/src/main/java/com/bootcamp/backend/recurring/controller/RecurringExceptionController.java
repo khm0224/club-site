@@ -29,6 +29,8 @@ import lombok.RequiredArgsConstructor;
 public class RecurringExceptionController {
 
 	private final RecurringExceptionService exceptionService;
+	private final com.bootcamp.backend.recurring.service.RecurringGenerationService generationService;
+	private final com.bootcamp.backend.recurring.service.RecurringSettings settings;
 
 	@GetMapping
 	public ApiResponse<List<RecurringExceptionResponse>> list(@AuthenticationPrincipal LoginUser loginUser,
@@ -40,7 +42,16 @@ public class RecurringExceptionController {
 	@ResponseStatus(HttpStatus.CREATED)
 	public ApiResponse<RecurringExceptionResponse> create(@AuthenticationPrincipal LoginUser loginUser,
 			@PathVariable(name = "recurringId") Long recurringId, @Valid @RequestBody RecurringExceptionRequest request) {
-		return ApiResponse.ok(exceptionService.create(loginUser.userId(), recurringId, request), "날짜 예외를 정했습니다.");
+		RecurringExceptionResponse saved = exceptionService.create(loginUser.userId(), recurringId, request);
+		// 추가 운행 · 바꿔서 운행이 오늘 ~ 3일 안이면 새벽을 기다리지 않고 바로 요청을 만듦 (이미 있는 날은 건너뜀)
+		String message = "날짜 예외를 정했습니다.";
+		if (settings.isGenerateOnChange() && request.exceptionType() != com.bootcamp.backend.recurring.entity.RecurringExceptionType.SKIP) {
+			var made = generationService.generateForRule(recurringId, java.time.LocalDate.now());
+			if (made.created() > 0) {
+				message += " 3일 안에 해당하는 날이라 그날 요청을 바로 만들었습니다.";
+			}
+		}
+		return ApiResponse.ok(saved, message);
 	}
 
 	@DeleteMapping("/{exceptionId}")

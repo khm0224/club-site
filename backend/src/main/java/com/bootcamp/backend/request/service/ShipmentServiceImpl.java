@@ -13,12 +13,15 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
+
+import jakarta.persistence.criteria.Predicate;
 
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
@@ -104,6 +107,10 @@ public class ShipmentServiceImpl implements ShipmentService {
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public ShipmentCreateResponse createWithResult(Long userId, ShipmentCreateRequest req) {
 		boolean roundTrip = req.getTripType() == TripType.ROUND_TRIP;
+		// DB 의 chk_shipment_pickup_lead(상차 ≥ 지금 + 1시간)와 같은 기준을 먼저 알기 쉬운 문구로 알림
+		if (req.getPickupAt() != null && req.getPickupAt().isBefore(LocalDateTime.now().plusHours(1))) {
+			throw BusinessException.badRequest("상차 희망 시각은 지금부터 1시간 이후로 골라 주세요.");
+		}
 		if (roundTrip && req.getCargoItems().isEmpty()) {
 			throw BusinessException.badRequest("왕복 운송은 화물별 상·하차 계획을 입력해 주세요.");
 		}
@@ -370,27 +377,74 @@ public class ShipmentServiceImpl implements ShipmentService {
 	@Override
 	@Transactional(readOnly = true)
 	public PageResponse<ShipmentListItem> getMyList(Long userId, ShipmentStatus status, int page, int size) {
+		return getMyList(userId, status, null, null, null, page, size);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PageResponse<ShipmentListItem> getMyList(Long userId, ShipmentStatus status, String keyword,
+			LocalDateTime from, LocalDateTime to, int page, int size) {
 		Pageable pageable = PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50),
 				Sort.by("shipmentId").descending());
-		Page<Shipment> result = (status == null)
-				? shipmentRepository.findBySenderUser_UserId(userId, pageable)
-				: shipmentRepository.findBySenderUser_UserIdAndStatus(userId, status, pageable);
+		Page<Shipment> result = shipmentRepository.findAll(myListSpec(userId, status, keyword, from, to), pageable);
 
 		// 현재 배차(거절 · 취소 아닌 것)의 기사 이름을 한 번에 조회
 		var ids = result.getContent().stream().map(Shipment::getShipmentId).toList();
-		Map<Long, String> driverNames = ids.isEmpty() ? Map.of()
-				: assignmentRepository
-						.findByShipment_ShipmentIdInAndStatusNotIn(ids, ShipmentAssignment.CLOSED_WITHOUT_RUN)
-						.stream()
-						.collect(Collectors.toMap(a -> a.getShipment().getShipmentId(),
-								a -> a.getDriver().getUser().getName(), (a, b) -> b));
+		var current = ids.isEmpty() ? List.<ShipmentAssignment>of()
+				: assignmentRepository.findByShipment_ShipmentIdInAndStatusNotIn(ids,
+						ShipmentAssignment.CLOSED_WITHOUT_RUN);
+		Map<Long, String> driverNames = current.stream().collect(Collectors.toMap(a -> a.getShipment().getShipmentId(),
+				a -> a.getDriver().getUser().getName(), (a, b) -> b));
+		// 선정만 되고 기사님이 아직 수락 전인 요청 (목록 · 상세 모두 "배차 완료"가 아니라 "수락 대기"로 보이게)
+		var pendingIds = current.stream().filter(a -> a.getAcceptedAt() == null)
+				.map(a -> a.getShipment().getShipmentId()).collect(Collectors.toSet());
 
 		// 동일 묶음이라도 차량별 작업 경유지는 다를 수 있으므로 각 요청 ID 기준으로 집계합니다.
 		Map<Long, Long> stopCounts = ids.isEmpty() ? Map.of()
 				: shipmentStopRepository.countByShipmentIds(ids).stream().collect(Collectors.toMap(
 						ShipmentStopRepository.StopCount::getShipmentId, ShipmentStopRepository.StopCount::getStopCount));
 		return PageResponse.of(result, s -> ShipmentListItem.of(s, driverNames.get(s.getShipmentId()),
-				stopCounts.getOrDefault(s.getShipmentId(), 0L)));
+				stopCounts.getOrDefault(s.getShipmentId(), 0L), pendingIds.contains(s.getShipmentId())));
+	}
+
+	/** 내 요청 + (상태) + (상차 기간) + (검색어: 요청번호 · 상·하차 주소 · 지금 배차된 기사 이름) */
+	private Specification<Shipment> myListSpec(Long userId, ShipmentStatus status, String keyword, LocalDateTime from,
+			LocalDateTime to) {
+		String word = keyword == null ? "" : keyword.trim().toLowerCase();
+		return (root, query, cb) -> {
+			var preds = new ArrayList<Predicate>();
+			preds.add(cb.equal(root.get("senderUser").get("userId"), userId));
+			if (status != null) {
+				preds.add(cb.equal(root.get("status"), status));
+			}
+			if (from != null) {
+				preds.add(cb.greaterThanOrEqualTo(root.get("pickupAt"), from));
+			}
+			if (to != null) {
+				preds.add(cb.lessThan(root.get("pickupAt"), to));
+			}
+			if (!word.isEmpty()) {
+				// LIKE 특수문자(% _)는 글자 그대로 찾도록 ! 로 막음
+				char esc = '!';
+				String like = "%" + word.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+				var asg = query.subquery(Long.class);
+				var a = asg.from(ShipmentAssignment.class);
+				asg.select(a.<Long>get("shipmentAssignmentId")).where(cb.equal(a.get("shipment"), root),
+						cb.not(a.get("status").in(ShipmentAssignment.CLOSED_WITHOUT_RUN)),
+						cb.like(cb.lower(a.get("driver").get("user").<String>get("name")), like, esc));
+				var matches = new ArrayList<Predicate>();
+				// 요청번호는 숫자(또는 #숫자)로 정확히 입력했을 때만 (숫자 칸에 LIKE 를 쓰면 DB 가 형 변환을 못 함)
+				String digits = word.startsWith("#") ? word.substring(1) : word;
+				if (digits.length() <= 18 && !digits.isEmpty() && digits.chars().allMatch(Character::isDigit)) {
+					matches.add(cb.equal(root.get("shipmentId"), Long.parseLong(digits)));
+				}
+				matches.add(cb.like(cb.lower(root.<String>get("pickupAddress")), like, esc));
+				matches.add(cb.like(cb.lower(root.<String>get("deliveryAddress")), like, esc));
+				matches.add(cb.exists(asg));
+				preds.add(cb.or(matches.toArray(Predicate[]::new)));
+			}
+			return cb.and(preds.toArray(Predicate[]::new));
+		};
 	}
 
 	@Override

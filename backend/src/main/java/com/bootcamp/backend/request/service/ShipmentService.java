@@ -20,6 +20,10 @@ public interface ShipmentService {
 
 	PageResponse<ShipmentListItem> getMyList(Long userId, ShipmentStatus status, int page, int size);
 
+	/** 검색(주소 · 요청번호 · 기사 이름) · 상차 기간(from ≤ 상차 < to)까지 서버에서 거른 목록. 비어 있는 조건은 무시 */
+	PageResponse<ShipmentListItem> getMyList(Long userId, ShipmentStatus status, String keyword,
+			java.time.LocalDateTime from, java.time.LocalDateTime to, int page, int size);
+
 	ShipmentDetailResponse getDetail(Long userId, Long shipmentId);
 
 	void cancel(Long userId, Long shipmentId, String reason);

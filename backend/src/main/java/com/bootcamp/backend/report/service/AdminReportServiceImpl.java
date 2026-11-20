@@ -244,8 +244,9 @@ public class AdminReportServiceImpl implements AdminReportService {
 				+ "정지 중에도 하던 운송과 정산은 그대로 할 수 있어요. 새 요청 등록 · 지원 · 수락만 막혀요.";
 	}
 
+	/** 알림 문구의 운송 이름: 공고 제목이 있으면 그것, 없으면 요청 번호 (「해당」 같은 빈 말이 나가지 않게) */
 	private static String titleOf(Shipment s) {
-		return s.getTitle() == null || s.getTitle().isBlank() ? "해당" : s.getTitle();
+		return s.getTitle() == null || s.getTitle().isBlank() ? "#" + s.getShipmentId() : s.getTitle();
 	}
 
 	private static Set<ReportStatus> parseStatuses(String status) {
@@ -282,7 +283,8 @@ public class AdminReportServiceImpl implements AdminReportService {
 		Double average = rating.getAverage() == null ? null : Math.round(rating.getAverage() * 10) / 10.0;
 		return new Party(id, u.getName(), u.getUserType().name(), reportRepository.countByReporterUser_UserId(id),
 				reportRepository.countByReporterUser_UserIdAndStatus(id, ReportStatus.DISMISSED),
-				reportRepository.countByReportedUser_UserId(id), sanctionRepository.countByUser_UserId(id), average,
+				reportRepository.countByReportedUser_UserId(id), sanctionRepository.countByUser_UserId(id),
+				sanctionRepository.countByUser_UserIdAndRevokedAtIsNotNull(id), average,
 				rating.getCount());
 	}
 

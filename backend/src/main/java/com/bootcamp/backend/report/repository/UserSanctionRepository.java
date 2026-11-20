@@ -22,6 +22,9 @@ public interface UserSanctionRepository extends JpaRepository<UserSanction, Long
 	/** 이 사람이 받은 제재 수 (취소된 것 포함, 관리자 상세에서 "지난 제재") */
 	long countByUser_UserId(Long userId);
 
+	/** 그중 관리자가 취소(revoke)한 제재 수 */
+	long countByUser_UserIdAndRevokedAtIsNotNull(Long userId);
+
 	/**
 	 * 지금 효력이 있는 일시 정지 (취소 안 됨, 시작 ≤ 지금 < 끝). 끝나는 시각이 가장 늦은 것부터.
 	 * (user_id, sanction_type, ends_at) 인덱스를 탐. 기간이 지나면 저절로 안 걸리므로 해제 작업이 필요 없음
