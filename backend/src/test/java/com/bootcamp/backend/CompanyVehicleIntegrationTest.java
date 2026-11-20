@@ -60,6 +60,29 @@ class CompanyVehicleIntegrationTest extends Ver18SpringTest {
         assertEquals(200,available.status(),available.body());
         assertTrue(available.body().contains("\"id\":"+id+","));
     }
+    @Test void optionalVehiclePhotoPersistsAndCanBeRetainedOrRemoved() throws Exception {
+        String token=login("hwaju@test.com");
+        var bytes=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8,8,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",bytes);
+        String image="data:image/png;base64,"+java.util.Base64.getEncoder().encodeToString(bytes.toByteArray());
+        String json=body("경기80바9131","AVAILABLE","null");
+        Res created=post(API,json.replaceFirst("\\{","{\"photoData\":\""+image+"\","),token);
+        assertEquals(201,created.status(),created.body());
+        String id=field(created.body(),"id");
+        assertEquals(API+"/"+id+"/image",field(created.body(),"imageUrl"));
+        assertEquals(200,get(API+"/"+id+"/image",token).status());
+        assertEquals(403,get(API+"/"+id+"/image",login("park@test.com")).status());
+        long foreign=number("select vehicle_id from vehicles where plate_number='경기12바3456'");
+        assertEquals(404,get(API+"/"+foreign+"/image",token).status());
+        assertEquals(200,put(id,json,token).status());
+        assertEquals(1,number("select count(*) from company_vehicle_photos where vehicle_id="+id+" and octet_length(image_bytes)>0"));
+        Res removed=put(id,json.replaceFirst("\\{","{\"photoData\":\"\","),token);
+        assertEquals(200,removed.status(),removed.body());
+        assertEquals(404,get(API+"/"+id+"/image",token).status());
+        Res invalid=post(API,body("경기80바9132","AVAILABLE","null").replaceFirst("\\{","{\"photoData\":\"data:image/png;base64,YmFk\","),token);
+        assertEquals(400,invalid.status(),invalid.body());
+        assertEquals(0,number("select count(*) from vehicles where plate_number='경기80바9132'"));
+    }
     @Test void companyScopeIsEnforced() throws Exception {
         String owner=login("hwaju@test.com");
         assertEquals(403,get(API,login("choi@test.com")).status());

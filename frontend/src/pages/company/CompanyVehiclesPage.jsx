@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router-dom'
+import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { Alert, Button, Input, LineIcon, PageHead } from '../../components/common/ui'
 import { approveCompanyVehicle } from '../../api/companyVehicleApi'
 import { errorMessage } from '../../api/axios'
@@ -51,7 +51,7 @@ export default function CompanyVehiclesPage() {
             <thead className="bg-slate-50"><tr>{['차번', '차종', '최대 적재량', '차량 상태', '담당 기사', '관리'].map(label => <th key={label} scope="col" className="px-5 py-4">{label}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-200">
               {filtered.slice((current - 1) * 10, current * 10).map(v => <tr key={v.id}>
-                <td className="px-5 py-5 font-bold">{v.plate}<span className={`mt-1 block text-xs font-normal ${v.verificationStatus === 'APPROVED' ? 'text-emerald-700' : 'text-amber-700'}`}>{v.verificationStatus === 'APPROVED' ? '승인 완료' : '미승인'}</span></td><td className="px-5 py-5">{vehicleLabel(v.type)}</td><td className="px-5 py-5 tabular-nums">{v.tonnage} t</td>
+                <td className="px-5 py-5 font-bold"><Link to={`/company/vehicles/${v.id}`} aria-label={`${v.plate} 상세 정보 보기`} className="rounded underline-offset-4 hover:text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-600">{v.plate}</Link><span className={`mt-1 block text-xs font-normal ${v.verificationStatus === 'APPROVED' ? 'text-emerald-700' : 'text-amber-700'}`}>{v.verificationStatus === 'APPROVED' ? '승인 완료' : '미승인'}</span></td><td className="px-5 py-5">{vehicleLabel(v.type)}</td><td className="px-5 py-5 tabular-nums">{v.tonnage} t</td>
                 <td className="px-5 py-5"><span className={`inline-block rounded-lg px-3 py-1 font-semibold ${STATES[v.status][1]}`}>{STATES[v.status][0]}</span></td>
                 <td className="px-5 py-5">{v.driver ? <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-full bg-indigo-50 font-bold text-indigo-800">{v.driver.slice(0, 1)}</span>{v.driver}</span> : <span className="text-slate-500">없음</span>}</td>
                 <td className="px-5 py-5"><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={v.busy || approving !== null} aria-label={`${v.plate} 정보 수정`} onClick={() => open(v)}>{v.busy ? '배차 진행 중' : '수정'}</Button>{v.verificationStatus !== 'APPROVED' && <Button disabled={approving !== null} busy={approving === v.id} aria-label={`${v.plate} 차량 승인`} onClick={() => approve(v)}>차량 승인</Button>}</div></td>

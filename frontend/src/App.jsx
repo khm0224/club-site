@@ -23,6 +23,7 @@ const CompanyMembersPage = lazy(() => import('./pages/company/MembersPage'))
 const CompanyVehiclesPage = lazy(() => import('./pages/company/CompanyVehiclesPage'))
 const CompanyVehiclesLayout = lazy(() => import('./pages/company/CompanyVehiclesLayout'))
 const CompanyVehicleRegisterPage = lazy(() => import('./pages/company/CompanyVehicleRegisterPage'))
+const CompanyVehicleDetailPage = lazy(() => import('./pages/company/CompanyVehicleDetailPage'))
 const CompanyInfoPage = lazy(() => import('./pages/company/CompanyInfoPage'))
 const RecurringCreatePage = lazy(() => import('./pages/company/RecurringCreatePage'))
 const RecurringListPage = lazy(() => import('./pages/company/RecurringListPage'))
@@ -71,6 +72,7 @@ export default function App() {
             <Route index element={<CompanyVehiclesPage />} />
             <Route path="new" element={<CompanyVehicleRegisterPage key="new" />} />
             <Route path=":id/edit" element={<CompanyVehicleRegisterPage key="edit" />} />
+            <Route path=":id" element={<CompanyVehicleDetailPage />} />
           </Route>
           <Route path="info" element={<CompanyInfoPage />} />
           <Route path="me" element={<CompanyMyInfoPage />} />

@@ -38,6 +38,12 @@ DB 등 다른 설정을 바꿀 때는 의도한 변경인지 확인합니다. �
 
 ## 회사 차량 임시 승인
 
+회사 차량 사진은 선택 사항입니다. 등록·수정 JSON의 `photoData`에 JPG/PNG data URL(원본 최대 5MB)을
+보내면 이미지 검사 후 긴 변 최대 512px JPEG로 변환하여 `company_vehicle_photos`에 저장합니다.
+`null` 또는 생략은 유지, 빈 문자열은 삭제입니다. 사진은 소유 회사 관리자만 조회할 수 있습니다.
+기존 자동 스키마 초기화 설정이 켜져 있으면 테이블을 생성하며, 꺼져 있으면
+`src/main/resources/company-vehicle-photos.sql`을 먼저 적용해야 합니다.
+
 플랫폼 서류 심사 연결 전까지 인증된 회사의 관리자(ADMIN)가 자기 회사 차량을
 `POST /api/companies/me/vehicles/{id}/approve`로 승인할 수 있습니다.
 등록 즉시 자동 승인되지는 않으며, 승인자와 승인 시각을 저장합니다. 회사 차량 목록의
