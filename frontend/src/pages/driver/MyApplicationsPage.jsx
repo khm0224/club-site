@@ -25,7 +25,7 @@ import { Icon } from '../../components/common/consoleIcons'
  *   지원 철회는 검토 중(PENDING)만, 확인 판을 거침. 공고 보기 = /driver/open/{shipmentId} (마감이면 상세가 마감 안내를 보여 줌)
  *   거절(REJECTED)이면 화주가 쓴 사유 한 줄 "사유: …"
  * P3-5: 선정(SELECTED) 지원서의 배차(shipmentAssignmentId · assignmentStatus)
- *   PENDING = "선정 · 수락 대기" + [거절] [배차 수락] (AssignmentDecision layout="row") → 처리 뒤 목록 다시 불러옴
+ *   PENDING = "선정 · 수락 대기" + [거절] [배차 수락] (AssignmentDecision layout="stack", 버튼 칸 폭 전체를 반반) → 처리 뒤 목록 다시 불러옴
  *     수락 기한은 상태 옆 부가 정보 칸에 (1시간 안 = 빨강). 지나면 "수락 기한이 지났어요" + 두 버튼 잠김(AssignmentDecision)
  *   ACCEPTED · DEPARTED · PICKED_UP = "배차 확정" + 진행 중에서 보기, DELIVERED · COMPLETED = "운송 완료" + 운송 내역 보기
  *   배차를 거절했거나 취소된 지원서는 CANCELLED("배차 취소됨"), 버튼 없음 (공고 보기만, 다시 열린 요청에 다시 지원할 수 있음)
@@ -266,18 +266,11 @@ function Row({ a, now, striped, busy, onWithdraw, onDecision }) {
       dim={ENDED.includes(a.status)}
       rowLink={goOnly ? go : undefined}
       actions={(
+        // 할 일(지원 철회 · [거절 | 배차 수락] 한 쌍) 먼저, 보러 가기 링크 나중 (TripRow 버튼 칸 규칙)
         <>
-          {CONFIRMED.includes(asg) && <Link to="/driver/ongoing" aria-label={`${r} 진행 중에서 보기`} className={BTN_GO}>진행 중에서 보기<Icon name="right" size={16} /></Link>}
-          {FINISHED.includes(asg) && <Link to="/driver/history" aria-label={`${r} 운송 내역 보기`} className={BTN_GO}>운송 내역 보기<Icon name="right" size={16} /></Link>}
-          <Link to={`/driver/open/${a.shipmentId}`} aria-label={`${r} 공고 보기`} className={BTN_GO}>공고 보기<Icon name="right" size={16} /></Link>
-          {a.status === 'PENDING' && (
-            <TripButton onClick={() => onWithdraw(a, r)} busy={busy} aria-label={`${r} 지원 철회`}>
-              {busy ? '철회 중…' : '지원 철회'}
-            </TripButton>
-          )}
           {deciding && (
             <AssignmentDecision
-              layout="row"
+              layout="stack"
               assignmentId={a.shipmentAssignmentId}
               summary={{ route: r, pickupAt: s.pickupAt, fare: s.estimatedFare }}
               deadline={a.acceptDeadline}
@@ -285,6 +278,14 @@ function Row({ a, now, striped, busy, onWithdraw, onDecision }) {
               onDone={onDecision}
             />
           )}
+          {a.status === 'PENDING' && (
+            <TripButton onClick={() => onWithdraw(a, r)} busy={busy} aria-label={`${r} 지원 철회`}>
+              {busy ? '철회 중…' : '지원 철회'}
+            </TripButton>
+          )}
+          {CONFIRMED.includes(asg) && <Link to="/driver/ongoing" aria-label={`${r} 진행 중에서 보기`} className={BTN_GO}>진행 중에서 보기<Icon name="right" size={16} /></Link>}
+          {FINISHED.includes(asg) && <Link to="/driver/history" aria-label={`${r} 운송 내역 보기`} className={BTN_GO}>운송 내역 보기<Icon name="right" size={16} /></Link>}
+          <Link to={`/driver/open/${a.shipmentId}`} aria-label={`${r} 공고 보기`} className={BTN_GO}>공고 보기<Icon name="right" size={16} /></Link>
         </>
       )}
     />

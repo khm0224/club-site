@@ -9,7 +9,7 @@ import { dayTime } from './open-list/requestText'
 import TripButton from './trip-row/TripButton'
 import TripHead from './trip-row/TripHead'
 import { TripList, TripPanel } from './trip-row/TripPanel'
-import TripRow from './trip-row/TripRow'
+import TripRow, { TripPair } from './trip-row/TripRow'
 import { dueClass } from './trip-row/tripStyle'
 
 /*
@@ -98,10 +98,10 @@ export default function OffersPage() {
                       amount={o.estimatedFare}
                       amountSub={unit ? `km당 ${num(unit)}원` : null}
                       actions={(
-                        <>
+                        <TripPair>
                           <TripButton onClick={() => onReject(o)} disabled={busy}>거절</TripButton>
                           <TripButton variant="primary" onClick={() => onAccept(o)} busy={busy}>{busy ? '처리 중…' : '수락하기'}</TripButton>
-                        </>
+                        </TripPair>
                       )}
                     />
                   </li>

@@ -7,10 +7,11 @@ import { errorMessage } from '../../api/axios'
 import { Alert, Dropdown, Empty, FOCUS, Loading } from '../../components/common/ui'
 import { Icon } from '../../components/common/consoleIcons'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
-import { asPage, cargoTypeLabel, dateTime, num, perKm, won } from '../../utils/format'
+import { asPage, cargoTypeLabel, num, perKm } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 import DriveSwitch from './open-list/DriveSwitch'
 import Pager from './open-list/Pager'
+import { applyConfirmOf } from './open-list/applyConfirm'
 import RequestPreview from './open-list/RequestPreview'
 import RequestRow from './open-list/RequestRow'
 import { useWide } from './open-list/useWide'
@@ -167,14 +168,7 @@ export default function OpenRequestListPage() {
   // 목록에서 지원: 핵심 내용을 한 번 더 보여 주고 확인. 바로 배차되지 않음 (화주가 검토 → 선정)
   const onApply = async (r, fit) => {
     const off = fit?.state === 'off'
-    const ok = await confirm({
-      title: off ? '운행을 켜고 지원할까요?' : '이 공고에 지원할까요?',
-      desc: off
-        ? '운행 상태가 켜지고 이 공고에 지원돼요. 화주가 지원자를 검토한 뒤 선정 여부가 정해져요.'
-        : '화주가 지원자를 검토한 뒤 선정 여부가 정해져요. 검토 중에는 내 지원에서 철회할 수 있어요.',
-      rows: [['운송비', won(r.estimatedFare)], ['거리', num(r.distanceKm, 'km')], ['출발', r.pickupAddress], ['도착', r.deliveryAddress], ['상차', dateTime(r.pickupAt)], ...(fit?.car ? [['맞는 내 차', `${fit.car.plateNumber} · ${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}`]] : [])],
-      okLabel: off ? '켜고 지원하기' : '지원하기',
-    })
+    const ok = await confirm(applyConfirmOf(r, { off, car: fit?.car ? `${fit.car.plateNumber} · ${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}` : null }))
     if (!ok) return
     if (off && !(await setDrive(true))) return
     setBusyId(r.shipmentId)
