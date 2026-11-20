@@ -30,6 +30,10 @@ class CompanyVehicleIntegrationTest extends Ver18SpringTest {
         assertEquals(200,updated.status(),updated.body());
         assertEquals("MAINTENANCE",field(updated.body(),"status"));
         assertEquals(1,number("select count(*) from vehicles where vehicle_id="+id+" and status='MAINTENANCE' and owner_type='COMPANY' and verification_status='NOT_APPROVED'"));
+        Res available=put(id,body("경기80바9123","AVAILABLE","null"),token);
+        assertEquals(200,available.status(),available.body());
+        assertEquals("AVAILABLE",field(available.body(),"status"));
+        assertEquals(1,number("select count(*) from vehicles where vehicle_id="+id+" and status='AVAILABLE' and verification_status='NOT_APPROVED'"));
         assertEquals(400,post(API,body("경기80바9124","IN_USE","null"),token).status());
     }
     @Test void companyScopeIsEnforced() throws Exception {
