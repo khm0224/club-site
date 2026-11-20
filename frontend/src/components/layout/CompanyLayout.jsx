@@ -17,7 +17,7 @@ import { useSuspension } from '../report/useSuspension'
  * 화주 화면 틀 (design.md 4.5)
  * 화주 = 사무실 PC에서 여러 운송을 맡기고 챙기는 담당자.
  * - 가장 자주 하는 일(운송 요청하기)을 사이드바 맨 위 버튼으로 항상 보이게
- * - 메뉴를 묶음(홈 / 운송 관리 / 계정)으로 나눠, 상태별 목록으로 바로 들어가게
+ * - 메뉴를 묶음(홈 / 운송 관리 / 회사 정보 / 계정)으로 나눠, 상태별 목록으로 바로 들어가게
  * - 현재 위치는 옅은 바탕 + 왼쪽 막대 (색은 버튼 하나에만)
  */
 const ICON = {
@@ -27,6 +27,8 @@ const ICON = {
   members: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 11a3.5 3.5 0 100-7M19 14.5A7 7 0 0122 21',
   recurring: 'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3',
   report: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  vehicle: 'M3 6h12v11H3zM15 10h4l3 4v3h-7M7 17a2 2 0 110 4 2 2 0 010-4M18 17a2 2 0 110 4 2 2 0 010-4',
+  company: 'M4 21V3h12v18M16 9h4v12M2 21h20M8 7h4M8 11h4M8 15h4',
 }
 const GROUPS = [
   { title: null, items: [{ to: '/company', label: '홈', icon: ICON.home }] },
@@ -44,9 +46,16 @@ const GROUPS = [
     ],
   },
   {
+    title: '회사',
+    items: [
+      { to: '/company/info', label: '회사 정보', icon: ICON.company },
+      { to: '/company/members', label: '소속 기사', icon: ICON.members },
+      { to: '/company/vehicles', label: '회사 차량 등록', icon: ICON.vehicle },
+    ],
+  },
+  {
     title: '계정',
     items: [
-      { to: '/company/members', label: '소속 기사', icon: ICON.members },
       { to: '/company/reports', label: '신고 · 제재', icon: ICON.report },
       { to: '/company/me', label: '내 정보', icon: ICON.me },
     ],
@@ -69,6 +78,7 @@ function isActive(to, { pathname, search }) {
     if (pathname === '/company/requests') return !STATUS_ITEMS.includes(status)
     return pathname.startsWith('/company/requests/') && pathname !== '/company/requests/new'
   }
+  if (path === '/company/vehicles') return pathname === path || pathname.startsWith(`${path}/`)
   return pathname === path
 }
 

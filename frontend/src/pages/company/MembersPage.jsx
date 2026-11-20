@@ -45,7 +45,7 @@ export default function MembersPage() {
     return () => { alive = false }
   }, [])
 
-  const head = <PageHead icon={<LineIcon d={ICON} />} group="계정" title="소속 기사" desc="우리 회사 소속을 신청한 기사를 승인하거나 거절해요." />
+  const head = <PageHead icon={<LineIcon d={ICON} />} group="회사" title="소속 기사" desc="우리 회사 소속을 신청한 기사를 승인하거나 거절해요." />
   if (blocked) return <>{head}<Alert>{blocked}</Alert></>
   if (!lists) return <>{head}{error ? <Alert>{error}</Alert> : <Loading />}</>
 
