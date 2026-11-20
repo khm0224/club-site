@@ -1,6 +1,8 @@
 package com.bootcamp.backend.settlement.repository;
 
+import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -24,6 +26,20 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long> {
 	/** 기사: 내 정산 (최신순은 Pageable 정렬) */
 	@EntityGraph(attributePaths = { "shipment", "payeeCompany" })
 	Page<Settlement> findByDriver_DriverId(Long driverId, Pageable pageable);
+
+	/** 기사 정산 합계 한 줄 (상태별). D-30 */
+	interface StatusTotal {
+		SettlementStatus getStatus();
+
+		long getSettlementCount();
+
+		BigDecimal getPayoutSum();
+	}
+
+	/** 기사: 내 정산을 상태별로 묶어 건수 · 지급액 합 (쪽과 상관없이 전체, D-30) */
+	@Query("select s.status as status, count(s) as settlementCount, sum(s.driverPayoutAmount) as payoutSum"
+			+ " from Settlement s where s.driver.driverId = :driverId group by s.status")
+	List<StatusTotal> sumByStatus(@Param("driverId") Long driverId);
 
 	/** 관리자: 상태별 목록 */
 	@EntityGraph(attributePaths = { "shipment", "payeeCompany", "driver", "driver.user" })

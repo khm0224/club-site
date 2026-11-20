@@ -21,6 +21,7 @@ import com.bootcamp.backend.common.response.PageResponse;
 import com.bootcamp.backend.notification.entity.NotificationType;
 import com.bootcamp.backend.notification.service.NotificationService;
 import com.bootcamp.backend.settlement.dto.SettlementResponse;
+import com.bootcamp.backend.settlement.dto.SettlementSummaryResponse;
 import com.bootcamp.backend.settlement.entity.Settlement;
 import com.bootcamp.backend.settlement.entity.SettlementStatus;
 import com.bootcamp.backend.settlement.repository.SettlementRepository;
@@ -75,6 +76,14 @@ public class SettlementServiceImpl implements SettlementService {
 				.orElseThrow(() -> BusinessException.forbidden("기사 회원만 이용할 수 있습니다."));
 		return PageResponse.of(settlementRepository.findByDriver_DriverId(driver.getDriverId(), pageable(page, size)),
 				SettlementResponse::from);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public SettlementSummaryResponse getMySummary(Long userId) {
+		Driver driver = driverRepository.findByUser_UserId(userId)
+				.orElseThrow(() -> BusinessException.forbidden("기사 회원만 이용할 수 있습니다."));
+		return SettlementSummaryResponse.of(settlementRepository.sumByStatus(driver.getDriverId()));
 	}
 
 	@Override

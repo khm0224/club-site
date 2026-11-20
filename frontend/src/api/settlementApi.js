@@ -3,6 +3,8 @@ import api from './axios'
 // 담당: 정산 (P6-1)
 // 기사: 내 정산 { page(1부터), size(최대 50) } → PageResponse<SettlementResponse>
 export const getMySettlements = (params) => api.get('/api/settlements/me', { params })
+// 기사: 내 정산 전체 합계 (D-30) → { waitingAmount, waitingCount, pendingCount, confirmedCount, onHoldCount, paidAmount, paidCount, cancelledCount, totalCount }
+export const getMySettlementSummary = () => api.get('/api/settlements/me/summary')
 
 // 관리자: { status?('PENDING,CONFIRMED' 처럼 쉼표), page, size }
 export const getAdminSettlements = (params) => api.get('/api/admin/settlements', { params })

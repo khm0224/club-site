@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getMySettlements } from '../../api/settlementApi'
+import { getMySettlementSummary, getMySettlements } from '../../api/settlementApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Empty, Loading } from '../../components/common/ui'
 import { SETTLEMENT_STATUS, asPage, dateTime, num, won } from '../../utils/format'
@@ -12,14 +12,14 @@ import TripRow from './trip-row/TripRow'
 /*
  * P6-1 기사 정산 내역: 화주가 완료 확인한 운송마다 1건
  * 운임 - 수수료 = 받을 돈. 상태: 정산 대기 → 금액 확정 → 지급 완료 (보류 · 취소는 사유 표시)
- * 맨 위 요약 노란 상자: 이번 쪽 기준 받을 돈(지급 전) · 받은 돈(지급 완료) — 서버 합계(D-30) 전까지 "이 쪽" 기준
+ * 맨 위 요약 노란 상자: 내 정산 전체 기준 받을 돈(지급 전) · 받은 돈(지급 완료) — 서버 합계 API (D-30). 쪽을 넘겨도 그대로
+ *   합계를 못 불러오면 상자만 숨기고 목록은 그대로
  * 모양: 기사 "운송 줄" (trip-row). 응답에 경로 · 운행일이 없어서 ① 자리에 운송 제목(shipmentTitle)
  *   시각 줄 = 운임 − 수수료 (n%) / 상태 = 정산 상태 · 확정 시각 · 운송번호 · 지급 대상 / 사유 줄 = 보류 · 취소 사유
  *   금액 = 받을 금액(driverPayoutAmount), 아래 "지급 전" · "MM.DD 지급" · 취소는 "지급 안 함"
  *   기사 정산 API 는 page · size 만 받아서 상태 거르기 없음
  */
 const TONE = { PENDING: 'wait', CONFIRMED: 'go', PAID: 'done', ON_HOLD: 'bad', CANCELLED: 'off' }
-const WAITING = ['PENDING', 'CONFIRMED', 'ON_HOLD']
 const pct = (rate) => `${Math.round(Number(rate) * 1000) / 10}%`
 const dayOnly = (s) => dateTime(s).split(' ')[0]
 
@@ -27,6 +27,7 @@ export default function SettlementsPage() {
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const [summary, setSummary] = useState(null) // 전체 합계 (D-30). 실패하면 null → 상자 숨김
 
   const load = useCallback(async (p) => {
     try {
@@ -40,13 +41,19 @@ export default function SettlementsPage() {
 
   useEffect(() => { Promise.resolve().then(() => load(page)) }, [load, page])
 
+  // 전체 합계는 쪽과 상관없어서 처음 한 번만
+  useEffect(() => {
+    let alive = true
+    getMySettlementSummary()
+      .then((res) => { if (alive) setSummary(res.data ?? null) })
+      .catch(() => { /* 합계만 실패 → 상자 숨김, 목록은 그대로 */ })
+    return () => { alive = false }
+  }, [])
+
   const rows = data?.content ?? []
-  const waitRows = rows.filter((r) => WAITING.includes(r.status))
-  const paidRows = rows.filter((r) => r.status === 'PAID')
-  const waiting = waitRows.reduce((s, r) => s + Number(r.driverPayoutAmount ?? 0), 0)
-  const paid = paidRows.reduce((s, r) => s + Number(r.driverPayoutAmount ?? 0), 0)
-  const countOf = (st) => waitRows.filter((r) => r.status === st).length
-  const waitNote = [['CONFIRMED', '확정'], ['PENDING', '대기'], ['ON_HOLD', '보류']].filter(([st]) => countOf(st) > 0).map(([st, w]) => `${w} ${countOf(st)}건`).join(' · ') || '지급 전 없음'
+  const waitNote = summary
+    ? [[summary.confirmedCount, '확정'], [summary.pendingCount, '대기'], [summary.onHoldCount, '보류']].filter(([n]) => n > 0).map(([n, w]) => `${w} ${n}건`).join(' · ') || '지급 전 없음'
+    : ''
 
   return (
     <div className="break-keep">
@@ -56,10 +63,12 @@ export default function SettlementsPage() {
       {data && rows.length === 0 && <Empty tone="console" title="아직 정산이 없어요" desc="운송을 마치고 화주가 완료 확인을 하면 여기에 생겨요." />}
       {rows.length > 0 && (
         <>
-          <SumBox label="정산 요약" className="mt-3 sm:mt-4">
-            <SumCell label="받을 돈 (지급 전)" value={won(waiting)} note={waitNote} />
-            <SumCell label="받은 돈 (이 쪽)" value={won(paid)} note={`지급 ${paidRows.length}건 · 이 쪽 ${rows.length}건 기준`} />
-          </SumBox>
+          {summary && (
+            <SumBox label="정산 요약 (전체)" className="mt-3 sm:mt-4">
+              <SumCell label="받을 돈 (지급 전)" value={won(Number(summary.waitingAmount ?? 0))} note={waitNote} />
+              <SumCell label="받은 돈 (지급 완료)" value={won(Number(summary.paidAmount ?? 0))} note={`지급 ${num(summary.paidCount ?? 0)}건 · 전체 ${num(summary.totalCount ?? 0)}건 기준`} />
+            </SumBox>
+          )}
           <TripPanel left="운송 · 운임 − 수수료 · 상태" right="받을 금액" actions={false} className="mt-3 sm:mt-4">
             <TripList>
               {rows.map((r, i) => (
