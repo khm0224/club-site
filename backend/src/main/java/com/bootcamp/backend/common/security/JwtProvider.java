@@ -65,7 +65,11 @@ public class JwtProvider {
 	 */
 	public TokenCheck check(String token, LoginUser user, boolean allowRefresh) {
 		try {
-			Instant expiresAt = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getExpiration().toInstant();
+			Date expiration = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getExpiration();
+			if (expiration == null) {
+				return new TokenCheck(null, null, 0); // 만료 시각 없는 토큰: 연장 · 기록만 건너뜀
+			}
+			Instant expiresAt = expiration.toInstant();
 			Instant now = Instant.now();
 			long left = Math.max(0, java.time.Duration.between(now, expiresAt).toMinutes());
 			if (allowRefresh && refreshBeforeExpiryMinutes > 0 && expiresAt.isBefore(now.plus(refreshBeforeExpiryMinutes, ChronoUnit.MINUTES))) {

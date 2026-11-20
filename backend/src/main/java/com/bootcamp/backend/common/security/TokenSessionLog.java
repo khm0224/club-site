@@ -69,7 +69,9 @@ public class TokenSessionLog {
 			var state = userRepository.findTokenStateByUserId(userId).orElse(null);
 			if (state == null || state.getStatus() != UserStatus.ACTIVE || state.getTokenVersion() != s.tokenVersion()) {
 				sessions.remove(userId, s);
-				dropped.add(s.email() + " (로그아웃 또는 다른 곳 로그인)");
+				// 이유를 구분: 계정이 없어졌나 · 이용할 수 없는 상태(정지 · 탈퇴)인가 · 토큰 버전이 올라갔나(로그아웃 · 다른 곳 로그인 · 비밀번호 변경)
+				String why = state == null ? "계정 없음" : state.getStatus() != UserStatus.ACTIVE ? "이용할 수 없는 계정" : "로그아웃 · 다른 곳 로그인 · 비밀번호 변경";
+				dropped.add(s.email() + " (" + why + ")");
 				return;
 			}
 			Duration left = Duration.between(now, s.expiresAt());

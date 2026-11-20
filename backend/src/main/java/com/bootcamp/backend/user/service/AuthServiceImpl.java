@@ -144,12 +144,14 @@ public class AuthServiceImpl implements AuthService {
 		}
 		loginAttemptLimiter.reset(email);
 
+		int tokenVersion = user.getTokenVersion();
 		if (singleSession) {
-			// 토큰 버전을 올려 이 로그인 전에 받은 토큰을 모두 무효로 함 (다른 컴퓨터의 로그인은 다음 요청에서 401). 새 토큰은 올린 버전으로 발급
-			user.invalidateTokens();
+			// 토큰 버전을 DB 에서 한 번에 올려 이 로그인 전에 받은 토큰을 모두 무효로 함 (다른 컴퓨터의 로그인은 다음 요청에서 401).
+			// 새 토큰은 올린 뒤의 버전으로 발급. 동시에 로그인해도 마지막 하나만 유효하도록 엔티티 ++ 대신 DB 갱신을 씀
+			userRepository.bumpTokenVersion(user.getUserId());
+			tokenVersion = userRepository.findTokenStateByUserId(user.getUserId()).map(UserRepository.TokenState::getTokenVersion).orElse(tokenVersion + 1);
 		}
-		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType(),
-				user.getTokenVersion());
+		String token = jwtProvider.createAccessToken(user.getUserId(), user.getEmail(), user.getUserType(), tokenVersion);
 		return new LoginResult(token,
 				new LoginResponse(user.getUserId(), user.getEmail(), user.getName(), user.getUserType()));
 	}

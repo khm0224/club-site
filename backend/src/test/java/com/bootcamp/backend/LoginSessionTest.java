@@ -13,6 +13,12 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -65,6 +71,30 @@ class LoginSessionTest extends Ver18SpringTest {
 		assertEquals(401, old.status(), old.body());
 		assertEquals("TOKEN_VERSION_CHANGED", field(old.body(), "authReason"));
 		assertEquals(200, get("/api/users/me", computerB).status(), "새 로그인은 정상");
+	}
+
+	@Test
+	void 동시에_두_곳에서_로그인해도_마지막_하나만_유효하다() throws Exception {
+		// 토큰 버전을 엔티티에서 ++ 하면 동시에 로그인한 두 요청이 같은 값을 읽고 써서 두 토큰이 다 살아남음 → DB 한 번에 올리는지 확인
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		try {
+			for (int round = 0; round < 5; round++) {
+				CountDownLatch go = new CountDownLatch(1);
+				Callable<String> task = () -> {
+					go.await();
+					return login("choi@test.com");
+				};
+				Future<String> a = pool.submit(task);
+				Future<String> b = pool.submit(task);
+				go.countDown(); // 둘을 거의 동시에 출발
+				String tokenA = a.get(30, TimeUnit.SECONDS);
+				String tokenB = b.get(30, TimeUnit.SECONDS);
+				int valid = (get("/api/users/me", tokenA).status() == 200 ? 1 : 0) + (get("/api/users/me", tokenB).status() == 200 ? 1 : 0);
+				assertEquals(1, valid, "동시 로그인 " + (round + 1) + "번째: 유효한 토큰은 정확히 하나");
+			}
+		} finally {
+			pool.shutdownNow();
+		}
 	}
 
 	@Test
@@ -220,7 +250,7 @@ class LoginSessionTest extends Ver18SpringTest {
 			login("hwaju@test.com");
 			tokenSessionLog.logRemaining();
 			List<String> after = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
-			assertTrue(after.stream().anyMatch(l -> l.contains("정리") && l.contains("hwaju@test.com (로그아웃 또는 다른 곳 로그인)")), after.toString());
+			assertTrue(after.stream().anyMatch(l -> l.contains("정리") && l.contains("hwaju@test.com (로그아웃 · 다른 곳 로그인 · 비밀번호 변경)")), after.toString());
 		} finally {
 			logger.detachAppender(appender);
 		}

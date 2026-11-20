@@ -92,6 +92,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		// 화면이 "한참 입력 없음"(X-Client-Idle)이라고 알리면 연장하지 않음 → 안 쓰고 있는 화면의 로그인은 연장되지 않고 원래 만료 시각에 끝남
 		boolean idle = fromCookie && "1".equals(request.getHeader(IDLE_HEADER));
 		JwtProvider.TokenCheck check = jwtProvider.check(token, loginUser, fromCookie && !idle);
+		if (check == null) {
+			check = new JwtProvider.TokenCheck(null, null, 0); // 가짜 부품을 쓰는 단위 테스트용 방어
+		}
 		if (check.refreshedToken() != null) {
 			authCookie.write(request, response, check.refreshedToken());
 			if (sessionLog != null) {
