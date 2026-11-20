@@ -80,6 +80,7 @@ export function subLine(r, now) {
     const e = elapsedText(Math.max(0, now - t))
     return { text: e === '방금' ? '찾는 중 · 방금 등록' : `찾는 중 · ${e}째`, tone: 'gray' }
   }
+  if (r.status === 'ASSIGNED' && r.assignmentPending) return { text: '기사님 수락 전', tone: 'gray' } // 선정만 됨 (khm QA)
   if (r.status === 'ASSIGNED') return { text: '상차 전', tone: 'gray' } // ASSIGNED 는 늘 상차 전
   if (r.status === 'PICKED_UP') return { text: '하차지로 가는 중', tone: 'gray' }
   if (r.status === 'DELIVERED') return { text: '완료 확인을 눌러 주세요', tone: 'wait' }

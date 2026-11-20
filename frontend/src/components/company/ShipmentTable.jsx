@@ -181,7 +181,7 @@ function StatusCell({ r, now, pop, driver }) {
   const tone = { bad: 'font-semibold text-red-700', wait: 'font-semibold text-amber-800', gray: 'font-medium text-gray-600' }
   return (
     <div className="min-w-0">
-      <StatusChip status={r.status} pop={pop} />
+      <StatusChip status={r.status} pending={r.status === 'ASSIGNED' && !!r.assignmentPending} pop={pop} />
       {sub && (
         <p className={`mt-1.5 flex items-start gap-1 text-[14px] leading-5 ${tone[sub.tone]}`}>
           {sub.warn && <OfficeIcon name="warn" size={16} className="mt-0.5" />}

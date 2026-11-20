@@ -113,6 +113,12 @@ export function FareCard({ data, parts, delay = 3 }) {
     ['톤수 요금', parts.tonnageFee, num(data.requiredTonnage, '톤')],
     ['차종 추가', parts.vehicleFee, vehicleLabel(data.requiredVehicleType)],
     ['화물 추가', parts.cargoFee, [temperatureLabel(data.cargoTemperature), data.fragile && '파손 주의'].filter(Boolean).join(' · ')],
+    // 경유 · 긴급 · 왕복 할인은 해당될 때만 줄을 보임 (빠뜨리면 줄 합계가 총액과 안 맞음). 할인은 음수로 더함 (khm QA)
+    ...[
+      ['경유 추가', parts.stopFee, `경유지 ${data.stops?.length ?? 0}곳`],
+      ['긴급 운송', parts.urgentFee, '기본 · 거리 · 톤수의 20%'],
+      ['왕복 할인', -(parts.roundTripDiscount ?? 0), '거리 요금의 20%'],
+    ].filter((r) => Number(r[1]) !== 0),
   ]
   const sum = rows ? rows.reduce((a, r) => a + (Number(r[1]) || 0), 0) : 0
   const total = parts?.total ?? sum

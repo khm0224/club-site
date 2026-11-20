@@ -35,7 +35,7 @@ const GROUPS = [
     items: [
       { to: '/company/requests', label: '전체 요청', icon: ICON.list },
       { to: '/company/requests?status=REQUESTED', label: '배차 대기', status: 'REQUESTED' },
-      { to: '/company/requests?status=ASSIGNED', label: '배차 완료', status: 'ASSIGNED' },
+      { to: '/company/requests?status=ASSIGNED', label: '배차됨', status: 'ASSIGNED' },
       { to: '/company/requests?status=PICKED_UP', label: '운송 중', status: 'PICKED_UP', statusIcon: 'IN_TRANSIT' },
       { to: '/company/requests?status=DELIVERED', label: '하차 완료', status: 'DELIVERED' },
       { to: '/company/requests?status=COMPLETED', label: '완료 내역', status: 'COMPLETED' },

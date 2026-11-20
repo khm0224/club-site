@@ -8,7 +8,7 @@
 export function TripPanel({ left, right, actions = true, className = '', children, ...props }) {
   return (
     <div className={`-mx-4 scroll-mt-20 rounded-none border-y border-neutral-900 bg-white outline-none sm:mx-0 sm:border ${className}`} {...props}>
-      <div aria-hidden="true" className={`hidden h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 bg-neutral-800 px-5 text-[16px] font-bold leading-6 text-white sm:grid ${actions ? 'lg:grid-cols-[minmax(0,1fr)_220px_236px]' : 'lg:grid-cols-[minmax(0,1fr)_220px]'}`}>
+      <div aria-hidden="true" className={`hidden h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 bg-neutral-800 px-5 text-[16px] font-bold leading-6 text-white sm:grid ${actions ? 'xl:grid-cols-[minmax(0,1fr)_220px_236px]' : 'xl:grid-cols-[minmax(0,1fr)_220px]'}`}>
         <span className="truncate">{left}</span>
         <span className="text-right">{right}</span>
         {actions && <span className="hidden lg:block" />}
