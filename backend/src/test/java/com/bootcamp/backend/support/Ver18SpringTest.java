@@ -18,6 +18,8 @@ import org.springframework.test.context.DynamicPropertySource;
  * ver18 내장 DB 위에서 실제 서버(랜덤 포트)를 띄우는 테스트의 공통 부모.
  * ddl-auto=validate 그대로 → 엔티티와 ver18 이 다르면 컨텍스트가 안 떠서 테스트가 바로 실패 (P0 완료 기준 1번).
  */
+// 기존 테스트는 같은 계정으로 여러 번 로그인해 옛 토큰을 계속 씀 → 기본은 동시 로그인 허용. 한 곳에서만 로그인은 LoginSessionTest 가 켜서 검사
+@org.springframework.test.context.TestPropertySource(properties = "app.auth.single-session=false")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class Ver18SpringTest {
 

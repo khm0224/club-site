@@ -2,7 +2,7 @@ const KEY = 'lastAuthFailure'
 const REASONS = {
   TOKEN_EXPIRED: '로그인 토큰의 유효시간이 끝났어요.',
   INVALID_TOKEN: '서버가 로그인 토큰을 검증하지 못했어요.',
-  TOKEN_VERSION_CHANGED: '로그아웃 또는 계정 보안 변경으로 기존 토큰이 무효화됐어요.',
+  TOKEN_VERSION_CHANGED: '다른 곳에서 로그인했거나, 로그아웃 · 계정 보안 변경으로 기존 로그인이 풀렸어요.',
   ACCOUNT_UNAVAILABLE: '서버에서 계정을 사용할 수 없는 상태로 판단했어요.',
   AUTH_REQUIRED: '서버에 유효한 로그인 정보가 전달되지 않았어요.',
 }
