@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom'
-import { Button, Input, LineIcon, PageHead } from '../../components/common/ui'
+import { Alert, Button, Input, LineIcon, PageHead } from '../../components/common/ui'
+import { approveCompanyVehicle } from '../../api/companyVehicleApi'
+import { errorMessage } from '../../api/axios'
 import { vehicleLabel } from '../../utils/format'
 
 const VEHICLE_ICON = 'M3 6h12v11H3zM15 10h4l3 4v3h-7M7 17a2 2 0 110 4 2 2 0 010-4M18 17a2 2 0 110 4 2 2 0 010-4'
@@ -9,7 +11,17 @@ const SELECT = 'h-11 w-full rounded-lg border border-slate-300 bg-white px-3 tex
 const plateKey = value => value.replace(/\s/g, '')
 
 export default function CompanyVehiclesPage() {
-  const { vehicles } = useOutletContext()
+  const { vehicles, reflectVehicle } = useOutletContext()
+  const [approving, setApproving] = useState(null)
+  const [error, setError] = useState('')
+  const approve = async vehicle => {
+    if (approving !== null) return
+    setApproving(vehicle.id)
+    setError('')
+    try { reflectVehicle((await approveCompanyVehicle(vehicle.id)).data) }
+    catch (e) { setError(errorMessage(e)) }
+    finally { setApproving(null) }
+  }
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
@@ -23,7 +35,8 @@ export default function CompanyVehiclesPage() {
       <PageHead icon={<LineIcon d={VEHICLE_ICON} />} group="회사" title="회사 차량 등록"
         desc="회사 차량을 등록하고 상태와 담당 기사를 관리해요."
         right={<Button onClick={() => open(null)}>＋ 차량 등록</Button>} />
-      <p className="mb-4 text-sm text-slate-600">직접 등록한 차량은 검증 전까지 미승인이며 배차에 사용할 수 없어요.</p>
+      <p className="mb-4 text-sm text-slate-600">임시로 회사 관리자가 아래 ‘차량 승인’ 버튼으로 자기 회사 차량을 승인할 수 있어요. 승인 후에도 차량 상태·중량·일정 조건을 충족해야 배차에 사용할 수 있어요.</p>
+      <div aria-live="polite"><Alert>{error}</Alert></div>
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-xl font-bold">등록 차량 <span className="text-indigo-700">{vehicles.length}대</span></h2>
@@ -38,10 +51,10 @@ export default function CompanyVehiclesPage() {
             <thead className="bg-slate-50"><tr>{['차번', '차종', '최대 적재량', '차량 상태', '담당 기사', '관리'].map(label => <th key={label} scope="col" className="px-5 py-4">{label}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-200">
               {filtered.slice((current - 1) * 10, current * 10).map(v => <tr key={v.id}>
-                <td className="px-5 py-5 font-bold">{v.plate}{v.verificationStatus !== 'APPROVED' && <span className="mt-1 block text-xs font-normal text-amber-700">미승인</span>}</td><td className="px-5 py-5">{vehicleLabel(v.type)}</td><td className="px-5 py-5 tabular-nums">{v.tonnage} t</td>
+                <td className="px-5 py-5 font-bold">{v.plate}<span className={`mt-1 block text-xs font-normal ${v.verificationStatus === 'APPROVED' ? 'text-emerald-700' : 'text-amber-700'}`}>{v.verificationStatus === 'APPROVED' ? '승인 완료' : '미승인'}</span></td><td className="px-5 py-5">{vehicleLabel(v.type)}</td><td className="px-5 py-5 tabular-nums">{v.tonnage} t</td>
                 <td className="px-5 py-5"><span className={`inline-block rounded-lg px-3 py-1 font-semibold ${STATES[v.status][1]}`}>{STATES[v.status][0]}</span></td>
                 <td className="px-5 py-5">{v.driver ? <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-full bg-indigo-50 font-bold text-indigo-800">{v.driver.slice(0, 1)}</span>{v.driver}</span> : <span className="text-slate-500">없음</span>}</td>
-                <td className="px-5 py-5"><Button variant="outline" disabled={v.busy} aria-label={`${v.plate} 정보 수정`} onClick={() => open(v)}>{v.busy ? '배차 진행 중' : '수정'}</Button></td>
+                <td className="px-5 py-5"><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={v.busy || approving !== null} aria-label={`${v.plate} 정보 수정`} onClick={() => open(v)}>{v.busy ? '배차 진행 중' : '수정'}</Button>{v.verificationStatus !== 'APPROVED' && <Button disabled={approving !== null} busy={approving === v.id} aria-label={`${v.plate} 차량 승인`} onClick={() => approve(v)}>차량 승인</Button>}</div></td>
               </tr>)}
               {!filtered.length && <tr><td colSpan={6} className="px-5 py-16 text-center text-slate-500">{vehicles.length ? '검색 조건에 맞는 차량이 없어요.' : '등록된 차량이 없어요. 차량 등록 버튼으로 추가해 주세요.'}</td></tr>}
             </tbody>

@@ -163,6 +163,11 @@ public class Vehicle {
 		return verificationStatus == VerificationStatus.APPROVED;
 	}
 
+	public void approve(User approver) {
+		approve();
+		this.verifiedByUser = approver;
+	}
+
 	public void changeStatus(VehicleStatus status) {
 		this.status = status;
 	}

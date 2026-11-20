@@ -151,6 +151,8 @@ function Footer({ r, fit, state, busy, disabled, onApply }) {
     ? <p className={`${LINE} text-neutral-600`}>내 차 확인 중…</p>
     : fit.state === 'unknown'
       ? <p className={`${LINE} text-neutral-800`}>내 정보를 못 불러왔어요. 지원하면 서버가 확인해요</p>
+      : fit.companyProvided
+        ? <p className={`${LINE} text-indigo-700`}>회사 차량 제공 · 본인 차량 없이 지원 가능하며 최종 조건은 지원 시 확인해요</p>
       : fit.car
         ? (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[18px] font-black leading-7 text-green-700">

@@ -36,6 +36,30 @@ class CompanyVehicleIntegrationTest extends Ver18SpringTest {
         assertEquals(1,number("select count(*) from vehicles where vehicle_id="+id+" and status='AVAILABLE' and verification_status='NOT_APPROVED'"));
         assertEquals(400,post(API,body("경기80바9124","IN_USE","null"),token).status());
     }
+    @Test void companyAdminCanTemporarilyApproveOwnVehicleWithoutChangingMaintenanceStatus() throws Exception {
+        String token=login("hwaju@test.com");
+        Res created=post(API,body("경기80바9130","MAINTENANCE","null"),token);
+        assertEquals(201,created.status(),created.body());
+        String id=field(created.body(),"id");
+        assertEquals(403,post(API+"/"+id+"/approve",null,login("choi@test.com")).status());
+        assertEquals(403,post(API+"/"+id+"/approve",null,login("park@test.com")).status());
+        long foreign=number("select vehicle_id from vehicles where plate_number='경기12바3456'");
+        assertEquals(404,post(API+"/"+foreign+"/approve",null,token).status());
+        Res approved=post(API+"/"+id+"/approve",null,token);
+        assertEquals(200,approved.status(),approved.body());
+        assertEquals("APPROVED",field(approved.body(),"verificationStatus"));
+        assertEquals("MAINTENANCE",field(approved.body(),"status"));
+        assertEquals(1,number("select count(*) from vehicles where vehicle_id="+id+" and verification_status='APPROVED' and verified_at is not null and verified_by_user_id=(select user_id from users where email='hwaju@test.com')"));
+        assertEquals(200,post(API+"/"+id+"/approve",null,token).status());
+        String conditions="{\"pickupAt\":\"2030-01-01T09:00:00\",\"requiredTonnage\":2.5,\"tripType\":\"ONE_WAY\"}";
+        Res maintenance=post(API+"/available",conditions,token);
+        assertEquals(200,maintenance.status(),maintenance.body());
+        assertFalse(maintenance.body().contains("\"id\":"+id+","));
+        assertEquals(200,put(id,body("경기80바9130","AVAILABLE","null"),token).status());
+        Res available=post(API+"/available",conditions,token);
+        assertEquals(200,available.status(),available.body());
+        assertTrue(available.body().contains("\"id\":"+id+","));
+    }
     @Test void companyScopeIsEnforced() throws Exception {
         String owner=login("hwaju@test.com");
         assertEquals(403,get(API,login("choi@test.com")).status());

@@ -72,6 +72,15 @@ public class CompanyVehicleService {
         vehicle.changeStatus(request.status());
         return response(vehicle);
     }
+    // Temporary company self-approval until platform document review is connected.
+    public Response approve(Long userId, Long id) {
+        var member=admin(userId);
+        var vehicle=vehicles.findByIdForUpdate(id)
+            .filter(v -> v.getOwnerType()==OwnerType.COMPANY && v.getOwnerCompany().getCompanyId().equals(member.getCompany().getCompanyId()))
+            .orElseThrow(() -> BusinessException.notFound("회사 차량을 찾을 수 없습니다."));
+        if (!vehicle.isApproved()) vehicle.approve(member.getUser());
+        return response(vehicle);
+    }
     private CompanyMember admin(Long userId) {
         var member=members.findFirstByUser_UserIdAndStatus(userId,MemberStatus.ACTIVE)
             .filter(m -> m.hasRole(CompanyRole.ADMIN))
