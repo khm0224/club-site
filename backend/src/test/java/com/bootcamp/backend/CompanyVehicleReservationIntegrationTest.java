@@ -58,6 +58,23 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         try(var c=Ver18Database.get().getPostgresDatabase().getConnection();var s=c.createStatement()) { s.executeUpdate("update vehicles set tonnage=1 where vehicle_id="+small); }
         assertEquals(400,post("/api/requests",body(small),token).status());
     }
+    @Test void tenTonVehicleIsAvailableForLowerTonnageButNotElevenTons() throws Exception {
+        long vehicle=car(true,"CARGO",true);
+        try(var c=Ver18Database.get().getPostgresDatabase().getConnection();var s=c.createStatement()) { s.executeUpdate("update vehicles set tonnage=10 where vehicle_id="+vehicle); }
+        String token=login("hwaju@test.com");
+        String requested=body(vehicle).replace("\"requiredTonnage\":5","\"requiredTonnage\":2.5");
+        Res lower=post("/api/companies/me/vehicles/available",requested,token);
+        assertEquals(200,lower.status(),lower.body());
+        assertTrue(lower.body().contains("\"id\":"+vehicle+","));
+        Res higher=post("/api/companies/me/vehicles/available",requested.replace("\"requiredTonnage\":2.5","\"requiredTonnage\":11"),token);
+        assertEquals(200,higher.status(),higher.body());
+        assertFalse(higher.body().contains("\"id\":"+vehicle+","));
+        try(var c=Ver18Database.get().getPostgresDatabase().getConnection();var s=c.createStatement()) { s.executeUpdate("update vehicles set status='MAINTENANCE' where vehicle_id="+vehicle); }
+        Res maintenance=post("/api/companies/me/vehicles/available",requested,token);
+        assertEquals(200,maintenance.status(),maintenance.body());
+        assertFalse(maintenance.body().contains("\"id\":"+vehicle+","));
+        assertEquals(400,post("/api/requests",requested,token).status());
+    }
     @Test void concurrentRequestsCannotReserveSameVehicle() throws Exception {
         String token=login("hwaju@test.com"); String body=body(car(true,"CARGO",true));
         try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
