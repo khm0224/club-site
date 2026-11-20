@@ -14,7 +14,7 @@ test('실패 경로·고정 사유만 남기고 토큰·쿼리·본문은 저장
   assert.equal(saved.path, '/api/notifications/unread-count')
   assert.equal(saved.reason, 'TOKEN_VERSION_CHANGED')
   assert.equal(JSON.stringify(saved).includes('SECRET'), false)
-  assert.match(authFailureMessage(saved.reason), /무효화/)
+  assert.match(authFailureMessage(saved.reason), /다른 곳에서 로그인/)
   clearAuthFailure(store)
   assert.equal(readAuthFailure(store), null)
 })
