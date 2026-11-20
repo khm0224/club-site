@@ -21,7 +21,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
 
 /**
  * 요청마다 로그인 토큰을 확인합니다 (C3).
@@ -31,14 +30,30 @@ import lombok.RequiredArgsConstructor;
  * - 토큰이 잘못됐거나 만료됐으면 401 JSON 응답
  * - S5: users 의 token_version · status 를 읽어 토큰 ver 와 다르거나 ACTIVE 가 아니면 401
  *   (로그아웃 · 비밀번호 변경 · 재설정 · 탈퇴 · 새 로그인(app.auth.single-session) 때 버전이 올라가 그 전 토큰이 모두 막힘)
- * - 로그인 시간 연장: 쿠키 토큰의 남은 시간이 app.jwt.refresh-before-expiry-minutes 보다 적으면 새 토큰 쿠키를 내려 줌 (활동 중이면 계속 이어짐)
+ * - 로그인 시간 연장: 쿠키 토큰의 남은 시간이 app.jwt.refresh-before-expiry-minutes 보다 적으면 새 토큰 쿠키를 내려 줌 (활동 중이면 계속 이어짐).
+ *   단 화면이 X-Client-Idle 로 "한참 입력 없음"이라고 알린 요청은 연장하지 않음
  */
-@RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
+
+	/** 화면이 "한참 화면 입력(마우스 · 키보드)이 없었다"고 알리는 요청 헤더. 이 헤더가 있으면 로그인 시간을 연장하지 않음 */
+	public static final String IDLE_HEADER = "X-Client-Idle";
 
 	private final JwtProvider jwtProvider;
 	private final UserRepository userRepository;
 	private final AuthCookie authCookie;
+	/** 토큰 남은 시간 기록 · 로그 (없으면 기록 안 함) */
+	private final TokenSessionLog sessionLog;
+
+	public JwtAuthFilter(JwtProvider jwtProvider, UserRepository userRepository, AuthCookie authCookie) {
+		this(jwtProvider, userRepository, authCookie, null);
+	}
+
+	public JwtAuthFilter(JwtProvider jwtProvider, UserRepository userRepository, AuthCookie authCookie, TokenSessionLog sessionLog) {
+		this.jwtProvider = jwtProvider;
+		this.userRepository = userRepository;
+		this.authCookie = authCookie;
+		this.sessionLog = sessionLog;
+	}
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -73,12 +88,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			return;
 		}
 
-		// 로그인 시간 연장: 화면(쿠키)으로 쓰는 중이고 남은 시간이 적으면 쿠키를 새 토큰으로 갈아 끼움 (헤더 토큰 = Postman · 테스트는 그대로)
-		if (fromCookie) {
-			String refreshed = jwtProvider.refreshedToken(token, loginUser);
-			if (refreshed != null) {
-				authCookie.write(request, response, refreshed);
+		// 로그인 시간 연장: 화면(쿠키)으로 쓰는 중이고 남은 시간이 적으면 쿠키를 새 토큰으로 갈아 끼움 (헤더 토큰 = Postman · 테스트는 그대로).
+		// 화면이 "한참 입력 없음"(X-Client-Idle)이라고 알리면 연장하지 않음 → 안 쓰고 있는 화면의 로그인은 연장되지 않고 원래 만료 시각에 끝남
+		boolean idle = fromCookie && "1".equals(request.getHeader(IDLE_HEADER));
+		JwtProvider.TokenCheck check = jwtProvider.check(token, loginUser, fromCookie && !idle);
+		if (check.refreshedToken() != null) {
+			authCookie.write(request, response, check.refreshedToken());
+			if (sessionLog != null) {
+				sessionLog.renewed(loginUser, check.remainingMinutesBefore(), java.time.Duration.between(java.time.Instant.now(), check.expiresAt()).toMinutes());
 			}
+		}
+		if (sessionLog != null && check.expiresAt() != null) {
+			sessionLog.touch(loginUser, check.expiresAt(), idle);
 		}
 
 		var authority = new SimpleGrantedAuthority("ROLE_" + loginUser.userType().name());

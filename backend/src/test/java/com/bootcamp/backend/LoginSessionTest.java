@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,11 +19,18 @@ import java.util.regex.Pattern;
 import javax.crypto.SecretKey;
 
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
+import com.bootcamp.backend.common.security.TokenSessionLog;
 import com.bootcamp.backend.support.Ver18SpringTest;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -40,6 +48,9 @@ class LoginSessionTest extends Ver18SpringTest {
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	TokenSessionLog tokenSessionLog;
 
 	// ===== 한 곳에서만 로그인 =====
 
@@ -160,5 +171,58 @@ class LoginSessionTest extends Ver18SpringTest {
 		assertEquals(401, after.status(), "연장된 토큰도 새 로그인 뒤에는 무효");
 		assertEquals("TOKEN_VERSION_CHANGED", field(after.body(), "authReason"));
 		assertFalse(after.body().isBlank());
+	}
+
+	// ===== 화면이 "한참 입력 없음"을 알린 경우 =====
+
+	@Test
+	void 화면이_입력_없음을_알리면_남은_시간이_적어도_연장하지_않는다() throws Exception {
+		String nearEnd = tokenWithMinutesLeft("hwaju@test.com", "COMPANY", 20);
+
+		Res idle = request("GET", "/api/users/me", null, "Cookie", "access_token=" + nearEnd, "X-Client-Idle", "1");
+		assertEquals(200, idle.status(), idle.body());
+		assertNull(idle.setCookie("access_token"), "1시간 동안 입력이 없던 화면의 요청으로는 연장하지 않음 (원래 만료 시각에 끝남)");
+
+		// 표시가 없거나 "1" 이 아니면 사용 중인 화면 → 연장
+		Res active = request("GET", "/api/users/me", null, "Cookie", "access_token=" + nearEnd, "X-Client-Idle", "0");
+		assertNotNull(active.setCookie("access_token"));
+	}
+
+	@Test
+	void 브라우저가_입력_없음_헤더를_보내도_CORS가_허용한다() throws Exception {
+		// 화면(5173)이 서버(8080)로 커스텀 헤더를 보내려면 서버가 그 헤더를 허용해야 함 (사전 요청 OPTIONS)
+		Res pre = request("OPTIONS", "/api/users/me", null, "Origin", "http://localhost:5173",
+				"Access-Control-Request-Method", "GET", "Access-Control-Request-Headers", "x-client-idle");
+		assertEquals(200, pre.status(), pre.body());
+	}
+
+	// ===== 토큰 남은 시간 로그 (30분마다 · 여기서는 직접 불러 확인) =====
+
+	@Test
+	void 토큰_남은_시간과_정리된_로그인을_서버_콘솔_로그로_남긴다() throws Exception {
+		Logger logger = (Logger) LoggerFactory.getLogger(TokenSessionLog.class);
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		logger.setLevel(Level.INFO);
+		logger.addAppender(appender);
+		try {
+			String token = login("hwaju@test.com");
+			assertEquals(200, get("/api/users/me", token).status());
+
+			tokenSessionLog.logRemaining();
+			List<String> lines = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+			assertTrue(lines.stream().anyMatch(l -> l.contains("기준 로그인 중인 계정")), lines.toString());
+			assertTrue(lines.stream().anyMatch(l -> l.contains("hwaju@test.com (COMPANY) 남은 11") && l.contains("만료") && l.contains("마지막 요청 0분 전")), lines.toString());
+			assertFalse(lines.toString().contains(token), "토큰 값은 로그에 남기지 않음");
+
+			// 다른 컴퓨터에서 로그인하면 이전 기록은 거짓 정보가 되므로 정리됨
+			appender.list.clear();
+			login("hwaju@test.com");
+			tokenSessionLog.logRemaining();
+			List<String> after = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+			assertTrue(after.stream().anyMatch(l -> l.contains("정리") && l.contains("hwaju@test.com (로그아웃 또는 다른 곳 로그인)")), after.toString());
+		} finally {
+			logger.detachAppender(appender);
+		}
 	}
 }

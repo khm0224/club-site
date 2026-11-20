@@ -23,6 +23,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import com.bootcamp.backend.common.response.ApiResponse;
 import com.bootcamp.backend.common.security.AuthCookie;
 import com.bootcamp.backend.common.security.JwtAuthFilter;
+import com.bootcamp.backend.common.security.TokenSessionLog;
 import com.bootcamp.backend.common.security.JwtProvider;
 import com.bootcamp.backend.user.repository.UserRepository;
 
@@ -45,6 +46,7 @@ public class SecurityConfig {
 	private final JwtProvider jwtProvider;
 	private final UserRepository userRepository;
 	private final AuthCookie authCookie;
+	private final TokenSessionLog tokenSessionLog;
 
 	@Value("${app.cors.allowed-origins}")
 	private String allowedOrigins;
@@ -107,7 +109,7 @@ public class SecurityConfig {
 				.accessDeniedHandler((req, res, e) -> writeJson(res, HttpServletResponse.SC_FORBIDDEN,
 						e instanceof CsrfException ? CSRF_MESSAGE : "권한이 없습니다.")));
 
-		http.addFilterBefore(new JwtAuthFilter(jwtProvider, userRepository, authCookie),
+		http.addFilterBefore(new JwtAuthFilter(jwtProvider, userRepository, authCookie, tokenSessionLog),
 				UsernamePasswordAuthenticationFilter.class);
 		return http.build();
 	}
@@ -135,7 +137,7 @@ public class SecurityConfig {
 		CorsConfiguration config = new CorsConfiguration();
 		config.setAllowedOrigins(Arrays.stream(allowedOrigins.split(",")).map(String::trim).toList());
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-		config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Cache-Control", "X-XSRF-TOKEN"));
+		config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Cache-Control", "X-XSRF-TOKEN", JwtAuthFilter.IDLE_HEADER));
 		config.setAllowCredentials(true);
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
