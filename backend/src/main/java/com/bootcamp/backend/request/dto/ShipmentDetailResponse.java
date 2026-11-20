@@ -37,7 +37,8 @@ public record ShipmentDetailResponse(
 		List<CargoInfo> cargoItems,
 		List<ShipmentSummary> groupRequests,
 		long confirmedVehicleCount, String pickupZonecode, String deliveryZonecode,
-        BigDecimal pickupLat, BigDecimal pickupLng, BigDecimal deliveryLat, BigDecimal deliveryLng) {
+        BigDecimal pickupLat, BigDecimal pickupLng, BigDecimal deliveryLat, BigDecimal deliveryLng,
+        com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle) {
 
 	/** 담당자 정보가 포함되므로 화주 소유권 검사를 통과한 상세 응답에서만 사용합니다. */
 	public record StopInfo(Long stopId, int seq, StopType stopType, String address, String detailAddress,
@@ -86,6 +87,11 @@ public record ShipmentDetailResponse(
 
 	public static ShipmentDetailResponse of(Shipment s, ShipmentAssignment assignment, List<ShipmentStop> stops,
 			List<ShipmentCargoItem> cargoItems, List<Shipment> groupRequests, long confirmedVehicleCount) {
+        return of(s,assignment,stops,cargoItems,groupRequests,confirmedVehicleCount,null);
+    }
+    public static ShipmentDetailResponse of(Shipment s, ShipmentAssignment assignment, List<ShipmentStop> stops,
+            List<ShipmentCargoItem> cargoItems, List<Shipment> groupRequests, long confirmedVehicleCount,
+            com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle) {
 		return new ShipmentDetailResponse(ShipmentSummary.from(s),
 				s.getPickupContactName(), s.getPickupContactPhone(),
 				s.getDeliveryContactName(), s.getDeliveryContactPhone(),
@@ -94,6 +100,6 @@ public record ShipmentDetailResponse(
 				assignment == null ? null : AssignmentInfo.from(assignment), s.getMaxOnboardWeightKg(),
 				stops.stream().map(StopInfo::from).toList(), cargoItems.stream().map(CargoInfo::from).toList(),
 				groupRequests.stream().map(ShipmentSummary::from).toList(), confirmedVehicleCount,
-                s.getPickupZonecode(), s.getDeliveryZonecode(), s.getPickupLat(), s.getPickupLng(), s.getDeliveryLat(), s.getDeliveryLng());
+                s.getPickupZonecode(), s.getDeliveryZonecode(), s.getPickupLat(), s.getPickupLng(), s.getDeliveryLat(), s.getDeliveryLng(),providedVehicle);
 	}
 }

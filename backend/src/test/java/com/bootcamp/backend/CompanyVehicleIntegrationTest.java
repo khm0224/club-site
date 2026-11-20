@@ -1,0 +1,105 @@
+package com.bootcamp.backend;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.sql.*;
+import org.junit.jupiter.api.Test;
+import com.bootcamp.backend.support.*;
+
+class CompanyVehicleIntegrationTest extends Ver18SpringTest {
+    private static final String API="/api/companies/me/vehicles";
+    String body(String plate, String status, String member) {
+        return "{\"plate\":\""+plate+"\",\"type\":\"CARGO\",\"tonnage\":2.5,\"status\":\""+status+"\",\"driverMemberId\":"+member+"}";
+    }
+    Connection db() throws Exception { return Ver18Database.get().getPostgresDatabase().getConnection(); }
+    long number(String sql) throws Exception {
+        try(var c=db();var s=c.createStatement();var r=s.executeQuery(sql)) { assertTrue(r.next()); return r.getLong(1); }
+    }
+    Res put(String id,String body,String token) throws Exception {
+        return request("PUT",API+"/"+id,body,"Authorization","Bearer "+token);
+    }
+    @Test void manualRegistrationPersistsAndCanBeUpdatedWithoutAutoApproval() throws Exception {
+        String token=login("hwaju@test.com");
+        Res created=post(API,body("경기 80바 9123","AVAILABLE","null"),token);
+        assertEquals(201,created.status(),created.body());
+        String id=field(created.body(),"id");
+        assertEquals("NOT_APPROVED",field(created.body(),"verificationStatus"));
+        assertEquals("",field(created.body(),"driver"));
+        assertTrue(get(API,token).body().contains("경기80바9123"));
+        assertEquals(409,post(API,body("경기80바9123","AVAILABLE","null"),token).status());
+        Res updated=put(id,body("경기80바9123","MAINTENANCE","null"),token);
+        assertEquals(200,updated.status(),updated.body());
+        assertEquals("MAINTENANCE",field(updated.body(),"status"));
+        assertEquals(1,number("select count(*) from vehicles where vehicle_id="+id+" and status='MAINTENANCE' and owner_type='COMPANY' and verification_status='NOT_APPROVED'"));
+        Res available=put(id,body("경기80바9123","AVAILABLE","null"),token);
+        assertEquals(200,available.status(),available.body());
+        assertEquals("AVAILABLE",field(available.body(),"status"));
+        assertEquals(1,number("select count(*) from vehicles where vehicle_id="+id+" and status='AVAILABLE' and verification_status='NOT_APPROVED'"));
+        assertEquals(400,post(API,body("경기80바9124","IN_USE","null"),token).status());
+    }
+    @Test void companyScopeIsEnforced() throws Exception {
+        String owner=login("hwaju@test.com");
+        assertEquals(403,get(API,login("choi@test.com")).status());
+        assertEquals(403,get(API,login("park@test.com")).status());
+        long foreignVehicle=number("select vehicle_id from vehicles where plate_number='경기12바3456'");
+        assertEquals(404,put(""+foreignVehicle,body("경기12바3456","AVAILABLE","null"),owner).status());
+
+    }
+    @Test void currentDriverComesFromTransportNotStandingAssignment() throws Exception {
+        String token=login("hwaju@test.com");
+        long member;
+        try(var c=db();var s=c.createStatement()) {
+            try(var r=s.executeQuery("""
+                insert into company_members(user_id,company_id,affiliation_type,status,requested_at,approved_at,joined_at)
+                select u.user_id,c.company_id,'DIRECT','ACTIVE',localtimestamp,localtimestamp,localtimestamp
+                from users u,companies c where u.email='choi@test.com' and c.business_number='4567890121'
+                returning company_member_id
+                """)) { assertTrue(r.next()); member=r.getLong(1); }
+            s.executeUpdate("insert into company_member_roles(company_member_id,role) values ("+member+",'DRIVER')");
+        }
+        try {
+            Res created=post(API,body("경기80바9126","AVAILABLE",""+member),token);
+            assertEquals(201,created.status(),created.body());
+            String id=field(created.body(),"id");
+            assertEquals("",field(created.body(),"driver"));
+            assertEquals(0,number("select count(*) from vehicle_assignments where vehicle_id="+id));
+            // Existing standing assignments must not appear as current use or be ended by edits.
+            try(var c=db();var s=c.createStatement()) {
+                s.executeUpdate("insert into vehicle_assignments(vehicle_id,driver_id,company_member_id,assigned_at) select "+id+",driver_id,"+member+",localtimestamp from drivers where user_id=(select user_id from company_members where company_member_id="+member+")");
+            }
+            assertEquals(200,put(id,body("경기80바9126","AVAILABLE","null"),token).status());
+            assertEquals(1,number("select count(*) from vehicle_assignments where vehicle_id="+id+" and ended_at is null"));
+            assertEquals(200,get(API,token).status());
+            try(var c=db();var s=c.createStatement()) {
+                s.executeUpdate("""
+                    insert into shipment_assignments(shipment_id,driver_id,vehicle_id,carrier_company_id,
+                        company_member_id,assigned_by_user_id,status,assigned_at)
+                    select s.shipment_id,d.driver_id,%s,m.company_id,m.company_member_id,s.created_by_user_id,'PENDING',localtimestamp
+                    from shipments s,drivers d,company_members m
+                    where s.title like '[시드①]%%' and d.user_id=m.user_id and m.company_member_id=%s limit 1
+                    """.formatted(id,member));
+            }
+            try {
+                assertTrue(get(API,token).body().contains("\"status\":\"BOOKED\""));
+                assertEquals(409,put(id,body("경기80바9126","MAINTENANCE","null"),token).status());
+                try(var c=db();var s=c.createStatement()) { s.executeUpdate("update shipment_assignments set status='ACCEPTED',accepted_at=localtimestamp where vehicle_id="+id); }
+                assertTrue(get(API,token).body().contains("최직영"));
+                try(var c=db();var s=c.createStatement()) { s.executeUpdate("update shipment_assignments set status='DEPARTED',accepted_at=localtimestamp,departed_at=localtimestamp where vehicle_id="+id); }
+                assertTrue(get(API,token).body().contains("\"status\":\"IN_USE\""));
+                try(var c=db();var s=c.createStatement()) { s.executeUpdate("update shipment_assignments set status='COMPLETED',ended_at=localtimestamp where vehicle_id="+id); }
+                assertFalse(get(API,token).body().contains("최직영"));
+            } finally {
+                try(var c=db();var s=c.createStatement()) { s.executeUpdate("delete from shipment_assignments where vehicle_id="+id); }
+            }
+            Res release=put(id,body("경기80바9126","AVAILABLE","null"),token);
+            assertEquals(200,release.status(),release.body());
+            assertEquals("",field(release.body(),"driver"));
+            assertEquals(1,number("select count(*) from vehicle_assignments where vehicle_id="+id+" and ended_at is null"));
+        } finally {
+            try(var c=db();var s=c.createStatement()) {
+                s.executeUpdate("delete from vehicle_assignments where company_member_id="+member);
+                s.executeUpdate("delete from company_member_roles where company_member_id="+member);
+                s.executeUpdate("delete from company_members where company_member_id="+member);
+            }
+        }
+    }
+}

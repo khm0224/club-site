@@ -22,6 +22,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 요청마다 로그인 토큰을 확인합니다 (C3).
@@ -33,6 +34,7 @@ import lombok.RequiredArgsConstructor;
  *   (로그아웃 · 비밀번호 변경 · 재설정 · 탈퇴 때 버전이 올라가 그 전 토큰이 모두 막힘)
  */
 @RequiredArgsConstructor
+@Slf4j
 public class JwtAuthFilter extends OncePerRequestFilter {
 
 	private final JwtProvider jwtProvider;
@@ -68,6 +70,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			return;
 		}
 		if (state.getTokenVersion() != loginUser.tokenVersion()) {
+			log.warn("Token version mismatch: userId={}, tokenVersion={}, databaseVersion={}, method={}, path={}",
+					loginUser.userId(), loginUser.tokenVersion(), state.getTokenVersion(), request.getMethod(), request.getRequestURI());
 			writeUnauthorized(request, response, fromCookie, "다른 로그아웃 또는 계정 보안 변경으로 로그인이 해제되었습니다.", "TOKEN_VERSION_CHANGED");
 			return;
 		}

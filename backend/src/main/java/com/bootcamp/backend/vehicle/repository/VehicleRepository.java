@@ -13,6 +13,7 @@ import com.bootcamp.backend.vehicle.entity.Vehicle;
 import jakarta.persistence.LockModeType;
 
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
+    List<Vehicle> findByOwnerCompany_CompanyIdOrderByVehicleIdDesc(Long companyId);
 
 	List<Vehicle> findByOwnerUser_UserIdOrderByVehicleIdDesc(Long userId);
 

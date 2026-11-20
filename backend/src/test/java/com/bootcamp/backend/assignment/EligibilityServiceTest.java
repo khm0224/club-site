@@ -89,7 +89,7 @@ class EligibilityServiceTest extends Ver18SpringTest {
 	@BeforeEach
 	void setUp() {
 		service = new EligibilityService(assignmentRepository, vehicleRepository, sanctionService,
-				Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+				Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL),org.mockito.Mockito.mock(com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.class));
 		me = driver(LocalDate.of(2031, 1, 1));
 		myVehicle = vehicle(me, "CARGO", FIVE, false);
 	}

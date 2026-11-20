@@ -46,6 +46,7 @@ import com.bootcamp.backend.request.entity.ShipmentCargoItem;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
 import com.bootcamp.backend.request.entity.StopType;
 import com.bootcamp.backend.request.entity.TripType;
+import com.bootcamp.backend.request.entity.VehicleProvisionType;
 import com.bootcamp.backend.request.repository.ShipmentCargoItemRepository;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Company;
@@ -84,6 +85,7 @@ public class ShipmentServiceImpl implements ShipmentService {
     private final RegistrationTransactions registrationTransactions;
     private final RegistrationQuoteService quotes;
 	private final SanctionService sanctionService;
+    private final com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService vehicleReservations;
 
 	@Override
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -218,6 +220,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 
 		List<CargoPlan> plans = allocateForRegistration(req);
         if (vehicles.size() != plans.size()) throw BusinessException.conflict("차량 계획이 변경됐어요. 견적을 다시 조회해 주세요.");
+        var provided = vehicleReservations.validateAndLock(req,company);
 		UUID groupId = req.getVehicleCount() > 1 ? UUID.randomUUID() : null;
 		var shipmentIds = new ArrayList<Long>();
 		for (int index = 0; index < plans.size(); index++) {
@@ -227,6 +230,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 			Shipment shipment = saveVehicleRequest(req, sender, company, vehicle.fee().total(), groupId,
 				allocation, index, vehicle.route(), confirmedRoute);
 			statusHistoryService.recordShipment(shipment, null, userId, null);
+            var providedVehicle=provided.get(index+1);
+            if(providedVehicle!=null) vehicleReservations.reserve(shipment,providedVehicle,req);
 			shipmentIds.add(shipment.getShipmentId());
 		}
 		return new ShipmentCreateResponse(shipmentIds.getFirst(), groupId, shipmentIds.size(), List.copyOf(shipmentIds));
@@ -259,7 +264,10 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.groupId(groupId)
 				.title(blankToNull(req.getTitle()))
 				.loadType(req.getLoadType())
-				.vehicleProvisionType(req.getVehicleProvisionType())
+				.vehicleProvisionType(req.getProvidedVehicles()!=null && !req.getProvidedVehicles().isEmpty()
+                    ? req.getProvidedVehicles().stream().anyMatch(s -> s.vehicleNumber()==vehicleIndex+1) ? VehicleProvisionType.COMPANY_PROVIDED : VehicleProvisionType.DRIVER_PROVIDED
+                    : req.getProvidedVehicleCount() == null ? req.getVehicleProvisionType()
+                    : vehicleIndex < req.getProvidedVehicleCount() ? VehicleProvisionType.COMPANY_PROVIDED : VehicleProvisionType.DRIVER_PROVIDED)
 				.requestType(company == null ? RequestType.PERSONAL : RequestType.COMPANY)
 				.senderUser(sender)
 				.senderCompany(company)
@@ -465,7 +473,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.map(a -> a.getShipment().getShipmentId()).distinct().count();
 		return ShipmentDetailResponse.of(shipment, assignment,
 				shipmentStopRepository.findByShipment_ShipmentIdOrderBySeqAsc(shipmentId),
-				shipmentCargoItemRepository.findByShipment_ShipmentIdOrderByCargoItemIdAsc(shipmentId), group, confirmedCount);
+				shipmentCargoItemRepository.findByShipment_ShipmentIdOrderByCargoItemIdAsc(shipmentId), group, confirmedCount,
+                vehicleReservations.forShipment(shipmentId).orElse(null));
 	}
 
 	/** 화주 취소: REQUESTED 일 때만 → CANCELLED (행은 지우지 않음) + 이력 (사유 필수) */

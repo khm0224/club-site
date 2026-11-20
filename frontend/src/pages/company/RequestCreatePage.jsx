@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createRequest, getRegistrationQuote, getRoadDistance } from '../../api/requestApi'
+import { getAvailableCompanyVehicles } from '../../api/companyVehicleApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, AppTitle, Button, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
 import CargoPanel from '../../components/company/request-form/CargoPanel'
 import RoutePanel from '../../components/company/request-form/RoutePanel'
+import ProvidedVehiclePicker from '../../components/company/request-form/ProvidedVehiclePicker'
 import RequestMapPreview from '../../components/dev/RequestMapPreview'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
@@ -221,12 +223,14 @@ function RequestCreateForm() {
     return () => { active = false; clearTimeout(timer) }
   }, [routeKey, routeAddresses, copied?.shipmentId, refreshRoute])
   const [vehicleCount, setVehicleCount] = useState(1)
-  const [providedCount, setProvidedCount] = useState(() => copied?.vehicleProvisionType === 'COMPANY_PROVIDED' ? 1 : 0)
+  const [requestedProvidedCount, setProvidedCount] = useState(() => copied?.vehicleProvisionType === 'COMPANY_PROVIDED' ? 1 : 0)
+  const [vehicleAvailability, setVehicleAvailability] = useState(null)
+  const [availabilityRefresh, setAvailabilityRefresh] = useState(0)
+  const [providedSelection, setProvidedSelection] = useState(null)
 
   const changeVehicleCount = (count) => {
     setVehicleCount(count)
-    // 여러 대의 회사 차량 제공은 별도 구현 전까지 기사 차량으로만 모집합니다.
-    setProvidedCount((previous) => count > 1 ? 0 : Math.min(previous, count))
+    setProvidedCount((previous) => Math.min(previous, count))
   }
   const nextStopId = useRef((restored?.stopIds.length ?? 0) + 1)
   const changeTripType = (value) => {
@@ -319,6 +323,30 @@ function RequestCreateForm() {
     }),
   })
   const currentQuote = storedFee?.key === quoteKey ? storedFee : null
+  const providedConditions = { pickupAt: form.pickupAt || null, deliveryAt: null, deliveryDueAt: form.deliveryDueAt || null,
+    tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY', requiredTonnage: Number(form.requiredTonnage),
+    requiredVehicleType: orNull(form.requiredVehicleType), requiresLift: false }
+  const availabilityKey = JSON.stringify(providedConditions)
+  const availability = vehicleAvailability?.key === availabilityKey && vehicleAvailability.refresh === availabilityRefresh
+    ? vehicleAvailability : null
+  const maxProvidedCount = Math.min(vehicleCount, availability?.count ?? 0)
+  const providedCount = Math.min(requestedProvidedCount, maxProvidedCount)
+  useEffect(() => {
+    const request = JSON.parse(availabilityKey)
+    if (!request.pickupAt) return
+    let active = true
+    getAvailableCompanyVehicles(request).then(({ data }) => {
+      if (!active) return
+      setVehicleAvailability({ key: availabilityKey, refresh: availabilityRefresh, count: data.length })
+      setProvidedCount(previous => Math.min(previous, data.length))
+    }).catch(e => {
+      if (!active) return
+      setVehicleAvailability({ key: availabilityKey, refresh: availabilityRefresh, count: 0, error: errorMessage(e) })
+    })
+    return () => { active = false }
+  }, [availabilityKey, availabilityRefresh])
+  const providedSelectionKey = JSON.stringify([currentQuote?.quoteId, providedCount, providedConditions])
+  const providedRows = providedSelection?.key === providedSelectionKey ? providedSelection.rows : []
   const expiredQuote = currentQuote && new Date(currentQuote.expiresAt).getTime() <= now
   const fee = distanceKm > 0 && currentQuote && !expiredQuote ? currentQuote.fee : null
   const reloadQuote = () => {
@@ -354,6 +382,10 @@ function RequestCreateForm() {
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    if (providedCount > 0 && (providedRows.length !== providedCount || providedRows.some(r => !r.vehicleNumber || !r.vehicleId))) {
+      setError('제공할 운송 계획과 실제 회사 차량을 모두 선택해 주세요.')
+      return
+    }
     setError('')
     // 1번(상차지) → 하차지 순서로 먼저 확인. 브라우저 기본 검증은 읽기 전용인 주소 칸을 건너뛰어서 아래 칸이 먼저 걸렸음 (noValidate + 직접 호출)
     const fail = (message) => { setError(message); window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -464,7 +496,9 @@ function RequestCreateForm() {
           body[prefix + 'Lng'] = point.lng
         }
       }
-      body.vehicleProvisionType = providedCount === 1 ? 'COMPANY_PROVIDED' : 'DRIVER_PROVIDED'
+      body.providedVehicleCount = providedCount
+      body.providedVehicles = providedRows.map(({ vehicleNumber, vehicleId }) => ({ vehicleNumber, vehicleId }))
+      body.vehicleProvisionType = providedCount > 0 ? 'COMPANY_PROVIDED' : 'DRIVER_PROVIDED'
       const res = await createRequest(body)
       saveRecentAddresses(form.pickupAddress, form.deliveryAddress)
       // 요청한 수가 아닌 서버가 실제 생성한 요청 번호와 인원으로 등록 완료를 안내합니다.
@@ -545,6 +579,8 @@ function RequestCreateForm() {
                       {['상차지', ...vehicle.stopIndexes.map((i) => `경유지 ${i+1}`), '최종 목적지', ...(roundTrip ? ['복귀지'] : [])].join(' → ')}
                     </p>
                     <p className="mt-1 text-slate-600">배정 {num(vehicle.quantity)}개 · {num(vehicle.weightKg)} kg / 최대 동시 적재 {num(vehicle.maxOnboardKg)} kg</p>
+                    <p className="mt-1 font-semibold text-indigo-700">{providedRows.find(r => r.vehicleNumber === vehicle.vehicleNumber)?.plate
+                      ? `회사 차량 제공 · ${providedRows.find(r => r.vehicleNumber === vehicle.vehicleNumber).plate}` : '기사 차량 이용'}</p>
                   </li>
                 ))}
               </ol>
@@ -584,11 +620,19 @@ function RequestCreateForm() {
                   <p className="text-[13px] text-slate-600">전체 화물을 포장 수량 기준으로 배분하고, 차량별 작업 경유지·거리·운임을 계산해요. 배분 후 차량별 적재 한도를 확인해요.</p>
                 )}
               </div>
-              <div className="space-y-2">
-                <p className="text-sm font-semibold">회사 제공 가능 차량</p>
-                <CountStepper label="회사 제공 가능 차량" value={providedCount} min={0} max={vehicleCount > 1 ? 0 : 1}
-                  onChange={setProvidedCount} unit="대" prefix="최대 " />
-                <p className="text-[13px] text-slate-600">{vehicleCount > 1 ? '여러 대 요청의 회사 차량 제공은 준비 중이에요. 지금은 기사 차량으로 모집해요.' : '회사에서 제공할 수 있는 최대 대수예요. 고정 할당이 아닙니다.'}</p>
+              <div className="space-y-2 sm:col-start-1">
+                <p className="text-sm font-semibold">회사 제공 차량</p>
+                <CountStepper label="회사 제공 차량" value={providedCount} min={0} max={maxProvidedCount}
+                  onChange={setProvidedCount} unit="대" />
+                <p className="text-[13px] text-slate-600">{!form.pickupAt ? '운송 일정을 먼저 입력해 주세요. 사용 가능한 차량을 확인한 뒤 제공 대수를 선택할 수 있어요.'
+                  : !availability ? '조건과 일정에 맞는 사용 가능 차량을 확인하고 있어요.'
+                  : availability.error ? `차량 조회 실패: ${availability.error}`
+                  : `현재 조건과 일정에 맞는 사용 가능 차량 ${availability.count}대 · 최대 ${maxProvidedCount}대 제공 가능해요. 미승인·정비 중·예약이 겹치는 차량은 제외돼요.`}</p>
+                {form.pickupAt && <Button type="button" variant="outline" size="sm" onClick={() => setAvailabilityRefresh(n => n + 1)}>사용 가능 차량 다시 조회</Button>}
+                <p className="text-[13px] text-slate-600">{providedCount}건은 회사 차량 제공, 나머지 {vehicleCount - providedCount}건은 기사 차량 이용으로 등록해요. 아래에서 제공할 운송 계획과 실제 차량을 선택해 주세요.</p>
+                {providedCount > 0 && <ProvidedVehiclePicker key={providedSelectionKey}
+                  count={providedCount} plans={currentQuote?.vehicles} conditions={providedConditions}
+                  selectionKey={providedSelectionKey} onChange={setProvidedSelection} />}
               </div>
             </div>
             {/* 6개라 좁은 화면에서는 3칸 × 2줄로 (한 radiogroup · 같은 방향키 동작), sm 부터 한 줄. 공통 Segment 는 그대로 */}

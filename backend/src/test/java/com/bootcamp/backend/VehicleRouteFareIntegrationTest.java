@@ -17,8 +17,8 @@ import com.bootcamp.backend.support.*;
 class VehicleRouteFareIntegrationTest extends Ver18SpringTest {
     @MockitoBean RoadRouteService roads;
 
-    @ParameterizedTest @CsvSource({"false,false","true,false","false,true","true,true"})
-    void perVehicleRouteFareIsQuotedAndPersisted(boolean roundTrip, boolean optimize) throws Exception {
+    @ParameterizedTest @CsvSource({"false,false,0","true,false,1","false,true,2","true,true,1"})
+    void perVehicleRouteFareIsQuotedAndPersisted(boolean roundTrip, boolean optimize, int providedCount) throws Exception {
         when(roads.fromAddresses(anyList(),eq(roundTrip))).thenAnswer(inv -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return new RoadRouteService.AddressRoute(new RoadRouteService.Distance(roundTrip?200000:100000,List.of(50000L,50000L)),
@@ -50,12 +50,34 @@ class VehicleRouteFareIntegrationTest extends Ver18SpringTest {
         clearInvocations(roads);
         String body=P4RoundTripRegistrationTest.request(true,roundTrip?"ROUND_TRIP":"ONE_WAY",2,cargo)
             .replace("\"requiredTonnage\":5","\"requiredTonnage\":1")
-            .replaceFirst("\\{","{\"quoteId\":\""+field(quote.body(),"quoteId")+"\",");
+            .replaceFirst("\\{","{\"providedVehicleCount\":"+providedCount+",\"quoteId\":\""+field(quote.body(),"quoteId")+"\",");
+        var selections=new java.util.ArrayList<String>();
+        for(int i=0;i<providedCount;i++) {
+            try(var c=Ver18Database.get().getPostgresDatabase().getConnection();var s=c.createStatement();var r=s.executeQuery("""
+                insert into vehicles(owner_type,owner_company_id,plate_number,vehicle_type,tonnage,status,verification_status,created_at)
+                select 'COMPANY',company_id,'테스트%s','CARGO',5,'AVAILABLE','APPROVED',localtimestamp
+                from companies where business_number='4567890121' returning vehicle_id
+                """.formatted(java.util.UUID.randomUUID().toString().substring(0,12)))) {
+                assertTrue(r.next());
+                selections.add("{\"vehicleNumber\":"+(2-i)+",\"vehicleId\":"+r.getLong(1)+"}");
+            }
+        }
+        body=body.replaceFirst("\\{","{\"providedVehicles\":["+String.join(",",selections)+"],");
+        for (int invalid : new int[]{-1,3}) {
+            Res rejected=post("/api/requests",body.replace("\"providedVehicleCount\":"+providedCount,
+                "\"providedVehicleCount\":"+invalid),token);
+            assertEquals(400,rejected.status(),rejected.body());
+        }
         Res tampered=post("/api/requests",body.replace("\"weightKg\":"+(optimize?600:300),"\"weightKg\":301"),token);
         assertEquals(409,tampered.status(),tampered.body());
         Res created=post("/api/requests",body,token);
         assertEquals(201,created.status(),created.body());
         verifyNoInteractions(roads);
+        try(var c=Ver18Database.get().getPostgresDatabase().getConnection();
+            var s=c.prepareStatement("select count(*) from shipments where group_id=? and vehicle_provision_type='COMPANY_PROVIDED'")) {
+            s.setObject(1,java.util.UUID.fromString(field(created.body(),"groupId")));
+            try(var r=s.executeQuery()) { assertTrue(r.next()); assertEquals(providedCount,r.getInt(1)); }
+        }
         try(var c=Ver18Database.get().getPostgresDatabase().getConnection();
             var s=c.prepareStatement("""
                 select s.distance_km,s.estimated_fare,s.cargo_quantity,s.cargo_weight_kg,
