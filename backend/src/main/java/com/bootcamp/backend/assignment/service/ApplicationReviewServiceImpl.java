@@ -129,7 +129,7 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 			if (target == null) {
 				check = new ApplicantItem.Check(false, ReviewSupport.TAKEN);
 			} else {
-				EligibilityResult r = eligibilityService.evaluate(d, target, v == null ? null : v.getVehicleId());
+				EligibilityResult r = eligibilityService.evaluate(d, target, v == null ? null : v.getVehicleId(),a.getVehicleUsageType());
 				check = new ApplicantItem.Check(r.eligible(), r.blockedReason());
 			}
 		}
@@ -180,11 +180,11 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 		}
 		Long wanted = vehicleIdOrNull != null ? vehicleIdOrNull
 				: application.getVehicle() == null ? null : application.getVehicle().getVehicleId();
-		Vehicle picked = support.eligible(driver, row, wanted);
+		Vehicle picked = support.eligible(driver, row, wanted,application.getVehicleUsageType());
 		Vehicle vehicle = vehicleRepository.findByIdForUpdate(picked.getVehicleId())
 				.orElseThrow(() -> BusinessException.badRequest(EligibilityService.NO_VEHICLE));
 		entityManager.refresh(vehicle); // 잠금 전에 읽어 둔 차 상태가 아니라 잠근 뒤의 값으로 다시 검사
-		support.eligible(driver, row, vehicle.getVehicleId());
+		support.eligible(driver, row, vehicle.getVehicleId(),application.getVehicleUsageType());
 
 		User reviewer = entityManager.getReference(User.class, userId);
 		if (!application.getShipment().getShipmentId().equals(row.getShipmentId())) {

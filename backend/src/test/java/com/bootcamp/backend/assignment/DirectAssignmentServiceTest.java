@@ -387,13 +387,14 @@ class DirectAssignmentServiceTest extends Ver18SpringTest {
 	}
 
 	@Test
-	void 후보_check_는_직접_배차가_쓸_행_기준_남은_행이_없으면_이미_배차됨() {
+	void 일정이_다른_묶음의_배차된_행은_다른_행으로_자동_이동하지_않는다() {
 		UUID g = UUID.randomUUID();
-		// 배차된 행은 상차가 지났지만 남은 행은 3일 뒤 → 남은 행 기준이면 통과
+		// 일정이 다른 계획으로 자동 이동해서는 안 됨
 		long passedAssigned = grouped(shipment(now().minusHours(2), "ASSIGNED"), g);
 		long open = grouped(shipment(now().plusDays(3), "REQUESTED"), g);
 		AssignableDriverItem.Check c = directService.getAssignableDrivers(dispatcher, passedAssigned).get(0).check();
-		assertTrue(c.canAssign(), String.valueOf(c.blockedReason()));
+		assertFalse(c.canAssign());
+		assertEquals(TAKEN,c.blockedReason());
 
 		jdbc.update("update shipments set status = 'ASSIGNED' where shipment_id = ?", open);
 		for (AssignableDriverItem i : directService.getAssignableDrivers(dispatcher, passedAssigned)) {

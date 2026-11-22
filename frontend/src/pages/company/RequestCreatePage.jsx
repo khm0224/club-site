@@ -382,8 +382,8 @@ function RequestCreateForm() {
 
   const onSubmit = async (e) => {
     e.preventDefault()
-    if (providedCount > 0 && (providedRows.length !== providedCount || providedRows.some(r => !r.vehicleNumber || !r.vehicleId))) {
-      setError('제공할 운송 계획과 실제 회사 차량을 모두 선택해 주세요.')
+    if (providedCount > 0 && (providedRows.length !== providedCount || providedRows.some(r => !r.vehicleNumber))) {
+      setError('회사 차량을 제공할 운송 계획을 선택해 주세요.')
       return
     }
     setError('')
@@ -497,7 +497,7 @@ function RequestCreateForm() {
         }
       }
       body.providedVehicleCount = providedCount
-      body.providedVehicles = providedRows.map(({ vehicleNumber, vehicleId }) => ({ vehicleNumber, vehicleId }))
+      body.providedVehicles = providedRows.map(({ vehicleNumber, vehicleId, vehicleProvisionType }) => ({ vehicleNumber, vehicleId, vehicleProvisionType }))
       body.vehicleProvisionType = providedCount > 0 ? 'COMPANY_PROVIDED' : 'DRIVER_PROVIDED'
       const res = await createRequest(body)
       saveRecentAddresses(form.pickupAddress, form.deliveryAddress)
@@ -620,10 +620,12 @@ function RequestCreateForm() {
                   <p className="text-[13px] text-slate-600">전체 화물을 포장 수량 기준으로 배분하고, 차량별 작업 경유지·거리·운임을 계산해요. 배분 후 차량별 적재 한도를 확인해요.</p>
                 )}
               </div>
-              <div className="space-y-2 sm:col-start-1">
+              <div className="space-y-2 sm:col-span-2 sm:col-start-1">
                 <p className="text-sm font-semibold">회사 제공 차량</p>
-                <CountStepper label="회사 제공 차량" value={providedCount} min={0} max={maxProvidedCount}
-                  onChange={setProvidedCount} unit="대" />
+                <div className="sm:w-[calc(50%-0.5rem)]">
+                  <CountStepper label="회사 제공 차량" value={providedCount} min={0} max={maxProvidedCount}
+                    onChange={setProvidedCount} unit="대" />
+                </div>
                 <p className="text-[13px] text-slate-600">{!form.pickupAt ? '운송 일정을 먼저 입력해 주세요. 사용 가능한 차량을 확인한 뒤 제공 대수를 선택할 수 있어요.'
                   : !availability ? '조건과 일정에 맞는 사용 가능 차량을 확인하고 있어요.'
                   : availability.error ? `차량 조회 실패: ${availability.error}`

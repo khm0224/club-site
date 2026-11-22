@@ -44,7 +44,7 @@ public class AssignmentCreator {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public ShipmentAssignment create(Shipment lockedShipment, Driver lockedDriver, Vehicle lockedVehicle,
 			ShipmentApplication selectedOrNull, Long assignedByUserId, AssignmentStatus initial) {
-        vehicleReservations.assertCanUse(lockedShipment,lockedVehicle);
+        vehicleReservations.finalizeVehicle(lockedShipment,lockedVehicle,selectedOrNull==null ? null : selectedOrNull.getVehicleUsageType());
 		if (selectedOrNull != null) {
 			// 복합 FK (지원서, 요청, 기사, 차량 → 화물_ver18.sql 배차 FK) 는 INSERT 때 바로 검사됨.
 			// Hibernate 는 IDENTITY 배차 INSERT 를 바로 보내고 지원서 UPDATE(확정 차량 · 옮긴 행)는 나중에 보내므로 먼저 flush

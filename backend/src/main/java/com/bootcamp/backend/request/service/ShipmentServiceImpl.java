@@ -265,7 +265,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.title(blankToNull(req.getTitle()))
 				.loadType(req.getLoadType())
 				.vehicleProvisionType(req.getProvidedVehicles()!=null && !req.getProvidedVehicles().isEmpty()
-                    ? req.getProvidedVehicles().stream().anyMatch(s -> s.vehicleNumber()==vehicleIndex+1) ? VehicleProvisionType.COMPANY_PROVIDED : VehicleProvisionType.DRIVER_PROVIDED
+                    ? req.getProvidedVehicles().stream().filter(s -> s.vehicleNumber()==vehicleIndex+1).findFirst()
+                        .map(com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Selection::policy).orElse(VehicleProvisionType.DRIVER_PROVIDED)
                     : req.getProvidedVehicleCount() == null ? req.getVehicleProvisionType()
                     : vehicleIndex < req.getProvidedVehicleCount() ? VehicleProvisionType.COMPANY_PROVIDED : VehicleProvisionType.DRIVER_PROVIDED)
 				.requestType(company == null ? RequestType.PERSONAL : RequestType.COMPANY)

@@ -21,6 +21,7 @@ import com.bootcamp.backend.assignment.dto.MyApplicationItem;
 import com.bootcamp.backend.assignment.entity.ShipmentApplication;
 import com.bootcamp.backend.assignment.entity.ShipmentApplicationStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.assignment.entity.VehicleUsageType;
 import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
@@ -29,10 +30,12 @@ import com.bootcamp.backend.notification.entity.NotificationType;
 import com.bootcamp.backend.notification.service.NotificationService;
 import com.bootcamp.backend.recurring.service.RecurringOfferService;
 import com.bootcamp.backend.request.entity.Shipment;
+import com.bootcamp.backend.request.entity.VehicleProvisionType;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
+import com.bootcamp.backend.vehicle.entity.OwnerType;
 import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.user.service.UserBlockService;
 
@@ -102,7 +105,19 @@ public class ApplicationServiceImpl implements ApplicationService {
 
 		Driver driver = driverRepository.findByUserIdForUpdateTimeout(userId)
 				.orElseThrow(() -> BusinessException.forbidden(DRIVER_ONLY));
-		Vehicle checked = eligibilityService.assertEligible(driver, shipment, request.vehicleId());
+		var usage = request.vehicleUsageType();
+		var policy = shipment.getVehicleProvisionType();
+		if ((policy == VehicleProvisionType.DRIVER_PROVIDED && usage == VehicleUsageType.COMPANY_PROVIDED)
+				|| (policy == VehicleProvisionType.COMPANY_PROVIDED && usage == VehicleUsageType.DRIVER_PROVIDED)) {
+			throw BusinessException.badRequest("화주가 허용한 차량 이용 방식을 선택해 주세요.");
+		}
+		Vehicle checked = eligibilityService.assertEligible(driver, shipment, request.vehicleId(), usage);
+		if (usage == null && policy != null) {
+			boolean provided = policy != VehicleProvisionType.DRIVER_PROVIDED
+					&& checked.getOwnerType() == OwnerType.COMPANY && shipment.getSenderCompany() != null
+					&& checked.getOwnerCompany().getCompanyId().equals(shipment.getSenderCompany().getCompanyId());
+			usage = provided ? VehicleUsageType.COMPANY_PROVIDED : VehicleUsageType.DRIVER_PROVIDED;
+		}
 
 		if (applicationRepository.findMyActive(driver.getDriverId(), shipment).isPresent()) {
 			throw BusinessException.conflict(DUPLICATE);
@@ -112,10 +127,11 @@ public class ApplicationServiceImpl implements ApplicationService {
 			throw BusinessException.badRequest(TOO_MANY);
 		}
 
-		// 차를 고르지 않았으면 NULL (검사용으로 고른 차를 저장하지 않음 → 회사 차는 선정 때 지정)
-		Vehicle vehicle = request.vehicleId() == null ? null : checked;
-		ShipmentApplication application = insert(
-				ShipmentApplication.apply(shipment, driver, vehicle, message, now));
+		// 선택 방식과 검사 차량을 함께 저장. 정책과 차량 지정이 모두 없는 이전 요청만 NULL 유지.
+		Vehicle vehicle = request.vehicleId() == null && usage == null ? null : checked;
+		var draft = ShipmentApplication.apply(shipment, driver, vehicle, message, now);
+		draft.chooseVehicleUsage(usage);
+		ShipmentApplication application = insert(draft);
 
 		notificationService.send(shipment.getSenderUser().getUserId(), NotificationType.APPLICATION_RECEIVED,
 				"새 지원이 도착했습니다",

@@ -74,6 +74,7 @@ public class AcceptServiceImpl implements AcceptService {
 	private final SanctionService sanctionService;
 	private final RecurringOfferService recurringOfferService;
 	private final Clock clock;
+    private final com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService vehicleReservations;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순). 긴급 요청은 항상 먼저 */
 	@Override
@@ -161,7 +162,7 @@ public class AcceptServiceImpl implements AcceptService {
         return OpenShipmentDetail.withPlan(shipment, eligibility, myActive, selectedAssignment(myActive),
                 shipmentStopRepository.findByShipment_ShipmentIdOrderBySeqAsc(shipmentId),
                 shipmentCargoItemRepository.findByShipment_ShipmentIdOrderByCargoItemIdAsc(shipmentId),
-                total, confirmed, remaining);
+                total, confirmed, remaining,vehicleReservations.forShipment(shipmentId).orElse(null));
 	}
 
 	/** P3-5: 선정된 내 지원서로 만든 배차 (REJECTED · CANCELLED 제외) → 상세에서 수락 · 거절할 배차 번호 · 상태 */

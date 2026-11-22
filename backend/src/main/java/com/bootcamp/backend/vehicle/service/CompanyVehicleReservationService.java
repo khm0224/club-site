@@ -15,6 +15,7 @@ import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.vehicle.entity.*;
 import com.bootcamp.backend.vehicle.repository.VehicleRepository;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.assignment.entity.VehicleUsageType;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 
 /** All reservation writers serialize on the vehicle row. Closed shipment reservations are historical only. */
@@ -29,7 +30,10 @@ public class CompanyVehicleReservationService {
         // Additive, idempotent schema migration; no existing rows or columns are changed.
         if(initializeSchema) new ResourceDatabasePopulator(new ClassPathResource("company-vehicle-reservations.sql")).execute(dataSource);
     }
-    public record Selection(int vehicleNumber, Long vehicleId) {}
+    public record Selection(int vehicleNumber, Long vehicleId, VehicleProvisionType vehicleProvisionType) {
+        public Selection(int vehicleNumber,Long vehicleId) { this(vehicleNumber,vehicleId,null); }
+        public VehicleProvisionType policy() { return vehicleProvisionType==null ? VehicleProvisionType.COMPANY_PROVIDED : vehicleProvisionType; }
+    }
     public record Reserved(Long vehicleId,String plate,VehicleType type,java.math.BigDecimal tonnage) {}
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public Map<Integer,Vehicle> validateAndLock(ShipmentCreateRequest req,Company company) {
@@ -43,13 +47,13 @@ public class CompanyVehicleReservationService {
         if (!Objects.equals(req.getProvidedVehicleCount(),selections.size())) throw BusinessException.badRequest("제공 차량 수와 선택 내용을 확인해 주세요.");
         var result=new HashMap<Integer,Vehicle>(); var ids=new HashSet<Long>();
         for(var selection:selections) {
-            if(selection==null || selection.vehicleId()==null || selection.vehicleNumber()<1 || selection.vehicleNumber()>req.getVehicleCount()
-                || !ids.add(selection.vehicleId()) || result.containsKey(selection.vehicleNumber()))
+            if(selection==null || selection.policy()==VehicleProvisionType.DRIVER_PROVIDED || selection.vehicleNumber()<1 || selection.vehicleNumber()>req.getVehicleCount()
+                || (selection.vehicleId()!=null && !ids.add(selection.vehicleId())) || result.containsKey(selection.vehicleNumber()))
                 throw BusinessException.badRequest("운송 계획과 차량은 중복 없이 선택해 주세요.");
             result.put(selection.vehicleNumber(),null);
         }
         var window=window(req);
-        for(var selection:selections.stream().sorted(Comparator.comparing(Selection::vehicleId)).toList()) {
+        for(var selection:selections.stream().filter(s -> s.vehicleId()!=null).sorted(Comparator.comparing(Selection::vehicleId)).toList()) {
             var vehicle=vehicles.findByIdForUpdate(selection.vehicleId())
                 .filter(v -> v.getOwnerType()==OwnerType.COMPANY && v.getOwnerCompany().getCompanyId().equals(company.getCompanyId()))
                 .orElseThrow(() -> BusinessException.badRequest("우리 회사 차량을 선택해 주세요."));
@@ -59,6 +63,14 @@ public class CompanyVehicleReservationService {
                 || !jobs.findVehicleIdsBookedBetween(List.of(vehicle.getVehicleId()),ShipmentAssignment.IN_PROGRESS,-1L,window[0],window[1]).isEmpty())
                 throw BusinessException.conflict("선택 차량의 예약 일정이 겹칩니다. 다른 차량을 선택해 주세요.");
             result.put(selection.vehicleNumber(),vehicle);
+        }
+        long pending=selections.stream().filter(s -> s.vehicleId()==null).count();
+        if(pending>0) {
+            long available=vehicles.findByOwnerCompany_CompanyIdOrderByVehicleIdDesc(company.getCompanyId()).stream()
+                .filter(v -> !ids.contains(v.getVehicleId()) && v.isApproved() && v.canCarry(req.getRequiredVehicleType(),req.getRequiredTonnage(),req.isRequiresLift()))
+                .filter(v -> !conflicts(v.getVehicleId(),window[0],window[1],-1L))
+                .filter(v -> jobs.findVehicleIdsBookedBetween(List.of(v.getVehicleId()),ShipmentAssignment.IN_PROGRESS,-1L,window[0],window[1]).isEmpty()).count();
+            if(available<pending) throw BusinessException.badRequest("조건과 일정에 맞는 회사 차량이 부족합니다.");
         }
         return result;
     }
@@ -93,16 +105,46 @@ public class CompanyVehicleReservationService {
     public boolean hasOpenReservation(Long vehicleId) {
         return jdbc.queryForObject("select count(*) from company_vehicle_reservations r join shipments s on s.shipment_id=r.shipment_id where r.vehicle_id=? and s.status not in ('CANCELLED','COMPLETED')",Long.class,vehicleId)>0;
     }
-    public void assertCanUse(Shipment shipment,Vehicle vehicle) {
-        var selected=forShipment(shipment.getShipmentId());
-        if(selected.isPresent() && !selected.get().vehicleId().equals(vehicle.getVehicleId()))
-            throw BusinessException.conflict("이 운송에 예약한 회사 차량을 사용해야 합니다.");
+    public LocalDateTime[] window(Shipment shipment) {
         var start=shipment.getPickupAt().minusHours(3);
         var end=shipment.getPickupAt().plusHours(3);
         if(shipment.getDeliveryAt()!=null && shipment.getDeliveryAt().isAfter(end)) end=shipment.getDeliveryAt();
         if(shipment.getDeliveryDueAt()!=null && shipment.getDeliveryDueAt().isAfter(end)) end=shipment.getDeliveryDueAt();
         if(shipment.getTripType()==TripType.ROUND_TRIP && shipment.getDeliveryDueAt()==null) end=end.plusDays(1);
-        if(conflicts(vehicle.getVehicleId(),start,end,shipment.getShipmentId()))
+        return new LocalDateTime[]{start,end};
+    }
+    public boolean isReservedElsewhere(Shipment shipment,Long vehicleId) {
+        var w=window(shipment);
+        return conflicts(vehicleId,w[0],w[1],shipment.getShipmentId());
+    }
+    public void assertCanUse(Shipment shipment,Vehicle vehicle) {
+        var selected=forShipment(shipment.getShipmentId());
+        if(shipment.getVehicleProvisionType()!=VehicleProvisionType.OPTIONAL && selected.isPresent() && !selected.get().vehicleId().equals(vehicle.getVehicleId()))
+            throw BusinessException.conflict("이 운송에 예약한 회사 차량을 사용해야 합니다.");
+        if(isReservedElsewhere(shipment,vehicle.getVehicleId()))
             throw BusinessException.conflict("다른 운송에서 예약한 차량입니다.");
+    }
+
+    /** Called with the shipment and chosen vehicle locked, inside assignment creation. */
+    public void finalizeVehicle(Shipment shipment,Vehicle vehicle,VehicleUsageType usage) {
+        boolean companyVehicle=vehicle.getOwnerType()==OwnerType.COMPANY && shipment.getSenderCompany()!=null
+            && vehicle.getOwnerCompany().getCompanyId().equals(shipment.getSenderCompany().getCompanyId());
+        boolean companyUsage=usage==VehicleUsageType.COMPANY_PROVIDED
+            || (usage==null && companyVehicle && shipment.getVehicleProvisionType()!=null
+                && shipment.getVehicleProvisionType()!=VehicleProvisionType.DRIVER_PROVIDED);
+        if((companyUsage && !companyVehicle) || (shipment.getVehicleProvisionType()==VehicleProvisionType.COMPANY_PROVIDED && !companyUsage))
+            throw BusinessException.badRequest("화주가 지정한 회사 차량을 선택해 주세요.");
+        assertCanUse(shipment,vehicle);
+        var reservation=forShipment(shipment.getShipmentId());
+        if(companyUsage && shipment.getVehicleProvisionType()!=null) {
+            if(reservation.isPresent() && !reservation.get().vehicleId().equals(vehicle.getVehicleId()))
+                throw BusinessException.conflict("이 운송에 예약한 회사 차량을 사용해야 합니다.");
+            if(reservation.isEmpty()) {
+                var w=window(shipment);
+                jdbc.update("insert into company_vehicle_reservations(shipment_id,vehicle_id,starts_at,ends_at) values (?,?,?,?)",shipment.getShipmentId(),vehicle.getVehicleId(),w[0],w[1]);
+            }
+        } else if(shipment.getVehicleProvisionType()==VehicleProvisionType.OPTIONAL) {
+            jdbc.update("delete from company_vehicle_reservations where shipment_id=?",shipment.getShipmentId());
+        }
     }
 }

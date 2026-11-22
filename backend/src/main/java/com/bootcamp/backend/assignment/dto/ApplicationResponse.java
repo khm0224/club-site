@@ -21,12 +21,13 @@ public record ApplicationResponse(
 		LocalDateTime appliedAt,
 		LocalDateTime withdrawnAt,
 		String rejectionReason,
-		LocalDateTime reviewedAt) {
+		LocalDateTime reviewedAt,
+        com.bootcamp.backend.assignment.entity.VehicleUsageType vehicleUsageType) {
 
 	public static ApplicationResponse from(ShipmentApplication a) {
 		Vehicle v = a.getVehicle();
 		return new ApplicationResponse(a.getShipmentApplicationId(), a.getShipment().getShipmentId(), a.getStatus(),
 				a.getStatus().getLabel(), v == null ? null : v.getVehicleId(), v == null ? null : v.getPlateNumber(),
-				a.getMessage(), a.getAppliedAt(), a.getWithdrawnAt(), a.getRejectionReason(), a.getReviewedAt());
+				a.getMessage(), a.getAppliedAt(), a.getWithdrawnAt(), a.getRejectionReason(), a.getReviewedAt(),a.getVehicleUsageType());
 	}
 }

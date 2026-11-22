@@ -322,7 +322,7 @@ CREATE TABLE "shipments" (
   "updated_at" timestamp,
   CONSTRAINT "chk_shipment_title" CHECK (title IS NULL OR length(trim(title)) > 0),
   CONSTRAINT "chk_shipment_load_type" CHECK (load_type IN ('EXCLUSIVE', 'SHARED_ALLOWED')),
-  CONSTRAINT "chk_shipment_vehicle_provision" CHECK (vehicle_provision_type IS NULL OR vehicle_provision_type IN ('DRIVER_PROVIDED', 'COMPANY_PROVIDED')),
+  CONSTRAINT "chk_shipment_vehicle_provision" CHECK (vehicle_provision_type IS NULL OR vehicle_provision_type IN ('DRIVER_PROVIDED', 'COMPANY_PROVIDED', 'OPTIONAL')),
   CONSTRAINT "chk_shipment_recurrence_link" CHECK ((recurring_id IS NULL AND recurring_run_id IS NULL AND recurring_slot_no IS NULL) OR (recurring_id IS NOT NULL AND recurring_run_id IS NOT NULL AND recurring_slot_no IS NOT NULL AND recurring_slot_no > 0 AND group_id IS NOT NULL)),
   CONSTRAINT "chk_shipment_trip_type" CHECK (trip_type IN ('ONE_WAY', 'ROUND_TRIP')),
   CONSTRAINT "chk_shipment_delivery_lng" CHECK (delivery_lng BETWEEN -180 AND 180),
@@ -357,6 +357,7 @@ CREATE TABLE "shipments" (
 );
 
 CREATE TABLE "shipment_applications" (
+  "vehicle_usage_type" varchar(20) CHECK (vehicle_usage_type IS NULL OR vehicle_usage_type IN ('DRIVER_PROVIDED','COMPANY_PROVIDED')),
   "shipment_application_id" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   "shipment_id" bigint NOT NULL,
   "driver_id" bigint NOT NULL,

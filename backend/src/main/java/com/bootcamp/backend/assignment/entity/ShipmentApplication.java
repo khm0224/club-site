@@ -52,6 +52,12 @@ public class ShipmentApplication {
 	@JoinColumn(name = "vehicle_id")
 	private Vehicle vehicle;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name="vehicle_usage_type",length=20)
+    private VehicleUsageType vehicleUsageType;
+
+    public void chooseVehicleUsage(VehicleUsageType usage) { this.vehicleUsageType=usage; }
+
 	@Column(columnDefinition = "text")
 	private String message;
 

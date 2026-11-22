@@ -38,6 +38,29 @@ DB 등 다른 설정을 바꿀 때는 의도한 변경인지 확인합니다. �
 
 ## 회사 차량 임시 승인
 
+### 차량 이용 정책 및 지원서 선택
+
+`shipments.vehicle_provision_type`은 `DRIVER_PROVIDED`(기사 차량 필수),
+`COMPANY_PROVIDED`(회사 차량 필수), `OPTIONAL`(기사 선택)을 허용합니다.
+기존 NULL은 이전 무관 정책으로 유지합니다. 기존 DB에는 OPTIONAL CHECK 확장과
+`shipment_applications.vehicle_usage_type varchar(20)` 추가 SQL을 먼저 적용해야 합니다.
+신규 테스트/설치용 ver18·ver19 SQL 및 DBML에는 반영되어 있습니다.
+
+등록의 `providedVehicles` 항목은 `{vehicleNumber, vehicleId, vehicleProvisionType}`입니다.
+제공 항목의 정책은 COMPANY_PROVIDED 또는 OPTIONAL이며 생략하면 COMPANY_PROVIDED입니다.
+목록에 없는 차량 계획은 DRIVER_PROVIDED로 저장합니다. `vehicleId:null`은 배차 시 지정으로,
+등록 시 조건에 맞는 회사 차량 수만 확인하고 예약하지 않습니다. ID를 지정한 경우에만 예약합니다.
+
+지원 API는 `{vehicleId?, message?, vehicleUsageType?}`를 받습니다. usage는 DRIVER_PROVIDED 또는
+COMPANY_PROVIDED만 허용하며 화주의 정책과 일치해야 합니다. 기존 기사 화면의 생략 요청은
+현재 정책과 검사에 통과한 차량을 기준으로 선택을 추론합니다. OPTIONAL은 기본적으로 제공 차량을
+먼저 검사하고 없으면 기사 차량을 검사합니다. 선택 결과와 검사 차량을 지원서에 저장하며,
+선정 때도 같은 사용 방식으로 재검사합니다. 회사 차량 선택 시 예약을 확보하고 기사 차량으로
+선정하면 기존 회사 차량 예약을 해제합니다. 운임은 변경하지 않습니다.
+
+기사 상세 응답에 `vehicleProvisionType`과 `providedVehicle`(지정되었을 때)을 추가했습니다.
+기사 화면의 선택 UI와 회사 차량 문구 조정은 별도 후속 작업입니다.
+
 회사 차량 사진은 선택 사항입니다. 등록·수정 JSON의 `photoData`에 JPG/PNG data URL(원본 최대 5MB)을
 보내면 이미지 검사 후 긴 변 최대 512px JPEG로 변환하여 `company_vehicle_photos`에 저장합니다.
 `null` 또는 생략은 유지, 빈 문자열은 삭제입니다. 사진은 소유 회사 관리자만 조회할 수 있습니다.

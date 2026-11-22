@@ -164,8 +164,12 @@ class ReviewSupport {
 
 	/** 조건 검사 실패는 화주에게 400 + 같은 메시지 (기사용 403 "인증 전" 을 그대로 넘기지 않음) */
 	Vehicle eligible(Driver lockedDriver, Shipment lockedShipment, Long vehicleIdOrNull) {
+        return eligible(lockedDriver,lockedShipment,vehicleIdOrNull,null);
+    }
+    Vehicle eligible(Driver lockedDriver, Shipment lockedShipment, Long vehicleIdOrNull,
+            com.bootcamp.backend.assignment.entity.VehicleUsageType usage) {
 		try {
-			return eligibilityService.assertEligible(lockedDriver, lockedShipment, vehicleIdOrNull);
+			return eligibilityService.assertEligible(lockedDriver, lockedShipment, vehicleIdOrNull,usage);
 		} catch (BusinessException e) {
 			throw BusinessException.badRequest(e.getMessage());
 		}

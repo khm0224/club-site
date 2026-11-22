@@ -26,7 +26,9 @@ public record OpenShipmentDetail(
 		Eligibility eligibility,
 		MyApplication myApplication,
         List<PublicStop> stops, List<CargoInfo> cargoItems, BigDecimal maxOnboardWeightKg,
-        LoadType loadType, long groupTotal, long confirmedVehicleCount, long groupRemaining) {
+        LoadType loadType, long groupTotal, long confirmedVehicleCount, long groupRemaining,
+        com.bootcamp.backend.request.entity.VehicleProvisionType vehicleProvisionType,
+        com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle) {
 
     /** 공개 경로에는 담당자 이름·전화번호를 포함하지 않습니다. */
     public record PublicStop(Long stopId, int seq, StopType stopType, String address,
@@ -40,9 +42,15 @@ public record OpenShipmentDetail(
     public static OpenShipmentDetail withPlan(Shipment s, Eligibility eligibility,
             ShipmentApplication application, ShipmentAssignment assignment, List<ShipmentStop> stops,
             List<ShipmentCargoItem> items, long total, long confirmed, long remaining) {
+        return withPlan(s,eligibility,application,assignment,stops,items,total,confirmed,remaining,null);
+    }
+    public static OpenShipmentDetail withPlan(Shipment s, Eligibility eligibility,
+            ShipmentApplication application, ShipmentAssignment assignment, List<ShipmentStop> stops,
+            List<ShipmentCargoItem> items, long total, long confirmed, long remaining,
+            com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle) {
         return new OpenShipmentDetail(ShipmentSummary.from(s), eligibility, MyApplication.from(application, assignment),
                 stops.stream().map(PublicStop::from).toList(), items.stream().map(CargoInfo::from).toList(),
-                s.getMaxOnboardWeightKg(), s.getLoadType(), total, confirmed, remaining);
+                s.getMaxOnboardWeightKg(), s.getLoadType(), total, confirmed, remaining,s.getVehicleProvisionType(),providedVehicle);
     }
 
 	/**

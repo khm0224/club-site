@@ -14,11 +14,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import com.bootcamp.backend.assignment.entity.AssignmentStatus;
+import com.bootcamp.backend.assignment.entity.VehicleUsageType;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.assignment.service.EligibilityResult.Block;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.request.entity.Shipment;
+import com.bootcamp.backend.request.entity.VehicleProvisionType;
 import com.bootcamp.backend.user.entity.Company;
 import com.bootcamp.backend.user.entity.CompanyStatus;
 import com.bootcamp.backend.user.entity.Driver;
@@ -66,6 +68,11 @@ public class EligibilityService {
 
 	/** 읽기 전용 (잠금 없음): 상세 화면의 항목별 값 + 첫 실패 사유 */
 	public EligibilityResult evaluate(Driver driver, Shipment shipment, Long vehicleIdOrNull) {
+        return evaluate(driver,shipment,vehicleIdOrNull,null);
+    }
+
+    public EligibilityResult evaluate(Driver driver, Shipment shipment, Long vehicleIdOrNull,
+            VehicleUsageType usage) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		LocalDate today = LocalDate.now(clock);
 		LocalDateTime pickupAt = shipment.getPickupAt();
@@ -84,7 +91,7 @@ public class EligibilityService {
 		List<LocalDateTime> active = assignmentRepository.findActivePickupTimesOfDriver(driver.getDriverId(), ACTIVE,
 				shipment.getShipmentId());
 		Optional<LocalDateTime> conflict = active.stream().filter(t -> within(t, pickupAt)).findFirst(); // 이른 순 정렬
-		VehiclePick pick = pickVehicle(driver, shipment, vehicleIdOrNull);
+		VehiclePick pick = pickVehicle(driver, shipment, vehicleIdOrNull,usage);
 		Optional<Vehicle> vehicle = pick.vehicle();
 
 		Block block = null;
@@ -114,7 +121,11 @@ public class EligibilityService {
 
 	/** 쓰기 경로: 요청 · 기사 행을 잠근 뒤 호출. 첫 실패를 BusinessException 으로, 통과면 쓸 차량을 돌려줌 */
 	public Vehicle assertEligible(Driver lockedDriver, Shipment lockedShipment, Long vehicleIdOrNull) {
-		EligibilityResult r = evaluate(lockedDriver, lockedShipment, vehicleIdOrNull);
+        return assertEligible(lockedDriver,lockedShipment,vehicleIdOrNull,null);
+    }
+    public Vehicle assertEligible(Driver lockedDriver, Shipment lockedShipment, Long vehicleIdOrNull,
+            VehicleUsageType usage) {
+		EligibilityResult r = evaluate(lockedDriver, lockedShipment, vehicleIdOrNull,usage);
 		if (r.block() != null) {
 			throw new BusinessException(r.block().status(), r.block().message());
 		}
@@ -129,15 +140,32 @@ public class EligibilityService {
 	 * 차량 검사를 모두 통과한 첫 차 (지정하면 그 차만 후보).
 	 * 마지막 검사: 그 차로 운송할 사업체(AssignmentCreator 와 같은 규칙)가 ACTIVE 여야 함 (폐업 · 정지면 제외)
 	 */
-	private VehiclePick pickVehicle(Driver driver, Shipment shipment, Long vehicleIdOrNull) {
+	private VehiclePick pickVehicle(Driver driver, Shipment shipment, Long vehicleIdOrNull,
+            VehicleUsageType usage) {
         var reserved=vehicleReservations.forShipment(shipment.getShipmentId());
-        List<Vehicle> pool=reserved.isPresent() ? vehicleRepository.findById(reserved.get().vehicleId()).stream().toList()
-            : vehicleRepository.findUsableByUserId(driver.getUser().getUserId());
+        var policy=shipment.getVehicleProvisionType();
+        var companyPolicy=policy==VehicleProvisionType.COMPANY_PROVIDED;
+        var optional=policy==VehicleProvisionType.OPTIONAL;
+        if ((companyPolicy && usage==VehicleUsageType.DRIVER_PROVIDED)
+            || (policy==VehicleProvisionType.DRIVER_PROVIDED && usage==VehicleUsageType.COMPANY_PROVIDED))
+            return new VehiclePick(Optional.empty(),false);
+        List<Vehicle> own=vehicleRepository.findUsableByUserId(driver.getUser().getUserId());
+        List<Vehicle> provided=reserved.isPresent() ? vehicleRepository.findById(reserved.get().vehicleId()).stream().toList()
+            : shipment.getSenderCompany()!=null && (companyPolicy || optional)
+                ? vehicleRepository.findByOwnerCompany_CompanyIdOrderByVehicleIdDesc(shipment.getSenderCompany().getCompanyId()) : List.of();
+        List<Vehicle> pool;
+        if(usage==VehicleUsageType.DRIVER_PROVIDED) pool=optional
+            ? own.stream().filter(v -> v.getOwnerType()==OwnerType.USER || shipment.getSenderCompany()==null
+                || !v.getOwnerCompany().getCompanyId().equals(shipment.getSenderCompany().getCompanyId())).toList() : own;
+        else if(companyPolicy || usage==VehicleUsageType.COMPANY_PROVIDED) pool=provided;
+        else if(optional) pool=java.util.stream.Stream.concat(provided.stream(),own.stream()).distinct().toList();
+        else pool=reserved.isPresent() ? provided : own;
 		List<Vehicle> candidates = pool.stream()
 				.filter(v -> vehicleIdOrNull == null || v.getVehicleId().equals(vehicleIdOrNull))
 				.filter(Vehicle::isApproved)
 				.filter(v -> v.canCarry(shipment.getRequiredVehicleType(), shipment.getRequiredTonnage(),
 						shipment.isRequiresLift()))
+                .filter(v -> !vehicleReservations.isReservedElsewhere(shipment,v.getVehicleId()))
 				.toList();
 		if (candidates.isEmpty()) {
 			return new VehiclePick(Optional.empty(), false);
