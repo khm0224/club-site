@@ -5,7 +5,7 @@ import { changeDrivable } from '../../api/userApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Empty, FOCUS, Loading } from '../../components/common/ui'
 import { Icon } from '../../components/common/consoleIcons'
-import { areaShort, dateTime, shipmentStatusLabel, won } from '../../utils/format'
+import { areaShort, shipmentStatusLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 import AssignmentDecision from '../../components/driver/AssignmentDecision'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
@@ -20,6 +20,8 @@ import { CTA } from './open-detail/ctaStyle'
 import DetailBar from './open-detail/DetailBar'
 import DetailHead from './open-detail/DetailHead'
 import EligibilityFold from './open-detail/EligibilityFold'
+import VehicleChoice from './open-detail/VehicleChoice'
+import { usageLabel, vehicleChoiceOf } from './open-detail/vehicleSelection'
 import FactList from './open-detail/FactList'
 import Fold from './open-detail/Fold'
 import StopList from './open-detail/StopList'
@@ -68,6 +70,7 @@ export default function OpenRequestDetailPage() {
   const [busy, setBusy] = useState(false) // 지원 중
   const [withdrawing, setWithdrawing] = useState(false)
   const [retrying, setRetrying] = useState(false)
+  const [vehicleChoice, setVehicleChoice] = useState({ id: null, usage: null })
   const errRef = useRef(null)
   const titleRef = useRef(null)
   const headRef = useRef(null) // 판 제목 (철회 뒤 지원 버튼을 누를 수 없을 때 포커스)
@@ -78,6 +81,12 @@ export default function OpenRequestDetailPage() {
   const data = loaded.id === id ? loaded.data : null
   const loadError = loaded.id === id ? loaded.error : ''
   const gone = loaded.id === id && loaded.gone
+  const selectedVehicle = vehicleChoiceOf(data, vehicleChoice.id === id ? vehicleChoice.usage : null)
+  const elig = selectedVehicle?.eligibility ?? data?.eligibility
+  const vehicleUsage = selectedVehicle?.vehicleUsageType ?? data?.myApplication?.vehicleUsageType
+    ?? (data?.vehicleProvisionType === 'COMPANY_PROVIDED' ? 'COMPANY_PROVIDED'
+      : data?.vehicleProvisionType === 'DRIVER_PROVIDED' ? 'DRIVER_PROVIDED' : null)
+  const vehicleName = usageLabel(vehicleUsage)
 
   // 처음·주소 바뀔 때 불러오기 (늦게 온 이전 응답은 버림)
   useEffect(() => {
@@ -139,7 +148,9 @@ export default function OpenRequestDetailPage() {
     const clearReason = 'myApplication' in changes && !changes.myApplication
     return {
       ...l,
-      data: { ...l.data, ...changes, eligibility: el && { ...el, canApply: false, ...(clearReason ? { blockedReason: null } : {}) } },
+      data: { ...l.data, ...changes, eligibility: el && { ...el, canApply: false, ...(clearReason ? { blockedReason: null } : {}) },
+        vehicleOptions: l.data.vehicleOptions?.map(o => ({ ...o, eligibility: { ...o.eligibility, canApply: false,
+          ...(clearReason ? { blockedReason: null } : {}) } })) },
     }
   })
   const showError = (msg) => {
@@ -158,14 +169,8 @@ export default function OpenRequestDetailPage() {
   //   켜기 실패 = 오류만 보이고 지원하지 않음
   const onApply = async (ev, driveOnly = false) => {
     const trigger = ev.currentTarget // 버튼이 둘(휴대폰 아래 바 · PC 판)이라 누른 쪽으로 포커스를 돌려줌
-    const ok = await confirm(driveOnly
-      ? applyConfirmOf(data, { off: true, car: data.eligibility?.suitablePlateNumber ?? null })
-      : {
-        title: '이 요청에 지원할까요?',
-        desc: '화주가 지원자를 검토한 뒤 선정 여부가 정해져요. 검토 중에는 철회할 수 있어요.',
-        rows: [['운송비', won(data.estimatedFare)], ['출발', data.pickupAddress], ['도착', data.deliveryAddress], ['상차', dateTime(data.pickupAt)]],
-        okLabel: '지원하기',
-      })
+    const ok = await confirm(applyConfirmOf(data, { off: driveOnly, car: elig?.suitablePlateNumber,
+      carLabel: vehicleName, usage: vehicleUsage ? vehicleName : null }))
     restore(trigger)
     if (!ok) return
     setBusy(true)
@@ -182,10 +187,14 @@ export default function OpenRequestDetailPage() {
         }
         driveOn = true
       }
-      const res = await applyRequest(id)
+      const res = await applyRequest(id, {
+        ...(vehicleUsage ? { vehicleUsageType: vehicleUsage } : {}),
+        ...(selectedVehicle?.vehicleId ? { vehicleId: selectedVehicle.vehicleId } : {}),
+      })
       const a = res.data
       pendingFocus.current = 'status'
-      if ((await refresh()) === 'fail') patch({ myApplication: { shipmentApplicationId: a?.shipmentApplicationId, status: a?.status ?? 'PENDING', statusLabel: a?.statusLabel } })
+      if ((await refresh()) === 'fail') patch({ myApplication: { shipmentApplicationId: a?.shipmentApplicationId, status: a?.status ?? 'PENDING', statusLabel: a?.statusLabel,
+        vehicleUsageType: a?.vehicleUsageType, vehicleId: a?.vehicleId, plateNumber: a?.plateNumber } })
       setNotice(driveOn ? '운행을 켜고 지원했어요. 화주가 검토 중이에요.' : '지원했어요. 화주가 검토 중이에요.')
     } catch (err) {
       if (isGone(err)) { setLoaded(failed(id, err)); return } // 그사이 마감 → 마감 안내로
@@ -278,7 +287,6 @@ export default function OpenRequestDetailPage() {
     )
   }
 
-  const elig = data.eligibility // 응답에 지원 조건이 빠지면 null → "확인하지 못했어요" 한 줄
   const e = elig ?? {}
   const open = data.status === 'REQUESTED'
   // 내 진행 중 지원서 (PENDING · SELECTED 만 옴). 있으면 지원 버튼 대신 지원 상태
@@ -307,12 +315,14 @@ export default function OpenRequestDetailPage() {
     ...(e.scheduleConflict !== undefined ? [{ key: 'schedule', ok: !scheduleBad, text: scheduleText,
       short: tooMany ? '진행 중인 운송이 꽉 찼어요' : '다른 운송과 시간이 겹쳐요' }] : []),
     { key: 'vehicle', ok: !!e.hasSuitableVehicle,
-      text: !e.hasSuitableVehicle ? '조건에 맞는 승인된 운행 가능 차량이 없어요' : e.suitablePlateNumber ? '조건에 맞는 내 차' : '조건에 맞는 차량이 있어요',
-      plate: e.hasSuitableVehicle ? e.suitablePlateNumber : null, short: '맞는 차량이 없어요' },
+      text: !e.hasSuitableVehicle ? `조건에 맞는 ${vehicleName}이 없어요` : `조건에 맞는 ${vehicleName}`,
+      plate: e.hasSuitableVehicle ? e.suitablePlateNumber : null, plateLabel: vehicleName, short: `맞는 ${vehicleName}이 없어요` },
   ]
   // 운행만 꺼져 있음 = 위 조건 목록(지원 조건 펼치기가 그리는 것과 같은 목록)에서 운행 말고는 모두 충족
   //   → 막지 않고 [운행 켜고 지원하기] (요청 찾기 미리보기와 같음). 목록에 조건이 늘어도 그 조건이 안 되면 자연히 막힘
-  const driveOnly = open && !mine && !!elig && !e.drivable && checks.every((c) => c.ok || c.key === 'drivable')
+  const driveOnly = open && !mine && !!elig && !e.drivable
+    && e.blockedReason === '배차 가능 상태를 켜야 수락할 수 있습니다.'
+    && checks.every((c) => c.ok || c.key === 'drivable')
   const blocked = driveOnly ? ''
     : !open ? (mineAssigned ? '내가 배차받은 운송이에요' : '이미 배차된 요청이에요')
     : !elig ? '지원 조건을 확인하지 못했어요'
@@ -322,7 +332,7 @@ export default function OpenRequestDetailPage() {
     : e.licenseValid === false ? '면허 갱신이 필요해요'
     : tooMany ? '진행 중인 운송이 꽉 찼어요'
     : e.scheduleConflict === true ? '다른 운송과 시간이 겹쳐요'
-    : !e.hasSuitableVehicle ? '맞는 차량이 없어요'
+    : !e.hasSuitableVehicle ? `맞는 ${vehicleName}이 없어요`
     : !e.canApply ? (e.blockedReason || '지금은 지원할 수 없어요')
     : ''
   const label = busy ? '지원 중…' : driveOnly ? '운행 켜고 지원하기' : '이 요청에 지원하기'
@@ -353,7 +363,7 @@ export default function OpenRequestDetailPage() {
   const fix = mine || driveOnly ? null
     : !e.verified ? { key: 'verified', to: '/driver/verify', label: reverifyOnly ? '본인인증 다시 하러 가기' : '기사 인증하러 가기' }
     : e.licenseValid === false ? { key: 'license', to: '/driver/verify', label: '면허 갱신하러 가기' }
-    : !e.hasSuitableVehicle ? { key: 'vehicle', to: '/driver/vehicles/new', label: '맞는 차량 등록하러 가기' }
+    : !e.hasSuitableVehicle && vehicleUsage !== 'COMPANY_PROVIDED' ? { key: 'vehicle', to: '/driver/vehicles/new', label: '맞는 차량 등록하러 가기' }
     : !e.drivable ? { key: 'drivable', to: '/driver/open', label: '운행 상태 켜러 가기' }
     : null
   // 펼치기에 그릴 줄: 해결 링크 한 개를 붙이고, 운행만 꺼짐이면 운행 줄은 실패가 아닌 참고(warn, 주황 네모)
@@ -372,7 +382,9 @@ export default function OpenRequestDetailPage() {
   // 지원 판 (PC 오른쪽 · 좁으면 왼쪽 판 안). useWide 로 한 곳에만 그림 → ref 가 하나씩
   const panel = (
     <ApplyPanel data={data} showFare={wide}>
-      <EligibilityFold key={id} elig={elig} checks={checkRows} canGo={canGo} descId={descId} headRef={headRef} />
+      <VehicleChoice data={data} selected={selectedVehicle} disabled={busy || withdrawing || !open || !!mine} readOnly={!!mine || !open}
+        onChange={usage => { setVehicleChoice({ id, usage }); setActionError('') }} />
+      <EligibilityFold key={`${id}-${vehicleUsage}`} elig={elig} checks={checkRows} canGo={canGo} descId={descId} headRef={headRef} />
       {mine && (
         <p ref={statusRef} tabIndex={-1} className={`mt-4 flex items-start gap-2 text-[18px] font-black leading-7 ${mineTone} ${FOCUS}`}>
           {mine.status === 'PENDING' && <Icon name="check" className="mt-1" />}

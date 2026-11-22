@@ -25,13 +25,14 @@ export default function EligibilityFold({ elig, checks, canGo, descId, headRef }
   }
   const bad = checks.filter((c) => !c.ok && !c.warn)
   const warn = checks.find((c) => !c.ok && c.warn)
-  const plate = checks.find((c) => c.key === 'vehicle' && c.ok)?.plate
+  const vehicle = checks.find((c) => c.key === 'vehicle' && c.ok)
   const title = bad.length
     ? <span className="text-red-700"><span aria-hidden="true">✕ </span>{bad.length}개 안 됨<span className="sr-only">: 지원 조건</span></span>
     : <span className="text-green-700"><span aria-hidden="true">✓ </span>{canGo ? '지원할 수 있어요' : `조건 ${checks.length}개 모두 충족`}</span>
   const summary = bad.length
     ? `${bad[0].short}${bad.length > 1 ? ` 외 ${bad.length - 1}개` : ''}`
-    : [warn ? warn.short : canGo ? `조건 ${checks.length}개 모두 충족` : null, plate ? `내 차 ${plate}` : null].filter(Boolean).join(' · ') || null
+    : [warn ? warn.short : canGo ? `조건 ${checks.length}개 모두 충족` : null,
+      vehicle?.plate ? `${vehicle.plateLabel ?? '이용 차량'} ${vehicle.plate}` : null].filter(Boolean).join(' · ') || null
 
   return (
     <Fold variant="box" title={title} summary={summary} defaultOpen={bad.length > 0} ref={headRef}>

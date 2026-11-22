@@ -58,8 +58,10 @@ COMPANY_PROVIDED만 허용하며 화주의 정책과 일치해야 합니다. 기
 선정 때도 같은 사용 방식으로 재검사합니다. 회사 차량 선택 시 예약을 확보하고 기사 차량으로
 선정하면 기존 회사 차량 예약을 해제합니다. 운임은 변경하지 않습니다.
 
-기사 상세 응답에 `vehicleProvisionType`과 `providedVehicle`(지정되었을 때)을 추가했습니다.
-기사 화면의 선택 UI와 회사 차량 문구 조정은 별도 후속 작업입니다.
+기사 상세 응답은 `vehicleProvisionType`, `providedVehicle`(지정되었을 때), `vehicleOptions`를 포함합니다.
+`vehicleOptions`는 허용된 이용 방식별 차량 ID·번호·차종·톤수와 서버의 지원 조건 검사 결과입니다.
+기사 상세 화면에서는 OPTIONAL일 때 두 방식을 선택할 수 있고, 차량이 없는 항목도 사유와 함께 표시합니다.
+지원 확인 후 선택한 방식과 차량 ID를 전송합니다. 지원 후에는 `myApplication`에 저장된 방식·차량을 표시합니다.
 
 회사 차량 사진은 선택 사항입니다. 등록·수정 JSON의 `photoData`에 JPG/PNG data URL(원본 최대 5MB)을
 보내면 이미지 검사 후 긴 변 최대 512px JPEG로 변환하여 `company_vehicle_photos`에 저장합니다.

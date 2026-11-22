@@ -12,6 +12,8 @@ import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentApplication;
 import com.bootcamp.backend.assignment.entity.ShipmentApplicationStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.assignment.entity.VehicleUsageType;
+import com.bootcamp.backend.vehicle.entity.VehicleType;
 import com.bootcamp.backend.request.dto.ShipmentSummary;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -28,7 +30,12 @@ public record OpenShipmentDetail(
         List<PublicStop> stops, List<CargoInfo> cargoItems, BigDecimal maxOnboardWeightKg,
         LoadType loadType, long groupTotal, long confirmedVehicleCount, long groupRemaining,
         com.bootcamp.backend.request.entity.VehicleProvisionType vehicleProvisionType,
-        com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle) {
+        com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle,
+        List<VehicleOption> vehicleOptions) {
+
+    /** Each permitted usage has its own server-checked vehicle and eligibility. */
+    public record VehicleOption(VehicleUsageType vehicleUsageType, Long vehicleId, String plateNumber,
+            VehicleType vehicleType, BigDecimal tonnage, Eligibility eligibility) {}
 
     /** 공개 경로에는 담당자 이름·전화번호를 포함하지 않습니다. */
     public record PublicStop(Long stopId, int seq, StopType stopType, String address,
@@ -48,9 +55,18 @@ public record OpenShipmentDetail(
             ShipmentApplication application, ShipmentAssignment assignment, List<ShipmentStop> stops,
             List<ShipmentCargoItem> items, long total, long confirmed, long remaining,
             com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle) {
+        return withPlan(s, eligibility, application, assignment, stops, items, total, confirmed, remaining,
+                providedVehicle, List.of());
+    }
+    public static OpenShipmentDetail withPlan(Shipment s, Eligibility eligibility,
+            ShipmentApplication application, ShipmentAssignment assignment, List<ShipmentStop> stops,
+            List<ShipmentCargoItem> items, long total, long confirmed, long remaining,
+            com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle,
+            List<VehicleOption> vehicleOptions) {
         return new OpenShipmentDetail(ShipmentSummary.from(s), eligibility, MyApplication.from(application, assignment),
                 stops.stream().map(PublicStop::from).toList(), items.stream().map(CargoInfo::from).toList(),
-                s.getMaxOnboardWeightKg(), s.getLoadType(), total, confirmed, remaining,s.getVehicleProvisionType(),providedVehicle);
+                s.getMaxOnboardWeightKg(), s.getLoadType(), total, confirmed, remaining,s.getVehicleProvisionType(),providedVehicle,
+                vehicleOptions);
     }
 
 	/**
@@ -73,7 +89,8 @@ public record OpenShipmentDetail(
 	 * 그 밖에는 null. acceptDeadline = 그 배차가 PENDING 일 때 응답 기한 (10번 #16), 아니면 null
 	 */
 	public record MyApplication(Long shipmentApplicationId, ShipmentApplicationStatus status, String statusLabel,
-			Long shipmentAssignmentId, AssignmentStatus assignmentStatus, LocalDateTime acceptDeadline) {
+			Long shipmentAssignmentId, AssignmentStatus assignmentStatus, LocalDateTime acceptDeadline,
+            VehicleUsageType vehicleUsageType, Long vehicleId, String plateNumber) {
 
 		public static MyApplication from(ShipmentApplication a, ShipmentAssignment assignmentOrNull) {
 			if (a == null) {
@@ -81,7 +98,9 @@ public record OpenShipmentDetail(
 			}
 			ShipmentAssignment asg = a.getStatus() == ShipmentApplicationStatus.SELECTED ? assignmentOrNull : null;
 			return new MyApplication(a.getShipmentApplicationId(), a.getStatus(), a.getStatus().getLabel(),
-					asg == null ? null : asg.getShipmentAssignmentId(), asg == null ? null : asg.getStatus(), asg == null ? null : asg.acceptDeadline());
+					asg == null ? null : asg.getShipmentAssignmentId(), asg == null ? null : asg.getStatus(), asg == null ? null : asg.acceptDeadline(),
+                    a.getVehicleUsageType(), a.getVehicle() == null ? null : a.getVehicle().getVehicleId(),
+                    a.getVehicle() == null ? null : a.getVehicle().getPlateNumber());
 		}
 	}
 

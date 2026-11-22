@@ -21,6 +21,7 @@ import com.bootcamp.backend.assignment.entity.AssignmentStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentApplication;
 import com.bootcamp.backend.assignment.entity.ShipmentApplicationStatus;
 import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.assignment.entity.VehicleUsageType;
 import com.bootcamp.backend.assignment.repository.ShipmentApplicationRepository;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
@@ -29,6 +30,7 @@ import com.bootcamp.backend.recurring.service.RecurringOfferService;
 import com.bootcamp.backend.request.dto.ShipmentListItem;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.entity.ShipmentStatus;
+import com.bootcamp.backend.request.entity.VehicleProvisionType;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.request.repository.ShipmentCargoItemRepository;
 import com.bootcamp.backend.request.repository.ShipmentStopRepository;
@@ -125,16 +127,12 @@ public class AcceptServiceImpl implements AcceptService {
 		if (access == Access.NONE) {
 			throw BusinessException.notFound(NOT_FOUND);
 		}
-		EligibilityResult r = eligibilityService.evaluate(driver, shipment, null);
-
 		boolean open = shipment.getStatus() == ShipmentStatus.REQUESTED;
-		boolean canApply = open && r.eligible();
-		String blockedReason = open ? r.blockedReason() : access == Access.MINE ? MY_ASSIGNMENT : ALREADY_TAKEN;
+		String blockedReason = open ? null : access == Access.MINE ? MY_ASSIGNMENT : ALREADY_TAKEN;
 
 		// P5-4: 이 행에 정기 우선 제안이 걸려 있으면 다른 기사 · 우선 기사 모두 지원 불가 (우선 기사는 제안 화면에서 수락)
 		String offerReason = open ? recurringOfferService.driverBlockReason(shipment, userId) : null;
 		if (offerReason != null) {
-			canApply = false;
 			blockedReason = offerReason;
 		}
 
@@ -142,12 +140,30 @@ public class AcceptServiceImpl implements AcceptService {
 		ShipmentApplication myActive = applicationRepository.findMyActive(driver.getDriverId(), shipment)
 				.orElse(null);
 		if (myActive != null && access == Access.OPEN) {
-			canApply = false;
 			blockedReason = ApplicationServiceImpl.DUPLICATE;
 		}
-		var eligibility = new OpenShipmentDetail.Eligibility(r.verified(), r.drivable(), r.vehicle().isPresent(),
-				r.vehicle().map(Vehicle::getPlateNumber).orElse(null), r.licenseValid(),
-				r.scheduleConflict(), r.pickupPassed(), blockedReason, canApply);
+        var policy = shipment.getVehicleProvisionType();
+        List<VehicleUsageType> usages = policy == VehicleProvisionType.OPTIONAL
+                ? List.of(VehicleUsageType.COMPANY_PROVIDED, VehicleUsageType.DRIVER_PROVIDED)
+                : policy == VehicleProvisionType.COMPANY_PROVIDED ? List.of(VehicleUsageType.COMPANY_PROVIDED)
+                : policy == VehicleProvisionType.DRIVER_PROVIDED ? List.of(VehicleUsageType.DRIVER_PROVIDED) : List.of();
+        var options = new java.util.ArrayList<OpenShipmentDetail.VehicleOption>();
+        for (var usage : usages) {
+            Long selectedVehicleId = myActive != null && myActive.getVehicleUsageType() == usage && myActive.getVehicle() != null
+                    ? myActive.getVehicle().getVehicleId() : null;
+            var result = eligibilityService.evaluate(driver, shipment, selectedVehicleId, usage);
+            var vehicle = result.vehicle().orElse(null);
+            options.add(new OpenShipmentDetail.VehicleOption(usage, vehicle == null ? null : vehicle.getVehicleId(),
+                    vehicle == null ? null : vehicle.getPlateNumber(), vehicle == null ? null : vehicle.getVehicleType(),
+                    vehicle == null ? null : vehicle.getTonnage(), eligibility(result, open, blockedReason)));
+        }
+        // Keep the original aggregate for older clients; new clients use the selected option's checks.
+        var preferred = options.stream().filter(o -> myActive != null && o.vehicleUsageType() == myActive.getVehicleUsageType())
+                .findFirst().or(() -> options.stream().filter(o -> o.eligibility().hasSuitableVehicle()).findFirst())
+                .orElse(options.isEmpty() ? null : options.getFirst());
+        var eligibility = preferred == null
+                ? eligibility(eligibilityService.evaluate(driver, shipment, null), open, blockedReason)
+                : preferred.eligibility();
 		// 권한 확인 후 경로·배정 화물만 조회합니다. 다른 차량의 상세나 담당자는 공개하지 않습니다.
         var members = shipment.getGroupId() == null ? List.of(shipment)
                 : shipmentRepository.findByGroupIdAndSenderUser_UserIdOrderByShipmentIdAsc(
@@ -162,8 +178,14 @@ public class AcceptServiceImpl implements AcceptService {
         return OpenShipmentDetail.withPlan(shipment, eligibility, myActive, selectedAssignment(myActive),
                 shipmentStopRepository.findByShipment_ShipmentIdOrderBySeqAsc(shipmentId),
                 shipmentCargoItemRepository.findByShipment_ShipmentIdOrderByCargoItemIdAsc(shipmentId),
-                total, confirmed, remaining,vehicleReservations.forShipment(shipmentId).orElse(null));
+                total, confirmed, remaining,vehicleReservations.forShipment(shipmentId).orElse(null),options);
 	}
+
+    private OpenShipmentDetail.Eligibility eligibility(EligibilityResult r, boolean open, String override) {
+        return new OpenShipmentDetail.Eligibility(r.verified(), r.drivable(), r.vehicle().isPresent(),
+                r.vehicle().map(Vehicle::getPlateNumber).orElse(null), r.licenseValid(), r.scheduleConflict(),
+                r.pickupPassed(), override == null ? r.blockedReason() : override, open && override == null && r.eligible());
+    }
 
 	/** P3-5: 선정된 내 지원서로 만든 배차 (REJECTED · CANCELLED 제외) → 상세에서 수락 · 거절할 배차 번호 · 상태 */
 	private ShipmentAssignment selectedAssignment(ShipmentApplication myActive) {

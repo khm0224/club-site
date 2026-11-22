@@ -126,9 +126,23 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         executeSql("update vehicles set owner_type='USER',owner_company_id=null,owner_user_id=(select user_id from users where email='choi@test.com') where vehicle_id="+own);
         long shipment=createPlan(companyVehicle,"OPTIONAL",false);
         String driver=login("choi@test.com"),shipper=login("hwaju@test.com");
+        long driverUser=scalar("select user_id from users where email='choi@test.com'");
+        var detailBefore=openRequests.getOpenDetail(driverUser,shipment);
+        assertEquals(2,detailBefore.vehicleOptions().size());
+        var ownOption=detailBefore.vehicleOptions().stream().filter(o -> o.vehicleUsageType()==com.bootcamp.backend.assignment.entity.VehicleUsageType.DRIVER_PROVIDED).findFirst().orElseThrow();
+        var companyOption=detailBefore.vehicleOptions().stream().filter(o -> o.vehicleUsageType()==com.bootcamp.backend.assignment.entity.VehicleUsageType.COMPANY_PROVIDED).findFirst().orElseThrow();
+        assertTrue(ownOption.eligibility().canApply());
+        assertTrue(companyOption.eligibility().canApply());
+        assertEquals(companyVehicle,companyOption.vehicleId());
+        assertNotEquals(companyVehicle,ownOption.vehicleId());
         Res applied=post("/api/requests/"+shipment+"/applications","{\"vehicleId\":"+own+",\"vehicleUsageType\":\"DRIVER_PROVIDED\"}",driver);
         assertEquals(201,applied.status(),applied.body());
         assertEquals("DRIVER_PROVIDED",field(applied.body(),"vehicleUsageType"));
+        var detailAfter=openRequests.getOpenDetail(driverUser,shipment);
+        assertEquals(com.bootcamp.backend.assignment.entity.VehicleUsageType.DRIVER_PROVIDED,detailAfter.myApplication().vehicleUsageType());
+        assertEquals(own,detailAfter.myApplication().vehicleId());
+        assertEquals(own,detailAfter.vehicleOptions().stream().filter(o -> o.vehicleUsageType()==com.bootcamp.backend.assignment.entity.VehicleUsageType.DRIVER_PROVIDED).findFirst().orElseThrow().vehicleId());
+        assertTrue(detailAfter.vehicleOptions().stream().noneMatch(o -> o.eligibility().canApply()));
         assertEquals(1,scalar("select count(*) from company_vehicle_reservations where shipment_id="+shipment));
         Res badSwitch=post("/api/applications/"+field(applied.body(),"shipmentApplicationId")+"/select","{\"vehicleId\":"+companyVehicle+"}",shipper);
         assertEquals(400,badSwitch.status(),badSwitch.body());
@@ -141,6 +155,10 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         long vehicle=car(true,"CARGO",true);
         long shipment=createPlan(vehicle,"COMPANY_PROVIDED",true);
         String driver=login("choi@test.com"),shipper=login("hwaju@test.com");
+        var detailBefore=openRequests.getOpenDetail(scalar("select user_id from users where email='choi@test.com'"),shipment);
+        assertEquals(1,detailBefore.vehicleOptions().size());
+        assertEquals(com.bootcamp.backend.assignment.entity.VehicleUsageType.COMPANY_PROVIDED,detailBefore.vehicleOptions().getFirst().vehicleUsageType());
+        assertTrue(detailBefore.vehicleOptions().getFirst().eligibility().hasSuitableVehicle());
         Res wrong=post("/api/requests/"+shipment+"/applications","{\"vehicleUsageType\":\"DRIVER_PROVIDED\"}",driver);
         assertEquals(400,wrong.status(),wrong.body());
         assertEquals(0,scalar("select count(*) from company_vehicle_reservations where shipment_id="+shipment));
@@ -157,6 +175,9 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         long company=car(true,"CARGO",true);
         long second=createPlan(company,"OPTIONAL",false);
         long first=scalar("select min(shipment_id) from shipments where group_id=(select group_id from shipments where shipment_id="+second+")");
+        var detail=openRequests.getOpenDetail(scalar("select user_id from users where email='choi@test.com'"),first);
+        assertEquals(1,detail.vehicleOptions().size());
+        assertEquals(com.bootcamp.backend.assignment.entity.VehicleUsageType.DRIVER_PROVIDED,detail.vehicleOptions().getFirst().vehicleUsageType());
         Res wrong=post("/api/requests/"+first+"/applications","{\"vehicleUsageType\":\"COMPANY_PROVIDED\"}",login("choi@test.com"));
         assertEquals(400,wrong.status(),wrong.body());
         assertEquals(0,scalar("select count(*) from shipment_applications where shipment_id="+first));
@@ -170,6 +191,22 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         Res good=post("/api/requests/"+shipment+"/applications","{\"vehicleUsageType\":\"COMPANY_PROVIDED\"}",driver);
         assertEquals(201,good.status(),good.body());
         assertEquals("COMPANY_PROVIDED",field(good.body(),"vehicleUsageType"));
+    }
+    @Test void optionalDetailKeepsUnavailableOwnVehicleChoice() throws Exception {
+        long vehicle=car(true,"CARGO",true);
+        executeSql("update vehicles set tonnage=8 where vehicle_id="+vehicle);
+        long shipment=createPlan(vehicle,"OPTIONAL",false);
+        executeSql("update shipments set required_tonnage=8 where shipment_id="+shipment);
+        // Kim's seeded 5t car cannot satisfy this 8t request; the company's 8t car still can.
+        long driverUser=scalar("select user_id from users where email='kim@test.com'");
+        var detail=openRequests.getOpenDetail(driverUser,shipment);
+        assertEquals(2,detail.vehicleOptions().size());
+        var own=detail.vehicleOptions().stream().filter(o -> o.vehicleUsageType()==com.bootcamp.backend.assignment.entity.VehicleUsageType.DRIVER_PROVIDED).findFirst().orElseThrow();
+        var company=detail.vehicleOptions().stream().filter(o -> o.vehicleUsageType()==com.bootcamp.backend.assignment.entity.VehicleUsageType.COMPANY_PROVIDED).findFirst().orElseThrow();
+        assertFalse(own.eligibility().hasSuitableVehicle());
+        assertNull(own.vehicleId());
+        assertTrue(company.eligibility().hasSuitableVehicle());
+        assertEquals(vehicle,company.vehicleId());
     }
     @Test void rejectsWrongCompanyUnapprovedAndOverloadedVehicles() throws Exception {
         String token=login("hwaju@test.com");
