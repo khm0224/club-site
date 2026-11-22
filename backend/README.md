@@ -46,10 +46,20 @@ DB 등 다른 설정을 바꿀 때는 의도한 변경인지 확인합니다. �
 `shipment_applications.vehicle_usage_type varchar(20)` 추가 SQL을 먼저 적용해야 합니다.
 신규 테스트/설치용 ver18·ver19 SQL 및 DBML에는 반영되어 있습니다.
 
-등록의 `providedVehicles` 항목은 `{vehicleNumber, vehicleId, vehicleProvisionType}`입니다.
+등록의 `providedVehicles` 항목은 `{vehicleNumber, vehicleId, vehicleProvisionType, deferVehicleSelection}`입니다.
 제공 항목의 정책은 COMPANY_PROVIDED 또는 OPTIONAL이며 생략하면 COMPANY_PROVIDED입니다.
-목록에 없는 차량 계획은 DRIVER_PROVIDED로 저장합니다. `vehicleId:null`은 배차 시 지정으로,
-등록 시 조건에 맞는 회사 차량 수만 확인하고 예약하지 않습니다. ID를 지정한 경우에만 예약합니다.
+목록에 없는 차량 계획은 DRIVER_PROVIDED로 저장합니다. 배차 시 지정은 사용자가 직접 선택한
+`vehicleId:null, deferVehicleSelection:true`만 허용하며, 빈 선택 또는 ID와 보류의 동시 지정은 400으로 거절합니다.
+보류 시 등록 단계에서는 조건에 맞는 회사 차량 수만 확인하고 예약하지 않습니다. ID를 지정한 경우에만 예약합니다.
+견적·일정·대수 변경 시 기존 선택을 유지하고 현재 조건으로 재확인하며, 차량 조회 중·실패 상태에서
+제공 대수를 자동 축소하거나 선택값을 비운 채 등록하지 않습니다. 기존 DB의 누락 예약을 자동 보정하지 않습니다.
+
+차량 점유는 요청 취소·완료 시 해제되며, REQUESTED(미배차) 요청은 상차 예정 시각에 도달하면 해제됩니다.
+차량 목록의 예약 상태·수정 잠금·다른 요청의 예약 충돌 검사에 같은 기준을 적용합니다.
+이미 배차된 요청은 상차 시각이 지나도 점유를 유지합니다. 예약 행과 원본 요청·화물·경로는 삭제하지 않아
+기존 요청 상세와 ‘같은 조건으로 다시 요청’에서 계속 조회할 수 있습니다. `providedVehicle.active`가 false이면
+차량 정보는 해제된 예약 이력이며, 다시 요청할 때는 새 일정으로 차량을 재검사·예약합니다.
+별도 정리 작업이나 DB 컬럼 추가 없이 조회 시 현재 시각을 기준으로 점유 여부를 판단합니다.
 
 지원 API는 `{vehicleId?, message?, vehicleUsageType?}`를 받습니다. usage는 DRIVER_PROVIDED 또는
 COMPANY_PROVIDED만 허용하며 화주의 정책과 일치해야 합니다. 기존 기사 화면의 생략 요청은

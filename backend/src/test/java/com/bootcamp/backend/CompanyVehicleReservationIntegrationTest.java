@@ -20,6 +20,12 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
     @MockitoBean RoadRouteService roads;
     @org.springframework.beans.factory.annotation.Autowired
     com.bootcamp.backend.assignment.service.AcceptService openRequests;
+    @org.springframework.beans.factory.annotation.Autowired
+    com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService reservations;
+    @org.springframework.beans.factory.annotation.Autowired
+    com.bootcamp.backend.vehicle.service.CompanyVehicleService companyVehicles;
+    @org.springframework.beans.factory.annotation.Autowired
+    com.bootcamp.backend.request.service.ShipmentService requests;
     @BeforeEach void routes() {
         when(roads.fromAddresses(anyList(),anyBoolean())).thenReturn(new RoadRouteService.AddressRoute(
             new RoadRouteService.Distance(100000,List.of(100000L)),
@@ -111,7 +117,7 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         try(var c=Ver18Database.get().getPostgresDatabase().getConnection();var s=c.createStatement()) { s.executeUpdate(sql); }
     }
     long createPlan(long companyVehicle,String policy,boolean deferred) throws Exception {
-        String json=body(companyVehicle).replace("\"vehicleId\":"+companyVehicle+"}","\"vehicleId\":"+(deferred ? "null" : companyVehicle)+",\"vehicleProvisionType\":\""+policy+"\"}");
+        String json=body(companyVehicle).replace("\"vehicleId\":"+companyVehicle+"}","\"vehicleId\":"+(deferred ? "null" : companyVehicle)+",\"vehicleProvisionType\":\""+policy+"\",\"deferVehicleSelection\":"+deferred+"}");
         Res created=post("/api/requests",json,login("hwaju@test.com"));
         assertEquals(201,created.status(),created.body());
         long id=scalar("select max(shipment_id) from shipments where group_id='"+field(created.body(),"groupId")+"'");
@@ -119,6 +125,91 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         assertEquals(1,scalar("select count(*) from shipments where shipment_id="+id+" and vehicle_provision_type='"+policy+"'"));
         executeSql("update drivers set is_drivable=true where user_id=(select user_id from users where email='choi@test.com')");
         return id;
+    }
+    long shipperId() throws Exception { return scalar("select user_id from users where email='hwaju@test.com'"); }
+    com.bootcamp.backend.vehicle.service.CompanyVehicleService.Response vehicleState(long id) throws Exception {
+        return companyVehicles.list(shipperId()).stream().filter(v -> v.id()==id).findFirst().orElseThrow();
+    }
+    void pickupPassed(long shipment) throws Exception {
+        executeSql("update shipments set requested_at=localtimestamp-interval '1 day',pickup_at=localtimestamp-interval '1 minute',"
+                +"delivery_at=localtimestamp+interval '6 hours',delivery_due_at=localtimestamp+interval '8 hours' where shipment_id="+shipment);
+        executeSql("update company_vehicle_reservations set starts_at=localtimestamp-interval '3 hours',ends_at=localtimestamp+interval '8 hours' where shipment_id="+shipment);
+    }
+    @Test void cancellationReleasesOccupancyButKeepsOriginalDetailsAndVehicleHistory() throws Exception {
+        long vehicle=car(true,"CARGO",true),shipment=createPlan(vehicle,"COMPANY_PROVIDED",false);
+        long owner=shipperId();
+        var before=requests.getDetail(owner,shipment);
+        assertTrue(before.providedVehicle().active());
+        assertTrue(vehicleState(vehicle).busy());
+        Res cancelled=post("/api/requests/"+shipment+"/cancel","{\"reason\":\"예약 해제 테스트\"}",login("hwaju@test.com"));
+        assertEquals(200,cancelled.status(),cancelled.body());
+        var after=requests.getDetail(owner,shipment);
+        assertFalse(after.providedVehicle().active());
+        assertEquals(vehicle,after.providedVehicle().vehicleId());
+        assertEquals(before.cargoItems(),after.cargoItems());
+        assertEquals(before.stops(),after.stops());
+        assertEquals(before.shipment().pickupAddress(),after.shipment().pickupAddress());
+        assertEquals(before.shipment().pickupAt(),after.shipment().pickupAt());
+        assertEquals(before.shipment().estimatedFare(),after.shipment().estimatedFare());
+        assertEquals("AVAILABLE",vehicleState(vehicle).status());
+        assertFalse(vehicleState(vehicle).busy());
+        assertEquals(1,scalar("select count(*) from company_vehicle_reservations where shipment_id="+shipment));
+        Res reused=post("/api/requests",body(vehicle),login("hwaju@test.com"));
+        assertEquals(201,reused.status(),reused.body());
+        assertFalse(requests.getDetail(owner,shipment).providedVehicle().active());
+    }
+    @Test void expiredUnassignedRequestReleasesSelectionAndEditingWhileHistoryAndCopyRemain() throws Exception {
+        long vehicle=car(true,"CARGO",true);
+        String plate="강원99바%04d".formatted(vehicle%10000);
+        executeSql("update vehicles set plate_number='"+plate+"' where vehicle_id="+vehicle);
+        long shipment=createPlan(vehicle,"COMPANY_PROVIDED",false),owner=shipperId();
+        assertTrue(vehicleState(vehicle).busy());
+        var update=new com.bootcamp.backend.vehicle.service.CompanyVehicleService.Request(plate,
+                com.bootcamp.backend.vehicle.entity.VehicleType.CARGO,java.math.BigDecimal.valueOf(5),
+                com.bootcamp.backend.vehicle.entity.VehicleStatus.AVAILABLE,null);
+        var blocked=assertThrows(com.bootcamp.backend.common.exception.BusinessException.class,() -> companyVehicles.update(owner,vehicle,update));
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT,blocked.getStatus());
+        pickupPassed(shipment);
+        var historical=requests.getDetail(owner,shipment);
+        assertEquals(com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED,historical.shipment().status());
+        assertEquals(vehicle,historical.providedVehicle().vehicleId());
+        assertFalse(historical.providedVehicle().active());
+        assertEquals("AVAILABLE",vehicleState(vehicle).status());
+        assertFalse(vehicleState(vehicle).busy());
+        assertNotNull(companyVehicles.update(owner,vehicle,update));
+        String newBody=body(vehicle)
+                .replace("2099-01-01T09:00:00",java.time.LocalDateTime.now().plusHours(4).toString())
+                .replace("2099-01-01T11:00:00",java.time.LocalDateTime.now().plusHours(6).toString())
+                .replace("2099-01-01T13:00:00",java.time.LocalDateTime.now().plusHours(8).toString());
+        String token=login("hwaju@test.com");
+        Res available=post("/api/companies/me/vehicles/available",newBody,token);
+        assertEquals(200,available.status(),available.body());
+        assertTrue(available.body().contains("\"id\":"+vehicle+","));
+        when(roads.distance(any())).thenReturn(com.bootcamp.backend.common.response.ApiResponse.ok(
+                new RoadRouteService.Distance(100000,List.of(100000L))));
+        Res copied=post("/api/requests",newBody.replaceFirst("\\{","{\"sourceShipmentId\":"+shipment+","),token);
+        assertEquals(201,copied.status(),copied.body());
+        long newShipment=scalar("select max(shipment_id) from shipments where group_id='"+field(copied.body(),"groupId")+"'");
+        selectedPlans.add(newShipment);
+        assertTrue(reservations.forShipment(newShipment).orElseThrow().active());
+        assertTrue(vehicleState(vehicle).busy());
+        var afterCopy=requests.getDetail(owner,shipment);
+        assertFalse(afterCopy.providedVehicle().active());
+        assertEquals(historical.cargoItems(),afterCopy.cargoItems());
+        assertEquals(historical.shipment(),afterCopy.shipment());
+        assertEquals(1,scalar("select count(*) from company_vehicle_reservations where shipment_id="+shipment));
+    }
+    @Test void passingPickupDoesNotReleaseAnAssignedVehicle() throws Exception {
+        long vehicle=car(true,"CARGO",true),shipment=createPlan(vehicle,"COMPANY_PROVIDED",false);
+        Res applied=post("/api/requests/"+shipment+"/applications","{\"vehicleUsageType\":\"COMPANY_PROVIDED\",\"vehicleId\":"+vehicle+"}",login("choi@test.com"));
+        assertEquals(201,applied.status(),applied.body());
+        Res selected=post("/api/applications/"+field(applied.body(),"shipmentApplicationId")+"/select","{}",login("hwaju@test.com"));
+        assertEquals(200,selected.status(),selected.body());
+        pickupPassed(shipment);
+        assertTrue(reservations.forShipment(shipment).orElseThrow().active());
+        assertTrue(vehicleState(vehicle).busy());
+        assertTrue(reservations.conflicts(vehicle,java.time.LocalDateTime.now().plusHours(4),
+                java.time.LocalDateTime.now().plusHours(7),-1L));
     }
     @Test void optionalOwnVehicleChoicePersistsAndReleasesCompanyReservationOnlyWhenSelected() throws Exception {
         long companyVehicle=car(true,"CARGO",true);
@@ -170,6 +261,44 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         Res detail=get("/api/requests/open/"+shipment,driver);
         assertEquals(200,detail.status(),detail.body());
         assertTrue(detail.body().contains("\"providedVehicle\":{\"vehicleId\":"+vehicle));
+    }
+    @Test void missingVehicleCannotSilentlyCreateCompanyPolicyWithoutReservation() throws Exception {
+        long vehicle=car(true,"CARGO",true);
+        String token=login("hwaju@test.com");
+        long before=scalar("select count(*) from shipments");
+        String missing=body(vehicle).replace("\"vehicleId\":"+vehicle,"\"vehicleId\":null");
+        Res rejected=post("/api/requests",missing,token);
+        assertEquals(400,rejected.status(),rejected.body());
+        assertEquals(before,scalar("select count(*) from shipments"));
+        assertEquals(0,scalar("select count(*) from company_vehicle_reservations where vehicle_id="+vehicle));
+        Res conflicting=post("/api/requests",body(vehicle).replace("\"vehicleId\":"+vehicle,
+                "\"vehicleId\":"+vehicle+",\"deferVehicleSelection\":true"),token);
+        assertEquals(400,conflicting.status(),conflicting.body());
+        assertEquals(before,scalar("select count(*) from shipments"));
+    }
+    @Test void refreshedQuoteKeepsSelectedSecondPlanVehicleReservation() throws Exception {
+        long vehicle=car(true,"CARGO",true);
+        String token=login("hwaju@test.com");
+        Res route=post("/api/requests/road-distance","""
+            {"addresses":["경기 평택시 포승읍 평택항로 100","서울 성동구 성수이로 50"],"roundTrip":false}
+            """,token);
+        assertEquals(200,route.status(),route.body());
+        String cargo=P4RoundTripRegistrationTest.cargo("납품",0,4,400,"[]");
+        String quoteBody="""
+            {"routeId":"%s","pricing":{"requiredTonnage":5,"requiredVehicleType":"CARGO",
+              "cargoTemperature":"AMBIENT","vehicleCount":2,"fragile":false,"urgent":false},"cargoItems":[%s]}
+            """.formatted(field(route.body(),"routeId"),cargo);
+        Res initial=post("/api/requests/quotes",quoteBody,token);
+        Res refreshed=post("/api/requests/quotes",quoteBody,token);
+        assertEquals(200,initial.status(),initial.body());
+        assertEquals(200,refreshed.status(),refreshed.body());
+        assertNotEquals(field(initial.body(),"quoteId"),field(refreshed.body(),"quoteId"));
+        Res created=post("/api/requests",body(vehicle).replaceFirst("\\{",
+                "{\"quoteId\":\""+field(refreshed.body(),"quoteId")+"\","),token);
+        assertEquals(201,created.status(),created.body());
+        long second=scalar("select max(shipment_id) from shipments where group_id='"+field(created.body(),"groupId")+"'");
+        selectedPlans.add(second);
+        assertEquals(1,scalar("select count(*) from company_vehicle_reservations where shipment_id="+second+" and vehicle_id="+vehicle));
     }
     @Test void driverRequiredRequestRejectsCompanyUsage() throws Exception {
         long company=car(true,"CARGO",true);

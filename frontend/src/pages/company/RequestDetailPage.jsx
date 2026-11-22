@@ -304,7 +304,8 @@ function RequestDetail({ id }) {
       {data.providedVehicle && (
         <section aria-label="회사 제공 차량" className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-[15px] leading-[22px] text-indigo-950">
           <p className="font-semibold">회사 제공 차량 · <span className="tabular-nums">{data.providedVehicle.plate}</span></p>
-          <p className="mt-0.5">{vehicleLabel(data.providedVehicle.type)} · {data.providedVehicle.tonnage}톤 · {data.status === 'CANCELLED' || data.status === 'COMPLETED' ? '예약 종료 (이력)' : '이 운송에 예약됨'}</p>
+          <p className="mt-0.5">{vehicleLabel(data.providedVehicle.type)} · {data.providedVehicle.tonnage}톤 · {data.status === 'CANCELLED' ? '요청 취소로 예약 해제 (이력)'
+            : data.status === 'COMPLETED' ? '예약 종료 (이력)' : data.providedVehicle.active === false ? '미배차 상차 시각 경과로 예약 해제 (이력)' : '이 운송에 예약됨'}</p>
         </section>
       )}
 

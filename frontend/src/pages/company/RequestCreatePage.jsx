@@ -15,6 +15,7 @@ import { CARGO_TYPES, PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, num, orNull, pho
 import { loadKakaoMaps } from '../../utils/kakaoMaps'
 import { restoreRequest } from '../../utils/requestCopy'
 import { saveRecentAddresses } from '../../utils/recentAddress'
+import { providedRegistrationError, providedRowsForCount, providedVehicleSummary } from '../../utils/providedVehicleSelection'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
 // 화면: 질문형 4단계(어디서 어디로 / 무엇을 싣고 내리나 / 어떤 차로 / 언제) + 오른쪽 고정 예상 운송비 (design.md 4.4)
@@ -330,7 +331,7 @@ function RequestCreateForm() {
   const availability = vehicleAvailability?.key === availabilityKey && vehicleAvailability.refresh === availabilityRefresh
     ? vehicleAvailability : null
   const maxProvidedCount = Math.min(vehicleCount, availability?.count ?? 0)
-  const providedCount = Math.min(requestedProvidedCount, maxProvidedCount)
+  const providedCount = Math.min(requestedProvidedCount, vehicleCount)
   useEffect(() => {
     const request = JSON.parse(availabilityKey)
     if (!request.pickupAt) return
@@ -338,15 +339,15 @@ function RequestCreateForm() {
     getAvailableCompanyVehicles(request).then(({ data }) => {
       if (!active) return
       setVehicleAvailability({ key: availabilityKey, refresh: availabilityRefresh, count: data.length })
-      setProvidedCount(previous => Math.min(previous, data.length))
     }).catch(e => {
       if (!active) return
       setVehicleAvailability({ key: availabilityKey, refresh: availabilityRefresh, count: 0, error: errorMessage(e) })
     })
     return () => { active = false }
   }, [availabilityKey, availabilityRefresh])
-  const providedSelectionKey = JSON.stringify([currentQuote?.quoteId, providedCount, providedConditions])
-  const providedRows = providedSelection?.key === providedSelectionKey ? providedSelection.rows : []
+  const providedSelectionKey = JSON.stringify([quoteKey, providedCount, providedConditions, availabilityRefresh])
+  const providedRows = providedRowsForCount(providedSelection?.rows, providedCount)
+  const providedNeedsConfirmation = !!providedSelection?.rows.length && providedSelection.key !== providedSelectionKey
   const expiredQuote = currentQuote && new Date(currentQuote.expiresAt).getTime() <= now
   const fee = distanceKm > 0 && currentQuote && !expiredQuote ? currentQuote.fee : null
   const reloadQuote = () => {
@@ -382,8 +383,10 @@ function RequestCreateForm() {
 
   const onSubmit = async (e) => {
     e.preventDefault()
-    if (providedCount > 0 && (providedRows.length !== providedCount || providedRows.some(r => !r.vehicleNumber))) {
-      setError('회사 차량을 제공할 운송 계획을 선택해 주세요.')
+    const providedError = providedRegistrationError(providedCount, providedRows, availability, providedSelection, providedSelectionKey)
+    if (providedError) {
+      setError(providedError)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
     setError('')
@@ -394,14 +397,14 @@ function RequestCreateForm() {
     if (!form.deliveryAddress) return fail('하차지 주소를 검색해서 선택해 주세요.')
     if (!form.deliveryContactName.trim() || !PHONE_RE.test(form.deliveryContactPhone)) return fail('최종 하차지 담당자 이름과 연락처 11자리를 입력해 주세요.')
     // 서버(DB chk_shipment_pickup_lead)와 같은 기준: 상차는 지금부터 1시간 이후
-    if (form.pickupAt && new Date(form.pickupAt).getTime() < Date.now() + 3600000) return fail('상차 희망 시각은 지금부터 1시간 이후로 골라 주세요.')
+    if (form.pickupAt && new Date(form.pickupAt).getTime() < now + 3600000) return fail('상차 희망 시각은 지금부터 1시간 이후로 골라 주세요.')
     // 나머지 칸(화물 · 시각 · 결제 · 동의)은 브라우저 검증이 화면 위에서 아래 순서로 첫 빈 칸을 알려 줌
     if (!e.currentTarget.reportValidity()) return
     if (!(distanceKm > 0)) {
       setError(distanceError || '주소를 선택하고 도로 거리 조회가 완료될 때까지 기다려 주세요.')
       return
     }
-    if (!fee || !currentQuote || Date.parse(currentQuote.expiresAt) <= Date.now()) {
+    if (!fee || !currentQuote || Date.parse(currentQuote.expiresAt) <= now) {
       setError('유효한 견적이 필요해요. 견적을 다시 조회하고 금액을 확인해 주세요.')
       return
     }
@@ -497,7 +500,7 @@ function RequestCreateForm() {
         }
       }
       body.providedVehicleCount = providedCount
-      body.providedVehicles = providedRows.map(({ vehicleNumber, vehicleId, vehicleProvisionType }) => ({ vehicleNumber, vehicleId, vehicleProvisionType }))
+      body.providedVehicles = providedRows.map(({ vehicleNumber, vehicleId, vehicleProvisionType, deferVehicleSelection }) => ({ vehicleNumber, vehicleId, vehicleProvisionType, deferVehicleSelection }))
       body.vehicleProvisionType = providedCount > 0 ? 'COMPANY_PROVIDED' : 'DRIVER_PROVIDED'
       const res = await createRequest(body)
       saveRecentAddresses(form.pickupAddress, form.deliveryAddress)
@@ -579,8 +582,7 @@ function RequestCreateForm() {
                       {['상차지', ...vehicle.stopIndexes.map((i) => `경유지 ${i+1}`), '최종 목적지', ...(roundTrip ? ['복귀지'] : [])].join(' → ')}
                     </p>
                     <p className="mt-1 text-slate-600">배정 {num(vehicle.quantity)}개 · {num(vehicle.weightKg)} kg / 최대 동시 적재 {num(vehicle.maxOnboardKg)} kg</p>
-                    <p className="mt-1 font-semibold text-indigo-700">{providedRows.find(r => r.vehicleNumber === vehicle.vehicleNumber)?.plate
-                      ? `회사 차량 제공 · ${providedRows.find(r => r.vehicleNumber === vehicle.vehicleNumber).plate}` : '기사 차량 이용'}</p>
+                    <p className="mt-1 font-semibold text-indigo-700">{providedVehicleSummary(providedRows, vehicle.vehicleNumber)}</p>
                   </li>
                 ))}
               </ol>
@@ -634,6 +636,7 @@ function RequestCreateForm() {
                 <p className="text-[13px] text-slate-600">{providedCount}건은 회사 차량 제공, 나머지 {vehicleCount - providedCount}건은 기사 차량 이용으로 등록해요. 아래에서 제공할 운송 계획과 실제 차량을 선택해 주세요.</p>
                 {providedCount > 0 && <ProvidedVehiclePicker key={providedSelectionKey}
                   count={providedCount} plans={currentQuote?.vehicles} conditions={providedConditions}
+                  rows={providedRows} needsConfirmation={providedNeedsConfirmation} selectionError={providedSelection?.error}
                   selectionKey={providedSelectionKey} onChange={setProvidedSelection} />}
               </div>
             </div>

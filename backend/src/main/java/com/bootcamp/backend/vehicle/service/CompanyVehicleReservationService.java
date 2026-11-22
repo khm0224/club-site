@@ -18,23 +18,32 @@ import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
 import com.bootcamp.backend.assignment.entity.VehicleUsageType;
 import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 
-/** All reservation writers serialize on the vehicle row. Closed shipment reservations are historical only. */
+/** Writers serialize on the vehicle row. Released reservations remain available as request history. */
 @Service
 public class CompanyVehicleReservationService {
+    // Requested shipments stop occupying a vehicle exactly at pickup time; assigned work keeps its reservation.
+    private static final String ACTIVE_RESERVATION = """
+        s.status not in ('CANCELLED','COMPLETED')
+        and (s.status <> 'REQUESTED' or s.pickup_at > ?)
+        """;
     private final JdbcTemplate jdbc;
     private final VehicleRepository vehicles;
     private final ShipmentAssignmentRepository jobs;
-    public CompanyVehicleReservationService(DataSource dataSource, VehicleRepository vehicles, ShipmentAssignmentRepository jobs,
+    private final Clock clock;
+    public CompanyVehicleReservationService(DataSource dataSource, VehicleRepository vehicles, ShipmentAssignmentRepository jobs, Clock clock,
         @org.springframework.beans.factory.annotation.Value("${app.vehicle-reservations.initialize-schema:true}") boolean initializeSchema) {
-        this.jdbc=new JdbcTemplate(dataSource); this.vehicles=vehicles; this.jobs=jobs;
+        this.jdbc=new JdbcTemplate(dataSource); this.vehicles=vehicles; this.jobs=jobs; this.clock=clock;
         // Additive, idempotent schema migration; no existing rows or columns are changed.
         if(initializeSchema) new ResourceDatabasePopulator(new ClassPathResource("company-vehicle-reservations.sql")).execute(dataSource);
     }
-    public record Selection(int vehicleNumber, Long vehicleId, VehicleProvisionType vehicleProvisionType) {
-        public Selection(int vehicleNumber,Long vehicleId) { this(vehicleNumber,vehicleId,null); }
+    public record Selection(int vehicleNumber, Long vehicleId, VehicleProvisionType vehicleProvisionType,
+            Boolean deferVehicleSelection) {
+        public Selection(int vehicleNumber,Long vehicleId) { this(vehicleNumber,vehicleId,null,false); }
+        public Selection(int vehicleNumber,Long vehicleId,VehicleProvisionType policy) { this(vehicleNumber,vehicleId,policy,false); }
         public VehicleProvisionType policy() { return vehicleProvisionType==null ? VehicleProvisionType.COMPANY_PROVIDED : vehicleProvisionType; }
+        public boolean deferred() { return Boolean.TRUE.equals(deferVehicleSelection); }
     }
-    public record Reserved(Long vehicleId,String plate,VehicleType type,java.math.BigDecimal tonnage) {}
+    public record Reserved(Long vehicleId,String plate,VehicleType type,java.math.BigDecimal tonnage,boolean active) {}
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public Map<Integer,Vehicle> validateAndLock(ShipmentCreateRequest req,Company company) {
         var selections=req.getProvidedVehicles();
@@ -47,6 +56,8 @@ public class CompanyVehicleReservationService {
         if (!Objects.equals(req.getProvidedVehicleCount(),selections.size())) throw BusinessException.badRequest("제공 차량 수와 선택 내용을 확인해 주세요.");
         var result=new HashMap<Integer,Vehicle>(); var ids=new HashSet<Long>();
         for(var selection:selections) {
+            if(selection!=null && ((selection.vehicleId()==null) != selection.deferred()))
+                throw BusinessException.badRequest("회사 차량을 선택하거나 나중에 지정을 명시해 주세요.");
             if(selection==null || selection.policy()==VehicleProvisionType.DRIVER_PROVIDED || selection.vehicleNumber()<1 || selection.vehicleNumber()>req.getVehicleCount()
                 || (selection.vehicleId()!=null && !ids.add(selection.vehicleId())) || result.containsKey(selection.vehicleNumber()))
                 throw BusinessException.badRequest("운송 계획과 차량은 중복 없이 선택해 주세요.");
@@ -91,19 +102,23 @@ public class CompanyVehicleReservationService {
     public boolean conflicts(Long vehicleId,LocalDateTime start,LocalDateTime end,Long exclude) {
         return jdbc.queryForObject("""
             select count(*) from company_vehicle_reservations r join shipments s on s.shipment_id=r.shipment_id
-            where r.vehicle_id=? and r.shipment_id<>? and s.status not in ('CANCELLED','COMPLETED')
+            where r.vehicle_id=? and r.shipment_id<>? and %s
             and r.starts_at < ? and r.ends_at > ?
-            """,Long.class,vehicleId,exclude,end,start)>0;
+            """.formatted(ACTIVE_RESERVATION),Long.class,vehicleId,exclude,LocalDateTime.now(clock),end,start)>0;
     }
     public Optional<Reserved> forShipment(Long shipmentId) {
         
         return jdbc.query("""
-            select v.vehicle_id,v.plate_number,v.vehicle_type,v.tonnage from company_vehicle_reservations r
+            select v.vehicle_id,v.plate_number,v.vehicle_type,v.tonnage,(%s) as active
+            from company_vehicle_reservations r join shipments s on s.shipment_id=r.shipment_id
             join vehicles v on v.vehicle_id=r.vehicle_id where r.shipment_id=?
-            """,(r,n)->new Reserved(r.getLong(1),r.getString(2),VehicleType.valueOf(r.getString(3)),r.getBigDecimal(4)),shipmentId).stream().findFirst();
+            """.formatted(ACTIVE_RESERVATION),
+            (r,n)->new Reserved(r.getLong(1),r.getString(2),VehicleType.valueOf(r.getString(3)),r.getBigDecimal(4),r.getBoolean(5)),
+            LocalDateTime.now(clock),shipmentId).stream().findFirst();
     }
     public boolean hasOpenReservation(Long vehicleId) {
-        return jdbc.queryForObject("select count(*) from company_vehicle_reservations r join shipments s on s.shipment_id=r.shipment_id where r.vehicle_id=? and s.status not in ('CANCELLED','COMPLETED')",Long.class,vehicleId)>0;
+        return jdbc.queryForObject("select count(*) from company_vehicle_reservations r join shipments s on s.shipment_id=r.shipment_id where r.vehicle_id=? and "
+            +ACTIVE_RESERVATION,Long.class,vehicleId,LocalDateTime.now(clock))>0;
     }
     public LocalDateTime[] window(Shipment shipment) {
         var start=shipment.getPickupAt().minusHours(3);

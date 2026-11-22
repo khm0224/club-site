@@ -3,12 +3,12 @@ import { getAvailableCompanyVehicles, getCompanyVehicles } from '../../../api/co
 import { errorMessage } from '../../../api/axios'
 import { vehicleLabel } from '../../../utils/format'
 import { Alert, Button } from '../../common/ui'
+import { DEFER_VEHICLE, providedRowsError, setProvidedVehicle } from '../../../utils/providedVehicleSelection'
 
-export default function ProvidedVehiclePicker({ count, plans, conditions, selectionKey, onChange }) {
+export default function ProvidedVehiclePicker({ count, plans, conditions, selectionKey, rows, needsConfirmation, selectionError, onChange }) {
   const [vehicles, setVehicles] = useState(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
-  const [rows, setRows] = useState(() => Array.from({ length: count }, () => ({ vehicleNumber: '', vehicleId: '', vehicleProvisionType: 'COMPANY_PROVIDED' })))
   const conditionKey = JSON.stringify(conditions)
   useEffect(() => {
     if (!conditions.pickupAt || !plans?.length) return
@@ -36,17 +36,14 @@ export default function ProvidedVehiclePicker({ count, plans, conditions, select
       .catch(e => { if (alive) setError(errorMessage(e)) })
     return () => { alive = false }
   }, [conditionKey, conditions.pickupAt, plans?.length, retry])
-  const select = (index, key, value) => {
-    const next = rows.map((r, i) => i === index ? { ...r, [key]: value } : r)
-    setRows(next)
-    onChange({ key: selectionKey, rows: next.map(r => ({ vehicleNumber: Number(r.vehicleNumber), vehicleId: r.vehicleId ? Number(r.vehicleId) : null, vehicleProvisionType: r.vehicleProvisionType,
-      plate: vehicles?.find(v => String(v.id) === String(r.vehicleId))?.plate })) })
-  }
+  const publish = next => onChange({ key: selectionKey, rows: next, error: providedRowsError(next, plans, vehicles ?? []) })
+  const select = (index, key, value) => publish(setProvidedVehicle(rows, index, key, value, vehicles ?? []))
   const style = 'mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-indigo-600'
   return <section aria-label="제공 차량 정보" className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
     <div className="flex justify-between gap-2"><h3 className="text-sm font-semibold">제공 차량 정보</h3><span className="text-xs text-indigo-700">{count}대 제공</span></div>
     <p className="mt-2 text-xs leading-5 text-slate-600">운송 계획별 차량 이용 방식과 제공 차량을 확인해 주세요.</p>
     <p className="mt-1 text-xs leading-5 text-slate-500">체크하면 회사 차량 사용 필수, 해제하면 기사 선택 가능으로 등록돼요. 차량을 지정하면 등록 시 예약하고, 미지정이면 배차 시 지정해요.</p>
+    {needsConfirmation && <p role="status" className="mt-2 text-sm font-semibold text-amber-800">조건이 바뀌어 기존 차량 선택을 유지했어요. 사용 가능 여부를 확인한 뒤 아래에서 선택 내용을 다시 확인해 주세요.</p>}
     <p className="mt-1 text-xs leading-5 text-slate-500">요청한 {conditions.requiredTonnage}톤 이상 차량을 표시해요. 예를 들어 2.5톤 요청에 10톤 차량도 포함돼요. 미승인·정비·일정 중복 등으로 사용 불가한 차량은 사유와 함께 표시돼요.</p>
     <p className="mt-1 text-xs leading-5 text-slate-500">상차 전후 최소 3시간과 하차·복귀 기한을 포함해 확인하며, 왕복 기한이 없으면 하루를 추가 예약해요.</p>
     {!plans?.length ? <p className="mt-4 text-sm">화물·경로 조건을 입력해 견적을 먼저 조회해 주세요.</p>
@@ -61,7 +58,8 @@ export default function ProvidedVehiclePicker({ count, plans, conditions, select
           <select className={style} value={row.vehicleNumber} onChange={e => select(i, 'vehicleNumber', e.target.value)}><option value="">운송 계획 선택</option>{plans.map(p => <option key={p.vehicleNumber} value={p.vehicleNumber} disabled={rows.some((r, j) => j !== i && String(r.vehicleNumber) === String(p.vehicleNumber))}>{p.vehicleNumber}번 · {p.distanceKm}km · 최대 {p.maxOnboardKg}kg · {p.stopIndexes.length ? '경유 포함' : '직행'}</option>)}</select>
         </label>
         <label className="block min-w-0 text-sm font-medium">회사 차량
-          <select className={style} value={row.vehicleId} onChange={e => select(i, 'vehicleId', e.target.value)}><option value="">나중에 지정</option>{vehicles.map(v => <option key={v.id} value={v.id} disabled={!v.selectable || rows.some((r, j) => j !== i && String(r.vehicleId) === String(v.id))}>{v.plate} · {vehicleLabel(v.type)} · {v.tonnage}t{v.reason ? ` · 선택 불가: ${v.reason}` : ''}</option>)}</select>
+          <select className={style} value={row.deferVehicleSelection ? DEFER_VEHICLE : row.vehicleId ?? ''} onChange={e => select(i, 'vehicleId', e.target.value)}><option value="">회사 차량 선택</option><option value={DEFER_VEHICLE}>나중에 지정 (등록 시 차량 예약 안 함)</option>{vehicles.map(v => <option key={v.id} value={v.id} disabled={!v.selectable || rows.some((r, j) => j !== i && String(r.vehicleId) === String(v.id))}>{v.plate} · {vehicleLabel(v.type)} · {v.tonnage}t{v.reason ? ` · 선택 불가: ${v.reason}` : ''}</option>)}</select>
+          {row.vehicleId && !vehicles.some(v => v.id === row.vehicleId) && <p className="mt-1 text-xs text-red-700">기존 선택 차량 {row.plate}은 현재 조건에 맞지 않아요. 다른 차량을 선택해 주세요.</p>}
           {!vehicles.some(v => v.selectable) && <span className="mt-2 block text-xs text-amber-800">중량 조건에 맞는 차량은 있지만 현재 선택 가능한 차량이 없어요. 목록의 사유를 확인해 주세요.</span>}
         </label>
         <div className="min-w-0 text-sm">
@@ -74,5 +72,7 @@ export default function ProvidedVehiclePicker({ count, plans, conditions, select
         </div>
         </div>
       </div>)}</div>}
+    {selectionError && <Alert className="mt-3">{selectionError}</Alert>}
+    {needsConfirmation && <Button type="button" variant="outline" className="mt-3" disabled={!vehicles || !plans?.length || !!error} onClick={() => publish(rows)}>선택 내용 다시 확인</Button>}
   </section>
 }

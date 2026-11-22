@@ -111,11 +111,12 @@ public class CompanyVehicleService {
             EnumSet.of(AssignmentStatus.ACCEPTED)).orElse(null);
         if (job==null) job=jobs.findFirstByVehicle_VehicleIdAndStatusInOrderByAssignedAtDesc(vehicle.getVehicleId(),
             EnumSet.of(AssignmentStatus.PENDING)).orElse(null);
+        boolean reserved=reservations.hasOpenReservation(vehicle.getVehicleId());
         String status=vehicle.getStatus().name();
-        if(job==null && reservations.hasOpenReservation(vehicle.getVehicleId())) status="RESERVED";
+        if(job==null && reserved) status="RESERVED";
         if (job!=null) status=(job.getStatus()==AssignmentStatus.PENDING || job.getStatus()==AssignmentStatus.ACCEPTED) ? "BOOKED" : "IN_USE";
         return new Response(vehicle.getVehicleId(),vehicle.getPlateNumber(),vehicle.getVehicleType(),vehicle.getTonnage(),status,
             job!=null && job.getStatus()!=AssignmentStatus.PENDING ? job.getDriver().getUser().getName() : "",
-            job!=null || reservations.hasOpenReservation(vehicle.getVehicleId()),vehicle.getVerificationStatus().name(),photos.url(vehicle.getVehicleId()));
+            job!=null || reserved,vehicle.getVerificationStatus().name(),photos.url(vehicle.getVehicleId()));
     }
 }
