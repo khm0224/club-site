@@ -1,5 +1,6 @@
 import { driveMinutes, elapsedText, hourMinute, toMs } from '../../../utils/format'
 import { dayWord, hhmm } from '../shipmentRow'
+import { isWaitingLong } from '../../../utils/recruitment'
 
 /*
  * 화주 요청 상세 계산 (3차 시안 화주요청상세). 상세 응답에 있는 값만 씀
@@ -106,6 +107,8 @@ export function nowText(data, now, arriveMs, visits) {
         extra = e === '방금' ? ' · 방금 등록' : ` · ${e}째`
       }
       sub = '지원한 기사님 중에서 골라 선정하면, 그 기사님이 수락할 때 배차가 확정돼요.'
+      // 오래 기다려 서버가 기사 목록 위로 올린 요청 (줄 아래 글과 같은 순서: 상차 지남 · 3시간 안 경고가 먼저). 서버 값이 바뀔 수 있어 "24시간"은 쓰지 않음
+      if (isWaitingLong(data, now) && !(pickMs - now < 3 * HOUR)) sub = `기사 목록 위쪽에 먼저 보이도록 올려 두었어요 · ${sub}`
       if (pickMs != null && pickMs <= now) warn = `상차 시각이 ${elapsedText(now - pickMs).replace('방금', '1분')} 지났는데 아직 배차 전이에요. 요청을 취소하고 상차 시각을 미뤄 다시 요청하거나, 차종 · 톤수 조건을 넓혀 보세요.`
       else if (pickMs != null && pickMs - now < 3 * HOUR) warn = `상차 ${elapsedText(pickMs - now)} 전인데 아직 배차 전이에요. 지원자를 선정하거나 우리 회사 기사에게 바로 배차해 보세요.`
       break

@@ -589,6 +589,7 @@ function RequestCreateForm() {
           title="본인인증을 다시 해야 운송 요청을 등록할 수 있어요"
           desc="이름이나 연락처가 바뀌어서 휴대폰 본인인증이 풀렸어요. 바뀐 번호로 다시 인증해 주세요."
           to="/company/verify"
+          skin="office"
         />
       </>
     )
@@ -601,6 +602,7 @@ function RequestCreateForm() {
           title="인증을 완료해야 운송 요청을 등록할 수 있어요"
           desc={me.company ? '본인인증과 사업자 인증을 마쳐 주세요.' : '본인인증만 마치면 바로 등록할 수 있어요.'}
           to="/company/verify"
+          skin="office"
         />
       </>
     )

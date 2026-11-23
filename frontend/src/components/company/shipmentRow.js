@@ -1,4 +1,5 @@
 import { areaShort, driveMinutes, elapsedText, num, packagingLabel, shortAddr, temperatureLabel, toMs, vehicleLabel } from '../../utils/format'
+import { waitingLongText } from '../../utils/recruitment'
 
 /*
  * "운송 한 줄" 계산 (화주 홈 · 요청 목록 같이). 목록 API 에 있는 값만 씀
@@ -65,8 +66,12 @@ export function arriveMs(r) {
   return t == null || m == null ? null : t + m * 60000
 }
 
-/** 상태 아래 한 줄: { text, tone: 'bad' | 'wait' | 'delivered' | 'gray', warn } 또는 null (delivered = 하차 완료 보라, 상태 6색) */
-export function subLine(r, now) {
+/**
+ * 상태 아래 한 줄: { text, tone: 'bad' | 'wait' | 'delivered' | 'gray', warn } 또는 null (delivered = 하차 완료 보라, 상태 6색)
+ * 배차 대기 순서: 상차 지남 → 상차 3시간 안 → 오래 기다려 기사 목록 위로 올라감(서버, utils/recruitment) → 찾는 중
+ * waitRows: 오래 기다림을 볼 줄들. 묶음 대표 줄이면 묶음 줄 전부 (경과 시간은 그중 가장 오래 기다린 줄). 기본은 이 줄 하나
+ */
+export function subLine(r, now, waitRows = [r]) {
   if (r.status === 'REQUESTED') {
     if (isOverdue(r, now)) {
       const e = elapsedText(now - toMs(r.pickupAt))
@@ -75,6 +80,8 @@ export function subLine(r, now) {
     // 상차 3시간 안인데 배차 전 (예전 목록 attention 과 같은 기준)
     const left = toMs(r.pickupAt) - now
     if (left < 3 * 3600000) return { text: `상차 ${elapsedText(left).replace('방금', '1분')} 전 · 아직 배차 전`, tone: 'wait' }
+    const long = waitingLongText(waitRows, now)
+    if (long) return { text: long, tone: 'gray' }
     const t = toMs(r.requestedAt)
     if (t == null) return { text: '찾는 중', tone: 'gray' }
     const e = elapsedText(Math.max(0, now - t))

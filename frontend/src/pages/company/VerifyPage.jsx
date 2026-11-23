@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { applyCompanyVerification, getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Loading } from '../../components/common/ui'
+import { Alert, Loading } from '../../components/common/ui'
+import { officeBtn } from '../../components/company/office'
+import { Notice } from '../../components/company/OfficeParts'
 import { ApprovedView, DemoFill, Headline, LineField, LineInput, PhoneVerify, PrimaryAction, ResultView, VerifyShell } from '../../components/verification/VerifyParts'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { COMPANY_EXAMPLES, PERSONAL_EXAMPLES } from '../../components/verification/demoData'
@@ -17,6 +19,7 @@ import { bizFormat, dateTime } from '../../utils/format'
  * 처음 불러오기가 실패하면 판 대신 오류 + [다시 불러오기]
  * 스크롤: 단계가 바뀔 때 · 결과 화면이 열릴 때만 맨 위로 (신청 실패 땐 오류가 보이는 자리 그대로). 움직임 줄이기면 바로
  * 포커스: 단계 전환은 VerifyShell 이 새 제목으로. 같은 단계 안에서 누른 버튼이 사라지면 shellRef.focusTitle()
+ * 겉모양: 화주 사무용 (VerifyShell · DemoFill skin="office", 판 안 부품은 따라감). 지난 거절 · 본인인증 다시는 주의(주황) 안내, 오류는 Alert 그대로
  */
 const scrollTop = () => {
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -124,7 +127,7 @@ export default function CompanyVerifyPage() {
         <h1 className="sr-only">화주 인증</h1>
         <Alert live>{error}</Alert>
         <div className="mt-3">
-          <Button variant="outline" busy={retrying} onClick={retry}>다시 불러오기</Button>
+          <button type="button" aria-busy={retrying || undefined} onClick={retrying ? undefined : retry} className={officeBtn('outline')}>{retrying ? '불러오는 중…' : '다시 불러오기'}</button>
         </div>
       </div>
     )
@@ -140,8 +143,8 @@ export default function CompanyVerifyPage() {
   if (needsReverify(info)) {
     return (
       <div className="mx-auto max-w-[600px]">
-        <div className="mb-4"><Alert type="info"><b className="font-semibold">본인인증만 다시 하면 돼요.</b> 이름이나 연락처가 바뀌어서 풀렸어요. 회사 인증은 그대로예요.</Alert></div>
-        <VerifyShell ref={shellRef} group="본인인증" step={0} total={1}>
+        <Notice tone="warn" role="status" className="mb-4"><b className="font-semibold">본인인증만 다시 하면 돼요.</b> 이름이나 연락처가 바뀌어서 풀렸어요. 회사 인증은 그대로예요.</Notice>
+        <VerifyShell ref={shellRef} skin="office" group="본인인증" step={0} total={1}>
           <PhoneVerify verified={false} phone={phone} name={me?.name} onPhoneChange={setPhone} onVerified={onPhoneVerified} />
           {error && <div className="mt-4"><Alert>{error}</Alert></div>}
         </VerifyShell>
@@ -153,7 +156,7 @@ export default function CompanyVerifyPage() {
   if (approved) {
     return (
       <div className="mx-auto max-w-[600px]">
-        <VerifyShell group={isCompany ? '회사 인증' : '본인인증'} step={0} total={1} focusOnMount={acted}>
+        <VerifyShell skin="office" group={isCompany ? '회사 인증' : '본인인증'} step={0} total={1} focusOnMount={acted}>
           <ApprovedView
             title={isCompany ? '회사 인증이 끝났어요' : '본인인증이 끝났어요'}
             rows={[
@@ -171,10 +174,10 @@ export default function CompanyVerifyPage() {
   return (
     <div className="mx-auto max-w-[600px]">
       {info.verificationStatus === 'REJECTED' && !result && (
-        <div className="mb-4"><Alert quiet><b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}</Alert></div>
+        <Notice tone="warn" className="mb-4"><b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}</Notice>
       )}
 
-      <VerifyShell ref={shellRef} group={isCompany ? '회사 인증' : '본인인증'} step={showResult ? 1 : step} total={total} onBack={!showResult && step > 0 ? () => go(0) : null}>
+      <VerifyShell ref={shellRef} skin="office" group={isCompany ? '회사 인증' : '본인인증'} step={showResult ? 1 : step} total={total} onBack={!showResult && step > 0 ? () => go(0) : null}>
         {showResult && result?.status === 'REJECTED' ? (
           <ResultView result={result}>
             <PrimaryAction type="button" onClick={() => { go(1); shellRef.current?.focusTitle() }}>고쳐서 다시 신청하기</PrimaryAction>
@@ -185,9 +188,9 @@ export default function CompanyVerifyPage() {
         ) : (
           <form onSubmit={onSubmit}>
             <Headline title={'사업자 정보를\n확인할게요'} desc="국세청 진위확인처럼 사업자번호 · 대표자명 · 개업일자 세 가지가 모두 맞아야 해요." />
-            <div className="space-y-7">
+            <div className="space-y-5">
               <LineField label="사업자등록번호" hint="가입할 때 넣은 번호예요. 틀렸다면 새로 가입해 주세요.">
-                <LineInput className="read-only:text-slate-500" value={bizFormat(info.prefill?.companyBusinessNumber)} readOnly />
+                <LineInput value={bizFormat(info.prefill?.companyBusinessNumber)} readOnly />
               </LineField>
               <LineField label="대표자명" hint="대표자가 아니어도 돼요 · 비우면 가입할 때 넣은 이름이 쓰여요.">
                 <LineInput value={form.representativeName} onChange={(e) => setForm({ ...form, representativeName: e.target.value })} placeholder="홍길동" />
@@ -203,7 +206,7 @@ export default function CompanyVerifyPage() {
         {step === 0 && !showResult && error && <div className="mt-4"><Alert>{error}</Alert></div>}
       </VerifyShell>
 
-      <DemoFill examples={isCompany ? COMPANY_EXAMPLES : PERSONAL_EXAMPLES} onFill={onFill} />
+      <DemoFill skin="office" examples={isCompany ? COMPANY_EXAMPLES : PERSONAL_EXAMPLES} onFill={onFill} />
     </div>
   )
 }

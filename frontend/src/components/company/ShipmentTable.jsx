@@ -178,7 +178,7 @@ function GroupRows({ g, ctx, open, onToggle }) {
   return (
     <>
       <li className={`${ROW} ${open ? 'border-gray-200' : ''} ${flashOr(hit)}`}>
-        <StatusCell r={lead} now={ctx.now} pop={hit} driver={driverLine} />
+        <StatusCell r={lead} now={ctx.now} pop={hit} driver={driverLine} waitRows={rows} />
         <div className="min-w-0">
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0 text-[16px] font-semibold leading-6">
             <Link to={detailTo(first.shipmentId)} data-row-link={first.shipmentId} className={`min-w-0 truncate ${ROW_LINK}`}><NameText r={first} /></Link>
@@ -219,7 +219,7 @@ function GroupRows({ g, ctx, open, onToggle }) {
                         <Link to={detailTo(r.shipmentId)} data-row-link={r.shipmentId} className={ROW_LINK}>{n}대 중 {k + 1}번째</Link>
                       </p>
                       <p className="mt-0.5 text-[14px] leading-5 text-gray-600">요청 {r.shipmentId}</p>
-                      <div className="mt-1.5"><PlanTags rows={[r]} /></div>
+                      {hasPlanTags([r]) && <div className="mt-1.5"><PlanTags rows={[r]} /></div>}
                     </div>
                     <div className="hidden @min-[1360px]:block" />
                     <div className="hidden @min-[720px]:block" />
@@ -237,27 +237,31 @@ function GroupRows({ g, ctx, open, onToggle }) {
 }
 
 /* ───────────── 칸 ───────────── */
-// 계획 칩 (편도 · 경유 · 차량 제공): ProvisionChip 과 같은 22px · 14px. 1줄 제목 옆에 다 안 들어가면 칩 묶음째 제목 아래 줄로 (제목이 잘리지 않게)
+// 계획 칩: 기본값이 아닌 것만 (편도 · 경유 없음 · 기사 차량 이용은 거의 모든 줄이 같아 안 그림 — 칩이 없으면 기본값)
+// 한 건: 회사 차량 제공(ProvisionChip) · 왕복 · 경유 n곳 / 묶음: 회사 제공 n대 · 왕복(섞이면 왕복 n대) · 경유 있음 n대
+// 값이 없는 예전 요청(제공 미지정 · 경유 정보 미확인)은 고른 예외가 아니라서 안 그림. 편도 · 경유 · 제공은 상세(머리 · 경로 · 회사 제공 차량)에 그대로
+// ProvisionChip 과 같은 22px · 14px. 1줄 제목 옆에 다 안 들어가면 칩 묶음째 제목 아래 줄로 (제목이 잘리지 않게). 칩이 없으면 아무것도 그리지 않음 (빈 칸 · 틈 없음)
 const TAG = 'inline-flex h-[22px] shrink-0 items-center whitespace-nowrap rounded px-1.5 text-[14px] font-semibold leading-5'
+function planOf(rows) {
+  const company = rows.filter((r) => r.vehicleProvisionType === 'COMPANY_PROVIDED').length
+  const round = rows.filter((r) => r.tripType === 'ROUND_TRIP').length
+  const stops = rows.filter((r) => r.stopCount > 0)
+  return { grouped: rows.length > 1, company, round, mixedTrip: round > 0 && round < rows.length, stops }
+}
+const hasPlanTags = (rows) => {
+  const p = planOf(rows)
+  return p.company > 0 || p.round > 0 || p.stops.length > 0
+}
 function PlanTags({ rows }) {
-  const company = rows.filter(r => r.vehicleProvisionType === 'COMPANY_PROVIDED').length
-  const driver = rows.filter(r => r.vehicleProvisionType === 'DRIVER_PROVIDED').length
-  const round = rows.filter(r => r.tripType === 'ROUND_TRIP').length
-  const oneWay = rows.filter(r => r.tripType === 'ONE_WAY').length
-  const stops = rows.map(r => r.stopCount).filter(n => n != null)
-  const grouped = rows.length > 1
+  if (!hasPlanTags(rows)) return null
+  const { grouped, company, round, mixedTrip, stops } = planOf(rows)
   const chip = `${TAG} bg-gray-100 text-gray-600`
   return <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-    {grouped ? <>
-      {company > 0 && <span className={`${TAG} bg-indigo-50 text-indigo-700`}>회사 제공 {company}대</span>}
-      {driver > 0 && <span className={chip}>기사 차량 {driver}대</span>}
-      {company + driver < rows.length && <span className={chip}>제공 미지정 {rows.length - company - driver}대</span>}
-    </> : <ProvisionChip type={rows[0].vehicleProvisionType} />}
-    {round > 0 && <span className={chip}>{grouped && oneWay > 0 ? `왕복 ${round}대` : '왕복'}</span>}
-    {oneWay > 0 && <span className={chip}>{grouped && round > 0 ? `편도 ${oneWay}대` : '편도'}</span>}
-    {stops.length > 0 && <span className={chip}>{grouped
-      ? stops.some(n => n > 0) ? `경유 있음 ${stops.filter(n => n > 0).length}대` : stops.length === rows.length ? '경유 없음' : '경유 정보 미확인'
-      : stops[0] > 0 ? `경유 ${stops[0]}곳` : '경유 없음'}</span>}
+    {grouped
+      ? company > 0 && <span className={`${TAG} bg-indigo-50 text-indigo-700`}>회사 제공 {company}대</span>
+      : company > 0 && <ProvisionChip type="COMPANY_PROVIDED" />}
+    {round > 0 && <span className={chip}>{grouped && mixedTrip ? `왕복 ${round}대` : '왕복'}</span>}
+    {stops.length > 0 && <span className={chip}>{grouped ? `경유 있음 ${stops.length}대` : `경유 ${stops[0].stopCount}곳`}</span>}
   </span>
 }
 
@@ -275,8 +279,9 @@ function NameText({ r }) {
   return r.title?.trim() ? r.title.trim() : <RouteText r={r} />
 }
 
-function StatusCell({ r, now, pop, driver }) {
-  const sub = subLine(r, now)
+// waitRows: 묶음 대표 줄이면 묶음 줄 전부 (오래 기다림 안내 · 경과 시간은 그중 가장 오래 기다린 줄)
+function StatusCell({ r, now, pop, driver, waitRows }) {
+  const sub = subLine(r, now, waitRows)
   const tone = { bad: 'font-semibold text-red-700', wait: 'font-semibold text-amber-800', delivered: `font-semibold ${DELIVERED_TEXT}`, gray: 'font-medium text-gray-600' }
   return (
     <div className="min-w-0">
