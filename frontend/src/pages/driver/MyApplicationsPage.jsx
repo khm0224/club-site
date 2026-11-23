@@ -10,6 +10,7 @@ import Pager from './open-list/Pager'
 import { dayTime, vehicleText } from './open-list/requestText'
 import FilterBar from './trip-row/FilterBar'
 import TripButton from './trip-row/TripButton'
+import MyTripsNav from './trip-row/MyTripsNav'
 import TripHead from './trip-row/TripHead'
 import { TripList, TripPanel } from './trip-row/TripPanel'
 import TripRow from './trip-row/TripRow'
@@ -167,6 +168,7 @@ export default function MyApplicationsPage() {
 
   return (
     <div className="break-keep">
+      <MyTripsNav />
       {confirmDialog}
       <TripHead
         title="내 지원"

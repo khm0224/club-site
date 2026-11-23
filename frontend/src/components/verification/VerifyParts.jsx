@@ -24,8 +24,8 @@ const VERIFY_ICON = 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4
 
 /**
  * 인증 안 된 계정에 레이아웃 상단에 보여주는 안내 띠 — 화면에서 가장 먼저 눈에 들어오게
- * 왼쪽 굵은 색 막대 + 아이콘 타일(처음 한 번 퍼지는 고리) + 두 줄 글 + 큰 버튼
- * 인증 전 = 주황, 거절 = 빨강
+ * 기본(기사, D-08 · D-04): 한 줄 띠 (ConsoleBand) — 진한 글 한 줄 + 흰 바탕 검정 2px 48px 버튼. 인증 전 = 주황 막대, 거절 = 빨강 막대
+ * skin="office"(화주): 사무용 띠 (OfficeBand) 그대로
  * reverify: 승인은 그대로인데 이름 · 연락처를 바꿔서 본인인증만 풀린 계정 (주황, 문구만 다름)
  */
 export function VerifyBanner({ status, to, what, reverify = false, skin = 'default' }) {
@@ -42,29 +42,26 @@ export function VerifyBanner({ status, to, what, reverify = false, skin = 'defau
       </OfficeBand>
     )
   }
-  const c = rejected
-    ? { box: 'border-rose-300 bg-rose-50 before:bg-rose-500', tile: 'bg-rose-500 text-white', ring: 'bg-rose-400', title: 'text-rose-900', desc: 'text-rose-800' }
-    : { box: 'border-amber-300 bg-amber-50 before:bg-amber-500', tile: 'bg-amber-500 text-white', ring: 'bg-amber-400', title: 'text-amber-950', desc: 'text-amber-900' }
+  // 기사: 한 줄 (D-08 · D-19 문구). 인증 전 문구는 what 그대로 ("…차량을 등록하고 요청에 지원할 수 있어요")
+  const line = reverify ? '본인인증을 다시 해 주세요. 다시 해야 지원 · 수락할 수 있어요'
+    : rejected ? '인증이 거절됐어요. 사유를 보고 다시 신청해 주세요' : `아직 인증 전이에요. 인증해야 ${what}할 수 있어요`
+  return <ConsoleBand tone={rejected ? 'red' : 'amber'} to={to} action={action}>{line}</ConsoleBand>
+}
+
+/*
+ * 기사 위쪽 한 줄 띠 (D-04 · D-08 · D-19, 작은모양_통일 규칙): 흰 바탕 · 1px 검정 테두리 · 왼쪽 6px 색 막대(표시) · 경고 그림 + 진한 글 17px 800 한 줄
+ * + 흰 바탕 검정 2px 48px 버튼 하나 (휴대폰은 버튼이 띠 폭 전체로 아래 줄). 깜빡임 · 그림자 · 둥근 모서리 없음
+ * 인증 띠(VerifyBanner 기본) · 일시 정지 띠(SuspensionBanner 기본)가 같이 씀. tone: amber(인증 전 · 본인인증) · red(거절 · 일시 정지)
+ */
+export function ConsoleBand({ tone = 'amber', to, action, children }) {
+  const red = tone === 'red'
   return (
-    <div
-      role="status"
-      className={`relative mb-6 flex flex-wrap items-center gap-x-5 gap-y-3 overflow-hidden rounded-lg border py-4 pl-6 pr-4 shadow-sm before:absolute before:inset-y-0 before:left-0 before:w-1.5 sm:pr-5 ${c.box}`}
-    >
-      <span className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-lg ${c.tile}`} aria-hidden="true">
-        <span className={`absolute inset-0 rounded-lg opacity-60 motion-safe:animate-[ping_1.2s_ease-out_2_forwards] motion-reduce:hidden ${c.ring}`} />
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="relative"><path d={VERIFY_ICON} /></svg>
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className={`text-[17px] font-bold ${c.title}`}>{title}</p>
-        <p className={`mt-0.5 text-[15px] ${c.desc}`}>{desc}</p>
-      </div>
-      <Link
-        to={to}
-        className={`inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-5 text-[15px] font-bold text-white shadow-sm hover:bg-indigo-800 sm:w-auto ${FOCUS}`}
-      >
-        {action}
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-      </Link>
+    <div role="status" className={`mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-none border border-l-[6px] border-neutral-900 bg-white py-3 pl-4 pr-3 ${red ? 'border-l-red-700' : 'border-l-amber-500'}`}>
+      <p className="flex min-w-0 flex-1 basis-[240px] items-start gap-2 text-[17px] font-extrabold leading-6 text-neutral-900">
+        <Icon name="warn" className={`mt-0.5 ${red ? 'text-red-700' : 'text-amber-700'}`} />
+        <span className="min-w-0">{children}</span>
+      </p>
+      <Link to={to} className={`${consoleButtonClass('outline')} w-full sm:w-auto`}>{action}</Link>
     </div>
   )
 }

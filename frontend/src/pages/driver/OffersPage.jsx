@@ -7,6 +7,7 @@ import { useConfirm } from '../../components/common/useConfirm'
 import { dateTime, num, perKm, shortAddr, won } from '../../utils/format'
 import { dayTime } from './open-list/requestText'
 import TripButton from './trip-row/TripButton'
+import MyTripsNav from './trip-row/MyTripsNav'
 import TripHead from './trip-row/TripHead'
 import { TripList, TripPanel } from './trip-row/TripPanel'
 import TripRow, { TripPair } from './trip-row/TripRow'
@@ -74,6 +75,7 @@ export default function OffersPage() {
 
   return (
     <div className="break-keep">
+      <MyTripsNav />
       {confirmDialog}
       <TripHead title="받은 제안" count={offers ? num(offers.length) : null} desc="정기 배송의 우선 기사로 먼저 받은 운송이에요. 기한 안에 수락하면 바로 배차돼요." />
       <div aria-live="polite" className="space-y-2 not-empty:mt-4"><Alert tone="console">{error}</Alert><Alert tone="console" type="success">{notice}</Alert></div>

@@ -262,6 +262,12 @@ function Content({ suspension, me, vehicles, verification, tab, setParams, added
     <div className="break-keep">
       <TripHead title="차량 · 내 정보" desc="승인된 운행 가능 차량이 있어야 공고에 지원할 수 있어요. 운행 상태는 요청 찾기에서 켜요." right={registerBtn && <span className="hidden sm:block">{registerBtn}</span>} headingRef={headRef} />
 
+      {/* 내 정보 아래 화면으로 가는 링크 (D-04 E안: 휴대폰에서도 내 정보 탭에서 두 번 안에) — 모든 폭 */}
+      <nav aria-label="내 정보 바로 가기" className="mt-3 flex flex-wrap gap-2">
+        <Link to="/driver/reports" className={BTN_GO}>신고 · 제재<Icon name="right" size={16} /></Link>
+        <Link to="/driver/verify" className={BTN_GO}>기사 인증<Icon name="right" size={16} /></Link>
+      </nav>
+
       {/* 탭: 내 차량 | 기사 정보 (운행 상태 스위치는 요청 찾기 맨 위로 옮김) */}
       <FilterBar
         kind="tab"

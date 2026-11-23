@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { FOCUS } from '../../../components/common/ui'
 import { useRadioKeys } from '../../../components/common/useRadioKeys'
 
@@ -7,6 +8,7 @@ import { useRadioKeys } from '../../../components/common/useRadioKeys'
  * kind: 키보드 · 역할은 화면이 지금까지 쓰던 것 그대로
  *   radio — ui.jsx Segment 와 같음 (role=radiogroup · radio, useRadioKeys: 화살표 · Home · End 로 바로 고름)
  *   tab   — ui.jsx Tabs 와 같음 (role=tablist · tab, ← → · Home · End 로 바로 고름, Tab 키는 고른 탭에만)
+ *   link  — 다른 화면으로 가는 링크 줄 (nav · aria-current="page"). options 의 value = 주소, value = 지금 주소. 키보드는 보통 링크처럼 Tab
  * options: [{ value, label, count? }]  (count: 탭 글자 뒤 건수, ui.jsx Tabs 와 같음)
  * 고를 수 있게 더한 것 (없으면 지금 그대로):
  *   radio — manual(방향키는 포커스만, Space · Enter 로 고름: 고르는 즉시 저장 요청이 가는 곳) · disabled(저장 중: aria-disabled, 고르기만 막음)
@@ -24,6 +26,7 @@ const OFF_DISABLED = 'border-neutral-300 bg-white font-bold text-neutral-500'
 const ON_DISABLED = 'border-neutral-300 bg-neutral-300 font-extrabold text-neutral-700'
 
 export default function FilterBar({ kind = 'radio', ...props }) {
+  if (kind === 'link') return <LinkBar {...props} />
   return kind === 'tab' ? <TabBar {...props} /> : <RadioBar {...props} />
 }
 
@@ -73,5 +76,22 @@ function TabBar({ options, value, onChange, label, idPrefix, panelId, className 
         })}
       </div>
     </div>
+  )
+}
+
+function LinkBar({ options, value, label, className = '' }) {
+  return (
+    <nav aria-label={label} className={`${WRAP} ${className}`}>
+      <ul className={ROW}>
+        {options.map((o) => {
+          const on = o.value === value
+          return (
+            <li key={o.value} className="flex">
+              <Link to={o.value} aria-current={on ? 'page' : undefined} className={`${ITEM} ${on ? ON : OFF}`}>{o.label}</Link>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
   )
 }

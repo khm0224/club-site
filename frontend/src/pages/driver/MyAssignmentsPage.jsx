@@ -11,6 +11,7 @@ import { coldLabel, dayTime, placeOf } from './open-list/requestText'
 import FilterBar from './trip-row/FilterBar'
 import { SumBox, SumCell } from './trip-row/SumBox'
 import TripButton from './trip-row/TripButton'
+import MyTripsNav from './trip-row/MyTripsNav'
 import TripHead from './trip-row/TripHead'
 import { TripList, TripPanel } from './trip-row/TripPanel'
 import TripRow from './trip-row/TripRow'
@@ -170,6 +171,7 @@ export default function MyAssignmentsPage() {
 
   return (
     <div className="break-keep">
+      <MyTripsNav />
       <TripHead
         title={TITLE[filter]}
         count={data?.filter === filter ? num(data.totalElements) : null}

@@ -22,7 +22,16 @@ const MEDIA = { desktop: '(min-width: 1024px)', mobile: '(max-width: 1023.98px)'
 
 /** screen = 'desktop'(lg 이상, 사이드바) | 'mobile'(lg 미만, 머리줄). role = 'COMPANY' | 'DRIVER' (이동할 화면) */
 // size="office": 화주 사무용 (3차 시안 화주틀 1번) — 40×40 단추 · 22px 종 · 안 읽은 수는 종 오른쪽 위 14px 배지(20px). 기본값은 기사 화면 그대로
+// size="console": 기사 틀 (D-04, 작은모양_통일 규칙) — 48×48 네모 단추 · 종 선 네모 끝 2.5 · 안 읽은 수 14px 빨강 네모. 목록 창은 화주와 같이 씀(그대로)
 const LOOK = {
+  console: {
+    btn: 'relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-none text-neutral-900 transition-colors hover:bg-neutral-100 motion-reduce:transition-none',
+    on: 'bg-neutral-100',
+    icon: 'h-6 w-6 shrink-0',
+    badge: 'absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-none bg-red-700 px-1 text-[14px] font-extrabold leading-none tabular-nums text-white',
+    stroke: { strokeWidth: 2.5, strokeLinecap: 'square', strokeLinejoin: 'miter' },
+    panel: 'console',
+  },
   default: {
     btn: 'relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none',
     on: 'bg-slate-100 text-slate-900',
@@ -41,6 +50,54 @@ const LOOK = {
   },
 }
 
+/*
+ * 목록 창 모양. 기본 = 지금 모양 그대로 (화주 · 기사 기본이 같이 씀)
+ * console(기사 틀, D-04): 2px 검정 · 모서리 0 · 그림자 없음 · 글자 14px 이상 · 대비 4.5 이상 · 누르는 곳 48px
+ *   안 읽은 알림 = 왼쪽 4px 검정 막대 + 굵은 제목 (색 바탕 · 점 대신)
+ */
+const PANEL = {
+  default: {
+    box: 'fixed z-50 flex max-h-[min(560px,calc(100vh-96px))] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.16)]',
+    head: 'flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3',
+    title: 'text-[16px] font-bold text-slate-900',
+    readAll: 'rounded px-1 text-[14px] font-semibold text-indigo-700 hover:text-indigo-900 disabled:cursor-default disabled:text-slate-400',
+    error: 'px-4 py-3 text-[14px] text-rose-700',
+    loading: 'px-4 py-8 text-center text-[14px] text-slate-500',
+    emptyTitle: 'text-[15px] font-semibold text-slate-700',
+    emptyDesc: 'mt-1 text-[14px] text-slate-500',
+    list: 'divide-y divide-slate-100',
+    item: (read) => `flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 motion-reduce:transition-none ${read ? '' : 'bg-indigo-50/60'}`,
+    dot: (read) => `mt-2 h-2 w-2 shrink-0 rounded-full ${read ? 'bg-transparent' : 'bg-indigo-600'}`,
+    meta: 'flex items-center justify-between gap-2 text-[13px]',
+    type: 'font-semibold text-slate-500',
+    time: 'shrink-0 tabular-nums text-slate-500',
+    name: (read) => `mt-0.5 block text-[15px] ${read ? 'font-medium text-slate-700' : 'font-bold text-slate-900'}`,
+    body: 'mt-0.5 line-clamp-2 block text-[14px] text-slate-600',
+    moreWrap: 'border-t border-slate-100 p-2',
+    more: 'h-10 w-full rounded-lg text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:text-slate-400',
+  },
+  console: {
+    box: 'fixed z-50 flex max-h-[min(560px,calc(100vh-96px))] flex-col overflow-hidden rounded-none border-2 border-neutral-900 bg-white',
+    head: 'flex items-center justify-between gap-3 border-b border-neutral-900 py-1 pl-4 pr-2',
+    title: 'text-[18px] font-black leading-7 text-neutral-900',
+    readAll: 'inline-flex h-12 items-center rounded-none px-2 text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 hover:text-neutral-600 disabled:cursor-default disabled:text-neutral-500 disabled:no-underline',
+    error: 'flex items-start gap-2 px-4 py-3 text-[16px] font-extrabold leading-6 text-red-700',
+    loading: 'px-4 py-8 text-center text-[16px] font-bold text-neutral-600',
+    emptyTitle: 'text-[18px] font-black leading-7 text-neutral-900',
+    emptyDesc: 'mt-1 text-[16px] font-semibold leading-6 text-neutral-600',
+    list: 'divide-y divide-neutral-300',
+    item: (read) => `flex min-h-12 w-full gap-3 border-l-4 py-3 pl-3 pr-4 text-left transition-colors hover:bg-neutral-100 motion-reduce:transition-none ${read ? 'border-transparent' : 'border-neutral-900'}`,
+    dot: () => 'hidden',
+    meta: 'flex items-center justify-between gap-2 text-[14px] leading-5',
+    type: 'font-bold text-neutral-600',
+    time: 'shrink-0 font-semibold tabular-nums text-neutral-600',
+    name: (read) => `mt-0.5 block text-[16px] leading-6 ${read ? 'font-semibold text-neutral-700' : 'font-extrabold text-neutral-900'}`,
+    body: 'mt-0.5 line-clamp-2 block text-[15px] font-semibold leading-[22px] text-neutral-600',
+    moreWrap: 'border-t border-neutral-300 p-2',
+    more: 'h-12 w-full rounded-none border-2 border-neutral-900 text-[16px] font-extrabold text-neutral-900 hover:bg-neutral-100 disabled:border-neutral-300 disabled:text-neutral-500',
+  },
+}
+
 export default function NotificationBell({ screen, role, size = 'default' }) {
   const query = MEDIA[screen]
   const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
@@ -54,6 +111,7 @@ export default function NotificationBell({ screen, role, size = 'default' }) {
 }
 
 function Bell({ role, look }) {
+  const P = PANEL[look.panel] ?? PANEL.default
   const navigate = useNavigate()
   const panelId = useId()
   const btnRef = useRef(null)
@@ -165,7 +223,7 @@ function Bell({ role, look }) {
         aria-haspopup="dialog"
         className={`${look.btn} ${FOCUS} ${open ? look.on : ''} ${fitRoom}`}
       >
-        <svg viewBox="0 0 24 24" className={look.icon} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BELL} /></svg>
+        <svg viewBox="0 0 24 24" className={look.icon} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...look.stroke} aria-hidden="true"><path d={BELL} /></svg>
         {count > 0 && (
           <span aria-hidden="true" className={`${look.badge} ${fitW}`}>
             {count > 99 ? '99+' : count}
@@ -180,48 +238,48 @@ function Bell({ role, look }) {
           role="dialog"
           aria-label="알림"
           style={{ top: pos.top, left: pos.left, width: pos.width }}
-          className="fixed z-50 flex max-h-[min(560px,calc(100vh-96px))] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.16)]"
+          className={P.box}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-            <h2 className="text-[16px] font-bold text-slate-900">알림</h2>
+          <div className={P.head}>
+            <h2 className={P.title}>알림</h2>
             <button
               type="button"
               onClick={onReadAll}
               disabled={count === 0}
-              className={`rounded px-1 text-[14px] font-semibold text-indigo-700 hover:text-indigo-900 disabled:cursor-default disabled:text-slate-400 ${FOCUS}`}
+              className={`${P.readAll} ${FOCUS}`}
             >
               모두 읽음
             </button>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {error && <p role="alert" className="px-4 py-3 text-[14px] text-rose-700">{error}</p>}
-            {items === null && loading && <p className="px-4 py-8 text-center text-[14px] text-slate-500">불러오는 중…</p>}
+            {error && <p role="alert" className={P.error}>{error}</p>}
+            {items === null && loading && <p className={P.loading}>불러오는 중…</p>}
             {items && items.length === 0 && (
               <div className="px-4 py-10 text-center">
-                <p className="text-[15px] font-semibold text-slate-700">새 알림이 없어요</p>
-                <p className="mt-1 text-[14px] text-slate-500">배차 · 운송 상태가 바뀌면 여기에 알려 드려요.</p>
+                <p className={P.emptyTitle}>새 알림이 없어요</p>
+                <p className={P.emptyDesc}>배차 · 운송 상태가 바뀌면 여기에 알려 드려요.</p>
               </div>
             )}
             {items && items.length > 0 && (
-              <ul className="divide-y divide-slate-100">
+              <ul className={P.list}>
                 {items.map((n) => (
                   <li key={n.notificationId}>
                     <button
                       type="button"
                       onClick={() => onPick(n)}
-                      className={`flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 motion-reduce:transition-none ${FOCUS_IN} ${n.read ? '' : 'bg-indigo-50/60'}`}
+                      className={`${P.item(n.read)} ${FOCUS_IN}`}
                     >
-                      <span aria-hidden="true" className={`mt-2 h-2 w-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-indigo-600'}`} />
+                      <span aria-hidden="true" className={P.dot(n.read)} />
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2 text-[13px]">
-                          <span className="font-semibold text-slate-500">{notificationTypeLabel(n.type)}</span>
-                          <time dateTime={n.createdAt} className="shrink-0 tabular-nums text-slate-500">{ago(n.createdAt)}</time>
+                        <span className={P.meta}>
+                          <span className={P.type}>{notificationTypeLabel(n.type)}</span>
+                          <time dateTime={n.createdAt} className={P.time}>{ago(n.createdAt)}</time>
                         </span>
-                        <span className={`mt-0.5 block text-[15px] ${n.read ? 'font-medium text-slate-700' : 'font-bold text-slate-900'}`}>
+                        <span className={P.name(n.read)}>
                           {!n.read && <span className="sr-only">안 읽음, </span>}{n.title}
                         </span>
-                        <span className="mt-0.5 line-clamp-2 block text-[14px] text-slate-600">{n.body}</span>
+                        <span className={P.body}>{n.body}</span>
                       </span>
                     </button>
                   </li>
@@ -229,8 +287,8 @@ function Bell({ role, look }) {
               </ul>
             )}
             {hasNext && (
-              <div className="border-t border-slate-100 p-2">
-                <button type="button" onClick={() => load(page + 1)} disabled={loading} className={`h-10 w-full rounded-lg text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:text-slate-400 ${FOCUS}`}>
+              <div className={P.moreWrap}>
+                <button type="button" onClick={() => load(page + 1)} disabled={loading} className={`${P.more} ${FOCUS}`}>
                   {loading ? '불러오는 중…' : '이전 알림 더 보기'}
                 </button>
               </div>
@@ -257,7 +315,9 @@ function linkOf(role, n) {
     case 'ASSIGNMENT_CANCELLED':
       return '/driver/history?filter=CANCELLED'
     case 'SETTLEMENT_PAID':
-      return '/driver/history?filter=COMPLETED'
+      return '/driver/settlements' // D-04 D안: 정산 지급 → 정산 내역
+    case 'RECURRING_OFFER':
+      return '/driver/offers' // D-04 D안: 정기 운송 우선 제안 → 받은 제안 (전에는 요청 상세로 감)
     case 'VERIFICATION_RESULT':
     case 'LICENSE_EXPIRING':
       return '/driver/verify'
