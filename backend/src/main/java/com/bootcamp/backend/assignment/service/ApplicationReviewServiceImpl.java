@@ -101,7 +101,8 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 			throw BusinessException.forbidden(OUTSIDER_VIEW);
 		}
 		UUID groupId = shipment.getGroupId();
-		List<ShipmentApplication> apps = groupId == null ? applicationRepository.findByShipment_ShipmentId(shipmentId)
+        boolean separatePlans = shipmentRepository.hasDistinctPlans(groupId);
+		List<ShipmentApplication> apps = groupId == null || separatePlans ? applicationRepository.findByShipment_ShipmentId(shipmentId)
 				: applicationRepository.findByShipment_GroupId(groupId);
 		// P6 차단 (B5): 요청 보낸 사람과 차단 관계(어느 쪽이 차단했든)인 기사의 지원서는 목록에서 뺌 → 선정도 404
 		Long senderUserId = shipment.getSenderUser().getUserId();
@@ -110,7 +111,7 @@ public class ApplicationReviewServiceImpl implements ApplicationReviewService {
 				.toList();
 
 		LocalDateTime now = LocalDateTime.now(clock);
-		Shipment moveTarget = groupId == null || shipmentRepository.hasDistinctPlans(groupId) ? null
+		Shipment moveTarget = groupId == null || separatePlans ? null
 				: Optional.ofNullable(shipmentRepository.findOpenIdInGroup(groupId, now))
 						.flatMap(shipmentRepository::findById).orElse(null);
 		return apps.stream().filter(a -> status == null || a.getStatus() == status).sorted(ORDER)

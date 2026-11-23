@@ -45,6 +45,7 @@ export default function RequestRow({ r, fit, state, now, wide, selected = false,
           {when.drive && <span className="hidden sm:inline"> · {when.drive}</span>}
         </span>
         <TagLine r={r} soon={isSoon(r, now)} status={status && <span className={`inline-flex h-[26px] shrink-0 items-center text-[14px] leading-5 sm:hidden ${status.cls}`}>{status.text}</span>} />
+        {r.providedVehicle && <span className="mt-2 block text-[15px] font-bold text-indigo-700">회사 제공 차량 · {r.providedVehicle.plate}</span>}
       </span>
     </span>
   )

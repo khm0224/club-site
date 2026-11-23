@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { applyRequest, getMyApplications, getOpenRequests } from '../../api/assignmentApi'
 import { getMyVehicles } from '../../api/vehicleApi'
 import { changeDrivable } from '../../api/userApi'
@@ -7,7 +7,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, Dropdown, Empty, FOCUS, Loading } from '../../components/common/ui'
 import { Icon } from '../../components/common/consoleIcons'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
-import { asPage, cargoTypeLabel, num, perKm } from '../../utils/format'
+import { asPage, cargoTypeLabel, num, perKm, vehicleLabel } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 import DriveSwitch from './open-list/DriveSwitch'
 import Pager from './open-list/Pager'
@@ -45,6 +45,7 @@ const SORTS = [{ value: 'latest', label: '최신순' }, { value: 'fare', label: 
  * 데이터: getOpenRequests({ sort, page, size: 10 }) + getMyApplications({ status: 'PENDING', size: 50 }) / applyRequest(id)
  */
 export default function OpenRequestListPage() {
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const sort = params.get('sort') ?? 'latest'
   const wide = useWide() // 1280px 이상 = 목록 + 미리보기
@@ -94,7 +95,7 @@ export default function OpenRequestListPage() {
     if (me === undefined) return null
     if (me === null) return { state: 'unknown' }
     if (locked) return { state: 'verify', reverify: needsReverify(me) }
-    if (r.vehicleProvisionType === 'COMPANY_PROVIDED') return { state: drivable === false ? 'off' : 'ok', companyProvided: true }
+    if (r.vehicleProvisionType === 'COMPANY_PROVIDED' || r.vehicleProvisionType === 'OPTIONAL') return { state: drivable === false ? 'off' : 'ok', companyProvided: true }
     const car = vehicles ? usableCars.find((v) => (!r.requiredVehicleType || v.vehicleType === r.requiredVehicleType) && (r.requiredTonnage == null || Number(v.tonnage) >= Number(r.requiredTonnage))) : undefined
     if (vehicles && !car) return { state: 'vehicle' }
     return { state: drivable === false ? 'off' : 'ok', car, carError: vehiclesFailed }
@@ -169,15 +170,27 @@ export default function OpenRequestListPage() {
   const listKey = `${apiSort}|${page}`
   // 목록에서 지원: 핵심 내용을 한 번 더 보여 주고 확인. 바로 배차되지 않음 (화주가 검토 → 선정)
   const onApply = async (r, fit) => {
+    if (r.vehicleProvisionType === 'OPTIONAL') {
+      navigate(`/driver/open/${r.shipmentId}`)
+      return
+    }
     const off = fit?.state === 'off'
-    const ok = await confirm(applyConfirmOf(r, { off, car: fit?.car ? `${fit.car.plateNumber} · ${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}` : null }))
+    const provided = r.vehicleProvisionType === 'COMPANY_PROVIDED' ? r.providedVehicle : null
+    const ok = await confirm(applyConfirmOf(r, {
+      off,
+      car: provided ? `${provided.plate} · ${vehicleLabel(provided.type)} ${num(provided.tonnage, '톤')}`
+        : fit?.car ? `${fit.car.plateNumber} · ${fit.car.vehicleTypeLabel} ${num(fit.car.tonnage, '톤')}` : null,
+      carLabel: provided ? '회사 제공 차량' : '맞는 내 차',
+      usage: r.vehicleProvisionType === 'COMPANY_PROVIDED' ? '회사 차량 이용' : null,
+    }))
     if (!ok) return
     if (off && !(await setDrive(true))) return
     setBusyId(r.shipmentId)
     setError('')
     setNotice('')
     try {
-      const res = await applyRequest(r.shipmentId)
+      const res = await applyRequest(r.shipmentId, provided
+        ? { vehicleId: provided.vehicleId, vehicleUsageType: 'COMPANY_PROVIDED' } : {})
       const sid = res.data?.shipmentId
       setAppliedHere((s) => new Set([...s, r.shipmentId, ...(sid != null ? [sid] : [])]))
       focusAfter.current = { id: r.shipmentId, kind: 'applied' }

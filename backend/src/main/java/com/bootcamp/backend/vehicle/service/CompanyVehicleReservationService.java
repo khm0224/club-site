@@ -107,14 +107,25 @@ public class CompanyVehicleReservationService {
             """.formatted(ACTIVE_RESERVATION),Long.class,vehicleId,exclude,LocalDateTime.now(clock),end,start)>0;
     }
     public Optional<Reserved> forShipment(Long shipmentId) {
-        
+        return Optional.ofNullable(forShipments(List.of(shipmentId)).get(shipmentId));
+    }
+    /** Fetch the visible page in one query, including each request's exact reserved vehicle. */
+    public Map<Long,Reserved> forShipments(Collection<Long> shipmentIds) {
+        if(shipmentIds.isEmpty()) return Map.of();
+        var params=new ArrayList<Object>();
+        params.add(LocalDateTime.now(clock));
+        params.addAll(shipmentIds);
         return jdbc.query("""
-            select v.vehicle_id,v.plate_number,v.vehicle_type,v.tonnage,(%s) as active
+            select r.shipment_id,v.vehicle_id,v.plate_number,v.vehicle_type,v.tonnage,(%s) as active
             from company_vehicle_reservations r join shipments s on s.shipment_id=r.shipment_id
-            join vehicles v on v.vehicle_id=r.vehicle_id where r.shipment_id=?
-            """.formatted(ACTIVE_RESERVATION),
-            (r,n)->new Reserved(r.getLong(1),r.getString(2),VehicleType.valueOf(r.getString(3)),r.getBigDecimal(4),r.getBoolean(5)),
-            LocalDateTime.now(clock),shipmentId).stream().findFirst();
+            join vehicles v on v.vehicle_id=r.vehicle_id where r.shipment_id in (%s)
+            """.formatted(ACTIVE_RESERVATION,String.join(",",Collections.nCopies(shipmentIds.size(),"?"))),
+            r -> {
+                var result=new HashMap<Long,Reserved>();
+                while(r.next()) result.put(r.getLong(1),new Reserved(r.getLong(2),r.getString(3),
+                    VehicleType.valueOf(r.getString(4)),r.getBigDecimal(5),r.getBoolean(6)));
+                return result;
+            },params.toArray());
     }
     public boolean hasOpenReservation(Long vehicleId) {
         return jdbc.queryForObject("select count(*) from company_vehicle_reservations r join shipments s on s.shipment_id=r.shipment_id where r.vehicle_id=? and "

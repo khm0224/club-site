@@ -18,7 +18,7 @@ export default function ApplyPanel({ data, showFare, children }) {
           <p className="mt-1.5 text-right text-[17px] font-bold leading-6 text-neutral-700">{unit ? `km당 ${num(unit)}원 · ` : ''}차량 1대 기준</p>
         </div>
       )}
-      {total > 1 && <p className="mb-3 text-[17px] font-extrabold leading-6 text-neutral-900">{num(total)}대 모집 · 남은 {num(data.groupRemaining ?? 0)}대</p>}
+      {total > 1 && <p className="mb-3 text-[17px] font-extrabold leading-6 text-neutral-900">묶음 전체 {num(total)}대 · 남은 {num(data.groupRemaining ?? 0)}대{data.providedVehicle ? ' · 이 요청은 지정 차량 1대' : ''}</p>}
       {children}
     </div>
   )

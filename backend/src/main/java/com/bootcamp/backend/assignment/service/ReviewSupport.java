@@ -143,13 +143,13 @@ class ReviewSupport {
 	}
 
 	/**
-	 * 결정 #2: 단독 = 같은 행의 나머지 PENDING, 묶음 = 남은 공개 행이 없을 때만 묶음 전체의 나머지 PENDING.
+	 * 단독·서로 다른 계획 = 같은 행의 나머지 PENDING. 같은 조건의 묶음 = 남은 공개 행이 없을 때 묶음 전체.
 	 * exceptIdOrNull = 선정한 지원서 (직접 배차는 null → 0L: 지원서 번호는 IDENTITY 라 1부터, 0 은 어떤 행과도 안 같음)
 	 */
 	List<ShipmentApplication> autoReject(Shipment row, Long exceptIdOrNull, User reviewer, LocalDateTime now) {
 		long exceptId = exceptIdOrNull == null ? 0L : exceptIdOrNull;
 		List<ShipmentApplication> others;
-		if (row.getGroupId() == null) {
+		if (row.getGroupId() == null || shipmentRepository.hasDistinctPlans(row.getGroupId())) {
 			others = applicationRepository.findOtherPendingForUpdate(row.getShipmentId(), exceptId);
 		} else {
 			entityManager.flush(); // 방금 ASSIGNED 로 바꾼 이 행이 "남은 행" 조회에 보이게
