@@ -160,7 +160,8 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 	/**
 	 * 오래 기다리는 요청 알림 대상 (화주에게 "기사 목록 위쪽에 노출 중"이라고 알림): 등록한 지 boostBefore 이전이고 windowStart 이후(= 방금 위로 올라간 것)이며
 	 * 아직 기사가 없고(REQUESTED) 상차 전인 요청. 이미 같은 알림을 받은 요청 · 정지된 화주 · 정기 우선 제안 중인 요청은 뺌 (기사 목록과 같은 기준).
-	 * 묶음은 대표 행(번호가 가장 작은 행) 하나만 → 화주에게 같은 알림이 여러 개 가지 않음. 중복 방지는 알림 기록(user · shipment · title)으로 함 — 새 DB 칸 없음
+	 * 묶음은 기사 목록과 같은 기준의 대표 행(정기 제안 중이 아닌 행 중 번호가 가장 작은 것) 하나만, 그리고 묶음 안의 어느 행이든 이미 알림을 받았으면 다시 보내지 않음
+ * (대표 행이 바뀌어도 같은 알림이 반복되지 않게). 중복 방지는 알림 기록(user · 제목 · 요청 또는 같은 묶음)으로 함 — 새 DB 칸 없음
 	 */
 	@Query("""
 			select s from Shipment s
@@ -169,7 +170,12 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 			  and (s.groupId is null or s.shipmentId = (
 			    select min(g.shipmentId) from Shipment g
 			    where g.groupId = s.groupId
-			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now))
+			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now
+			      and not exists (
+			        select 1 from RecurringShipmentOffer po
+			        where po.shipment = g
+			          and po.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			          and po.expiresAt > :now)))
 			  and not exists (
 			    select 1 from UserSanction us
 			    where us.user = s.senderUser
@@ -182,9 +188,11 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 			      and o.expiresAt > :now)
 			  and not exists (
 			    select 1 from com.bootcamp.backend.notification.entity.Notification n
-			    where n.user = s.senderUser and n.shipment = s and n.title = :title)
+			    where n.user = s.senderUser and n.title = :title
+			      and (n.shipment = s or (s.groupId is not null and n.shipment.groupId = s.groupId)))
 			order by s.shipmentId
 			""")
+	@EntityGraph(attributePaths = "senderUser")
 	List<Shipment> findWaitingForNotice(@Param("now") LocalDateTime now, @Param("boostBefore") LocalDateTime boostBefore,
 			@Param("windowStart") LocalDateTime windowStart, @Param("title") String title);
 

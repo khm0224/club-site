@@ -76,10 +76,8 @@ public class AcceptServiceImpl implements AcceptService {
 	private final SanctionService sanctionService;
 	private final RecurringOfferService recurringOfferService;
 	private final Clock clock;
-
-	/** 등록 후 이 시간(분)이 지나도 기사가 정해지지 않은 요청은 목록 위쪽(긴급 다음)에 노출. 기본 1440 = 24시간. 시연 때 줄여 볼 수 있음 */
-	@org.springframework.beans.factory.annotation.Value("${app.open-list.boost-after-minutes:1440}")
-	private long boostAfterMinutes;
+	/** 등록 후 일정 시간(기본 24시간) 기사가 없는 요청을 목록 위쪽(긴급 다음)에 노출하는 기준 */
+	private final com.bootcamp.backend.request.service.OpenListSettings openListSettings;
     private final com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService vehicleReservations;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순). 긴급 요청은 항상 먼저 */
@@ -93,7 +91,7 @@ public class AcceptServiceImpl implements AcceptService {
 		};
 		// 정렬: 긴급 → 오래 기다린 요청(상차 가까운 순) → 기사가 고른 정렬. 앞의 둘은 쿼리의 order by 가 맡고, 아래 order(고른 정렬)가 그 뒤에 붙음
 		LocalDateTime now = LocalDateTime.now(clock);
-		LocalDateTime boostBefore = now.minusMinutes(boostAfterMinutes);
+		LocalDateTime boostBefore = openListSettings.boostBefore(now);
 		// M1 + 묶음 1줄 + P6 차단 (보는 기사 ↔ 화주 차단이면 빠짐, 쿼리 안에서)
 		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, boostBefore,
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));

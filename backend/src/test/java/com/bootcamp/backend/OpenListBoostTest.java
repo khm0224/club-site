@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +35,9 @@ class OpenListBoostTest extends ReportTestBase {
 	@Autowired
 	WaitingRequestNoticeService noticeService;
 
+	@Autowired
+	Clock clock;
+
 	@BeforeEach
 	@AfterEach
 	void clearNotices() {
@@ -40,9 +46,20 @@ class OpenListBoostTest extends ReportTestBase {
 
 	/** 요청의 등록 시각을 minutesAgo 분 전으로 (상차 시각 · 하차 기한도 같이 정함: 등록보다 1시간 이상 뒤라는 DB 규칙 유지) */
 	private void registeredMinutesAgo(String shipmentId, long minutesAgo, String pickupDate) {
-		jdbc.update("update shipments set requested_at = localtimestamp - make_interval(mins => ?::int), pickup_at = ?::timestamp, "
+		// 시각은 자바에서 서버 시계(Clock)로 계산해 넣음: DB 세션 시간대(localtimestamp)에 따라 24시간 경계가 흔들리지 않게
+		LocalDateTime requestedAt = LocalDateTime.now(clock).minusMinutes(minutesAgo);
+		jdbc.update("update shipments set requested_at = ?, pickup_at = ?::timestamp, "
 				+ "delivery_due_at = ?::timestamp + interval '3 hours' where shipment_id = ?",
-				(int) minutesAgo, pickupDate + " 09:00:00", pickupDate + " 09:00:00", Long.parseLong(shipmentId));
+				requestedAt, pickupDate + " 09:00:00", pickupDate + " 09:00:00", Long.parseLong(shipmentId));
+	}
+
+	/** 이 요청에 대해 화주가 받은 "기사를 기다리는 요청" 알림 수 (다른 테스트가 남긴 요청에 영향받지 않게 요청 번호로 셈) */
+	private int noticesFor(String... shipmentIds) {
+		int n = 0;
+		for (String id : shipmentIds) {
+			n += jdbc.queryForObject("select count(*) from notifications where title = ? and shipment_id = ?", Integer.class, PLAIN_TITLE, Long.parseLong(id));
+		}
+		return n;
 	}
 
 	/** 기사 공개 목록에서 우리 요청들의 순서와 "오래 기다리는 중" 표시 */
@@ -132,16 +149,18 @@ class OpenListBoostTest extends ReportTestBase {
 
 		int first = noticeService.notifyWaiting();
 		assertTrue(first >= 2, "a · b 는 알림 대상: " + first);
-		assertEquals(2, notifications("hwaju@test.com", PLAIN_TITLE), "a · b 에 한 번씩, fresh · tooOld 는 없음");
+		assertEquals(1, noticesFor(a));
+		assertEquals(1, noticesFor(b));
+		assertEquals(0, noticesFor(fresh, tooOld), "fresh(아직 24시간 전) · tooOld(올라간 지 오래) 는 알림 대상이 아님");
 
 		assertEquals(0, noticeService.notifyWaiting(), "두 번째 실행은 새로 보낼 것이 없음 (이미 받은 요청은 다시 안 보냄)");
-		assertEquals(2, notifications("hwaju@test.com", PLAIN_TITLE), "중복 알림 없음");
+		assertEquals(2, noticesFor(a, b), "중복 알림 없음");
 
 		// 알림은 그 요청으로 이동할 수 있게 요청 번호를 달고, 내용에는 노출 사실 · 기준 시간이 있음
 		String body = jdbc.queryForObject("select body from notifications n join users u on u.user_id = n.user_id where u.email = 'hwaju@test.com' "
 				+ "and n.title = ? and n.shipment_id = ?", String.class, PLAIN_TITLE, Long.parseLong(a));
 		assertNotNull(body);
-		assertTrue(body.contains("24시간") && body.contains("기사 목록 위쪽"), body);
+		assertTrue(body.contains("24시간이 넘었는데") && body.contains("기사 목록 위쪽"), body);
 
 		cancelRequest(shipper, a);
 		cancelRequest(shipper, b);
@@ -157,8 +176,27 @@ class OpenListBoostTest extends ReportTestBase {
 		suspend("hwaju@test.com", 1, 60, "약속을 어기고 연락이 안 돼 일시 정지합니다");
 
 		noticeService.notifyWaiting();
-		assertEquals(0, notifications("hwaju@test.com", PLAIN_TITLE), "정지된 화주의 공고는 목록에서 숨겨지므로 \"위쪽 노출 중\" 알림을 보내지 않음");
+		assertEquals(0, noticesFor(a), "정지된 화주의 공고는 목록에서 숨겨지므로 \"위쪽 노출 중\" 알림을 보내지 않음");
 
 		cancelRequest(shipper, a);
+	}
+
+	@Test
+	void 묶음은_대표_행이_바뀌어도_같은_알림이_반복되지_않는다() throws Exception {
+		String shipper = login("hwaju@test.com");
+		String a = newRequest(shipper, "CARGO"); // 같은 묶음의 첫째 행 = 대표
+		String b = newRequest(shipper, "CARGO"); // 같은 묶음의 둘째 행
+		registeredMinutesAgo(a, 25 * 60, "2099-08-01");
+		registeredMinutesAgo(b, 25 * 60, "2099-08-02");
+		jdbc.update("update shipments set group_id = ?::uuid where shipment_id in (?, ?)", UUID.randomUUID().toString(), Long.parseLong(a), Long.parseLong(b));
+
+		noticeService.notifyWaiting();
+		assertEquals(1, noticesFor(a, b), "묶음은 화주에게 한 번만 (대표 행 하나)");
+		assertEquals(1, noticesFor(a), "대표는 번호가 가장 작은 첫째 행");
+
+		// 대표(a)가 목록에서 빠지면(취소) 둘째 행이 대표가 되지만, 같은 묶음이 이미 알림을 받았으니 다시 보내지 않음
+		jdbc.update("update shipments set status = 'CANCELLED' where shipment_id = ?", Long.parseLong(a));
+		assertEquals(0, noticeService.notifyWaiting(), "대표 행이 바뀌어도 같은 알림이 반복되면 안 됨");
+		assertEquals(1, noticesFor(a, b));
 	}
 }
