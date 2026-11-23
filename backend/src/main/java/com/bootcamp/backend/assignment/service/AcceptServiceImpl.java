@@ -76,6 +76,8 @@ public class AcceptServiceImpl implements AcceptService {
 	private final SanctionService sanctionService;
 	private final RecurringOfferService recurringOfferService;
 	private final Clock clock;
+	/** 등록 후 일정 시간(기본 24시간) 기사가 없는 요청을 목록 위쪽(긴급 다음)에 노출하는 기준 */
+	private final com.bootcamp.backend.request.service.OpenListSettings openListSettings;
     private final com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService vehicleReservations;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순). 긴급 요청은 항상 먼저 */
@@ -87,10 +89,12 @@ public class AcceptServiceImpl implements AcceptService {
 			case "pickup" -> Sort.by("pickupAt").ascending();
 			default -> Sort.by("shipmentId").descending();
 		};
-		// P4 2단계: 어느 정렬이든 긴급 요청을 먼저 (시나리오 K). 쿼리 본문 · 묶음 대표 행 · 쪽 나눔은 그대로
+		// 정렬: 긴급(할증 긴급 + 상차 12시간 이내 자동 긴급, ggm) → 오래 기다린 요청(상차 가까운 순, khm) → 기사가 고른 정렬.
+		// 앞의 둘은 쿼리의 order by 가 맡고, 아래 order(고른 정렬)가 그 뒤에 붙음. 쿼리 본문 · 묶음 대표 행 · 쪽 나눔은 그대로
 		LocalDateTime now = LocalDateTime.now(clock);
+		LocalDateTime boostBefore = openListSettings.boostBefore(now);
 		// M1 + 묶음 1줄 + P6 차단 (보는 기사 ↔ 화주 차단이면 빠짐, 쿼리 안에서)
-		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12),
+		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12), boostBefore,
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
 
 		Set<UUID> groupIds = result.getContent().stream().map(Shipment::getGroupId).filter(Objects::nonNull)
@@ -109,7 +113,8 @@ public class AcceptServiceImpl implements AcceptService {
 			GroupCount g = s.getGroupId() == null ? null : groups.get(s.getGroupId());
 			return new OpenShipmentListItem(ShipmentListItem.of(s, null, stopCounts.getOrDefault(s.getShipmentId(), 0L)),
 					g == null ? null : Math.toIntExact(g.getTotal()),
-					g == null ? null : Math.toIntExact(g.getRemaining()), providedVehicles.get(s.getShipmentId()));
+					g == null ? null : Math.toIntExact(g.getRemaining()), providedVehicles.get(s.getShipmentId()),
+					s.getRequestedAt() != null && !s.getRequestedAt().isAfter(boostBefore));
 		});
 	}
 

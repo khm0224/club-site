@@ -37,11 +37,15 @@ export const vehicleText = (r) => [r.requiredVehicleType ? vehicleLabel(r.requir
 /** 냉장 · 냉동 (상온은 표시 안 함) */
 export const coldLabel = (r) => (r.cargoTemperature === 'CHILLED' || r.cargoTemperature === 'FROZEN' ? temperatureLabel(r.cargoTemperature) : null)
 
+export const WAITING_LABEL = '오래 기다리는 중'
+
 const provisionTags = r => r.vehicleProvisionType === 'COMPANY_PROVIDED'
   ? [{ label: '회사 차량 제공', tone: 'company' }]
   : r.vehicleProvisionType === 'DRIVER_PROVIDED' ? [{ label: '기사 차량 이용', tone: 'plain' }] : []
 
 /*
+ * waitingLong: 등록 후 오래(기본 24시간) 기사가 정해지지 않아 목록 위쪽으로 올라온 요청 → "오래 기다리는 중" (서버가 등록 시각으로 계산)
+ * 휴대폰 한 줄은 넘치면 끝 태그부터 가려서, 차량 같은 정보 태그가 먼저 밀리지 않게 "오래 기다리는 중"은 차량 뒤에 둠 (줄 위치로 이미 위쪽에 올라와 있음)
  * 태그 줄 순서: 긴급 → 냉장/냉동 → 취급 주의(파손 · 쌓기 금지 · 습기) → 차량 → 리프트 → 경유 → 결제
  * tone: hot(긴급) · cold(냉장 · 냉동) · care(취급 주의) · veh(차량) · plain(나머지)
  */
@@ -51,6 +55,7 @@ export const tagsOf = (r) => [
   ...(coldLabel(r) ? [{ label: coldLabel(r), tone: 'cold' }] : []),
   ...handlingLabels(r).map((label) => ({ label, tone: 'care' })),
   { label: vehicleText(r), tone: 'veh' },
+  ...(r.waitingLong ? [{ label: WAITING_LABEL, tone: 'wait' }] : []),
   ...(r.requiresLift ? [{ label: '리프트', tone: 'plain' }] : []),
   ...(r.stopCount > 0 ? [{ label: `경유 ${num(r.stopCount)}곳`, tone: 'plain' }] : []),
   ...(r.paymentMethod ? [{ label: paymentLabel(r.paymentMethod), tone: 'plain' }] : []),
@@ -63,6 +68,7 @@ export const lineTagsOf = (r) => [
   ...(coldLabel(r) ? [{ label: coldLabel(r), tone: 'cold' }] : []),
   ...handlingLabels(r).map((label) => ({ label, tone: 'care' })),
   { label: vehicleText(r), tone: 'veh' },
+  ...(r.waitingLong ? [{ label: WAITING_LABEL, tone: 'wait' }] : []),
   ...(r.paymentMethod ? [{ label: paymentLabel(r.paymentMethod), tone: 'plain' }] : []),
   ...(r.requiresLift ? [{ label: '리프트', tone: 'plain' }] : []),
   ...(r.stopCount > 0 ? [{ label: `경유 ${num(r.stopCount)}곳`, tone: 'plain' }] : []),
@@ -74,6 +80,7 @@ export const previewTagsOf = (r) => [
   { label: vehicleText(r), tone: 'veh' },
   ...(r.paymentMethod ? [{ label: paymentLabel(r.paymentMethod), tone: 'plain' }] : []),
   ...(r.urgent ? [{ label: '긴급', tone: 'hot' }] : []),
+  ...(r.waitingLong ? [{ label: WAITING_LABEL, tone: 'wait' }] : []),
   ...(coldLabel(r) ? [{ label: coldLabel(r), tone: 'cold' }] : []),
   ...handlingLabels(r).map((label) => ({ label, tone: 'care' })),
   ...(r.requiresLift ? [{ label: '리프트', tone: 'plain' }] : []),
