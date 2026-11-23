@@ -88,10 +88,9 @@ public class AcceptServiceImpl implements AcceptService {
 			default -> Sort.by("shipmentId").descending();
 		};
 		// P4 2단계: 어느 정렬이든 긴급 요청을 먼저 (시나리오 K). 쿼리 본문 · 묶음 대표 행 · 쪽 나눔은 그대로
-		order = Sort.by(Sort.Order.desc("urgent")).and(order);
 		LocalDateTime now = LocalDateTime.now(clock);
 		// M1 + 묶음 1줄 + P6 차단 (보는 기사 ↔ 화주 차단이면 빠짐, 쿼리 안에서)
-		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId,
+		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12),
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
 
 		Set<UUID> groupIds = result.getContent().stream().map(Shipment::getGroupId).filter(Objects::nonNull)

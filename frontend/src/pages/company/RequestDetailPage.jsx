@@ -164,7 +164,7 @@ function RequestDetail({ id }) {
   }, [fetchDetail, status])
 
   // 요금 구성: 등록 때와 같은 조건으로 요금 미리보기 API를 한 번 불러 항목별로 보여 줌
-  const feeKey = data ? JSON.stringify([data.distanceKm, data.requiredTonnage, data.requiredVehicleType, data.cargoTemperature, data.fragile, data.tripType, data.stops?.length ?? 0, data.urgent]) : null
+  const feeKey = data ? JSON.stringify([data.distanceKm, data.requiredTonnage, data.requiredVehicleType, data.cargoTemperature, data.fragile, data.tripType, data.stops?.length ?? 0, data.urgentSurcharge ?? data.urgent]) : null
   useEffect(() => {
     if (!feeKey) return
     let alive = true

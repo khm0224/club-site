@@ -172,7 +172,7 @@ public class ShipmentAssignment {
 	/** 수락 대기인데 응답 기한이 지났는지 (수락 · 거절 409, 자동 만료 대상) */
 	public boolean isAcceptDeadlinePassed(LocalDateTime now) {
 		LocalDateTime deadline = acceptDeadline();
-		return deadline != null && now.isAfter(deadline);
+		return deadline != null && (now.isAfter(deadline) || !shipment.getPickupAt().isAfter(now));
 	}
 
 	private static LocalDateTime earlier(LocalDateTime a, LocalDateTime b) {

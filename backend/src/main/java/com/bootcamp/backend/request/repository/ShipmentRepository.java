@@ -52,6 +52,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
         return groupId != null && countDifferentPlans(groupId) > 0;
     }
 
+    @Query("select s.shipmentId from Shipment s where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt <= :now order by s.shipmentId")
+    List<Long> findRecruitmentDeadlineIds(@Param("now") LocalDateTime now);
+
 	Page<Shipment> findBySenderUser_UserIdAndStatus(Long userId, ShipmentStatus status, Pageable pageable);
 
 	long countBySenderUser_UserIdAndStatus(Long userId, ShipmentStatus status);
@@ -121,6 +124,7 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 			    where o.shipment = s
 			      and o.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
 			      and o.expiresAt > :now)
+			order by case when s.urgent = true or s.pickupAt <= :urgentBefore then 0 else 1 end
 			""", countQuery = """
 			select count(s) from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
@@ -152,7 +156,7 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 			      and o.expiresAt > :now)
 			""")
 	Page<Shipment> findOpenRepresentatives(@Param("now") LocalDateTime now,
-			@Param("viewerUserId") Long viewerUserId, Pageable pageable);
+			@Param("viewerUserId") Long viewerUserId, @Param("urgentBefore") LocalDateTime urgentBefore, Pageable pageable);
 
 	/** P3-1 묶음 대수 (목록 한 쪽의 묶음들을 쿼리 1번으로). total = 취소 아닌 행, remaining = 공개 조건(M1)인 행 */
 	@Query("""

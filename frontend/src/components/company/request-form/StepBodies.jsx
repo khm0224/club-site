@@ -19,8 +19,9 @@ const localMin = (plusMinutes) => {
 }
 
 /** 3단계 언제: 상차 희망 시각 · 도착/복귀 기한 · 경유 예정 시각 · 긴급 */
-export function ScheduleStep({ form, onChange, stopIds, roundTrip, urgent, onUrgent, errors }) {
+export function ScheduleStep({ form, onChange, stopIds, roundTrip, urgent, autoUrgent, onUrgent, errors }) {
   const urgentNoteId = useId()
+  const autoNoteId = useId()
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -37,8 +38,11 @@ export function ScheduleStep({ form, onChange, stopIds, roundTrip, urgent, onUrg
         ))}
       </div>
       {/* 설명은 라벨 밖에 두고 aria-describedby 로 이어 이름은 "긴급 운송"만 */}
+      {autoUrgent && <CheckRow checked disabled noteId={autoNoteId}
+        note="상차까지 12시간 이내라 자동으로 긴급 모집해요. 자동 전환으로 운송비가 추가되지는 않아요.">긴급 모집 (자동)</CheckRow>}
       <CheckRow checked={urgent} onChange={onUrgent} noteId={urgentNoteId}
-        note="기본 · 거리 · 톤수 요금의 20%가 더해지고, 기사님 목록 맨 위에 보여요.">긴급 운송</CheckRow>
+        note="선택하면 기본 · 거리 · 톤수 요금의 20%가 더해지고, 기사님 목록에서 우선 노출해요.">{autoUrgent ? '긴급 할증 요청 (선택)' : '긴급 운송 (할증 선택)'}</CheckRow>
+      <Notice>일반 모집은 상차 12시간 전까지 진행해요. 이후에는 긴급 모집으로 전환하고, 상차 시각까지 기사 수락이 없으면 자동 취소해요.</Notice>
     </>
   )
 }

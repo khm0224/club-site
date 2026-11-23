@@ -39,7 +39,7 @@ public class AssignmentExpiryService {
 		int failed = 0;
 		for (ExpiryCandidate c : assignmentRepository.findExpiryCandidates(AssignmentStatus.PENDING,
 				now.minusMinutes(MIN_MINUTES), now)) {
-			if (!now.isAfter(ShipmentAssignment.acceptDeadline(c.getAssignedAt(), c.getPickupAt()))) {
+			if (c.getPickupAt().isAfter(now) && !now.isAfter(ShipmentAssignment.acceptDeadline(c.getAssignedAt(), c.getPickupAt()))) {
 				continue; // 아직 기한 전
 			}
 			try {
