@@ -1,24 +1,31 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createRequest, getRegistrationQuote, getRoadDistance } from '../../api/requestApi'
 import { getAvailableCompanyVehicles } from '../../api/companyVehicleApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, AppTitle, Button, Field, FOCUS, Input, Loading, Segment, Sheet, Textarea } from '../../components/common/ui'
+import { Alert, AppTitle, Loading } from '../../components/common/ui'
 import CargoPanel from '../../components/company/request-form/CargoPanel'
 import RoutePanel from '../../components/company/request-form/RoutePanel'
 import ProvidedVehiclePicker from '../../components/company/request-form/ProvidedVehiclePicker'
+import StepCard from '../../components/company/request-form/StepCard'
+import { ConfirmStep, ProvidedStep, ScheduleStep, VehicleStep } from '../../components/company/request-form/StepBodies'
+import { MobileFeeBar, QuoteSide } from '../../components/company/request-form/QuotePanel'
 import RequestMapPreview from '../../components/dev/RequestMapPreview'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { unloadPlan, vehicleAdvice } from '../../utils/cargoPlan'
-import { CARGO_TYPES, PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, num, orNull, phoneFormat, vehicleLabel, won } from '../../utils/format'
+import { CARGO_TYPES, orNull, phoneFormat } from '../../utils/format'
 import { loadKakaoMaps } from '../../utils/kakaoMaps'
 import { restoreRequest } from '../../utils/requestCopy'
 import { saveRecentAddresses } from '../../utils/recentAddress'
-import { providedRegistrationError, providedRowsForCount, providedVehicleSummary } from '../../utils/providedVehicleSelection'
+import { STEP_COUNT, STEP_TITLES, optionSummary, recommendedOption, sameOption, serverErrorStep, stepSummary, validateStep, vehicleOptionErrors } from '../../utils/requestSteps'
+import { useReducedMotion } from '../../utils/useReducedMotion'
+import { providedRowsForCount } from '../../utils/providedVehicleSelection'
 
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
-// 화면: 질문형 4단계(어디서 어디로 / 무엇을 싣고 내리나 / 어떤 차로 / 언제) + 오른쪽 고정 예상 운송비 (design.md 4.4)
+// 화면: 한 페이지 안의 6단계(어디서 어디로 / 무엇을 / 언제 / 차량 구성 / 기사 · 회사 차량 / 확인 · 등록)
+//   [다음]은 그 단계만 검사해 칸 아래에 오류를 보이고, 통과하면 한 줄 요약으로 접고 다음 단계를 엶. 접힌 단계는 언제든 다시 열어 고침
+//   PC 는 오른쪽 고정 판(단계 목록 · 예상 운송비 · 견적 상태 · 등록), 좁은 화면은 아래 고정 바
 const EMPTY = {
   pickupAddress: '', pickupDetailAddress: '', pickupZonecode: '', pickupSido: '', pickupSigungu: '',
   deliveryAddress: '', deliveryDetailAddress: '', deliveryZonecode: '', deliverySido: '', deliverySigungu: '',
@@ -28,64 +35,11 @@ const EMPTY = {
   requiredVehicleType: '', requiredTonnage: '1',
   distanceKm: '', pickupAt: '', deliveryDueAt: '', notes: '',
   paymentMethod: '', excludedCargoConfirmed: false,
+  // 이 건 이름 (선택, 40자). 서버 ShipmentCreateRequest.title — 기사 화면에도 보임
+  title: '',
 }
-// 휴대폰 번호 11자리 (010-0000-0000)
-const PHONE_RE = /^01\d-\d{4}-\d{4}$/
-// datetime-local 의 min 값: 지금 + n분 (yyyy-MM-ddTHH:mm, 이 브라우저 시간대)
-const localMin = (plusMinutes) => {
-  const d = new Date(Date.now() + plusMinutes * 60000)
-  const p = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-}
-const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
 const MAX_STOPS = 1
-
-// −/+ 버튼: 흰 바탕 테두리형, 누를 수 없으면 공통 비활성 모양(slate-200 바탕 · slate-600 글자, design.md 2.1 · 3.5)
-const STEPPER_BUTTON = `size-8 rounded-md bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600 disabled:ring-0 disabled:hover:bg-slate-200 ${FOCUS}`
-
-function CountStepper({ label, value, min, max, onChange, unit, prefix = '' }) {
-  return (
-    <div role="group" aria-label={label} className="flex h-11 items-center justify-between rounded-lg border border-slate-300 px-2">
-      <button type="button" aria-label={label + ' 줄이기'} disabled={value <= min} onClick={() => onChange(value - 1)}
-        className={STEPPER_BUTTON}>−</button>
-      <output className="font-semibold tabular-nums">{prefix}{value}{unit}</output>
-      <button type="button" aria-label={label + ' 늘리기'} disabled={value >= max} onClick={() => onChange(value + 1)}
-        className={STEPPER_BUTTON}>+</button>
-    </div>
-  )
-}
-
-/*
- * 3번 칸 맨 위 차량 추천 (cargoPlan.vehicleAdvice). 입력마다 읽히지 않게 role 없는 문단.
- * tonnage · split 일 때만 [추천대로 채우기], 25톤으로도 안 되는 두 경우는 안내만
- */
-function VehicleAdvice({ advice, onApply }) {
-  if (!advice) return null
-  let title
-  let detail = null
-  if (advice.kind === 'tonnage') {
-    title = `추천: ${advice.tonnage}톤 이상${advice.vehicleType ? ` · ${vehicleLabel(advice.vehicleType)}` : ''}`
-    detail = `1대에 실리는 최대 무게 ${num(advice.kg)} kg 기준이에요. 부피가 크면 한 단계 큰 차를 골라 주세요.`
-  } else if (advice.kind === 'split') {
-    title = `1대에 다 실을 수 없어요. ${advice.count}대 이상으로 나눠 주세요.`
-  } else if (advice.kind === 'unsplittable') {
-    title = '1대에 실을 수 없는 화물이 있어요. 화물을 나눠 따로 등록해 주세요.'
-  } else {
-    title = '25톤을 넘어요. 화물을 나눠 따로 등록해 주세요.'
-  }
-  const canApply = advice.kind === 'tonnage' || advice.kind === 'split'
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-l-2 border-slate-900 pl-3">
-      <div className="min-w-0">
-        <p className="text-[15px] font-semibold text-slate-900 tabular-nums">{title}</p>
-        {detail && <p className="mt-0.5 text-[13px] text-slate-600 tabular-nums">{detail}</p>}
-      </div>
-      {canApply && <Button type="button" variant="outline" size="sm" onClick={onApply}>추천대로 채우기</Button>}
-    </div>
-  )
-}
-// 결제 방식 선택 (4번 칸)
-const CARGO_SELECT_BUTTON = 'h-11 rounded-lg border border-slate-500 bg-white px-3.5 text-sm text-slate-900 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600'
+const STEPS = Array.from({ length: STEP_COUNT }, (_, i) => i + 1)
 
 let postcodeScript
 
@@ -118,6 +72,39 @@ function loadPostcode() {
   return postcodeScript
 }
 
+const withItem = (set, n) => new Set(set).add(n)
+
+// 견적을 물을 수 있을 만큼 입력됐는지 (경로 · 톤수 · 화물 줄 모두)
+const quoteReady = (request) => !!request.routeId && !!request.pricing.requiredTonnage && request.cargoItems.length > 0
+  && !request.cargoItems.some((item) => !item.name || !item.quantityUnit || !(item.quantity > 0) || !(item.weightKg > 0) || item.pickupSeq < 0)
+// 보관하는 견적은 최근 6개만 (추천안 · 직접 정한 안 두 칸이 쓰는 것)
+const keepRecent = (map) => Object.fromEntries(Object.entries(map).slice(-6))
+
+/*
+ * 견적 한 칸: key(견적 조건 JSON)가 바뀌거나 nonce 가 오르면 400ms 뒤 한 번 묻고 quotes[key] 에 보관 (실패면 { error })
+ * 추천안 칸 + 직접 정한 안 칸 = 입력이 바뀔 때마다 최대 2번. 카드를 바꿔 골라도 key 는 그대로라 다시 묻지 않음
+ */
+function useQuoteSlot(key, nonce, setQuotes, setQuoteNotice) {
+  useEffect(() => {
+    if (!key) return
+    const request = JSON.parse(key)
+    if (!quoteReady(request)) return
+    let active = true
+    const t = setTimeout(async () => {
+      try {
+        const res = await getRegistrationQuote(request)
+        if (active) {
+          setQuotes((previous) => keepRecent({ ...previous, [key]: res.data }))
+          setQuoteNotice('')
+        }
+      } catch (e) {
+        if (active) setQuotes((previous) => keepRecent({ ...previous, [key]: { error: errorMessage(e, '견적을 조회하지 못했어요. 다시 조회해 주세요.') } }))
+      }
+    }, 400)
+    return () => { active = false; clearTimeout(t) }
+  }, [key, nonce, setQuotes, setQuoteNotice])
+}
+
 // 사이드바 "운송 요청하기"를 다시 누르거나 "다시 요청"으로 들어올 때마다 폼을 새로 시작 (이전 입력 · 불러온 값이 남지 않게)
 export default function RequestCreatePage() {
   const location = useLocation()
@@ -129,7 +116,8 @@ function RequestCreateForm() {
   const copied = location.state?.copy ?? null // 요청 상세의 "같은 조건으로 다시 요청"에서 넘어온 값
   const [restored] = useState(() => copied ? restoreRequest(copied, EMPTY) : null)
   const [form, setForm] = useState(() => restored?.form ?? EMPTY)
-  const [storedFee, setFee] = useState(null)
+  // 견적 조건 JSON → 서버 견적(또는 { error }). 추천안 · 직접 정한 안 두 칸이 같이 씀
+  const [quotes, setQuotes] = useState({})
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [addressSearchLoading, setAddressSearchLoading] = useState(false)
@@ -167,17 +155,9 @@ function RequestCreateForm() {
   const activeCargoItems = cargoItems.filter((item) => roundTrip || (!item.returnsToOrigin && item.from !== 'delivery'))
   // 긴급: (기본 + 거리 + 톤수)의 20% 할증 + 기사 목록 맨 위 (서버가 계산 · 정렬)
   const [urgent, setUrgent] = useState(copied?.urgent ?? false)
-  const urgentNoteId = useId()
   const [sharedLoad, setSharedLoad] = useState(copied?.loadType === 'SHARED_ALLOWED')
   const [coordinates, setCoordinates] = useState(() => restored?.coordinates ?? {})
   const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 목적지'], ...(roundTrip ? [['return', '복귀지 (출발지)']] : [])]
-  const plannedUnloads = activeCargoItems.filter((item) => item.name.trim()).flatMap((item) =>
-    unloadPlan(item, stopIds, { roundTrip }).map((visit) => ({
-      ...visit, item, name: item.name, packaging: item.packaging,
-      weight: item.weight && visit.quantity > 0
-        ? Number((Number(item.weight) * visit.quantity / Number(item.quantity)).toFixed(2)) : '',
-    })),
-  )
   const pointAddress = (prefix) => form[(prefix === 'return' ? 'pickup' : prefix) + 'Address']
   const routeAddresses = JSON.stringify(places.map(([prefix]) => pointAddress(prefix)))
   const routeKey = JSON.stringify({
@@ -186,7 +166,8 @@ function RequestCreateForm() {
   })
   const [roadDistance, setRoadDistance] = useState(null)
   const [distanceError, setDistanceError] = useState('')
-  const [quoteError, setQuoteError] = useState('')
+  // 등록 때 견적이 없거나 서버가 견적 · 경로 충돌을 알리면 견적 상태 줄에 보일 문구 (새 견적이 오면 지움)
+  const [quoteNotice, setQuoteNotice] = useState('')
   const [refreshRoute, setRefreshRoute] = useState(0)
   const [now, setNow] = useState(Date.now)
   const matchedDistance = roadDistance?.key === routeKey && roadDistance.addressKey === routeAddresses ? roadDistance : null
@@ -256,6 +237,7 @@ function RequestCreateForm() {
   }
   const navigate = useNavigate()
   const { me } = useLayoutMe()
+  const reducedMotion = useReducedMotion()
 
   const onChange = (e) => {
     const { name, value } = e.target
@@ -265,17 +247,29 @@ function RequestCreateForm() {
   // 버튼형 선택(드롭다운·선택 버튼)도 같은 onChange 로 보낸다
   const pick = (name) => (value) => onChange({ target: { name, value } })
 
-  // 차량 추천: 1대가 실어야 하는 최대 무게 기준. 자동으로 덮어쓰지 않고 [추천대로 채우기]를 눌렀을 때만 바꿉니다.
-  const advice = vehicleAdvice(activeCargoItems, stopIds, vehicleCount, form.cargoTemperature, { roundTrip })
-  const applyAdvice = () => {
-    if (advice.kind === 'split') changeVehicleCount(advice.count)
-    pick('requiredTonnage')(advice.tonnage)
-    // 차종은 지금 값이 온도에 안 맞을 때만 (냉장은 냉동탑차도 가능)
-    const current = form.requiredVehicleType
-    if (advice.vehicleType === 'REFRIGERATED' && current !== 'REFRIGERATED' && current !== 'FREEZER') pick('requiredVehicleType')('REFRIGERATED')
-    if (advice.vehicleType === 'FREEZER' && current !== 'FREEZER') pick('requiredVehicleType')('FREEZER')
+  // ── 차량 구성: 추천안 · 직접 정한 안 ──
+  // mine = 직접 정하기 설정(모집 대수 · 톤수 · 차종 — 원래 칸 그대로). 카드를 골라도 mine 은 바뀌지 않음
+  // choice: null(아직 안 고름 → 추천안이 있으면 추천안) · 'recommended' · 'mine'. 불러온 요청은 그때 고른 값이라 'mine'
+  const [choice, setChoice] = useState(copied ? 'mine' : null)
+  const [choiceNote, setChoiceNote] = useState('') // 직접 정하기 설정을 바꿔 직접 정한 안으로 넘어갔을 때 한 줄 (role=status)
+  const [refetch, setRefetch] = useState({ recommended: 0, mine: 0 }) // 만료된 카드를 고를 때 그 칸만 한 번 더 묻기
+  const mine = { count: vehicleCount, tonnage: form.requiredTonnage, vehicleType: form.requiredVehicleType }
+  const planCtx = { cargoItems: activeCargoItems, stopIds, roundTrip, temperature: form.cargoTemperature }
+  // 1대 기준 추천 (cargoPlan.vehicleAdvice 4가지) → 추천안. 25톤으로도 안 되면 추천안 없음(안내만)
+  const baseAdvice = vehicleAdvice(activeCargoItems, stopIds, 1, form.cargoTemperature, { roundTrip })
+  const recommended = recommendedOption(baseAdvice, form.requiredVehicleType)
+  const same = sameOption(recommended, mine)
+  const useRecommended = !!recommended && !same && choice !== 'mine'
+  const vehicle = useRecommended ? recommended : mine // 지금 쓰는 안: 견적 · 제공 차량 · 검사 · 등록 모두 이것 기준
+  const optionName = useRecommended || same ? '추천안' : '직접 정한 안'
+  // 직접 정한 안으로는 실을 수 없는 이유 (톤수 부족 · 대수 > 포장 수량) → 그 안은 견적을 묻지 않고, 카드를 고를 수 없음
+  const mineProblems = vehicleOptionErrors(mine, planCtx)
+  // 직접 정하기 설정을 바꾸면 직접 정한 안으로 (추천안을 쓰던 중이었으면 한 줄로 알림)
+  const editMine = (apply) => (value) => {
+    if (useRecommended) setChoiceNote('직접 정하기 설정을 바꿔서 직접 정한 안으로 바꿨어요.')
+    setChoice('mine')
+    apply(value)
   }
-  const tonnageShort = advice !== null && advice.kg > Number(form.requiredTonnage) * 1000
 
   const searchAddress = async (prefix) => {
     setAddressSearchLoading(true)
@@ -304,15 +298,8 @@ function RequestCreateForm() {
     }
   }
 
-  const quoteKey = JSON.stringify({
-    routeId: matchedDistance?.routeId,
-    pricing: {
-      requiredTonnage: orNull(form.requiredTonnage),
-      requiredVehicleType: orNull(form.requiredVehicleType),
-      cargoTemperature: orNull(form.cargoTemperature),
-      fragile: false, urgent, vehicleCount,
-    },
-    cargoItems: activeCargoItems.map((item) => {
+  // 견적 조건: 경로 · 화물은 같고 요금 조건(대수 · 톤수 · 차종)만 안마다 다름
+  const quoteCargo = activeCargoItems.map((item) => {
       const ids = ['pickup', ...stopIds, 'delivery', ...(roundTrip ? ['return'] : [])]
       return {
         name: item.name.trim(), quantityUnit: item.packaging || null,
@@ -321,17 +308,54 @@ function RequestCreateForm() {
           .filter((visit) => visit.id !== 'delivery' && visit.quantity > 0)
           .map((visit) => ({ stopSeq: ids.indexOf(visit.id), quantity: visit.quantity })),
       }
-    }),
+    })
+  const keyOf = (option) => JSON.stringify({
+    routeId: matchedDistance?.routeId,
+    pricing: {
+      requiredTonnage: orNull(option.tonnage),
+      requiredVehicleType: orNull(option.vehicleType),
+      cargoTemperature: orNull(form.cargoTemperature),
+      fragile: false, urgent, vehicleCount: option.count,
+    },
+    cargoItems: quoteCargo,
   })
-  const currentQuote = storedFee?.key === quoteKey ? storedFee : null
+  const mineKey = keyOf(mine)
+  const recommendedKey = recommended ? keyOf(recommended) : null
+  const quoteKey = useRecommended ? recommendedKey : mineKey
+  // 묻는 칸: 추천안 + (추천안과 다르고 실을 수 있는) 직접 정한 안
+  useQuoteSlot(recommendedKey, refetch.recommended, setQuotes, setQuoteNotice)
+  useQuoteSlot(same || mineProblems.length ? null : mineKey, refetch.mine, setQuotes, setQuoteNotice)
+  const quoteEntry = quotes[quoteKey] ?? null
+  const currentQuote = quoteEntry && !quoteEntry.error ? quoteEntry : null
+  const quoteError = quoteEntry?.error ?? ''
+  // 카드 한 장의 견적 상태: ok · expired · error · loading(묻는 중) · waiting(입력 전) · none(묻지 않음)
+  const cardQuote = (key, asked) => {
+    const entry = key ? quotes[key] : null
+    if (!key || !asked) return { state: 'none' }
+    if (entry?.error) return { state: 'error' }
+    if (entry) return { state: Date.parse(entry.expiresAt) > now ? 'ok' : 'expired', quote: entry }
+    return { state: quoteReady(JSON.parse(key)) ? 'loading' : 'waiting' }
+  }
+  const chooseOption = (kind) => {
+    setChoice(kind)
+    setChoiceNote('')
+    setQuoteNotice('')
+    // 보관한 견적이 만료됐으면 그 카드만 한 번 더 묻기 (그동안 "견적 조회 중…")
+    const key = kind === 'recommended' ? recommendedKey : mineKey
+    const entry = quotes[key]
+    if (entry && !entry.error && Date.parse(entry.expiresAt) <= now) {
+      setQuotes((previous) => { const next = { ...previous }; delete next[key]; return next })
+      setRefetch((previous) => ({ ...previous, [kind]: previous[kind] + 1 }))
+    }
+  }
   const providedConditions = { pickupAt: form.pickupAt || null, deliveryAt: null, deliveryDueAt: form.deliveryDueAt || null,
-    tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY', requiredTonnage: Number(form.requiredTonnage),
-    requiredVehicleType: orNull(form.requiredVehicleType), requiresLift: false }
+    tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY', requiredTonnage: Number(vehicle.tonnage),
+    requiredVehicleType: orNull(vehicle.vehicleType), requiresLift: false }
   const availabilityKey = JSON.stringify(providedConditions)
   const availability = vehicleAvailability?.key === availabilityKey && vehicleAvailability.refresh === availabilityRefresh
     ? vehicleAvailability : null
-  const maxProvidedCount = Math.min(vehicleCount, availability?.count ?? 0)
-  const providedCount = Math.min(requestedProvidedCount, vehicleCount)
+  const maxProvidedCount = Math.min(vehicle.count, availability?.count ?? 0)
+  const providedCount = Math.min(requestedProvidedCount, vehicle.count)
   useEffect(() => {
     const request = JSON.parse(availabilityKey)
     if (!request.pickupAt) return
@@ -352,85 +376,119 @@ function RequestCreateForm() {
   const fee = distanceKm > 0 && currentQuote && !expiredQuote ? currentQuote.fee : null
   const reloadQuote = () => {
     setRoadDistance(null)
-    setFee(null)
-    setQuoteError('')
+    setQuotes({})
+    setQuoteNotice('')
     setRefreshRoute((previous) => previous + 1)
   }
 
-  // 서버가 보관하는 견적 ID와 금액을 함께 받아 등록 때 그대로 확정합니다.
+  // 서버가 보관하는 견적 ID와 금액을 받아 등록 때 그대로 확정합니다 (지금 쓰는 안의 견적 = currentQuote, 위 useQuoteSlot)
+
+  // ── 단계 ──────────────────────────────────────────────
+  // completed: [다음]을 통과한 단계 (불러온 요청은 처음부터 채워진 단계). 그 뒤 값이 틀려지면 "다시 확인 필요"
+  // shown: 오류를 보여 줄 단계 ([다음] · 등록을 눌러 본 단계). reached: 열어 본 가장 뒤 단계 (그 뒤는 잠김)
+  // 불러온 요청: 모두 접고, 비워 둔 운송 일정(3단계)만 엶
+  const [completed, setCompleted] = useState(() => new Set(copied ? [1, 2, 4, ...(copied.vehicleProvisionType === 'COMPANY_PROVIDED' ? [] : [5])] : []))
+  const [openSteps, setOpenSteps] = useState(() => new Set([copied ? 3 : 1]))
+  const [reached, setReached] = useState(copied ? STEP_COUNT : 1)
+  const [shown, setShown] = useState(() => new Set())
+  const [submitted, setSubmitted] = useState(false)
+  const [serverError, setServerError] = useState(null) // { step, message } — 등록 후 서버 오류를 그 단계 안에
+  const [focusRequest, setFocusRequest] = useState(null) // { step, key? , submit? } — 그린 뒤 포커스를 옮길 곳
+
+  const stepCtx = {
+    form, stopIds, cargoItems: activeCargoItems, roundTrip, coordinates, now, distanceKm, distanceError,
+    vehicle, optionName, providedCount, providedRows, availability, providedSelection, providedSelectionKey,
+    urgent, sharedLoad,
+  }
+  const stepErrors = STEPS.map((n) => validateStep(n, stepCtx, { submit: submitted }))
+  const statusOf = (n) => {
+    if (n > reached && !openSteps.has(n)) return 'locked'
+    const ok = !stepErrors[n - 1].length
+    // 다시 확인 필요: 한 번 끝낸(완료) 단계가 나중에 틀려졌을 때만. 처음 [다음]에서 걸린 단계는 번호 그대로
+    if (completed.has(n)) return ok ? 'done' : 'check'
+    // 마지막 단계는 [다음]이 없어 채우면 바로 완료
+    return n === STEP_COUNT && ok ? 'done' : 'todo'
+  }
+  const statuses = STEPS.map(statusOf)
+  // 칸 아래 오류: 보여 줄 단계의 것만
+  const errors = new Map(STEPS.flatMap((n) => (completed.has(n) || shown.has(n) ? stepErrors[n - 1] : [])).map((e) => [e.key, e.message]))
+  const summaries = STEPS.map((n) => stepSummary(n, stepCtx))
+
   useEffect(() => {
-    let active = true
-    const request = JSON.parse(quoteKey)
-    if (!request.routeId || !request.pricing.requiredTonnage) return
-    if (!request.cargoItems.length || request.cargoItems.some((item) => !item.name || !item.quantityUnit
-      || !(item.quantity > 0) || !(item.weightKg > 0) || item.pickupSeq < 0)) return
-    const t = setTimeout(async () => {
-      try {
-        const res = await getRegistrationQuote(request)
-        if (active) {
-          setFee({ ...res.data, key: quoteKey })
-          setQuoteError('')
-        }
-      } catch (e) {
-        if (active) {
-          setFee(null)
-          setQuoteError(errorMessage(e, '견적을 조회하지 못했어요. 다시 조회해 주세요.'))
-        }
+    if (!focusRequest) return
+    const frame = requestAnimationFrame(() => {
+      let target = null
+      let field = null
+      if (focusRequest.submit) {
+        target = [...document.querySelectorAll('[data-submit]')].find((el) => el.offsetParent !== null)
+      } else if (focusRequest.quote) {
+        target = [...document.querySelectorAll('[data-quote-reload]')].find((el) => el.offsetParent !== null)
+      } else if (focusRequest.key) {
+        field = document.querySelector(`[data-field="${CSS.escape(focusRequest.key)}"]`)
+        target = field?.matches('input, select, textarea, button, [tabindex]') ? field : field?.querySelector('input, select, textarea, button')
       }
-    }, 400)
-    return () => { active = false; clearTimeout(t) }
-  }, [quoteKey])
+      target ??= document.querySelector(`[data-step-heading="${focusRequest.step}"]`)
+      if (!target) return
+      target.focus({ preventScroll: true })
+      // 칸은 'nearest' + 폼의 scroll-margin(위: 휴대폰 머리 띠, 아래: 고정 운송비 바 + 오류 줄) → 칸과 그 아래 오류 줄이 두 띠 사이에 다 보임
+      ;(field ?? target).scrollIntoView({ block: field ? 'nearest' : 'start', behavior: reducedMotion ? 'auto' : 'smooth' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusRequest, reducedMotion])
+
+  const openStep = (n, focus) => {
+    setOpenSteps((previous) => withItem(previous, n))
+    setReached((previous) => Math.max(previous, n))
+    if (focus) setFocusRequest({ step: n, ...focus })
+  }
+  const toggleStep = (n) => {
+    if (openSteps.has(n)) {
+      setOpenSteps((previous) => { const next = new Set(previous); next.delete(n); return next })
+      // 다 채운 단계를 직접 접으면 [다음]과 같이 완료로 (틀린 채로 접으면 그대로 "입력 전")
+      if (!stepErrors[n - 1].length) setCompleted((previous) => withItem(previous, n))
+    } else openStep(n)
+  }
+  const goNext = (n) => {
+    const errs = stepErrors[n - 1]
+    if (errs.length) {
+      setShown((previous) => withItem(previous, n))
+      setFocusRequest({ step: n, key: errs[0].key })
+      return
+    }
+    setCompleted((previous) => withItem(previous, n))
+    // 다음 = 아직 끝나지 않은 다음 단계 (새 요청은 바로 다음, 불러온 요청은 비어 있는 단계로)
+    const target = STEPS.find((m) => m > n && !(completed.has(m) && !stepErrors[m - 1].length))
+    setOpenSteps((previous) => {
+      const next = new Set(previous)
+      next.delete(n)
+      if (target) next.add(target)
+      return next
+    })
+    if (target) {
+      setReached((previous) => Math.max(previous, target))
+      setFocusRequest({ step: target })
+    } else {
+      setFocusRequest({ step: n, submit: true })
+    }
+  }
 
   const onSubmit = async (e) => {
     e.preventDefault()
-    const providedError = providedRegistrationError(providedCount, providedRows, availability, providedSelection, providedSelectionKey)
-    if (providedError) {
-      setError(providedError)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      return
-    }
     setError('')
-    // 1번(상차지) → 하차지 순서로 먼저 확인. 브라우저 기본 검증은 읽기 전용인 주소 칸을 건너뛰어서 아래 칸이 먼저 걸렸음 (noValidate + 직접 호출)
-    const fail = (message) => { setError(message); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-    if (!form.pickupAddress) return fail('상차지 주소를 검색해서 선택해 주세요.')
-    if (!form.pickupContactName.trim() || !PHONE_RE.test(form.pickupContactPhone)) return fail('상차지 담당자 이름과 연락처 11자리를 입력해 주세요.')
-    if (!form.deliveryAddress) return fail('하차지 주소를 검색해서 선택해 주세요.')
-    if (!form.deliveryContactName.trim() || !PHONE_RE.test(form.deliveryContactPhone)) return fail('최종 하차지 담당자 이름과 연락처 11자리를 입력해 주세요.')
-    // 서버(DB chk_shipment_pickup_lead)와 같은 기준: 상차는 지금부터 1시간 이후
-    if (form.pickupAt && new Date(form.pickupAt).getTime() < now + 3600000) return fail('상차 희망 시각은 지금부터 1시간 이후로 골라 주세요.')
-    // 나머지 칸(화물 · 시각 · 결제 · 동의)은 브라우저 검증이 화면 위에서 아래 순서로 첫 빈 칸을 알려 줌
-    if (!e.currentTarget.reportValidity()) return
-    if (!(distanceKm > 0)) {
-      setError(distanceError || '주소를 선택하고 도로 거리 조회가 완료될 때까지 기다려 주세요.')
+    setServerError(null)
+    setQuoteNotice('')
+    setSubmitted(true)
+    // 1 ~ 6단계를 차례로 검사: 처음 틀린 단계를 열고 그 칸으로 (틀린 단계는 모두 칸 아래 오류를 보임)
+    const all = STEPS.map((n) => validateStep(n, stepCtx, { submit: true }))
+    const failing = STEPS.filter((n) => all[n - 1].length)
+    if (failing.length) {
+      setShown((previous) => new Set([...previous, ...failing]))
+      openStep(failing[0], { key: all[failing[0] - 1][0].key })
       return
     }
     if (!fee || !currentQuote || Date.parse(currentQuote.expiresAt) <= now) {
-      setError('유효한 견적이 필요해요. 견적을 다시 조회하고 금액을 확인해 주세요.')
-      return
-    }
-    if (!form.deliveryContactName.trim() || !PHONE_RE.test(form.deliveryContactPhone)) {
-      setError('최종 하차지 담당자 이름과 연락처 11자리를 입력해 주세요.')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      return
-    }
-    if (!form.pickupContactName.trim() || !PHONE_RE.test(form.pickupContactPhone)) {
-      setError('상차지 담당자 이름과 연락처 11자리를 입력해 주세요.')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      return
-    }
-    if (!activeCargoItems.length || activeCargoItems.some((item) => !item.packaging || !item.name.trim()) || !form.cargoTemperature) {
-      setError('화물명, 포장 형태와 운송 온도를 입력해 주세요.')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      return
-    }
-    if (form.cargoType === 'OTHER' && !form.cargoDescription.trim()) {
-      setError('품목이 기타인 경우 화물 설명을 입력해 주세요.')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      return
-    }
-    if (vehicleCount > activeCargoItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)) {
-      setError('모집 기사 수는 전체 포장 수량을 넘을 수 없어요.')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      setQuoteNotice('유효한 견적이 필요해요. 견적을 다시 조회하고 금액을 확인해 주세요.')
+      setFocusRequest({ quote: true })
       return
     }
     // 배열 순서대로 서버가 경유지 순번을 부여합니다.
@@ -450,31 +508,18 @@ function RequestCreateForm() {
         scheduledAt: form[id + 'ScheduledAt'],
       }
     })
-    const stopWithoutWork = stopIds.findIndex((id) =>
-      !activeCargoItems.some((item) => item.from === id) &&
-      !plannedUnloads.some((visit) => visit.id === id && visit.quantity > 0),
-    )
-    if (stopWithoutWork !== -1) {
-      setError(`경유지 ${stopWithoutWork + 1}에서 싣거나 내릴 화물을 지정해 주세요.`)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      return
-    }
-    const invalidStop = stops.findIndex((stop) => !stop.address || !stop.zonecode || !stop.sido || !stop.sigungu
-      || !Number.isFinite(stop.lat) || !Number.isFinite(stop.lng) || !stop.scheduledAt
-      || !stop.contactName || !PHONE_RE.test(stop.contactPhone ?? ''))
-    if (invalidStop !== -1) {
-      setError(`경유지 ${invalidStop + 1}의 주소와 좌표, 예정 시각, 담당자 이름과 연락처를 확인해 주세요.`)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      return
-    }
     setLoading(true)
     try {
       const body = Object.fromEntries(Object.keys(EMPTY).map((key) => [key, orNull(form[key])]))
+      body.title = orNull(form.title.trim())
       body.sourceShipmentId = copied?.shipmentId ?? null
       body.stops = stops
       body.tripType = roundTrip ? 'ROUND_TRIP' : 'ONE_WAY'
       // 화물은 전체 총량을 한 번만 보냅니다. 서버가 모집 수만큼 배분하여 같은 group_id로 저장합니다.
-      body.vehicleCount = vehicleCount
+      // 차량 구성은 지금 쓰는 안(추천안 · 직접 정한 안) — 서버가 견적의 요금 조건과 같은지 확인함
+      body.vehicleCount = vehicle.count
+      body.requiredTonnage = orNull(vehicle.tonnage)
+      body.requiredVehicleType = orNull(vehicle.vehicleType)
       // 최초 상차지는 0, 경유지는 전송 배열의 1부터 시작하는 순번을 사용합니다.
       // 최종 하차 수량과 경유지 작업 유형은 서버가 화물 계획에서 계산합니다.
       const routeIds = ['pickup', ...stopIds, 'delivery', ...(roundTrip ? ['return'] : [])]
@@ -510,8 +555,20 @@ function RequestCreateForm() {
         state: { registration: res.data },
       })
     } catch (err) {
-      setError(errorMessage(err))
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      // 서버 문구를 보일 곳: 견적 · 경로 충돌 → 견적 상태 줄, 차량 예약 충돌 → 5단계(+ 다시 조회), 단계 문구 → 그 단계, 모르면 맨 위
+      const message = errorMessage(err)
+      const place = serverErrorStep(message)
+      if (place?.kind === 'quote') {
+        setQuoteNotice(message)
+        setFocusRequest({ quote: true })
+      } else if (place?.kind === 'step') {
+        setServerError({ step: place.step, message })
+        if (place.recheckVehicles) setAvailabilityRefresh((n) => n + 1)
+        openStep(place.step, { step: place.step })
+      } else {
+        setError(message)
+        window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+      }
     } finally {
       setLoading(false)
     }
@@ -552,205 +609,91 @@ function RequestCreateForm() {
     // 할인은 빼는 금액이라 음수로. 0 이면 -0 이 "-0원"으로 찍히지 않게 0 그대로
     ['왕복 할인', fee.roundTripDiscount ? -fee.roundTripDiscount : 0],
   ]
+  // 견적 상태 한 줄 (오른쪽 판 · 4단계) + 아래 바의 짧은 상태
+  const quoteState = quoteNotice ? { tone: 'error', text: quoteNotice, short: '견적 확인 필요' }
+    : expiredQuote ? { tone: 'warn', text: '견적이 만료됐어요. 다시 조회한 금액을 확인해 주세요.', short: '견적 만료' }
+    : quoteError ? { tone: 'error', text: quoteError, short: '견적 확인 필요' }
+    : fee ? { tone: 'ok', text: `견적 유효시간: ${new Date(currentQuote.expiresAt).toLocaleTimeString('ko-KR')}까지 · 등록 시 같은 거리와 운임으로 확정돼요.`, short: '' }
+    : !useRecommended && baseAdvice && mineProblems.length ? { tone: 'idle', text: '직접 정한 안으로는 실을 수 없어서 견적을 조회하지 않았어요. 추천안을 고르거나 직접 정하기 설정을 바꿔 주세요.', short: '견적 확인 필요' }
+    : { tone: 'idle', text: '주소와 화물·차량 조건을 입력하면 차량별 견적을 조회해요.', short: '견적 확인 필요' }
+
+  const stepProps = (n) => ({
+    n, title: STEP_TITLES[n - 1], status: statuses[n - 1], open: openSteps.has(n) && statuses[n - 1] !== 'locked',
+    summary: summaries[n - 1], onToggle: () => toggleStep(n), onNext: () => goNext(n), last: n === STEP_COUNT,
+    footer: serverError?.step === n ? <Alert>{serverError.message}</Alert> : null,
+  })
 
   return (
     <>
       <AppTitle title="운송 요청" desc="등록하면 조건이 맞는 기사님이 확인하고 수락해요. 예상 운송비는 입력하는 대로 바로 바뀌어요." />
-      <form onSubmit={onSubmit} noValidate className="grid gap-4 pb-24 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6 xl:pb-0">
-        <div className="space-y-4">
+      {/* 이 페이지만: 포커스로 옮겨 가는 칸 · 단계 머리의 scroll-margin
+          위 = 휴대폰 머리 띠(56px, lg 미만) + 여유, 아래 = 고정 운송비 바(약 76px, xl 미만) + 칸 아래 오류 줄(2줄) + 여유 */}
+      <form onSubmit={onSubmit} noValidate className="grid gap-4 pb-28 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6 xl:pb-0
+        [&_[data-field]]:scroll-mt-20 [&_[data-field]]:scroll-mb-40 [&_[data-step-heading]]:scroll-mt-20
+        lg:[&_[data-field]]:scroll-mt-6 lg:[&_[data-step-heading]]:scroll-mt-6 xl:[&_[data-field]]:scroll-mb-6">
+
+        <div className="min-w-0 space-y-4">
           <Alert>{error}</Alert>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm">
-            <p role="status" className="text-slate-700">
-              {expiredQuote ? '견적이 만료됐어요. 다시 조회한 금액을 확인해 주세요.'
-                : quoteError || (fee ? `견적 유효시간: ${new Date(currentQuote.expiresAt).toLocaleTimeString('ko-KR')}까지 · 등록 시 같은 거리와 운임으로 확정돼요.`
-                  : '주소와 화물·차량 조건을 입력하면 차량별 견적을 조회해요.')}
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={reloadQuote}>견적 다시 조회</Button>
-          </div>
-          {fee && currentQuote.vehicles?.length > 1 && (
-            <div className="rounded-lg border border-slate-200 bg-white p-5">
-              <p className="font-semibold text-slate-900">차량별 경로·예상 운송비</p>
-              <p className="mt-1 text-sm text-slate-600">화물을 배분한 뒤 작업이 없는 경유지는 제외해요. 차량마다 거리와 운송비가 달라질 수 있어요.</p>
-              <ol className="mt-3 divide-y divide-slate-200">
-                {currentQuote.vehicles.map((vehicle) => (
-                  <li key={vehicle.vehicleNumber} className="py-3 text-sm">
-                    <div className="flex flex-wrap justify-between gap-2 font-semibold">
-                      <span>{vehicle.vehicleNumber}번 차량 · {vehicle.distanceKm} km</span>
-                      <span>{won(vehicle.fee.total)}</span>
-                    </div>
-                    <p className="mt-1 break-words text-slate-600" title={vehicle.addresses.join(' → ')}>
-                      {['상차지', ...vehicle.stopIndexes.map((i) => `경유지 ${i+1}`), '최종 목적지', ...(roundTrip ? ['복귀지'] : [])].join(' → ')}
-                    </p>
-                    <p className="mt-1 text-slate-600">배정 {num(vehicle.quantity)}개 · {num(vehicle.weightKg)} kg / 최대 동시 적재 {num(vehicle.maxOnboardKg)} kg</p>
-                    <p className="mt-1 font-semibold text-indigo-700">{providedVehicleSummary(providedRows, vehicle.vehicleNumber)}</p>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
           {copied && (
-            <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
+            <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
               요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">운송 일정과 경유 예정 시각을 새로 정하고, 제외 화물 안내에 다시 동의해 주세요.</b>
             </p>
           )}
 
-          <Step n="1" title="어디서 어디로 보내나요?">
+          <StepCard {...stepProps(1)}>
             <RoutePanel
               headerAction={import.meta.env.DEV && <RequestMapPreview form={form} places={places} coordinates={coordinates} />}
-              form={form} onChange={onChange} places={places} segmentDistances={segmentDistances} autoDistance={autoDistance} distanceError={distanceError} multipleVehicles={vehicleCount > 1}
+              form={form} onChange={onChange} places={places} segmentDistances={segmentDistances} autoDistance={autoDistance} distanceError={distanceError} multipleVehicles={vehicle.count > 1}
               roundTrip={roundTrip} onRoundTripChange={changeTripType}
               addressSearchLoading={addressSearchLoading} addressSearchError={addressSearchError} onSearchAddress={searchAddress}
               canAddStop={stopIds.length < MAX_STOPS} onAddStop={addStop} onRemoveStop={removeStop}
+              errors={errors} onRetryDistance={reloadQuote}
             />
-          </Step>
+          </StepCard>
 
-          <Step n="2" title="무엇을 싣고 내리나요?">
+          <StepCard {...stepProps(2)}>
             <CargoPanel
               form={form} onChange={onChange} onPick={pick} cargoItems={activeCargoItems} stopIds={stopIds} places={places} roundTrip={roundTrip}
               onChangeCargo={changeCargo} onAddCargo={addCargo}
               onRemoveCargo={(id) => setCargoItems((items) => items.filter((item) => item.id !== id))}
+              errors={errors}
             />
-          </Step>
+          </StepCard>
 
-          <Step n="3" title="어떤 차로 보내나요?">
-            <VehicleAdvice advice={advice} onApply={applyAdvice} />
-            <div className="grid gap-4 border-b border-slate-200 pb-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <p className="text-sm font-semibold">모집 기사 수</p>
-                <CountStepper label="모집 기사 수" value={vehicleCount} min={1} max={100} onChange={changeVehicleCount} unit="명" />
-                {vehicleCount > 1 && (
-                  <p className="text-[13px] text-slate-600">전체 화물을 포장 수량 기준으로 배분하고, 차량별 작업 경유지·거리·운임을 계산해요. 배분 후 차량별 적재 한도를 확인해요.</p>
-                )}
-              </div>
-              <div className="space-y-2 sm:col-span-2 sm:col-start-1">
-                <p className="text-sm font-semibold">회사 제공 차량</p>
-                <div className="sm:w-[calc(50%-0.5rem)]">
-                  <CountStepper label="회사 제공 차량" value={providedCount} min={0} max={maxProvidedCount}
-                    onChange={setProvidedCount} unit="대" />
-                </div>
-                <p className="text-[13px] text-slate-600">{!form.pickupAt ? '운송 일정을 먼저 입력해 주세요. 사용 가능한 차량을 확인한 뒤 제공 대수를 선택할 수 있어요.'
-                  : !availability ? '조건과 일정에 맞는 사용 가능 차량을 확인하고 있어요.'
-                  : availability.error ? `차량 조회 실패: ${availability.error}`
-                  : `현재 조건과 일정에 맞는 사용 가능 차량 ${availability.count}대 · 최대 ${maxProvidedCount}대 제공 가능해요. 미승인·정비 중·예약이 겹치는 차량은 제외돼요.`}</p>
-                {form.pickupAt && <Button type="button" variant="outline" size="sm" onClick={() => setAvailabilityRefresh(n => n + 1)}>사용 가능 차량 다시 조회</Button>}
-                <p className="text-[13px] text-slate-600">{providedCount}건은 회사 차량 제공, 나머지 {vehicleCount - providedCount}건은 기사 차량 이용으로 등록해요. 아래에서 제공할 운송 계획과 실제 차량을 선택해 주세요.</p>
-                {providedCount > 0 && <ProvidedVehiclePicker key={providedSelectionKey}
-                  count={providedCount} plans={currentQuote?.vehicles} conditions={providedConditions}
-                  rows={providedRows} needsConfirmation={providedNeedsConfirmation} selectionError={providedSelection?.error}
-                  selectionKey={providedSelectionKey} onChange={setProvidedSelection} />}
-              </div>
-            </div>
-            {/* 6개라 좁은 화면에서는 3칸 × 2줄로 (한 radiogroup · 같은 방향키 동작), sm 부터 한 줄. 공통 Segment 는 그대로 */}
-            <Segment label="필요 차종" value={form.requiredVehicleType} onChange={pick('requiredVehicleType')} options={VEHICLE_OPTIONS}
-              className="[&>p]:text-sm [&>p]:font-medium [&>[role=radiogroup]]:grid-flow-row [&>[role=radiogroup]]:grid-cols-3 sm:[&>[role=radiogroup]]:grid-flow-col sm:[&>[role=radiogroup]]:grid-cols-none" />
-            <div>
-              <p id="tonnage-label" className="text-sm font-medium text-slate-700">필요 톤수</p>
-              <div role="radiogroup" aria-labelledby="tonnage-label" className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-10">
-                {TONNAGES.map((t) => {
-                  const on = form.requiredTonnage === t
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => pick('requiredTonnage')(t)}
-                      className={`h-11 rounded-lg text-[15px] font-semibold tabular-nums transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'bg-slate-900 text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
-                    >
-                      {t}톤
-                    </button>
-                  )
-                })}
-              </div>
-              {/* 등록은 막지 않음 (서버가 400). 입력마다 읽히지 않게 role 없음 */}
-              {tonnageShort && (
-                <p className="mt-2 text-[13px] text-rose-700 tabular-nums">
-                  선택한 {form.requiredTonnage}톤으로는 실을 수 없어요.{advice.kind === 'tonnage' && ` ${advice.tonnage}톤 이상을 골라 주세요.`}
-                </p>
-              )}
-            </div>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900">
-              <input type="checkbox" checked={sharedLoad} onChange={(event) => setSharedLoad(event.target.checked)}
-                className={`size-4 accent-indigo-700 ${FOCUS}`} />
-              다른 화물과 함께 운송 허용
-            </label>
-          </Step>
+          <StepCard {...stepProps(3)}>
+            <ScheduleStep form={form} onChange={onChange} stopIds={stopIds} roundTrip={roundTrip} urgent={urgent} onUrgent={setUrgent} errors={errors} />
+          </StepCard>
 
-          <Step n="4" title="언제 보내나요?">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="상차 희망 시각" required><Input name="pickupAt" type="datetime-local" min={localMin(60)} value={form.pickupAt} onChange={onChange} required /></Field>
-              <Field label={roundTrip ? '복귀 기한' : '도착 기한'}><Input name="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} /></Field>
-            </div>
-            {/* "다른 화물과 함께 운송 허용"과 같은 모양. 설명은 라벨 밖에 두고 aria-describedby 로 이어 이름은 "긴급 운송"만 */}
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-900">
-                <input type="checkbox" checked={urgent} onChange={(event) => setUrgent(event.target.checked)} aria-describedby={urgentNoteId}
-                  className={`size-4 accent-indigo-700 ${FOCUS}`} />
-                긴급 운송
-              </label>
-              <p id={urgentNoteId} className="mt-1 pl-6 text-[13px] text-slate-600">기본 · 거리 · 톤수 요금의 20%가 더해지고, 기사님 목록 맨 위에 보여요.</p>
-            </div>
-            <Field label="결제 방식" required>
-              <select className={`w-full ${CARGO_SELECT_BUTTON}`} name="paymentMethod" value={form.paymentMethod} onChange={onChange} required>
-                <option value="">결제 방식 선택</option>
-                {PAYMENT_METHODS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </Field>
-            <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-              <input type="checkbox" checked={form.excludedCargoConfirmed} required
-                onChange={(event) => pick('excludedCargoConfirmed')(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-indigo-700" />
-              위험물·유해화학물질, 무진동 차량이 필요한 정밀 장비, 해외 운송 화물이 아닙니다.
-            </label>
-            <Field label="요청 사항" hint={`${form.notes.length}/500`}><Textarea name="notes" maxLength={500} value={form.notes} onChange={onChange} placeholder="예) 지게차 하차 가능, 도착 30분 전 연락 부탁드립니다." /></Field>
-          </Step>
+          <StepCard {...stepProps(4)}>
+            <VehicleStep form={form} mine={mine} recommended={recommended} same={same} useRecommended={useRecommended} baseAdvice={baseAdvice}
+              mineProblems={new Map(mineProblems.map((e) => [e.key, e.message]))}
+              cards={{ recommended: cardQuote(recommendedKey, true), mine: cardQuote(mineKey, !same && !mineProblems.length) }}
+              onChoose={chooseOption} choiceNote={choiceNote}
+              onMineCount={editMine(changeVehicleCount)} onMineTonnage={editMine(pick('requiredTonnage'))} onMineType={editMine(pick('requiredVehicleType'))}
+              sharedLoad={sharedLoad} onSharedLoad={setSharedLoad}
+              errors={errors} quote={currentQuote} fee={fee} roundTrip={roundTrip} providedRows={providedRows}
+              quoteState={quoteState} onReloadQuote={reloadQuote} />
+          </StepCard>
+
+          <StepCard {...stepProps(5)}>
+            <ProvidedStep form={form} vehicleCount={vehicle.count} providedCount={providedCount} maxProvidedCount={maxProvidedCount}
+              onProvidedCount={setProvidedCount} availability={availability} onRecheck={() => setAvailabilityRefresh((n) => n + 1)} errors={errors}
+              picker={providedCount > 0 && <ProvidedVehiclePicker key={providedSelectionKey}
+                count={providedCount} plans={currentQuote?.vehicles} conditions={providedConditions}
+                rows={providedRows} needsConfirmation={providedNeedsConfirmation} selectionError={providedSelection?.error}
+                selectionKey={providedSelectionKey} onChange={setProvidedSelection} />} />
+          </StepCard>
+
+          <StepCard {...stepProps(6)}>
+            <ConfirmStep form={form} onChange={onChange} onPick={pick} errors={errors} summaries={summaries.slice(0, 5)} />
+          </StepCard>
         </div>
 
-        {/* 예상 운송비: PC 오른쪽 고정 */}
-        <div className="hidden xl:sticky xl:top-8 xl:block xl:self-start">
-          <Sheet bodyClassName="px-5 py-5">
-            <p className="text-[14px] font-semibold text-slate-700">예상 운송비</p>
-            <p className="mt-1 text-[32px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total) : '-'}</p>
-            {vehicleCount > 1 && <p className="mt-2 text-sm text-slate-600">{vehicleCount}대 견적 합계<br />아래 요금 항목은 전체 차량 합계예요.</p>}
-            {feeRows && (
-              <dl className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-[14px]">
-                {feeRows.map(([k, v]) => (
-                  <div key={k} className="flex justify-between">
-                    <dt className="text-slate-600">{k}</dt>
-                    <dd className={`tabular-nums ${v ? 'font-semibold text-slate-900' : 'text-slate-500'}`}>{won(v)}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            <p className="mt-4 text-[13px] leading-relaxed text-slate-600">유효시간 안에는 서버가 보관한 견적의 거리·운임으로 등록해요. 조건이 바뀌거나 만료되면 새 견적을 확인해 주세요.</p>
-            <Button type="submit" size="lg" className="mt-5 h-12 w-full text-[16px]" disabled={loading}>{loading ? '등록 중…' : '이 내용으로 요청 등록'}</Button>
-          </Sheet>
-        </div>
-
-        {/* 예상 운송비: 휴대폰·태블릿 아래 고정 바 */}
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white px-4 py-3 xl:hidden">
-          <div className="mx-auto flex max-w-6xl items-center gap-4">
-            <div className="shrink-0">
-              <p className="text-[12px] text-slate-600">예상 운송비</p>
-              <p className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{fee ? won(fee.total) : '-'}</p>
-              {vehicleCount > 1 && <p className="text-xs text-slate-600">{vehicleCount}대 차량별 견적 합계</p>}
-            </div>
-            <Button type="submit" size="lg" className="h-12 flex-1 text-[16px]" disabled={loading}>{loading ? '등록 중…' : '요청 등록'}</Button>
-          </div>
-        </div>
+        <QuoteSide steps={STEPS.map((n) => ({ n, title: STEP_TITLES[n - 1], status: statuses[n - 1], open: openSteps.has(n) && statuses[n - 1] !== 'locked' }))}
+          onGo={(n) => openStep(n, { step: n })} fee={fee} feeRows={feeRows} vehicleCount={vehicle.count} optionLine={fee ? optionSummary(optionName, vehicle) : null}
+          quoteState={quoteState} onReload={reloadQuote} loading={loading} />
+        <MobileFeeBar fee={fee} vehicleCount={vehicle.count} quoteState={quoteState} onReload={reloadQuote} loading={loading} />
       </form>
     </>
-  )
-}
-
-/** 질문형 단계 판: 왼쪽 번호 + 제목 */
-function Step({ n, title, children }) {
-  return (
-    <section className="rounded-lg border border-slate-200 bg-white px-5 py-5 sm:px-6">
-      <h2 className="flex items-center gap-3 text-[17px] font-bold text-slate-900">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-slate-900 text-[13px] font-bold tabular-nums text-white" aria-hidden="true">{n}</span>
-        {title}
-      </h2>
-      <div className="mt-5 space-y-4">{children}</div>
-    </section>
   )
 }

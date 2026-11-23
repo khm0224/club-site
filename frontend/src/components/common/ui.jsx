@@ -95,20 +95,22 @@ export function Button({ variant = 'primary', size = 'md', className = '', busy 
  */
 const FieldCtx = createContext(null)
 
-export function Field({ label, required, hint, error, invalid = false, children }) {
+// skin="office"(화주 운송 요청 등록만): 이름표 14px gray-700 · 아래 줄(도움말 · 오류) 14px · 오류 rose-700 · * rose-700. 연결 방식은 같음. 없으면 기본 그대로
+export function Field({ label, required, hint, error, invalid = false, skin, children }) {
   const id = useId()
   // Dropdown 은 버튼이라 label htmlFor 로 이으면 라벨 클릭이 목록을 열고 닫음 → 그때는 aria-labelledby 로만 연결
   const [labelOnly, setLabelOnly] = useState(false)
   const bad = !!error || invalid
   const note = error || hint
   const ctx = { id, labelId: `${id}-label`, describedBy: note ? `${id}-note` : undefined, invalid: bad, setLabelOnly }
+  const office = skin === 'office'
   return (
     <div>
-      <label id={ctx.labelId} htmlFor={labelOnly ? undefined : id} className={`mb-1.5 block text-sm font-medium ${bad ? 'text-rose-700' : 'text-slate-700'}`}>
-        {label} {required && <span className="text-rose-500" aria-hidden="true">*</span>}
+      <label id={ctx.labelId} htmlFor={labelOnly ? undefined : id} className={office ? `mb-1.5 block text-[14px] font-medium ${bad ? 'text-rose-700' : 'text-gray-700'}` : `mb-1.5 block text-sm font-medium ${bad ? 'text-rose-700' : 'text-slate-700'}`}>
+        {label} {required && <span className={office ? 'text-rose-700' : 'text-rose-500'} aria-hidden="true">*</span>}
       </label>
       <FieldCtx.Provider value={ctx}>{children}</FieldCtx.Provider>
-      {note && <p id={ctx.describedBy} className={`mt-1 text-xs ${error ? 'text-rose-600' : 'text-slate-600'}`}>{note}</p>}
+      {note && <p id={ctx.describedBy} className={office ? `mt-1.5 text-[14px] leading-5 ${error ? 'font-medium text-rose-700' : 'text-gray-600'}` : `mt-1 text-xs ${error ? 'text-rose-600' : 'text-slate-600'}`}>{note}</p>}
     </div>
   )
 }

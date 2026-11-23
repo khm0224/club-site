@@ -1,0 +1,275 @@
+import { useId } from 'react'
+import { FOCUS, Field, Input, Segment, Textarea } from '../../common/ui'
+import { PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, num, vehicleLabel, won } from '../../../utils/format'
+import { NOTES_MAX, STEP_TITLES, TITLE_MAX, priceDiffText } from '../../../utils/requestSteps'
+import { EASE_COLOR, officeBtn } from '../office'
+import { QuoteStatus, VehiclePlanList } from './QuotePanel'
+import { CheckRow, CountStepper, FieldError, StepError } from './formParts'
+import { NOTE, SELECT, fieldError } from './formStyles'
+
+/* 운송 요청 등록 3 ~ 6단계 안쪽. 상태 · 검사는 페이지가 가지고, 여기는 그리기와 바꾸기 호출만 */
+
+const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
+
+// datetime-local 의 min 값: 지금 + n분 (yyyy-MM-ddTHH:mm, 이 브라우저 시간대)
+const localMin = (plusMinutes) => {
+  const d = new Date(Date.now() + plusMinutes * 60000)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+/** 3단계 언제: 상차 희망 시각 · 도착/복귀 기한 · 경유 예정 시각 · 긴급 */
+export function ScheduleStep({ form, onChange, stopIds, roundTrip, urgent, onUrgent, errors }) {
+  const urgentNoteId = useId()
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field skin="office" label="상차 희망 시각" required hint="지금부터 1시간 이후로 골라 주세요." {...fieldError(errors, 'pickupAt')}>
+          <Input name="pickupAt" data-field="pickupAt" type="datetime-local" min={localMin(60)} value={form.pickupAt} onChange={onChange} required />
+        </Field>
+        <Field skin="office" label={roundTrip ? '복귀 기한' : '도착 기한'} {...fieldError(errors, 'deliveryDueAt')}>
+          <Input name="deliveryDueAt" data-field="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} />
+        </Field>
+        {stopIds.map((id, index) => (
+          <Field key={id} skin="office" label={`경유지 ${index + 1} 경유 예정 시각`} required {...fieldError(errors, id + 'ScheduledAt')}>
+            <Input name={id + 'ScheduledAt'} data-field={id + 'ScheduledAt'} type="datetime-local" value={form[id + 'ScheduledAt'] ?? ''} onChange={onChange} required />
+          </Field>
+        ))}
+      </div>
+      {/* 설명은 라벨 밖에 두고 aria-describedby 로 이어 이름은 "긴급 운송"만 */}
+      <CheckRow checked={urgent} onChange={onUrgent} noteId={urgentNoteId}
+        note="기본 · 거리 · 톤수 요금의 20%가 더해지고, 기사님 목록 맨 위에 보여요.">긴급 운송</CheckRow>
+    </>
+  )
+}
+
+/*
+ * 추천의 근거 한 줄 (원래 3번 칸 맨 위 추천 줄의 문구). 추천안 카드 안에, 25톤으로도 안 되는 두 경우는 카드 없이 이 안내만
+ * 입력마다 읽히지 않게 role 없는 문단
+ */
+function adviceText(advice) {
+  if (!advice) return null
+  if (advice.kind === 'tonnage') return `1대에 실리는 최대 무게 ${num(advice.kg)} kg 기준이에요. 부피가 크면 한 단계 큰 차를 골라 주세요.`
+  if (advice.kind === 'split') return `1대에 다 실을 수 없어요. ${advice.count}대 이상으로 나눠 주세요.`
+  if (advice.kind === 'unsplittable') return '1대에 실을 수 없는 화물이 있어요. 화물을 나눠 따로 등록해 주세요.'
+  return '25톤을 넘어요. 화물을 나눠 따로 등록해 주세요.'
+}
+const specText = (option) => `${option.count}대 · ${option.tonnage}톤 · ${vehicleLabel(option.vehicleType || null)}`
+
+// 카드 한 장의 운송비 자리: 금액 + 차이 / 조회 중 / 실패 / 만료 / 입력 전 / (불가능한 안은) 이유
+function CardPrice({ card, diff, problem }) {
+  if (problem) return <span className="block text-[14px] font-medium text-rose-700">{problem}</span>
+  if (card.state === 'ok') {
+    return (
+      <>
+        <span className="block text-[20px] font-bold leading-tight tabular-nums text-gray-900">{won(card.quote.fee.total)}</span>
+        {diff && <span className={`block text-[14px] tabular-nums ${diff.endsWith('적어요') ? 'font-semibold text-indigo-800' : 'text-gray-700'}`}>{diff}</span>}
+      </>
+    )
+  }
+  const text = { loading: '견적 조회 중…', error: '견적을 불러오지 못했어요. 견적을 다시 조회해 주세요.', expired: '견적이 만료됐어요. 고르면 다시 조회해요.', waiting: '주소와 화물을 입력하면 견적을 조회해요.' }[card.state]
+  return text ? <span className={`block text-[14px] ${card.state === 'error' ? 'font-medium text-rose-700' : 'text-gray-700'}`}>{text}</span> : null
+}
+
+// 카드 안 차량별 한 줄: 1번 · 286.4 km · 412,000원
+function CardRows({ card }) {
+  if (card.state !== 'ok') return null
+  return (
+    <ul className="divide-y divide-gray-200 border-t border-gray-200 text-[14px] tabular-nums text-gray-700">
+      {card.quote.vehicles.map((v) => (
+        <li key={v.vehicleNumber} className="flex justify-between gap-2 py-1.5">
+          <span>{v.vehicleNumber}번 · {v.distanceKm} km</span><span className="font-semibold text-gray-900">{won(v.fee.total)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** 고를 수 있는 안 한 장 (native radio). 고를 수 없으면(불가능한 직접 정한 안) disabled + 이유 */
+function OptionCard({ name, title, option, selected, disabled, reason, problem, card, diff, onSelect, pickLabel }) {
+  const titleId = useId()
+  const detailId = useId()
+  return (
+    <label className={`flex min-w-0 flex-col gap-2.5 rounded-xl border p-4 ${EASE_COLOR} ${selected ? 'border-indigo-700 bg-indigo-50 ring-1 ring-indigo-700'
+      : disabled ? 'cursor-not-allowed border-gray-200 bg-gray-50' : 'cursor-pointer border-gray-300 bg-white hover:bg-gray-50'}`}>
+      <span className="flex min-h-6 items-center gap-2.5">
+        <input type="radio" name={name} checked={selected} disabled={disabled} onChange={onSelect}
+          aria-labelledby={titleId} aria-describedby={detailId} className={`size-[18px] shrink-0 accent-indigo-700 ${FOCUS}`} />
+        <span id={titleId} className="text-[15px] font-bold text-gray-900">{title}</span>
+        <span className={`ml-auto shrink-0 text-[14px] font-semibold ${selected ? 'text-indigo-800' : disabled ? 'text-gray-600' : 'text-gray-800'}`} aria-hidden="true">
+          {selected ? '고른 안' : disabled ? '고를 수 없음' : pickLabel}
+        </span>
+      </span>
+      <span id={detailId} className="block space-y-1 pl-7">
+        <span className="block text-[14px] font-semibold text-gray-800">{specText(option)}</span>
+        {reason && <span className={`block ${NOTE} tabular-nums`}>{reason}</span>}
+        <CardPrice card={card} diff={diff} problem={problem} />
+      </span>
+      {!problem && <span className="block pl-7"><CardRows card={card} /></span>}
+    </label>
+  )
+}
+
+/**
+ * 4단계 차량 구성: 추천안 · 직접 정한 안 카드 → 직접 정하기 설정(대수 · 차종 · 톤수) → 함께 운송 → 견적 상태 · 차량별 경로와 예상 운송비
+ * 카드를 골라도 직접 정하기 설정 값은 그대로. 설정을 바꾸면 페이지가 직접 정한 안으로 바꿈
+ */
+export function VehicleStep({ form, mine, recommended, same, useRecommended, baseAdvice, mineProblems, cards, onChoose, choiceNote,
+  onMineCount, onMineTonnage, onMineType, sharedLoad, onSharedLoad, errors, quote, fee, roundTrip, providedRows, quoteState, onReloadQuote }) {
+  const radioName = useId()
+  const countErrorId = useId()
+  const tonnageErrorId = useId()
+  const mineImpossible = mineProblems.size > 0
+  // 칸 아래 줄: 직접 정한 안을 쓰는 중이면 4단계 오류(막음), 아니면 같은 문구를 안내로만
+  const countError = (!useRecommended && errors?.get('vehicleCount')) || mineProblems.get('vehicleCount')
+  const tonnageError = (!useRecommended && errors?.get('requiredTonnage')) || mineProblems.get('requiredTonnage')
+  const totalOf = (card) => (card.state === 'ok' ? card.quote.fee.total : null)
+  const recTotal = totalOf(cards.recommended)
+  const mineTotal = mineImpossible ? null : totalOf(cards.mine)
+  return (
+    <>
+      {/* 25톤으로도 안 되면 추천안 카드 없이 원래 안내만 */}
+      {!recommended && baseAdvice && (
+        <p className="rounded-lg bg-gray-50 px-3.5 py-2.5 text-[15px] font-semibold text-gray-900">{adviceText(baseAdvice)}</p>
+      )}
+      <fieldset className="min-w-0">
+        <legend className="mb-2 text-[14px] font-medium text-gray-700">차량 구성 고르기</legend>
+        {same ? (
+          <div className="flex flex-col gap-2.5 rounded-xl border border-indigo-700 bg-indigo-50 p-4 ring-1 ring-indigo-700">
+            <p className="text-[15px] font-bold text-gray-900">추천과 같아요</p>
+            <div className="space-y-1">
+              <p className="text-[14px] font-semibold text-gray-800">{specText(recommended)}</p>
+              <p className={`${NOTE} tabular-nums`}>{adviceText(baseAdvice)}</p>
+              <CardPrice card={cards.recommended} />
+            </div>
+            <CardRows card={cards.recommended} />
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {recommended && (
+              <OptionCard name={radioName} title="추천안" option={recommended} selected={useRecommended} pickLabel="추천안 고르기"
+                reason={adviceText(baseAdvice)} card={cards.recommended} diff={priceDiffText(recTotal, mineTotal, '추천안')}
+                onSelect={() => onChoose('recommended')} />
+            )}
+            <OptionCard name={radioName} title="직접 정하기" option={mine} selected={!useRecommended} disabled={mineImpossible && !!recommended}
+              pickLabel="직접 정한 안 고르기" problem={mineImpossible ? [...mineProblems.values()][0] : null}
+              card={cards.mine} diff={priceDiffText(mineTotal, recTotal, '직접 정한 안')} onSelect={() => onChoose('mine')} />
+          </div>
+        )}
+        <p role="status" className="mt-2 text-[14px] font-medium text-gray-800 empty:hidden">{choiceNote}</p>
+      </fieldset>
+
+      <section aria-labelledby={`${radioName}-mine`} className="space-y-4 border-t border-gray-200 pt-4">
+        <h3 id={`${radioName}-mine`} className="text-[15px] font-bold text-gray-900">직접 정하기 설정</h3>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <p className="mb-1.5 text-[14px] font-medium text-gray-700">모집 기사 수</p>
+            <CountStepper label="모집 기사 수" value={mine.count} min={1} max={100} onChange={onMineCount} unit="명"
+              field="vehicleCount" invalid={!!countError} describedBy={countError ? countErrorId : undefined} />
+            <FieldError id={countErrorId}>{countError}</FieldError>
+            {mine.count > 1 && (
+              <p className={`mt-2 ${NOTE}`}>전체 화물을 포장 수량 기준으로 배분하고, 차량별 작업 경유지·거리·운임을 계산해요. 배분 후 차량별 적재 한도를 확인해요.</p>
+            )}
+          </div>
+        </div>
+        {/* 6개라 좁은 화면에서는 3칸 × 2줄로 (한 radiogroup · 같은 방향키 동작), sm 부터 한 줄. 공통 Segment 는 그대로 */}
+        <Segment label="필요 차종" value={form.requiredVehicleType} onChange={onMineType} options={VEHICLE_OPTIONS}
+          labelClassName="text-[14px] font-medium text-gray-700"
+          className="[&>[role=radiogroup]]:grid-flow-row [&>[role=radiogroup]]:grid-cols-3 sm:[&>[role=radiogroup]]:grid-flow-col sm:[&>[role=radiogroup]]:grid-cols-none" />
+        <div data-field="requiredTonnage">
+          <p id={`${radioName}-tonnage`} className={`text-[14px] font-medium ${tonnageError ? 'text-rose-700' : 'text-gray-700'}`}>필요 톤수</p>
+          <div role="radiogroup" aria-labelledby={`${radioName}-tonnage`} aria-describedby={tonnageError ? tonnageErrorId : undefined} aria-invalid={tonnageError ? true : undefined}
+            className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-10">
+            {TONNAGES.map((t) => {
+              const on = form.requiredTonnage === t
+              return (
+                <button key={t} type="button" role="radio" aria-checked={on} onClick={() => onMineTonnage(t)}
+                  className={`h-11 rounded-lg text-[15px] font-semibold tabular-nums ${EASE_COLOR} ${FOCUS} ${on ? 'bg-gray-900 text-white' : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`}>
+                  {t}톤
+                </button>
+              )
+            })}
+          </div>
+          {/* 톤수 부족 줄: 늘 보이고, 직접 정한 안을 쓰는 중일 때만 [다음] · 등록을 막음 */}
+          <FieldError id={tonnageErrorId}>{tonnageError}</FieldError>
+        </div>
+      </section>
+      <CheckRow checked={sharedLoad} onChange={onSharedLoad}>다른 화물과 함께 운송 허용</CheckRow>
+      <div className="space-y-3">
+        <QuoteStatus quoteState={quoteState} onReload={onReloadQuote} className="xl:hidden" />
+        <VehiclePlanList quote={fee ? quote : null} roundTrip={roundTrip} providedRows={providedRows} />
+      </div>
+    </>
+  )
+}
+
+/** 5단계 기사 · 회사 차량: 제공 대수 · 사용 가능 차량 · 다시 조회 · 차량 고르기 (동작은 원래와 같음) */
+export function ProvidedStep({ form, vehicleCount, providedCount, maxProvidedCount, onProvidedCount, availability, onRecheck, picker, errors }) {
+  const noVehicles = !!form.pickupAt && availability && !availability.error && availability.count === 0
+  return (
+    <>
+      {noVehicles && providedCount === 0 ? (
+        // 쓸 수 있는 회사 차량이 0대: 한 줄 안내 + 다시 조회, [다음]은 통과 (모두 기사 차량 이용)
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-50 px-4 py-3">
+          <p className="text-[14px] font-medium text-gray-800">현재 조건과 일정에 맞는 회사 차량이 없어요. 모든 운송은 기사 차량 이용으로 등록해요.</p>
+          <button type="button" className={officeBtn('outline')} onClick={onRecheck}>사용 가능 차량 다시 조회</button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-[14px] font-medium text-gray-700">회사 제공 차량</p>
+          <div className="sm:w-[calc(50%-0.5rem)]">
+            <CountStepper label="회사 제공 차량" value={providedCount} min={0} max={maxProvidedCount} onChange={onProvidedCount} unit="대" />
+          </div>
+          <p className={NOTE}>{!form.pickupAt ? '운송 일정을 먼저 입력해 주세요. 사용 가능한 차량을 확인한 뒤 제공 대수를 선택할 수 있어요.'
+            : !availability ? '조건과 일정에 맞는 사용 가능 차량을 확인하고 있어요.'
+            : availability.error ? `차량 조회 실패: ${availability.error}`
+            : `현재 조건과 일정에 맞는 사용 가능 차량 ${availability.count}대 · 최대 ${maxProvidedCount}대 제공 가능해요. 미승인·정비 중·예약이 겹치는 차량은 제외돼요.`}</p>
+          {form.pickupAt && <button type="button" className={officeBtn('outline')} onClick={onRecheck}>사용 가능 차량 다시 조회</button>}
+          <p className={NOTE}>{providedCount}건은 회사 차량 제공, 나머지 {vehicleCount - providedCount}건은 기사 차량 이용으로 등록해요. 아래에서 제공할 운송 계획과 실제 차량을 선택해 주세요.</p>
+          {picker}
+        </div>
+      )}
+      <StepError field="provided">{errors?.get('provided')}</StepError>
+    </>
+  )
+}
+
+/** 6단계 확인 · 등록: 이 건 이름 · 결제 방식 · 제외 화물 동의 · 요청 사항 · 1 ~ 5단계 요약 */
+export function ConfirmStep({ form, onChange, onPick, errors, summaries }) {
+  const consentErrorId = useId()
+  const consentError = errors?.get('excludedCargoConfirmed')
+  return (
+    <>
+      <Field skin="office" label="이 건 이름 (선택)" hint={`기사님에게도 보여요. ${form.title.length}/${TITLE_MAX}`} {...fieldError(errors, 'title')}>
+        <Input name="title" data-field="title" maxLength={TITLE_MAX} value={form.title} onChange={onChange} placeholder="예) 월요일 부산 정기 납품" />
+      </Field>
+      <Field skin="office" label="결제 방식" required {...fieldError(errors, 'paymentMethod')}>
+        <select className={`w-full ${SELECT}`} name="paymentMethod" data-field="paymentMethod" value={form.paymentMethod} onChange={onChange} required>
+          <option value="">결제 방식 선택</option>
+          {PAYMENT_METHODS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </Field>
+      <div>
+        <CheckRow checked={form.excludedCargoConfirmed} onChange={(checked) => onPick('excludedCargoConfirmed')(checked)} align="start"
+          field="excludedCargoConfirmed" invalid={consentError !== undefined} errorId={consentError ? consentErrorId : undefined}>
+          위험물·유해화학물질, 무진동 차량이 필요한 정밀 장비, 해외 운송 화물이 아닙니다.
+        </CheckRow>
+        <FieldError id={consentErrorId}>{consentError}</FieldError>
+      </div>
+      <Field skin="office" label="요청 사항" hint={`${form.notes.length}/${NOTES_MAX}`} {...fieldError(errors, 'notes')}>
+        <Textarea name="notes" data-field="notes" maxLength={NOTES_MAX} value={form.notes} onChange={onChange} placeholder="예) 지게차 하차 가능, 도착 30분 전 연락 부탁드립니다." />
+      </Field>
+      <section aria-label="입력한 내용" className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+        <h3 className="text-[15px] font-bold text-gray-900">입력한 내용</h3>
+        <dl className="mt-2 divide-y divide-gray-200 text-[14px]">
+          {summaries.map((text, i) => (
+            <div key={i} className="grid gap-x-4 gap-y-0.5 py-2 last:pb-0 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
+              <dt className="font-semibold text-gray-700">{i + 1}. {STEP_TITLES[i]}</dt>
+              <dd className="break-words text-gray-900">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </>
+  )
+}
