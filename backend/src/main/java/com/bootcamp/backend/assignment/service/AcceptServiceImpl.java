@@ -76,6 +76,10 @@ public class AcceptServiceImpl implements AcceptService {
 	private final SanctionService sanctionService;
 	private final RecurringOfferService recurringOfferService;
 	private final Clock clock;
+
+	/** 등록 후 이 시간(분)이 지나도 기사가 정해지지 않은 요청은 목록 위쪽(긴급 다음)에 노출. 기본 1440 = 24시간. 시연 때 줄여 볼 수 있음 */
+	@org.springframework.beans.factory.annotation.Value("${app.open-list.boost-after-minutes:1440}")
+	private long boostAfterMinutes;
     private final com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService vehicleReservations;
 
 	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순). 긴급 요청은 항상 먼저 */
@@ -87,11 +91,11 @@ public class AcceptServiceImpl implements AcceptService {
 			case "pickup" -> Sort.by("pickupAt").ascending();
 			default -> Sort.by("shipmentId").descending();
 		};
-		// P4 2단계: 어느 정렬이든 긴급 요청을 먼저 (시나리오 K). 쿼리 본문 · 묶음 대표 행 · 쪽 나눔은 그대로
-		order = Sort.by(Sort.Order.desc("urgent")).and(order);
+		// 정렬: 긴급 → 오래 기다린 요청(상차 가까운 순) → 기사가 고른 정렬. 앞의 둘은 쿼리의 order by 가 맡고, 아래 order(고른 정렬)가 그 뒤에 붙음
 		LocalDateTime now = LocalDateTime.now(clock);
+		LocalDateTime boostBefore = now.minusMinutes(boostAfterMinutes);
 		// M1 + 묶음 1줄 + P6 차단 (보는 기사 ↔ 화주 차단이면 빠짐, 쿼리 안에서)
-		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId,
+		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, boostBefore,
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
 
 		Set<UUID> groupIds = result.getContent().stream().map(Shipment::getGroupId).filter(Objects::nonNull)
@@ -110,7 +114,8 @@ public class AcceptServiceImpl implements AcceptService {
 			GroupCount g = s.getGroupId() == null ? null : groups.get(s.getGroupId());
 			return new OpenShipmentListItem(ShipmentListItem.of(s, null, stopCounts.getOrDefault(s.getShipmentId(), 0L)),
 					g == null ? null : Math.toIntExact(g.getTotal()),
-					g == null ? null : Math.toIntExact(g.getRemaining()), providedVehicles.get(s.getShipmentId()));
+					g == null ? null : Math.toIntExact(g.getRemaining()), providedVehicles.get(s.getShipmentId()),
+					s.getRequestedAt() != null && !s.getRequestedAt().isAfter(boostBefore));
 		});
 	}
 

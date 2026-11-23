@@ -38,6 +38,7 @@ public abstract class Ver18SpringTest {
 		registry.add("app.jwt.secret", () -> "test-only-jwt-secret-0123456789-abcdefghij");
 		registry.add("app.recurring.scheduler-enabled", () -> "false"); // 정기 배송 새벽 생성은 테스트가 직접 부름
 		registry.add("app.recurring.generate-on-change", () -> "false"); // 규칙을 만든 직후 즉시 생성도 끔 (P5ImmediateTests 만 켬)
+		registry.add("app.open-list.scheduler-enabled", () -> "false"); // 오래 기다리는 요청 알림은 테스트가 직접 부름
 		registry.add("app.assignment.scheduler-enabled", () -> "false"); // 수락 대기 자동 만료(10번 #16)는 테스트가 직접 부름
 	}
 

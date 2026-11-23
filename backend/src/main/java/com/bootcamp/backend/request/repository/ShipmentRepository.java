@@ -121,6 +121,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 			    where o.shipment = s
 			      and o.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
 			      and o.expiresAt > :now)
+			order by s.urgent desc,
+			  case when s.requestedAt <= :boostBefore then 0 else 1 end asc,
+			  case when s.requestedAt <= :boostBefore then s.pickupAt end asc
 			""", countQuery = """
 			select count(s) from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
@@ -152,7 +155,38 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 			      and o.expiresAt > :now)
 			""")
 	Page<Shipment> findOpenRepresentatives(@Param("now") LocalDateTime now,
-			@Param("viewerUserId") Long viewerUserId, Pageable pageable);
+			@Param("viewerUserId") Long viewerUserId, @Param("boostBefore") LocalDateTime boostBefore, Pageable pageable);
+
+	/**
+	 * 오래 기다리는 요청 알림 대상 (화주에게 "기사 목록 위쪽에 노출 중"이라고 알림): 등록한 지 boostBefore 이전이고 windowStart 이후(= 방금 위로 올라간 것)이며
+	 * 아직 기사가 없고(REQUESTED) 상차 전인 요청. 이미 같은 알림을 받은 요청 · 정지된 화주 · 정기 우선 제안 중인 요청은 뺌 (기사 목록과 같은 기준).
+	 * 묶음은 대표 행(번호가 가장 작은 행) 하나만 → 화주에게 같은 알림이 여러 개 가지 않음. 중복 방지는 알림 기록(user · shipment · title)으로 함 — 새 DB 칸 없음
+	 */
+	@Query("""
+			select s from Shipment s
+			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
+			  and s.requestedAt <= :boostBefore and s.requestedAt > :windowStart
+			  and (s.groupId is null or s.shipmentId = (
+			    select min(g.shipmentId) from Shipment g
+			    where g.groupId = s.groupId
+			      and g.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and g.pickupAt > :now))
+			  and not exists (
+			    select 1 from UserSanction us
+			    where us.user = s.senderUser
+			      and us.sanctionType = com.bootcamp.backend.report.entity.SanctionType.SUSPENSION
+			      and us.revokedAt is null and us.startsAt <= :now and us.endsAt > :now)
+			  and not exists (
+			    select 1 from RecurringShipmentOffer o
+			    where o.shipment = s
+			      and o.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
+			      and o.expiresAt > :now)
+			  and not exists (
+			    select 1 from com.bootcamp.backend.notification.entity.Notification n
+			    where n.user = s.senderUser and n.shipment = s and n.title = :title)
+			order by s.shipmentId
+			""")
+	List<Shipment> findWaitingForNotice(@Param("now") LocalDateTime now, @Param("boostBefore") LocalDateTime boostBefore,
+			@Param("windowStart") LocalDateTime windowStart, @Param("title") String title);
 
 	/** P3-1 묶음 대수 (목록 한 쪽의 묶음들을 쿼리 1번으로). total = 취소 아닌 행, remaining = 공개 조건(M1)인 행 */
 	@Query("""

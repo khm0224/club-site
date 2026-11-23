@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { lineTagsOf, tagsOf } from './requestText'
 
-// 태그 = 검은 테두리 네모 칸. 뜻은 글자 색으로만: 긴급 red-700 · 냉장/냉동 blue-700 · 취급 주의 amber-800 · 나머지 검정
+// 태그 = 검은 테두리 네모 칸. 뜻은 글자 색으로만: 긴급 red-700 · 냉장/냉동 blue-700 · 취급 주의 · 오래 기다리는 중 amber-800 · 나머지 검정
 const TAG_TEXT = {
   company: 'text-indigo-700',
   hot: 'text-red-700',
   cold: 'text-blue-700',
   care: 'text-amber-800',
+  wait: 'text-amber-800', // 오래 기다리는 중: 상차 임박과 같은 호박색 (빨강은 금액 · [하] · 안 되는 조건에만)
   veh: 'text-neutral-900',
   plain: 'text-neutral-900',
 }
