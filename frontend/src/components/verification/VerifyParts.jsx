@@ -4,6 +4,7 @@ import { confirmPhoneCode, requestPhoneCode } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, FOCUS, buttonClass } from '../common/ui'
 import { phoneFormat } from '../../utils/format'
+import { officeBtn } from '../company/office'
 
 // 인증 화면 공통 조각 (VERIFICATION_ROADMAP.md 7장)
 // 모양은 다른 업무 화면과 같게: 흰 판(rounded-lg + 테두리) · 판 머리(제목 · 설명) · 라벨 고정 폭 줄
@@ -17,13 +18,20 @@ const VERIFY_ICON = 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4
  * 인증 전 = 주황, 거절 = 빨강
  * reverify: 승인은 그대로인데 이름 · 연락처를 바꿔서 본인인증만 풀린 계정 (주황, 문구만 다름)
  */
-export function VerifyBanner({ status, to, what, reverify = false }) {
+export function VerifyBanner({ status, to, what, reverify = false, skin = 'default' }) {
   const rejected = !reverify && status === 'REJECTED'
   const title = reverify ? '본인인증을 다시 해 주세요' : rejected ? '인증이 거절됐어요' : '아직 인증 전이에요'
   const desc = reverify
     ? `이름이나 연락처가 바뀌어서 휴대폰 본인인증이 풀렸어요. ${what ? `다시 인증해야 ${what}할 수 있어요.` : '바뀐 번호로 다시 인증해 주세요.'}`
     : rejected ? `사유를 확인하고 고쳐서 다시 신청하면 ${what}할 수 있어요.` : `인증을 마쳐야 ${what}할 수 있어요. 몇 분이면 끝나요.`
   const action = reverify ? '본인인증 하기' : rejected ? '다시 신청하기' : '지금 인증하기'
+  if (skin === 'office') {
+    return (
+      <OfficeBand tone={rejected ? 'red' : 'amber'} icon={VERIFY_ICON} title={title} desc={desc}>
+        <Link to={to} className={`${officeBtn('primary', 'md')} w-full sm:w-auto`}>{action}</Link>
+      </OfficeBand>
+    )
+  }
   const c = rejected
     ? { box: 'border-rose-300 bg-rose-50 before:bg-rose-500', tile: 'bg-rose-500 text-white', ring: 'bg-rose-400', title: 'text-rose-900', desc: 'text-rose-800' }
     : { box: 'border-amber-300 bg-amber-50 before:bg-amber-500', tile: 'bg-amber-500 text-white', ring: 'bg-amber-400', title: 'text-amber-950', desc: 'text-amber-900' }
@@ -47,6 +55,30 @@ export function VerifyBanner({ status, to, what, reverify = false }) {
         {action}
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </Link>
+    </div>
+  )
+}
+
+/*
+ * 화주 사무용 위쪽 띠 (3차 시안 화주틀 2번): 옅은 주황 · 빨강 판(모서리 12) + 왼쪽 20px 아이콘 + 제목 16px · 설명 15px + 40px 단추 하나
+ * 색 막대 · 아이콘 상자 · 깜빡임 · 그림자 없음. 휴대폰(sm 미만)은 단추가 판 폭 전체. 인증 띠 · 일시 정지 띠(SuspensionBanner)가 같이 씀
+ */
+const BAND_TONE = {
+  amber: { box: 'border-amber-200 bg-amber-50', icon: 'text-amber-700' },
+  red: { box: 'border-red-200 bg-red-50', icon: 'text-red-700' },
+}
+export function OfficeBand({ tone, icon, title, desc, children }) {
+  const t = BAND_TONE[tone] ?? BAND_TONE.amber
+  return (
+    <div role="status" className={`mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border py-3.5 pl-5 pr-4 ${t.box}`}>
+      <div className="flex min-w-[220px] flex-1 items-start gap-3">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`mt-0.5 shrink-0 ${t.icon}`}><path d={icon} /></svg>
+        <div className="min-w-0">
+          <p className="text-[16px] font-bold leading-6 text-gray-900">{title}</p>
+          <p className="mt-0.5 text-[15px] leading-[22px] text-gray-700">{desc}</p>
+        </div>
+      </div>
+      {children}
     </div>
   )
 }

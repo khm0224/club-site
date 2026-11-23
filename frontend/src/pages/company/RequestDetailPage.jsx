@@ -8,6 +8,7 @@ import { ApplicantsCard, DirectAssignCard } from '../../components/company/Reque
 import { shortAddr, toMs, vehicleLabel, won } from '../../utils/format'
 import { useConfirm } from '../../components/common/useConfirm'
 import { useReason } from '../../components/common/useReason'
+import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { cancelCompanyAssignment } from '../../api/assignmentApi'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { CARD, ENTER, enterDelay, officeBtn } from '../../components/company/office'
@@ -55,6 +56,7 @@ function RequestDetail({ id }) {
   const justRegistered = registration?.shipmentIds?.includes(Number(id))
   const [confirm, confirmDialog] = useConfirm({ skin: 'office' })
   const [askReason, reasonDialog] = useReason({ skin: 'office' })
+  const { refreshCounts } = useLayoutMe() // 틀(사이드바) 상태 건수: 취소 · 선정 · 직접 배차 · 배차 취소 · 완료 확인 뒤 다시
   const [data, setData] = useState(null)
   const [error, setError] = useState('') // 처음 불러오기 · 직접 누른 새로고침 실패만
   const [cancelError, setCancelError] = useState('') // 취소 실패 → 맨 아래 글자 버튼 줄 안에만
@@ -131,6 +133,7 @@ function RequestDetail({ id }) {
   const applicantsHeadRef = useRef(null)
   const focusNowOnLoad = useRef(false)
   const afterAssign = async () => {
+    refreshCounts() // 선정 · 직접 배차 · 배차 취소 성공 뒤 (모두 여기로)
     if (!actionMsg.current) actionMsg.current = AUTO_MSG.PENDING
     focusNowOnLoad.current = true
     const shown = await fetchDetail(true)
@@ -189,6 +192,7 @@ function RequestDetail({ id }) {
     setBusy(true)
     try {
       await cancelRequest(id)
+      refreshCounts()
       actionMsg.current = '요청을 취소했어요'
       focusNowOnLoad.current = true
       const shown = await fetchDetail(true)
@@ -230,6 +234,7 @@ function RequestDetail({ id }) {
     setConfirmError('')
     try {
       await confirmRequest(data.shipmentId)
+      refreshCounts()
       if (!alive.current) return
       setLeaving(true)
       if (!reduced) await new Promise((r) => setTimeout(r, LEAVE_MS))

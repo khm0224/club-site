@@ -17,8 +17,28 @@ const VARIANT = {
   outline: 'border-gray-300 bg-white text-gray-800 shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:bg-gray-50',
   primary: 'border-indigo-700 bg-indigo-700 text-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:border-indigo-800 hover:bg-indigo-800',
   danger: 'border-red-300 bg-white text-red-700 shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:bg-red-50',
+  // 잠긴 [운송 요청하기] (인증 전 · 본인인증만 풀림): 회색 + 자물쇠. 사이드바 · 서랍 · 홈 · 목록 머리가 같이 씀
+  locked: 'border-gray-200 bg-gray-100 text-gray-600 hover:bg-gray-200',
 }
 const SIZE = { md: 'h-10 px-3.5 text-[15px]', lg: 'h-11 px-[18px] text-[15px]' }
+
+/*
+ * 화주 상태 6색 (3차 시안 화주틀 0번). 상태마다 색 하나 — 화주 화면(칩 · 사이드바 점 · 건수 · 할 일 줄)은 모두 여기서
+ * dot = 8px 점(사이드바) · 칩 안 점, chip = 칩 바탕 / 글자 (글자 대비 4.5:1 이상)
+ * 빨강은 경고(상차 지남 · 긴급)에만. "수락 대기"(ASSIGNED + 수락 전)는 PENDING_TONE(주황)
+ * 기사 화면의 5색(tripStyle TONE)과는 따로
+ */
+export const STATUS_TONE = {
+  REQUESTED: { dot: 'bg-amber-600', chip: 'bg-amber-50 text-amber-800' },
+  ASSIGNED: { dot: 'bg-blue-600', chip: 'bg-blue-50 text-blue-700' },
+  PICKED_UP: { dot: 'bg-cyan-600', chip: 'bg-cyan-50 text-cyan-800' },
+  DELIVERED: { dot: 'bg-violet-600', chip: 'bg-violet-50 text-violet-700' },
+  COMPLETED: { dot: 'bg-green-600', chip: 'bg-green-50 text-green-800' },
+  CANCELLED: { dot: 'bg-gray-400', chip: 'bg-gray-100 text-gray-600' },
+}
+export const PENDING_TONE = STATUS_TONE.REQUESTED
+// 하차 완료 글자색 (홈 할 일 줄 · 목록 상태 아래 줄)
+export const DELIVERED_TEXT = 'text-violet-700'
 
 /** 사무용 버튼 클래스 (<button> · <Link> 같이) */
 export const officeBtn = (variant = 'outline', size = 'md') => `${BTN} ${SIZE[size]} ${VARIANT[variant]}`

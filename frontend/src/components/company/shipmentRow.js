@@ -65,7 +65,7 @@ export function arriveMs(r) {
   return t == null || m == null ? null : t + m * 60000
 }
 
-/** 상태 아래 한 줄: { text, tone: 'bad' | 'wait' | 'gray', warn } 또는 null */
+/** 상태 아래 한 줄: { text, tone: 'bad' | 'wait' | 'delivered' | 'gray', warn } 또는 null (delivered = 하차 완료 보라, 상태 6색) */
 export function subLine(r, now) {
   if (r.status === 'REQUESTED') {
     if (isOverdue(r, now)) {
@@ -83,7 +83,7 @@ export function subLine(r, now) {
   if (r.status === 'ASSIGNED' && r.assignmentPending) return { text: '기사님 수락 전', tone: 'gray' } // 선정만 됨 (khm QA)
   if (r.status === 'ASSIGNED') return { text: '상차 전', tone: 'gray' } // ASSIGNED 는 늘 상차 전
   if (r.status === 'PICKED_UP') return { text: '하차지로 가는 중', tone: 'gray' }
-  if (r.status === 'DELIVERED') return { text: '완료 확인을 눌러 주세요', tone: 'wait' }
+  if (r.status === 'DELIVERED') return { text: '완료 확인을 눌러 주세요', tone: 'delivered' }
   return null
 }
 

@@ -8,7 +8,7 @@ import { needsReverify, useLayoutMe } from '../../components/verification/useLay
 import ShipmentTable from '../../components/company/ShipmentTable'
 import OfficeToast from '../../components/company/OfficeToast'
 import { OfficeIcon, Tick } from '../../components/company/OfficeParts'
-import { CARD, ENTER, enterDelay, officeBtn } from '../../components/company/office'
+import { CARD, DELIVERED_TEXT, ENTER, enterDelay, officeBtn } from '../../components/company/office'
 import { hhmm, isOverdue, nameOf } from '../../components/company/shipmentRow'
 import { num, toMs, won } from '../../utils/format'
 
@@ -55,7 +55,7 @@ export default function DashboardPage() {
   const [toast, setToast] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [confirm, confirmDialog] = useConfirm()
-  const { me } = useLayoutMe()
+  const { me, refreshCounts } = useLayoutMe() // refreshCounts: 틀(사이드바) 상태 건수 다시 불러오기
   const reverify = needsReverify(me) // 승인은 그대로, 본인인증만 풀림 → 다시 할 때까지 요청 등록 불가
   const locked = me != null && (me.verificationStatus !== 'APPROVED' || reverify) // 인증 전: "인증하고 요청하기"로
   const [perm, setPerm] = useState(() => (CAN_NOTIFY ? Notification.permission : 'denied'))
@@ -122,6 +122,7 @@ export default function DashboardPage() {
       const list = await fetchLists()
       const old = prevRows.current
       apply(s, list) // 둘 다 받은 뒤에 바꿈 → 목록을 못 받으면 다음 확인 때 같은 바뀜을 다시 알림
+      refreshCounts() // 바뀜을 찾았으면 사이드바 건수도
       // 직전 응답과 id · 상태 비교 → 바뀐 줄 (새로 생긴 줄 포함)
       const hit = list.filter((r) => old.get(r.shipmentId) !== r.status)
       clearTimeout(flashTimer.current)
@@ -141,7 +142,7 @@ export default function DashboardPage() {
     } finally {
       busy.current = false
     }
-  }, [load])
+  }, [load, refreshCounts])
 
   // 1분마다 + 탭이 다시 보일 때 바로 한 번
   useEffect(() => {
@@ -188,6 +189,7 @@ export default function DashboardPage() {
     setActError('')
     try {
       await cancelRequest(r.shipmentId)
+      refreshCounts()
       busy.current = true
       await load()
       busy.current = false
@@ -222,7 +224,7 @@ export default function DashboardPage() {
             </button>
           )}
           {locked
-            ? <Link to="/company/verify" className={officeBtn('primary', 'lg')}>인증하고 요청하기</Link>
+            ? <Link to="/company/verify" className={officeBtn('locked', 'lg')}><OfficeIcon name="lock" size={18} />인증하고 요청하기</Link>
             : <Link to="/company/requests/new" className={officeBtn('primary', 'lg')}><OfficeIcon name="plus" size={18} />운송 요청하기</Link>}
         </div>
       </header>
@@ -294,7 +296,7 @@ export default function DashboardPage() {
 function Todo({ overdueN, deliveredN }) {
   const items = [
     overdueN > 0 && { key: 'od', icon: 'warn', text: '상차 시각이 지났는데 아직 배차 전이에요', n: overdueN, to: '/company/requests?status=REQUESTED', cls: 'bg-red-50 text-red-700 hover:bg-red-100' },
-    deliveredN > 0 && { key: 'dl', icon: 'check', text: '하차가 끝났어요. 완료 확인을 눌러 주세요', n: deliveredN, to: '/company/requests?status=DELIVERED', cls: 'text-amber-800 hover:bg-gray-50' },
+    deliveredN > 0 && { key: 'dl', icon: 'check', text: '하차가 끝났어요. 완료 확인을 눌러 주세요', n: deliveredN, to: '/company/requests?status=DELIVERED', cls: `${DELIVERED_TEXT} hover:bg-gray-50` },
   ].filter(Boolean)
   if (items.length === 0) {
     return (

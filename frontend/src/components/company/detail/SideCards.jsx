@@ -2,7 +2,7 @@ import { Alert, FOCUS } from '../../common/ui'
 import DriverAvatar from '../../common/DriverAvatar'
 import ReportCard from '../../report/ReportCard'
 import { ASSIGNMENT_STATUS, hourMinute, num, toMs, vehicleLabel } from '../../../utils/format'
-import { CARD, ENTER, enterDelay, officeBtn } from '../office'
+import { CARD, ENTER, STATUS_TONE, enterDelay, officeBtn } from '../office'
 import { CardHead, OfficeIcon, PlateChip } from '../OfficeParts'
 import { shortMs } from './detailText'
 
@@ -47,13 +47,15 @@ export function DriverCard({ data, now, delay = 1 }) {
   const pending = d.status === 'PENDING'
   // 배차된 차가 요청 조건에 맞는지 (서버 수락 규칙과 같은 기준: 차종 같음 + 톤수 이상)
   const fits = d.vehicleType && (!data.requiredVehicleType || d.vehicleType === data.requiredVehicleType) && Number(d.tonnage) >= Number(data.requiredTonnage ?? 0)
-  // 예전 AssignmentBadge 와 같은 상태 이름 (format ASSIGNMENT_STATUS). 수락 대기 · 하차 완료 = 기다림, 배차 확정 · 출발 · 상차 완료 = 진행, 완료 = 끝, 거절 · 취소 = 안 함
-  const TONE = { PENDING: 'bg-amber-50 text-amber-800', DELIVERED: 'bg-amber-50 text-amber-800', ACCEPTED: 'bg-blue-50 text-blue-700', DEPARTED: 'bg-blue-50 text-blue-700', PICKED_UP: 'bg-blue-50 text-blue-700', COMPLETED: 'bg-green-50 text-green-700' }
-  const chip = [ASSIGNMENT_STATUS[d.status]?.label ?? d.status, TONE[d.status] ?? 'bg-gray-100 text-gray-600']
+  // 예전 AssignmentBadge 와 같은 상태 이름 (format ASSIGNMENT_STATUS). 색은 화주 상태 6색(office STATUS_TONE):
+  // 수락 대기 = 주황, 배차 확정 · 출발 · 상차 완료 = 파랑(배차됨), 하차 완료 = 보라, 완료 = 초록, 거절 · 취소 = 회색
+  const TONE = { PENDING: STATUS_TONE.REQUESTED, ACCEPTED: STATUS_TONE.ASSIGNED, DEPARTED: STATUS_TONE.ASSIGNED, PICKED_UP: STATUS_TONE.ASSIGNED, DELIVERED: STATUS_TONE.DELIVERED, COMPLETED: STATUS_TONE.COMPLETED }
+  const tone = TONE[d.status] ?? STATUS_TONE.CANCELLED
+  const chip = [ASSIGNMENT_STATUS[d.status]?.label ?? d.status, tone.chip, tone.dot]
   return (
     <section aria-labelledby="drv-h" className={`${CARD} ${ENTER}`} style={enterDelay(delay)}>
       <CardHead id="drv-h" title="배차 기사" right={
-        <span className={`inline-flex h-[26px] items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold ${chip[1]}`}><span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />{chip[0]}</span>
+        <span className={`inline-flex h-[26px] items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold ${chip[1]}`}><span className={`h-1.5 w-1.5 rounded-full ${chip[2]}`} aria-hidden="true" />{chip[0]}</span>
       } />
       <div className="px-5 pb-4 pt-3">
         <div className="flex items-center gap-3">
