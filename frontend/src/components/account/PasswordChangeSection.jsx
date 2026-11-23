@@ -26,6 +26,7 @@ function validate({ currentPassword, newPassword, confirm }) {
  * 현재 비밀번호가 틀리면 서버가 400 (401 이 아님 → 로그인 화면으로 튕기지 않음) → 그 칸에 문구
  * 포커스: 펼치면 현재 비밀번호 칸, 닫히면 [비밀번호 변경] 버튼
  * skin="office": 화주 내 정보(사무용) 겉모양. 없으면 기본(기사 화면) 그대로
+ * skin="console": 기사 차량 · 내 정보 (작은모양_통일 규칙 7 · 8 · 9) — 기본과 같은 줄, 겉모양만 (버튼 48px 네모 · 칸 48px 2px 검정 · 오류 줄)
  */
 export default function PasswordChangeSection({ pad = 'px-6', skin = 'default' }) {
   const [open, setOpen] = useState(false)
@@ -138,34 +139,36 @@ export default function PasswordChangeSection({ pad = 'px-6', skin = 'default' }
     )
   }
 
+  const con = skin === 'console'
+  const tone = con ? 'console' : undefined
   return (
-    <section aria-labelledby="pw-change-title" className="border-t border-slate-100">
+    <section aria-labelledby="pw-change-title" className={con ? 'border-t border-neutral-300' : 'border-t border-slate-100'}>
       <div className={`flex flex-wrap items-center justify-between gap-3 py-3.5 ${pad}`}>
         <div>
-          <h2 id="pw-change-title" className="text-[15px] font-semibold text-slate-900">비밀번호</h2>
-          <p className="text-[14px] text-slate-500">바꾸면 다른 기기에서는 모두 로그아웃돼요.</p>
+          <h2 id="pw-change-title" className={con ? 'text-[17px] font-extrabold leading-6 text-neutral-900' : 'text-[15px] font-semibold text-slate-900'}>비밀번호</h2>
+          <p className={con ? 'mt-0.5 text-[16px] font-semibold leading-6 text-neutral-600' : 'text-[14px] text-slate-500'}>바꾸면 다른 기기에서는 모두 로그아웃돼요.</p>
         </div>
-        {!open && <Button ref={toggleRef} variant="outline" onClick={start}>비밀번호 변경</Button>}
+        {!open && <Button ref={toggleRef} tone={tone} variant="outline" onClick={start}>비밀번호 변경</Button>}
       </div>
       {/* 알림 칸은 늘 그려 두고(live) 문구만 넣고 뺌. 빈 칸은 높이 0 */}
       <div className={`max-w-[560px] ${pad}`}>
-        <Alert live type="success" className="mb-4">{notice}</Alert>
-        <Alert live className="mb-4">{error}</Alert>
+        <Alert live tone={tone} type="success" className="mb-4">{notice}</Alert>
+        <Alert live tone={tone} className="mb-4">{error}</Alert>
       </div>
       {open && (
         <form onSubmit={onSubmit} noValidate className={`max-w-[560px] space-y-4 pb-5 ${pad}`}>
-          <Field label="현재 비밀번호" required error={fieldErrors.currentPassword}>
-            <Input ref={currentRef} name="currentPassword" type="password" autoComplete="current-password" value={form.currentPassword} onChange={onChange} />
+          <Field tone={tone} label="현재 비밀번호" required error={fieldErrors.currentPassword}>
+            <Input tone={tone} ref={currentRef} name="currentPassword" type="password" autoComplete="current-password" value={form.currentPassword} onChange={onChange} />
           </Field>
-          <Field label="새 비밀번호" required hint="8~50자" error={fieldErrors.newPassword}>
-            <Input name="newPassword" type="password" autoComplete="new-password" value={form.newPassword} onChange={onChange} />
+          <Field tone={tone} label="새 비밀번호" required hint="8~50자" error={fieldErrors.newPassword}>
+            <Input tone={tone} name="newPassword" type="password" autoComplete="new-password" value={form.newPassword} onChange={onChange} />
           </Field>
-          <Field label="새 비밀번호 확인" required error={fieldErrors.confirm}>
-            <Input name="confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={onChange} />
+          <Field tone={tone} label="새 비밀번호 확인" required error={fieldErrors.confirm}>
+            <Input tone={tone} name="confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={onChange} />
           </Field>
-          <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={() => close()} disabled={saving}>취소</Button>
-            <Button type="submit" busy={saving}>{saving ? '바꾸는 중…' : '변경'}</Button>
+          <div className={con ? 'flex justify-end gap-2 pt-1 max-sm:[&>button]:flex-1' : 'flex justify-end gap-2 pt-1'}>
+            <Button tone={tone} type="button" variant="outline" onClick={() => close()} disabled={saving}>취소</Button>
+            <Button tone={tone} type="submit" busy={saving}>{saving ? '바꾸는 중…' : '변경'}</Button>
           </div>
         </form>
       )}

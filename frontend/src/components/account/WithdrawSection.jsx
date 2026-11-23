@@ -8,6 +8,7 @@ import { logout } from '../../store/userSlice'
 import { Alert, Button, Field, FOCUS, Input } from '../common/ui'
 import { EASE_COLOR, INVALID_PLACEHOLDER, officeBtn } from '../company/office'
 import { Notice } from '../company/OfficeParts'
+import { Icon } from '../common/consoleIcons'
 
 /*
  * 내 정보 맨 아래 회원 탈퇴 (S6) — 화주 내 정보 · 기사 차량 · 내 정보가 같이 씀
@@ -16,6 +17,8 @@ import { Notice } from '../company/OfficeParts'
  * 비밀번호 틀림은 400 (401 이 아님 → 튕기지 않음) → 그 칸에 문구. 진행 중 운송이 있으면 400 → 위 Alert
  * 포커스: 펼치면 비밀번호 칸, 닫히면 [회원 탈퇴] 버튼 (PasswordChangeSection 과 같음)
  * skin="office": 화주 내 정보(사무용) 겉모양 (안내 세 줄은 주의 안내 한 판으로). 없으면 기본(기사 화면) 그대로
+ * skin="console": 기사 차량 · 내 정보 (작은모양_통일 규칙 7 · 8 · 9) — 기본과 같은 줄, 겉모양만
+ *   [회원 탈퇴] 빨강 테두리 48px · 안내 = 회색 바탕 + 왼쪽 4px 검정 막대 · 동의 줄 48px · [탈퇴하기] 빨강 바탕
  */
 export default function WithdrawSection({ pad = 'px-6', skin = 'default' }) {
   const [open, setOpen] = useState(false)
@@ -120,40 +123,44 @@ export default function WithdrawSection({ pad = 'px-6', skin = 'default' }) {
     )
   }
 
+  const con = skin === 'console'
+  const tone = con ? 'console' : undefined
   return (
-    <section aria-labelledby="withdraw-title" className="border-t border-slate-100">
+    <section aria-labelledby="withdraw-title" className={con ? 'border-t border-neutral-300' : 'border-t border-slate-100'}>
       <div className={`flex flex-wrap items-center justify-between gap-3 py-3.5 ${pad}`}>
         <div>
-          <h2 id="withdraw-title" className="text-[15px] font-semibold text-slate-900">회원 탈퇴</h2>
-          <p className="text-[14px] text-slate-500">진행 중인 운송이 없을 때만 탈퇴할 수 있어요.</p>
+          <h2 id="withdraw-title" className={con ? 'text-[17px] font-extrabold leading-6 text-neutral-900' : 'text-[15px] font-semibold text-slate-900'}>회원 탈퇴</h2>
+          <p className={con ? 'mt-0.5 text-[16px] font-semibold leading-6 text-neutral-600' : 'text-[14px] text-slate-500'}>진행 중인 운송이 없을 때만 탈퇴할 수 있어요.</p>
         </div>
-        {!open && <Button ref={toggleRef} variant="danger" onClick={start}>회원 탈퇴</Button>}
+        {!open && <Button ref={toggleRef} tone={tone} variant="danger" onClick={start}>회원 탈퇴</Button>}
       </div>
       {open && (
         <form onSubmit={onSubmit} noValidate className={`max-w-[560px] space-y-4 pb-5 ${pad}`}>
-          <Alert live className="mb-0">{error}</Alert>
-          <ul className="list-disc space-y-1 rounded-lg bg-slate-50 py-3 pl-8 pr-4 text-[14px] text-slate-600">
+          <Alert live tone={tone} className="mb-0">{error}</Alert>
+          <ul className={con ? 'list-disc space-y-1 border-l-4 border-neutral-900 bg-neutral-100 py-3 pl-8 pr-4 text-[16px] font-semibold leading-6 text-neutral-800' : 'list-disc space-y-1 rounded-lg bg-slate-50 py-3 pl-8 pr-4 text-[14px] text-slate-600'}>
             <li>이름 · 이메일 · 연락처는 바로 지워지고, 이 계정으로 다시 로그인할 수 없어요.</li>
             <li>지난 운송 기록은 법에 따라 보관되며, 상대방에게는 &lsquo;탈퇴한 회원&rsquo;으로 보여요.</li>
             <li>같은 이메일로 새로 가입할 수 있지만 지금 계정의 기록은 이어지지 않아요.</li>
           </ul>
-          <Field label="비밀번호" required error={fieldErrors.password}>
-            <Input ref={passwordRef} name="password" type="password" autoComplete="current-password" value={password}
+          <Field tone={tone} label="비밀번호" required error={fieldErrors.password}>
+            <Input tone={tone} ref={passwordRef} name="password" type="password" autoComplete="current-password" value={password}
               onChange={(e) => { setPassword(e.target.value); setFieldErrors((p) => ({ ...p, password: undefined })) }} />
           </Field>
           <div>
-            <label className="flex items-start gap-2 text-[14px] text-slate-700">
+            <label className={con ? 'flex min-h-12 cursor-pointer items-center gap-3 text-[16px] font-bold leading-6 text-neutral-900' : 'flex items-start gap-2 text-[14px] text-slate-700'}>
               <input name="agreed" type="checkbox" checked={agreed} aria-invalid={!!fieldErrors.agreed}
                 aria-describedby={fieldErrors.agreed ? 'withdraw-agree-error' : undefined}
                 onChange={(e) => { setAgreed(e.target.checked); setFieldErrors((p) => ({ ...p, agreed: undefined })) }}
-                className="mt-0.5 h-4 w-4 accent-rose-600" />
+                className={con ? `size-6 shrink-0 accent-red-700 ${FOCUS}` : 'mt-0.5 h-4 w-4 accent-rose-600'} />
               위 안내를 확인했고, 탈퇴에 동의합니다.
             </label>
-            {fieldErrors.agreed && <p id="withdraw-agree-error" className="mt-1 text-xs text-rose-600">{fieldErrors.agreed}</p>}
+            {fieldErrors.agreed && (con
+              ? <p id="withdraw-agree-error" className="mt-1 flex items-start gap-2 text-[16px] font-extrabold leading-6 text-red-700"><Icon name="warn" className="mt-0.5" /><span className="min-w-0">{fieldErrors.agreed}</span></p>
+              : <p id="withdraw-agree-error" className="mt-1 text-xs text-rose-600">{fieldErrors.agreed}</p>)}
           </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={close} disabled={saving}>취소</Button>
-            <Button type="submit" variant="danger" busy={saving}>{saving ? '탈퇴하는 중…' : '탈퇴하기'}</Button>
+          <div className={con ? 'flex justify-end gap-2 pt-1 max-sm:[&>button]:flex-1' : 'flex justify-end gap-2 pt-1'}>
+            <Button tone={tone} type="button" variant="outline" onClick={close} disabled={saving}>취소</Button>
+            <Button tone={tone} type="submit" variant={con ? 'dangerFill' : 'danger'} busy={saving}>{saving ? '탈퇴하는 중…' : '탈퇴하기'}</Button>
           </div>
         </form>
       )}

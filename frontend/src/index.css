@@ -349,6 +349,12 @@ body {
   .ea-float, .ea-hand, .ea-bob-g, .ea-road, .ea-lamp, .ea-beam, .ea-speed-l, .ea-dot { animation: none; }
   .ea-draw { animation: none; stroke-dashoffset: 0; }
 }
+/* 기사 화면(tone="console") 그림: 처음부터 끝 모양 그대로, 움직이지 않음 (작은모양_통일 규칙 4). 움직임 줄이기 모양과 같음 */
+.vs-still * { animation: none !important; }
+.gw-still .gw-rim, .gw-still .gw-idle, .gw-still .gw-sheen, .gw-still .gw-smoke-burst, .gw-still .gw-smoke,
+.gw-still .garage-drive-in, .gw-still .garage-light, .gw-still .garage-spin { animation: none; }
+.gw-still .gw-light, .gw-still .gw-beam-floor { animation: none; opacity: 0.95; }
+
 /* 정비 중: 리프트가 한 번 올라가서 올라간 채 멈춤 (1.5초에 끝). 쉬는 모양 = 움직임 줄이기 모양 */
 .vs-lift { transform: translateY(-16%); animation: vs-lift 1.4s cubic-bezier(0.22, 0.7, 0.3, 1) 0.1s 1 backwards; }
 @keyframes vs-lift { from { transform: translateY(0); } to { transform: translateY(-16%); } }

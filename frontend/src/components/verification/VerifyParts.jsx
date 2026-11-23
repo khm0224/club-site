@@ -2,7 +2,8 @@ import { cloneElement, createContext, useCallback, useContext, useEffect, useId,
 import { Link } from 'react-router-dom'
 import { confirmPhoneCode, requestPhoneCode } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, FOCUS, buttonClass } from '../common/ui'
+import { Alert, Button, FOCUS, consoleButtonClass } from '../common/ui'
+import { Icon } from '../common/consoleIcons'
 import { phoneFormat } from '../../utils/format'
 import { CARD, EASE_COLOR, officeBtn } from '../company/office'
 
@@ -11,7 +12,9 @@ import { CARD, EASE_COLOR, officeBtn } from '../company/office'
 //
 // skin="office" (화주 인증 · 화주 운송 요청의 인증 안내만): 화주 사무용 겉모양 (company/office.js · 3차 시안 사무용 규칙)
 // VerifyShell 에 주면 판 안 부품(Headline · LineField · LineInput · PrimaryAction · PhoneVerify · ResultView · ApprovedView)이 context 로 따라감
-// 판 밖 DemoFill · VerifyRequired 는 prop 으로. 기본값 'default' = 기사 화면 그대로 (기존 모양 코드는 그대로 둠)
+// 판 밖 DemoFill · VerifyRequired 는 prop 으로. 기본값 'default' = 기사 화면
+// 기본(기사) 모양은 D-08 에서 배차 콘솔 모양으로 (작은모양_통일 규칙): 모서리 0 · 그림자 없음 · 1–2px 검정 선 · 칸 48px 2px 검정 · 버튼 48/56px
+//   움직임 없음(단계 바뀜 올라옴 · 진행 막대 늘어남 · 커서 깜빡임 없음) · 큰 동그라미 대신 작은 그림 + 제목 · 글자 14px 이상
 // 흐름 · 포커스 · 스크롤 · 문구는 두 모양이 같음 — 겉모양만 다름
 const SkinContext = createContext('default')
 const useOffice = () => useContext(SkinContext) === 'office'
@@ -103,13 +106,11 @@ export function VerifyRequired({ title, desc, to, skin = 'default' }) {
     )
   }
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-6 py-10 text-center">
-      <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-slate-100 text-slate-500" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3" /></svg>
-      </span>
-      <p className="mt-4 text-[17px] font-bold text-slate-900">{title}</p>
-      <p className="mt-1 text-[15px] text-slate-600">{desc}</p>
-      <Link to={to} className={`mt-5 inline-flex h-11 items-center rounded-lg bg-indigo-700 px-5 text-[15px] font-semibold text-white hover:bg-indigo-800 ${FOCUS}`}>인증하러 가기</Link>
+    <div className="rounded-none border border-neutral-900 bg-white px-5 py-10 text-center">
+      <Icon name="lock" size={24} className="mx-auto text-neutral-900" />
+      <p className="mt-3 text-[18px] font-black leading-7 text-neutral-900">{title}</p>
+      <p className="mt-1 text-[16px] font-semibold leading-6 text-neutral-600">{desc}</p>
+      <Link to={to} className={`${consoleButtonClass('primary')} mt-5`}>인증하러 가기</Link>
     </div>
   )
 }
@@ -156,36 +157,36 @@ export function VerifyShell({ group, step, total, onBack, focusOnMount = false, 
     )
   }
   return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-      <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
+    <section className="overflow-hidden rounded-none border border-neutral-900 bg-white">
+      <div className="flex min-h-14 items-center justify-between gap-3 border-b border-neutral-300 px-2 py-1 sm:px-3">
         {onBack ? (
           <>
             <h1 className="sr-only">{group}</h1>
-            <button type="button" onClick={onBack} className={`inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 ${FOCUS}`}>
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+            <button type="button" onClick={onBack} className={`inline-flex h-12 items-center gap-1 rounded-none px-2 text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 transition-colors hover:text-neutral-600 motion-reduce:transition-none ${FOCUS}`}>
+              <Icon name="left" />
               이전
             </button>
           </>
         ) : (
-          <h1 className="inline-flex items-center gap-2 px-2 text-[14px] font-semibold text-slate-500">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={VERIFY_ICON} /></svg>
+          <h1 className="inline-flex items-center gap-2 px-2 text-[16px] font-extrabold leading-6 text-neutral-900">
+            <Icon name="shield" />
             {group}
           </h1>
         )}
         {total > 1 && (
-          <span className="px-2 text-[14px] font-semibold tabular-nums text-slate-500">
+          <span className="px-2 text-[16px] font-bold tabular-nums text-neutral-600">
             <span className="sr-only">{`${total}단계 중 ${step + 1}단계`}</span>
-            <span aria-hidden="true"><b className="text-indigo-700">{step + 1}</b> / {total}</span>
+            <span aria-hidden="true"><b className="font-black text-neutral-900">{step + 1}</b> / {total}</span>
           </span>
         )}
       </div>
       {total > 1 && (
-        <div className="h-1 bg-slate-100" aria-hidden="true">
-          <div className="h-full rounded-r-full bg-indigo-600 transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+        <div className="h-1 bg-neutral-200" aria-hidden="true">
+          <div className="h-full bg-neutral-900" style={{ width: `${pct}%` }} />
         </div>
       )}
       <VerifyFocusContext.Provider value={focusTitle}>
-        <div ref={bodyRef} key={step} className="wizard-in px-6 pb-7 pt-8 sm:px-10 sm:pb-9 sm:pt-10">{children}</div>
+        <div ref={bodyRef} key={step} className="px-4 pb-6 pt-6 sm:px-10 sm:pb-9 sm:pt-8">{children}</div>
       </VerifyFocusContext.Provider>
     </section>
   )
@@ -234,6 +235,8 @@ function OfficeShell({ group, step, total, onBack, pct, bodyRef, focusTitle, chi
   )
 }
 
+// 기사 글자 단추 (번호 바꾸기 · 다시 받기 · 채우기): 48px 밑줄 글자, 잠기면 neutral-500 밑줄 없음 (규칙 7)
+const TEXT_BTN = `inline-flex h-12 items-center rounded-none px-2 text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 transition-colors hover:text-neutral-600 motion-reduce:transition-none disabled:cursor-not-allowed disabled:text-neutral-500 disabled:no-underline ${FOCUS}`
 // 사무용 글자 단추 (번호 바꾸기 · 다시 받기 · 채우기): 높이 40px, 잠기면 gray-600
 const OFFICE_TEXT_BTN = `inline-flex min-h-10 items-center rounded-md px-2 text-[15px] font-semibold disabled:cursor-not-allowed disabled:text-gray-600 disabled:no-underline ${EASE_COLOR} ${FOCUS}`
 
@@ -249,9 +252,9 @@ export function Headline({ title, desc }) {
     )
   }
   return (
-    <div className="mb-8">
-      <h2 tabIndex={-1} className="whitespace-pre-line text-[24px] font-bold leading-[1.35] tracking-[-0.02em] text-slate-900 outline-none sm:text-[26px]">{title}</h2>
-      {desc && <p className="mt-2.5 text-[15px] leading-relaxed text-slate-600">{desc}</p>}
+    <div className="mb-6">
+      <h2 tabIndex={-1} className={`whitespace-pre-line rounded-none text-[24px] font-black leading-[1.35] text-neutral-900 sm:text-[26px] ${FOCUS}`}>{title}</h2>
+      {desc && <p className="mt-2 text-[17px] font-semibold leading-[26px] text-neutral-600">{desc}</p>}
     </div>
   )
 }
@@ -260,9 +263,10 @@ export function Headline({ title, desc }) {
 export function PrimaryAction({ to, children, className = '', ...props }) {
   const office = useOffice()
   if (office) return <OfficePrimary to={to} className={className} {...props}>{children}</OfficePrimary>
-  const cls = `mt-8 h-14 w-full text-[17px] font-bold ${className}`
-  if (to) return <Link to={to} className={`${buttonClass('primary', 'lg')} ${cls}`} {...props}>{children}</Link>
-  return <Button size="lg" className={cls} {...props}>{children}</Button>
+  // 56px 검정 · 판 폭 전체. 잠기면 neutral-300 (Button tone="console" 과 같음)
+  const cls = `w-full ${className || 'mt-8'}`
+  if (to) return <Link to={to} className={`${consoleButtonClass('primary', 'lg')} ${cls}`} {...props}>{children}</Link>
+  return <Button tone="console" size="lg" className={cls} {...props}>{children}</Button>
 }
 
 /** 사무용 주 버튼: 44px · 판 폭 전체. busy 는 공통 Button 과 같음 (aria-busy + 누름 막기) · 잠기면 회색 */
@@ -300,15 +304,16 @@ export function LineField({ label, hint, required = false, children }) {
   }
   return (
     <div>
-      <label htmlFor={id} className="block text-[14px] font-semibold text-slate-500">
-        {label}{required && <> <span className="text-rose-500" aria-hidden="true">*</span></>}
+      <label htmlFor={id} className="block text-[17px] font-extrabold leading-6 text-neutral-900">
+        {label}{required && <> <span className="text-red-700" aria-hidden="true">*</span></>}
       </label>
       {cloneElement(children, { id, 'aria-describedby': hintId })}
-      {hint && <span id={hintId} className="mt-1.5 block text-[13px] text-slate-600">{hint}</span>}
+      {hint && <span id={hintId} className="mt-1.5 block text-[16px] font-semibold leading-6 text-neutral-600">{hint}</span>}
     </div>
   )
 }
-const LINE_INPUT = 'mt-1 block h-14 w-full border-0 border-b-2 border-slate-300 bg-transparent px-0.5 text-[20px] font-semibold tabular-nums text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-indigo-600 disabled:text-slate-500 motion-reduce:transition-none'
+// 기사: 칸 48px · 18px · 2px 검정 · 모서리 0 (작은모양_통일 규칙 8, ui.jsx Input tone="console" 과 같음)
+const LINE_INPUT = `mt-1.5 block h-12 w-full rounded-none border-2 border-neutral-900 bg-white px-3 text-[18px] font-bold tabular-nums text-neutral-900 placeholder:font-semibold placeholder:text-neutral-500 disabled:border-neutral-300 disabled:bg-neutral-100 disabled:text-neutral-600 ${FOCUS}`
 // 사무용: 테두리 칸 44px (내 정보 · 운송 요청과 같은 높이). 테두리 gray-500(3:1 이상) · 읽기 전용은 옅은 회색 바탕
 const OFFICE_INPUT = `mt-1.5 block h-11 w-full rounded-lg border border-gray-500 bg-white px-3.5 text-[16px] tabular-nums text-gray-900 outline-none placeholder:text-gray-600 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 read-only:border-gray-300 read-only:bg-gray-50 read-only:text-gray-700 ${EASE_COLOR}`
 export const LineInput = ({ className = '', ...props }) => {
@@ -335,9 +340,10 @@ function OtpBoxes({ value, onChange, disabled }) {
               </span>
             )
           }
+          // 기사: 네모 칸 2px · 지금 칸 = 검정 테두리 + 포커스 링 · 커서는 깜빡이지 않는 막대 (규칙 4)
           return (
-            <span key={i} className={`grid h-14 place-items-center rounded-lg border-2 text-[24px] font-bold tabular-nums transition-colors motion-reduce:transition-none sm:h-16 ${active ? 'border-indigo-600 bg-indigo-50/40' : ch ? 'border-slate-400 bg-white' : 'border-slate-200 bg-slate-50'}`}>
-              {ch ?? (active ? <span className="h-6 w-0.5 animate-pulse bg-indigo-600 motion-reduce:animate-none" /> : '')}
+            <span key={i} className={`grid h-14 place-items-center rounded-none border-2 bg-white text-[24px] font-black tabular-nums text-neutral-900 sm:h-16 ${active ? 'border-neutral-900 ring-2 ring-indigo-600 ring-offset-2' : ch ? 'border-neutral-900' : 'border-neutral-500'}`}>
+              {ch ?? (active ? <span className="h-6 w-0.5 bg-neutral-900" /> : '')}
             </span>
           )
         })}
@@ -406,10 +412,10 @@ export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, 
     return (
       <>
         <Headline title={'본인인증을 마쳤어요'} desc={phone ? `${phone} 번호로 확인했어요.` : null} />
-        <div className="flex items-center gap-3 rounded-lg bg-emerald-50 px-4 py-4 text-[15px] font-semibold text-emerald-800">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-600 text-white" aria-hidden="true"><CheckIcon size={16} /></span>
+        <p className="flex items-start gap-2 text-[17px] font-extrabold leading-6 text-green-700">
+          <Icon name="check" className="mt-0.5" />
           휴대폰 명의자와 가입 이름이 같아요
-        </div>
+        </p>
         {onNext && <PrimaryAction type="button" onClick={onNext}>{nextLabel}</PrimaryAction>}
       </>
     )
@@ -478,22 +484,22 @@ export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, 
       <form onSubmit={onConfirm}>
         <Headline title={'문자로 받은\n인증번호 6자리를 입력해 주세요'} desc={<><b className="font-semibold tabular-nums text-slate-800">{phone}</b> 번호로 보냈어요.</>} />
         <OtpBoxes value={code} onChange={setCode} disabled={busy} />
-        <div className="mt-3 flex items-center justify-between text-[14px]">
-          <span className={`tabular-nums ${expired ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>
-            {expired ? '시간이 지났어요. 다시 받아 주세요.' : <>남은 시간 <b className="font-semibold text-indigo-700">{mmss(left)}</b></>}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 text-[16px] leading-6">
+          <span className={`tabular-nums ${expired ? 'font-extrabold text-red-700' : 'font-semibold text-neutral-600'}`}>
+            {expired ? '시간이 지났어요. 다시 받아 주세요.' : <>남은 시간 <b className="font-black text-neutral-900">{mmss(left)}</b></>}
           </span>
-          <span className="flex items-center gap-3">
-            <button type="button" onClick={() => { setSent(null); setError(''); focusTitle() }} className={`rounded font-semibold text-slate-500 hover:text-slate-900 ${FOCUS}`}>번호 바꾸기</button>
-            <button type="button" onClick={onRequest} disabled={busy || resendLeft > 0} className={`rounded font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 disabled:text-slate-400 disabled:no-underline ${FOCUS}`}>{resendLeft > 0 ? <>다시 받기 <span className="tabular-nums">({resendLeft}초)</span></> : '다시 받기'}</button>
+          <span className="-mr-2 flex items-center gap-1">
+            <button type="button" onClick={() => { setSent(null); setError(''); focusTitle() }} className={TEXT_BTN}>번호 바꾸기</button>
+            <button type="button" onClick={onRequest} disabled={busy || resendLeft > 0} className={TEXT_BTN}>{resendLeft > 0 ? <>다시 받기 <span className="ml-1 tabular-nums">({resendLeft}초)</span></> : '다시 받기'}</button>
           </span>
         </div>
-        {/* 시연용: 실제 문자 대신 화면에 표시 */}
-        <p className="mt-5 flex items-center gap-2 rounded-lg border border-dashed border-slate-300 px-4 py-3 text-[14px] text-slate-600">
-          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] font-semibold text-slate-600">시연용</span>
-          인증번호 <b className="font-bold tabular-nums tracking-[0.2em] text-slate-900">{sent.demoCode}</b>
-          <button type="button" onClick={() => setCode(String(sent.demoCode))} className={`ml-auto rounded text-[13px] font-semibold text-indigo-700 hover:underline ${FOCUS}`}>채우기</button>
+        {/* 시연용: 실제 문자 대신 화면에 표시. 판 안에 또 상자를 두지 않고 위 선 하나로 나눈 줄 */}
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 border-t border-neutral-300 pt-2 text-[16px] font-semibold leading-6 text-neutral-700">
+          <span className="border border-neutral-900 px-1.5 text-[14px] font-bold leading-5 text-neutral-900">시연용</span>
+          인증번호 <b className="font-black tabular-nums tracking-[0.2em] text-neutral-900">{sent.demoCode}</b>
+          <button type="button" onClick={() => setCode(String(sent.demoCode))} className={`-mr-2 ml-auto ${TEXT_BTN}`}>채우기</button>
         </p>
-        <div className="mt-4"><Alert>{error}</Alert></div>
+        <div className="mt-4"><Alert tone="console">{error}</Alert></div>
         <PrimaryAction type="submit" className="mt-4" disabled={busy || code.length !== 6 || expired}>{busy ? '확인 중…' : '확인'}</PrimaryAction>
       </form>
     )
@@ -506,7 +512,7 @@ export function PhoneVerify({ verified, phone, name, onPhoneChange, onVerified, 
       <LineField label="휴대폰 번호">
         <LineInput id="verify-phone" value={phone} onChange={(e) => onPhoneChange(phoneFormat(e.target.value))} placeholder="010-0000-0000" inputMode="numeric" autoComplete="tel" autoFocus />
       </LineField>
-      <div className="mt-4"><Alert>{error}</Alert></div>
+      <div className="mt-4"><Alert tone={office ? undefined : 'console'}>{error}</Alert></div>
       <PrimaryAction type="button" className="mt-4" onClick={onRequest} disabled={busy || phone.replace(/\D/g, '').length < 10}>
         {busy ? '보내는 중…' : '인증번호 받기'}
       </PrimaryAction>
@@ -541,25 +547,18 @@ export function ResultView({ result, children }) {
       </div>
     )
   }
+  // 기사: 큰 동그라미 대신 24px 그림 + 제목(포커스 자리 h2). 항목은 판 안 선으로만 나눔
   return (
     <div aria-live="polite">
-      <div className="flex flex-col items-center text-center">
-        <span className={`grid h-16 w-16 place-items-center rounded-full ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-600'}`} aria-hidden="true">
-          {ok ? <CheckIcon size={30} /> : <XIcon size={28} />}
-        </span>
-        <h2 tabIndex={-1} className="mt-5 text-[24px] font-bold tracking-[-0.02em] text-slate-900 outline-none">{ok ? '인증이 승인됐어요' : '인증이 거절됐어요'}</h2>
-        <p className="mt-2 text-[15px] text-slate-600">{ok ? '이제 모든 기능을 쓸 수 있어요.' : '아래 빨간 항목을 확인해 주세요.'}</p>
-      </div>
-      <ul className="mt-7 divide-y divide-slate-100 rounded-lg border border-slate-200">
+      <ConsoleResultHead ok={ok} title={ok ? '인증이 승인됐어요' : '인증이 거절됐어요'} desc={ok ? '이제 모든 기능을 쓸 수 있어요.' : '아래 빨간 항목을 확인해 주세요.'} />
+      <ul className="mt-6 divide-y divide-neutral-300 border-y border-neutral-900">
         {result.checks.map((c) => (
-          <li key={c.item} className="flex items-start gap-3 px-4 py-3.5 text-[15px]">
-            <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-white ${c.passed ? 'bg-emerald-600' : 'bg-rose-600'}`} aria-hidden="true">
-              {c.passed ? <CheckIcon size={12} /> : <XIcon />}
-            </span>
+          <li key={c.item} className="flex items-start gap-3 py-3.5 text-[16px] leading-6">
+            <Icon name={c.passed ? 'check' : 'x'} className={`mt-0.5 ${c.passed ? 'text-green-700' : 'text-red-700'}`} />
             <span className="min-w-0">
               <span className="sr-only">{c.passed ? '통과: ' : '실패: '}</span>
-              <b className="font-semibold text-slate-900">{c.label}</b>
-              <span className={`block text-[14px] ${c.passed ? 'text-slate-600' : 'font-semibold text-rose-700'}`}>{c.message}</span>
+              <b className="font-extrabold text-neutral-900">{c.label}</b>
+              <span className={`block ${c.passed ? 'font-semibold text-neutral-600' : 'font-extrabold text-red-700'}`}>{c.message}</span>
             </span>
           </li>
         ))}
@@ -577,6 +576,19 @@ function OfficeResultHead({ ok, title, desc }) {
       <div className="min-w-0">
         <h2 tabIndex={-1} className={`rounded-md text-[22px] font-bold leading-8 text-gray-900 ${FOCUS}`}>{title}</h2>
         {desc && <p className="mt-1 text-[15px] leading-6 text-gray-700">{desc}</p>}
+      </div>
+    </div>
+  )
+}
+
+/** 기사 결과 · 승인 머리: 24px 그림(초록 체크 · 빨강 X) + 제목 24/26px 900(포커스 자리 h2) + 설명 17px */
+function ConsoleResultHead({ ok, title, desc }) {
+  return (
+    <div className="flex items-start gap-3">
+      <Icon name={ok ? 'check' : 'x'} size={24} className={`mt-1 ${ok ? 'text-green-700' : 'text-red-700'}`} />
+      <div className="min-w-0">
+        <h2 tabIndex={-1} className={`rounded-none text-[24px] font-black leading-8 text-neutral-900 sm:text-[26px] sm:leading-9 ${FOCUS}`}>{title}</h2>
+        {desc && <p className="mt-1 text-[17px] font-semibold leading-[26px] text-neutral-600">{desc}</p>}
       </div>
     </div>
   )
@@ -603,15 +615,12 @@ export function ApprovedView({ title, rows, action }) {
   }
   return (
     <div>
-      <div className="flex flex-col items-center text-center">
-        <span className="grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-700" aria-hidden="true"><CheckIcon size={30} /></span>
-        <h2 tabIndex={-1} className="mt-5 text-[24px] font-bold tracking-[-0.02em] text-slate-900 outline-none">{title}</h2>
-      </div>
-      <dl className="mt-7 divide-y divide-slate-100 rounded-lg border border-slate-200">
+      <ConsoleResultHead ok title={title} />
+      <dl className="mt-6 divide-y divide-neutral-300 border-y border-neutral-900">
         {rows.filter(([, v]) => v != null).map(([k, v]) => (
-          <div key={k} className="grid grid-cols-[110px_minmax(0,1fr)] gap-3 px-4 py-3.5 text-[15px]">
-            <dt className="text-slate-500">{k}</dt>
-            <dd className="break-words font-semibold text-slate-900">{v}</dd>
+          <div key={k} className="grid grid-cols-[104px_minmax(0,1fr)] gap-3 py-3 text-[16px] leading-6">
+            <dt className="font-bold text-neutral-600">{k}</dt>
+            <dd className="break-words font-extrabold tabular-nums text-neutral-900">{v}</dd>
           </div>
         ))}
       </dl>
@@ -644,18 +653,20 @@ export function DemoFill({ examples, onFill, skin = 'default' }) {
       </details>
     )
   }
+  // 기사: 점선 판(시연용 표시) · 머리 48px · 펼치기 화살표는 돌지 않고 바로 ▴ (규칙 1) · 예시 버튼 48px
   return (
-    <details className="group mt-4 rounded-lg border border-dashed border-slate-300 bg-white/60">
-      <summary className={`flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-[14px] font-semibold text-slate-600 hover:text-slate-800 ${FOCUS}`}>
-        <span className="flex items-center gap-2"><span className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] text-slate-600">시연용</span>예시 번호 채우기</span>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+    <details className="group mt-4 rounded-none border border-dashed border-neutral-500 bg-white">
+      <summary className={`flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 text-[16px] font-bold leading-6 text-neutral-900 transition-colors hover:bg-neutral-100 motion-reduce:transition-none [&::-webkit-details-marker]:hidden ${FOCUS}`}>
+        <span className="flex items-center gap-2"><span className="border border-neutral-900 px-1.5 text-[14px] font-bold leading-5">시연용</span>예시 번호 채우기</span>
+        <Icon name="down" className="group-open:hidden" />
+        <Icon name="up" className="hidden group-open:block" />
       </summary>
-      <div className="border-t border-dashed border-slate-200 px-5 py-4">
-        <p className="text-[13px] text-slate-600">가상 기관 데이터의 번호를 채워요. 가입한 이름이 예시 이름과 같아야 통과해요.</p>
+      <div className="border-t border-dashed border-neutral-500 px-4 py-4">
+        <p className="text-[16px] font-semibold leading-6 text-neutral-700">가상 기관 데이터의 번호를 채워요. 가입한 이름이 예시 이름과 같아야 통과해요.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {examples.map((ex) => (
             <button key={ex.key} type="button" onClick={() => onFill(ex)}
-              className={`rounded-md border px-3 py-2 text-[13px] font-semibold ${ex.fail ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-slate-300 text-slate-800 hover:bg-slate-50'} ${FOCUS}`}>
+              className={`inline-flex min-h-12 items-center rounded-none border px-3.5 py-2 text-left text-[16px] font-bold leading-5 transition-colors motion-reduce:transition-none ${ex.fail ? 'border-red-700 text-red-700 hover:bg-red-50' : 'border-neutral-900 text-neutral-900 hover:bg-neutral-100'} ${FOCUS}`}>
               {ex.title}
             </button>
           ))}

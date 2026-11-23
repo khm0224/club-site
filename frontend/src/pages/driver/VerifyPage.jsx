@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { applyDriverVerification, getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
 import { Alert, Button, FOCUS, Loading } from '../../components/common/ui'
+import { Icon } from '../../components/common/consoleIcons'
+import TripButton from './trip-row/TripButton'
 import { ApprovedView, DemoFill, Headline, LineField, LineInput, PhoneVerify, PrimaryAction, ResultView, VerifyShell } from '../../components/verification/VerifyParts'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { useRadioKeys } from '../../components/common/useRadioKeys'
@@ -18,6 +20,7 @@ import { CHECK_ITEM_LABEL, bizFormat, dateTime, orNull } from '../../utils/forma
  * 스크롤: 단계가 바뀔 때 · 결과 화면이 열릴 때만 맨 위로 (신청 실패 땐 오류가 보이는 자리 그대로). 움직임 줄이기면 바로
  * 포커스: 단계 전환은 VerifyShell 이 새 제목으로. 같은 단계 안에서 누른 버튼이 사라지면 shellRef.focusTitle()
  * 데이터: getMyVerification() / applyDriverVerification(body) 그대로 (보내는 값 같음)
+ * 모양 (D-08): VerifyParts 기본(기사) 모양 + 이 화면의 안내 줄 · 일하는 방식 칸도 배차 콘솔 모양 (모서리 0 · 2px · 고른 칸 검정 표시)
  */
 const scrollTop = () => {
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -156,13 +159,13 @@ export default function DriverVerifyPage() {
   }
 
   if (!info) {
-    if (!error && !retrying) return <Loading />
+    if (!error && !retrying) return <Loading tone="console" />
     return (
       <div className="mx-auto max-w-[600px]">
         <h1 className="sr-only">기사 인증</h1>
-        <Alert live>{error}</Alert>
+        <Alert live tone="console">{error}</Alert>
         <div className="mt-3">
-          <Button variant="outline" busy={retrying} onClick={retry}>다시 불러오기</Button>
+          <TripButton busy={retrying} onClick={retry}>다시 불러오기</TripButton>
         </div>
       </div>
     )
@@ -172,10 +175,10 @@ export default function DriverVerifyPage() {
   if (needsReverify(info)) {
     return (
       <div className="mx-auto max-w-[600px]">
-        <div className="mb-4"><Alert type="info"><b className="font-semibold">본인인증만 다시 하면 돼요.</b> 이름이나 연락처가 바뀌어서 풀렸어요. 기사 인증(면허 · 소속)은 그대로예요.</Alert></div>
+        <div className="mb-4"><Alert type="info" tone="console"><b className="font-black">본인인증만 다시 하면 돼요.</b> 이름이나 연락처가 바뀌어서 풀렸어요. 기사 인증(면허 · 소속)은 그대로예요.</Alert></div>
         <VerifyShell group="본인인증" step={0} total={1}>
           <PhoneVerify verified={false} phone={form.phone} name={me?.name} onPhoneChange={(v) => set('phone', v)} onVerified={onPhoneVerified} />
-          {error && <div className="mt-4"><Alert>{error}</Alert></div>}
+          {error && <div className="mt-4"><Alert tone="console">{error}</Alert></div>}
         </VerifyShell>
       </div>
     )
@@ -194,7 +197,7 @@ export default function DriverVerifyPage() {
             action={
               <>
                 <PrimaryAction to="/driver/vehicles">차량 등록하러 가기</PrimaryAction>
-                <p className="mt-3 text-center text-[13px] text-slate-600">승인 뒤 일하는 방식 변경 · 운송사 이직은 아직 지원하지 않아요.</p>
+                <p className="mt-3 text-center text-[15px] font-semibold leading-[22px] text-neutral-600">승인 뒤 일하는 방식 변경 · 운송사 이직은 아직 지원하지 않아요.</p>
               </>
             }
           />
@@ -210,7 +213,7 @@ export default function DriverVerifyPage() {
   return (
     <div className="mx-auto max-w-[600px]">
       {info.verificationStatus === 'REJECTED' && !result && (
-        <div className="mb-4"><Alert quiet><b className="font-semibold">지난 신청이 거절됐어요.</b> {info.rejectionReason}</Alert></div>
+        <div className="mb-4"><Alert quiet tone="console"><b className="font-black">지난 신청이 거절됐어요.</b> {info.rejectionReason}</Alert></div>
       )}
 
       <VerifyShell ref={shellRef} group="기사 인증" step={showResult ? 2 : view} total={3} onBack={back}>
@@ -218,7 +221,7 @@ export default function DriverVerifyPage() {
         {showResult && result?.status === 'REJECTED' ? (
           <ResultView result={result}>
             <PrimaryAction type="button" onClick={() => { go(2); shellRef.current?.focusTitle() }}>고쳐서 다시 신청하기</PrimaryAction>
-            <Button type="button" variant="ghost" size="lg" className="mt-2 w-full" onClick={() => go(1)}>일하는 방식 바꾸기</Button>
+            <Button tone="console" type="button" variant="outline" size="lg" className="mt-2 w-full" onClick={() => go(1)}>일하는 방식 바꾸기</Button>
           </ResultView>
         ) : view === 0 ? (
           /* ① 본인인증 */
@@ -232,14 +235,14 @@ export default function DriverVerifyPage() {
                 const on = w.key === form.workType
                 return (
                   <button key={w.key} type="button" role="radio" aria-checked={on} {...workKeys.itemProps(i)} onClick={() => pickWorkType(w.key)}
-                    className={`flex w-full items-center gap-4 rounded-lg border-2 px-5 py-4 text-left transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'border-indigo-600 bg-indigo-50/50' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
+                    className={`flex w-full items-center gap-4 rounded-none border-2 px-4 py-4 text-left transition-colors motion-reduce:transition-none sm:px-5 ${FOCUS} ${on ? 'border-neutral-900 bg-neutral-100' : 'border-neutral-300 bg-white hover:border-neutral-900'}`}>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[18px] font-bold text-slate-900">{w.label}</span>
-                      <span className="mt-0.5 block text-[14px] text-slate-600">{w.description}</span>
-                      <span className="mt-1.5 block text-[13px] text-slate-500">확인: {w.requiredItems.filter((i) => i !== 'IDENTITY').map((i) => CHECK_ITEM_LABEL[i]).join(' · ')}</span>
+                      <span className="block text-[19px] font-black leading-7 text-neutral-900">{w.label}</span>
+                      <span className="mt-0.5 block text-[16px] font-semibold leading-6 text-neutral-700">{w.description}</span>
+                      <span className="mt-1.5 block text-[15px] font-semibold leading-[22px] text-neutral-600">확인: {w.requiredItems.filter((i) => i !== 'IDENTITY').map((i) => CHECK_ITEM_LABEL[i]).join(' · ')}</span>
                     </span>
-                    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`} aria-hidden="true">
-                      {on && <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l4 4 10-10" /></svg>}
+                    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-none border-2 ${on ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-500 bg-white'}`} aria-hidden="true">
+                      {on && <Icon name="check" size={16} />}
                     </span>
                   </button>
                 )
@@ -272,11 +275,11 @@ export default function DriverVerifyPage() {
                 </LineField>
               )}
             </div>
-            <div className="mt-6"><Alert live>{error}</Alert></div>
+            <div className="mt-6"><Alert live tone="console">{error}</Alert></div>
             <PrimaryAction type="submit" className="mt-4" busy={busy}>{busy ? '심사 중…' : '인증 신청하기'}</PrimaryAction>
           </form>
         ) : null}
-        {view !== 2 && !showResult && error && <div className="mt-4"><Alert>{error}</Alert></div>}
+        {view !== 2 && !showResult && error && <div className="mt-4"><Alert tone="console">{error}</Alert></div>}
       </VerifyShell>
 
       <DemoFill examples={DRIVER_EXAMPLES} onFill={onFill} />

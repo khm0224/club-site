@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { registerVehicle } from '../../api/vehicleApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, buttonClass, FOCUS, Field, Input, Loading, Plate, Segment } from '../../components/common/ui'
+import { Alert, Button, consoleButtonClass, FOCUS, Field, Input, Loading, Plate } from '../../components/common/ui'
+import { Icon } from '../../components/common/consoleIcons'
 import { useRadioKeys } from '../../components/common/useRadioKeys'
 import GarageShowcase from '../../components/trucks/GarageShowcase'
 import VehicleDetailFields from '../../components/driver/VehicleDetailFields'
@@ -20,7 +21,9 @@ import { TONNAGES, VEHICLE_TYPES, isCommercialPlate } from '../../utils/format'
  *   그 밖(차종 · 톤수 불일치, 인증, 서버 오류) → 버튼 위 Alert. 차종 · 톤수 불일치면 고른 차종으로 포커스
  *   화면에서는 빈 번호 · 번호판 모양(PLATE_RE)까지 막음. 등록된 차량인지 · 자가용 여부는 서버가 판단
  * 기사 인증 전이면 폼 대신 인증 안내 (서버도 403)
- * 오른쪽(휴대폰은 위): 고른 차종 · 톤수대로 바뀌는 차고 미리보기 (GarageShowcase, 꾸밈용 — 보내는 값과 무관)
+ * 오른쪽(휴대폰은 폼 아래): 고른 차종 · 톤수대로 바뀌는 차고 미리보기 (GarageShowcase, 꾸밈용 — 보내는 값과 무관)
+ *   휴대폰에서 미리보기가 폼을 밀어내지 않게 폼을 먼저 둠 → 360px 첫 화면에 차량 번호 칸 (번호판 모양은 칸 바로 아래 PlatePreview 가 보여 줌)
+ * 모양 (D-08, 작은모양_통일 규칙): 모서리 0 · 칸 48px 2px 검정 · 이름표 17px 800 · 고르는 칸 = FilterBar 모양(48px, 고른 칸 검정) · 움직임 없음
  * 데이터: registerVehicle({ plateNumber, vehicleType, tonnage, hasLift, cargoLengthCm, cargoWidthCm, cargoHeightCm })
  */
 const EMPTY = { plateNumber: '', vehicleType: 'CARGO', tonnage: '1', ...EMPTY_DETAILS }
@@ -31,6 +34,27 @@ const BAD_PLATE = '차량 번호 형식이 올바르지 않아요. 예) 경기12
 const SPEC_MISMATCH = '차종 또는 톤수가 등록 정보와 다릅니다.'
 // 이 말이 들어 있으면 차량 번호 칸 오류 (VehicleServiceImpl · MockVerifiers · VehicleOwnershipRule 문구 기준)
 const PLATE_WORDS = ['차량 번호', '차량번호', '자가용 차량', '명의', '운송사의 차량', '수탁 차주', '지입 차량', '운행 중인 차량']
+
+// 고르는 칸: FilterBar 와 같은 모양 (48px 네모 · 1px 검정 · 고른 칸 검정 바탕 흰 글자). 키보드는 useRadioKeys (옮기면 바로 고름)
+const CHOICE = `h-12 min-w-0 whitespace-nowrap rounded-none border border-neutral-900 px-1 text-[16px] leading-6 tabular-nums transition-colors motion-reduce:transition-none ${FOCUS}`
+const CHOICE_ON = 'bg-neutral-900 font-extrabold text-white'
+const CHOICE_OFF = 'bg-white font-bold text-neutral-900 hover:bg-neutral-100'
+const LABEL = 'text-[17px] font-extrabold leading-6 text-neutral-900'
+
+function ChoiceGrid({ labelId, options, value, onChange, cols, keys }) {
+  return (
+    <div role="radiogroup" aria-labelledby={labelId} {...keys.groupProps} className={`mt-2 grid gap-2 ${cols}`}>
+      {options.map((o, i) => {
+        const on = value === o.value
+        return (
+          <button key={o.value} type="button" role="radio" aria-checked={on} {...keys.itemProps(i)} onClick={() => onChange(o.value)} className={`${CHOICE} ${on ? CHOICE_ON : CHOICE_OFF}`}>
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 export default function VehicleRegisterPage() {
   const { me } = useLayoutMe()
@@ -44,6 +68,7 @@ export default function VehicleRegisterPage() {
   const hintId = useId()
   const editForm = (patch) => { setForm((f) => ({ ...f, ...patch })); setPlateErr(''); setServerErr('') }
   const tonKeys = useRadioKeys({ values: TONNAGES, value: form.tonnage, onChange: (t) => editForm({ tonnage: t }) })
+  const typeKeys = useRadioKeys({ values: VEHICLE_TYPES.map((t) => t.value), value: form.vehicleType, onChange: (t) => editForm({ vehicleType: t }) })
 
   // 문구를 칸에 붙인 뒤(aria-describedby 연결까지 끝난 다음) 칸에 포커스
   const showPlateError = (msg) => {
@@ -75,13 +100,13 @@ export default function VehicleRegisterPage() {
   }
 
   const back = (
-    <Link to="/driver/vehicles" className={`mb-4 inline-flex items-center gap-1 rounded text-[15px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    <Link to="/driver/vehicles" className={`mb-2 inline-flex h-12 items-center gap-1 rounded-none text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 hover:text-neutral-700 ${FOCUS}`}>
+      <Icon name="left" />
       차량 · 내 정보
     </Link>
   )
 
-  if (me === undefined) return <Loading />
+  if (me === undefined) return <Loading tone="console" />
   if (me && me.verificationStatus !== 'APPROVED') {
     return (
       <div className="max-w-[640px]">
@@ -95,22 +120,18 @@ export default function VehicleRegisterPage() {
   const plate = form.plateNumber.replace(/\s/g, '')
 
   return (
-    <div className="max-w-[1320px]">
+    <div className="max-w-[1320px] break-keep">
       {back}
-      <h1 className="text-[24px] font-bold tracking-[-0.02em] text-slate-900 sm:text-[26px]">차량 등록</h1>
-      <p className="mt-1 text-[15px] text-slate-600">영업용(노란 번호판)만 등록할 수 있어요. 차종 · 톤수가 차량 등록 정보와 같아야 해요.</p>
+      <h1 className="text-[26px] font-black leading-[34px] text-neutral-900">차량 등록</h1>
+      <p className="mt-1 text-[16px] font-semibold leading-6 text-neutral-600">영업용(노란 번호판)만 등록할 수 있어요. 차종 · 톤수가 차량 등록 정보와 같아야 해요.</p>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:items-start">
-      {/* 차고 미리보기: PC는 오른쪽에 고정, 휴대폰은 폼 위 */}
-      <div className="lg:sticky lg:top-8 lg:order-2">
-        <GarageShowcase type={form.vehicleType} label={typeLabel} tonnage={form.tonnage} plate={plate} />
-      </div>
-      <form onSubmit={onSubmit} noValidate className="space-y-7 rounded-lg border border-slate-200 bg-white px-5 py-6 sm:px-7 lg:order-1">
+      <div className="mt-4 grid gap-5 sm:mt-6 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:items-start">
+      <form onSubmit={onSubmit} noValidate className="-mx-4 space-y-7 rounded-none border-y border-neutral-900 bg-white px-4 py-5 sm:mx-0 sm:border sm:px-7 sm:py-6">
         <div>
-          <Field label="차량 번호" required error={plateErr}>
+          <Field tone="console" label="차량 번호" required error={plateErr}>
             <Input
               ref={plateRef}
-              big
+              tone="console"
               className="tabular-nums"
               value={form.plateNumber}
               onChange={(e) => editForm({ plateNumber: e.target.value })}
@@ -129,45 +150,31 @@ export default function VehicleRegisterPage() {
         </div>
 
         <div ref={typeRef}>
-          <Segment label="차종" value={form.vehicleType} onChange={(t) => editForm({ vehicleType: t })} options={VEHICLE_TYPES} labelClassName="text-sm font-medium text-slate-700" />
+          <p id="type-label" className={LABEL}>차종</p>
+          <ChoiceGrid labelId="type-label" options={VEHICLE_TYPES} value={form.vehicleType} onChange={(t) => editForm({ vehicleType: t })} cols="grid-cols-3 sm:grid-cols-5" keys={typeKeys} />
         </div>
 
         <div>
-          <p id="tonnage-label" className="text-sm font-medium text-slate-700">적재 톤수</p>
+          <p id="tonnage-label" className={LABEL}>적재 톤수</p>
           {/* 라디오 묶음: Tab 한 번에 들어오고 방향키 · Home · End 로 옮기며 고름 */}
-          <div role="radiogroup" aria-labelledby="tonnage-label" {...tonKeys.groupProps} className="mt-2 grid grid-cols-4 gap-2">
-            {TONNAGES.map((t, i) => {
-              const on = form.tonnage === t
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  {...tonKeys.itemProps(i)}
-                  onClick={() => editForm({ tonnage: t })}
-                  className={`h-12 rounded-lg text-[16px] font-semibold tabular-nums transition-colors motion-reduce:transition-none ${FOCUS} ${
-                    on ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50'
-                  }`}
-                >
-                  {t}톤
-                </button>
-              )
-            })}
-          </div>
+          <ChoiceGrid labelId="tonnage-label" options={TONNAGES.map((t) => ({ value: t, label: `${t}톤` }))} value={form.tonnage} onChange={(t) => editForm({ tonnage: t })} cols="grid-cols-4 sm:grid-cols-5" keys={tonKeys} />
         </div>
 
         {/* P3-7: 리프트 · 적재함 크기 (선택) */}
-        <VehicleDetailFields value={form} onChange={(d) => editForm(d)} />
+        <VehicleDetailFields tone="console" value={form} onChange={(d) => editForm(d)} />
 
         {/* 칸이 없는 오류: 늘 그려 둔 자리 (design.md 3.5) */}
-        <Alert live>{serverErr}</Alert>
+        <Alert live tone="console">{serverErr}</Alert>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
-          <Link to="/driver/vehicles" className={buttonClass('outline', 'lg')}>취소</Link>
-          <Button type="submit" size="lg" className="h-12 px-7 text-[16px]" busy={busy}>{busy ? '등록 중…' : '차량 등록하기'}</Button>
+        <div className="flex flex-col-reverse gap-2 border-t border-neutral-300 pt-5 sm:flex-row sm:justify-end">
+          <Link to="/driver/vehicles" className={consoleButtonClass('outline', 'lg')}>취소</Link>
+          <Button tone="console" type="submit" size="lg" busy={busy}>{busy ? '등록 중…' : '차량 등록하기'}</Button>
         </div>
       </form>
+      {/* 차고 미리보기: PC는 오른쪽에 고정, 휴대폰은 폼 아래 (꾸밈용) */}
+      <div className="lg:sticky lg:top-8">
+        <GarageShowcase tone="console" type={form.vehicleType} label={typeLabel} tonnage={form.tonnage} plate={plate} />
+      </div>
       </div>
     </div>
   )
@@ -181,9 +188,9 @@ function PlatePreview({ value, hintId }) {
   const commercial = isCommercialPlate(plate)
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Plate number={plate} />
+      <Plate tone="console" number={plate} />
       {/* 안내 문구는 세 가지 중 하나라 바뀔 때만 읽힘 (번호판은 글자마다 바뀌므로 live 밖) */}
-      <p id={hintId} aria-live="polite" className={`text-[13px] ${complete && !commercial ? 'font-semibold text-amber-700' : 'text-slate-600'}`}>
+      <p id={hintId} aria-live="polite" className={`text-[16px] leading-6 ${complete && !commercial ? 'font-extrabold text-amber-800' : 'font-semibold text-neutral-600'}`}>
         {!complete ? '예) 경기12바3456 처럼 끝까지 넣어 주세요.' : commercial ? '영업용 번호판이에요.' : '자가용 번호판이에요. 영업용(바 · 사 · 아 · 자)만 등록돼요.'}
       </p>
     </div>

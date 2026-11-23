@@ -29,7 +29,16 @@ const ROW_COLS = {
   140: 'gap-1 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center sm:gap-4',
   180: 'gap-1 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-4',
 }
-export function InfoRow({ label, children, w = 140 }) {
+// tone="console"(기사 화면): neutral 괘선 · 이름 16px 700 · 값 17px 800. 기본은 그대로
+export function InfoRow({ label, children, w = 140, tone }) {
+  if (tone === 'console') {
+    return (
+      <div className={`grid ${ROW_COLS[w] ?? ROW_COLS[140]} border-b border-neutral-300 px-4 py-3.5 last:border-b-0 sm:px-5`}>
+        <dt className="text-[16px] font-bold leading-6 text-neutral-600">{label}</dt>
+        <dd className="break-words text-[17px] font-extrabold leading-6 text-neutral-900">{children || '-'}</dd>
+      </div>
+    )
+  }
   return (
     <div className={`grid ${ROW_COLS[w] ?? ROW_COLS[140]} border-b border-slate-100 px-5 py-3.5 last:border-b-0 sm:px-6`}>
       <dt className="text-[15px] text-slate-600">{label}</dt>
@@ -74,10 +83,30 @@ const BTN_BASE = 'inline-flex items-center justify-center gap-1.5 rounded-lg fon
 export function buttonClass(variant = 'primary', size = 'md') {
   return `${BTN_BASE} ${SIZE[size]} ${BTN[variant]}`
 }
-export function Button({ variant = 'primary', size = 'md', className = '', busy = false, onClick, ...props }) {
+/*
+ * tone="console"(기사 화면, 작은모양_통일 규칙 7): 모서리 0 · 48px(lg 56px) · 900 굵기에 가까운 글자
+ * primary = 할 일 검정 · outline = 되돌리기 흰 바탕 + 검정 2px · go = 보러 가기 연한 1px · ghost = 밑줄 글자 · danger = 빨강 테두리 · dangerFill = 빨강 바탕
+ * 기본(tone 없음) 모양은 그대로
+ */
+const CON_BASE = `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-none transition-colors motion-reduce:transition-none disabled:cursor-not-allowed aria-busy:cursor-progress ${FOCUS}`
+const CON_SIZE = { md: 'h-12 min-w-24 px-4 text-[16px] leading-6', lg: 'h-14 px-5 text-[18px] leading-6' }
+const CON_BTN = {
+  primary: 'bg-neutral-900 font-extrabold text-white hover:bg-neutral-700 active:bg-neutral-800 disabled:bg-neutral-300 disabled:text-neutral-600 disabled:hover:bg-neutral-300',
+  outline: 'border-2 border-neutral-900 bg-white font-extrabold text-neutral-900 hover:bg-neutral-100 disabled:border-neutral-300 disabled:text-neutral-500 disabled:hover:bg-white',
+  go: 'border border-neutral-300 bg-white font-bold text-neutral-900 hover:border-neutral-900',
+  ghost: 'font-extrabold text-neutral-900 underline underline-offset-4 hover:text-neutral-600 disabled:text-neutral-500 disabled:no-underline',
+  danger: 'border-2 border-red-700 bg-white font-extrabold text-red-700 hover:bg-red-50 disabled:border-neutral-300 disabled:text-neutral-500 disabled:hover:bg-white',
+  dangerFill: 'bg-red-700 font-extrabold text-white hover:bg-red-800 active:bg-red-900 disabled:bg-neutral-300 disabled:text-neutral-600',
+}
+// eslint-disable-next-line react-refresh/only-export-components
+export function consoleButtonClass(variant = 'primary', size = 'md') {
+  const sz = variant === 'ghost' ? (size === 'lg' ? 'h-14 px-1 text-[18px] leading-6' : 'h-12 px-1 text-[16px] leading-6') : CON_SIZE[size] ?? CON_SIZE.md
+  return `${CON_BASE} ${sz} ${CON_BTN[variant] ?? CON_BTN.primary}`
+}
+export function Button({ variant = 'primary', size = 'md', className = '', busy = false, onClick, tone, ...props }) {
   return (
     <button
-      className={`${buttonClass(variant, size)} ${className}`}
+      className={`${tone === 'console' ? consoleButtonClass(variant, size === 'lg' ? 'lg' : 'md') : buttonClass(variant, size)} ${className}`}
       aria-busy={busy || undefined}
       aria-disabled={busy || undefined}
       // 폼 안에서 Enter 로 제출해도 브라우저가 이 버튼 클릭으로 바꿔 보내므로 여기서 함께 막힘
@@ -96,7 +125,8 @@ export function Button({ variant = 'primary', size = 'md', className = '', busy 
 const FieldCtx = createContext(null)
 
 // skin="office"(화주 운송 요청 등록만): 이름표 14px gray-700 · 도움말 15px gray-700 · 오류 14px rose-700 · * rose-700. 연결 방식은 같음. 없으면 기본 그대로
-export function Field({ label, required, hint, error, invalid = false, skin, children }) {
+// tone="console"(기사 화면, 규칙 8 · 9): 이름표 17px 800 neutral-900 · * red-700 · 도움말 16px 600 neutral-600 · 오류 = 경고 그림 + red-700 16px 800. 연결 방식은 같음
+export function Field({ label, required, hint, error, invalid = false, skin, tone, children }) {
   const id = useId()
   // Dropdown 은 버튼이라 label htmlFor 로 이으면 라벨 클릭이 목록을 열고 닫음 → 그때는 aria-labelledby 로만 연결
   const [labelOnly, setLabelOnly] = useState(false)
@@ -104,6 +134,19 @@ export function Field({ label, required, hint, error, invalid = false, skin, chi
   const note = error || hint
   const ctx = { id, labelId: `${id}-label`, describedBy: note ? `${id}-note` : undefined, invalid: bad, setLabelOnly }
   const office = skin === 'office'
+  if (tone === 'console') {
+    return (
+      <div>
+        <label id={ctx.labelId} htmlFor={labelOnly ? undefined : id} className={`mb-1.5 block text-[17px] font-extrabold leading-6 ${bad ? 'text-red-700' : 'text-neutral-900'}`}>
+          {label} {required && <span className="text-red-700" aria-hidden="true">*</span>}
+        </label>
+        <FieldCtx.Provider value={ctx}>{children}</FieldCtx.Provider>
+        {note && (error
+          ? <p id={ctx.describedBy} className="mt-2 flex items-start gap-2 text-[16px] font-extrabold leading-6 text-red-700"><Icon name="warn" className="mt-0.5" /><span className="min-w-0">{note}</span></p>
+          : <p id={ctx.describedBy} className="mt-1.5 text-[16px] font-semibold leading-6 text-neutral-600">{note}</p>)}
+      </div>
+    )
+  }
   return (
     <div>
       <label id={ctx.labelId} htmlFor={labelOnly ? undefined : id} className={office ? `mb-1.5 block text-[14px] font-medium ${bad ? 'text-rose-700' : 'text-gray-700'}` : `mb-1.5 block text-sm font-medium ${bad ? 'text-rose-700' : 'text-slate-700'}`}>
@@ -133,11 +176,14 @@ function useFieldProps(props) {
 const INPUT_BASE = 'w-full rounded-lg border border-slate-500 bg-white px-3.5 outline-none transition-colors motion-reduce:transition-none placeholder:text-slate-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 disabled:bg-slate-50 aria-invalid:bg-rose-50'
 const INPUT = `${INPUT_BASE} h-11 text-sm`
 // big: 휴대폰에서 쓰는 큰 입력칸 (높이 48px · 글자 16px) / className 은 기본 모양 뒤에 덧붙임
-export function Input({ big = false, className = '', ...props }) {
-  return <input className={`${big ? `${INPUT_BASE} h-12 text-[16px]` : INPUT} ${className}`} {...useFieldProps(props)} />
+// tone="console"(기사 화면, 규칙 8): 48px · 18px · 2px 검정 · 모서리 0 · 오류(aria-invalid)면 빨강 테두리. big 은 무시 (늘 48px)
+const CON_INPUT = `block w-full rounded-none border-2 border-neutral-900 bg-white px-3 text-[18px] font-bold leading-7 text-neutral-900 placeholder:font-semibold placeholder:text-neutral-500 aria-invalid:border-red-700 disabled:border-neutral-300 disabled:bg-neutral-100 disabled:text-neutral-600 read-only:bg-neutral-50 ${FOCUS}`
+export function Input({ big = false, className = '', tone, ...props }) {
+  const look = tone === 'console' ? `${CON_INPUT} h-12` : big ? `${INPUT_BASE} h-12 text-[16px]` : INPUT
+  return <input className={`${look} ${className}`} {...useFieldProps(props)} />
 }
-export function Textarea(props) {
-  return <textarea className={`${INPUT} h-auto min-h-24 py-2.5`} {...useFieldProps(props)} />
+export function Textarea({ tone, ...props }) {
+  return <textarea className={tone === 'console' ? `${CON_INPUT} min-h-28 py-2.5` : `${INPUT} h-auto min-h-24 py-2.5`} {...useFieldProps(props)} />
 }
 
 /*

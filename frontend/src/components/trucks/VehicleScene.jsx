@@ -22,7 +22,9 @@ const TEXT = {
 }
 
 // suspendedUntil: 기사가 일시 정지 중이면 끝나는 시각. 대기 중인 차의 설명을 "바로 지원할 수 있어요" 대신 지원 불가로 바꿈 (그림은 그대로)
-export default function VehicleScene({ status, type, approved = true, suspendedUntil = null, className = '' }) {
+// tone="console"(기사 차량 목록, 작은모양_통일 규칙 3 · 4 · 12): 움직임 없음(끝 모양) · 승인 전 점선 칸 네모 · 아래 줄은 점 없이 글자만(상태는 줄의 StatusBox 가 보여 줌). 기본은 그대로
+export default function VehicleScene({ status, type, approved = true, suspendedUntil = null, className = '', tone }) {
+  const con = tone === 'console'
   const ref = useRef(null)
   const [visible, setVisible] = useState(true)
   useEffect(() => {
@@ -45,10 +47,10 @@ export default function VehicleScene({ status, type, approved = true, suspendedU
   }[mode]
 
   return (
-    <div ref={ref} data-paused={visible ? undefined : ''} className={`vs flex flex-col items-center ${className}`}>
+    <div ref={ref} data-paused={visible ? undefined : ''} className={`vs ${con ? 'vs-still' : ''} flex flex-col items-center ${className}`}>
       {/* 그림 칸: 높이 고정 + 바닥 맞춤 → 차종마다 사진 비율이 달라도 글 줄이 같은 자리 */}
       {/* key=mode: 상태(승인 포함)가 바뀌면 그림 칸을 새로 그려 연출을 한 번 다시 재생 */}
-      <div key={mode} className={`flex h-[92px] w-[240px] items-end justify-center ${mode === 'pending' ? 'rounded-lg border-2 border-dashed border-slate-300' : ''}`} aria-hidden="true">
+      <div key={mode} className={`flex h-[92px] w-[240px] items-end justify-center ${mode === 'pending' && !con ? 'rounded-lg border-2 border-dashed border-slate-300' : ''}`} aria-hidden="true">
         {/* 연출 위치는 사진 기준 (사진 폭에 맞춘 상자 안) */}
         <div className="relative h-[86px] w-fit">
           {mode === 'fix' ? (
@@ -79,9 +81,9 @@ export default function VehicleScene({ status, type, approved = true, suspendedU
               {/* 2주식 리프트 기둥 (앞 · 뒤) + 바닥 판 + 기둥 위 경광등 */}
               {['-left-[11%]', '-right-[11%]'].map((pos) => (
                 <span key={pos} className={`absolute bottom-0 ${pos} flex h-[118%] w-[7%] flex-col items-center`}>
-                  <span className="vs-blink h-[7%] w-[70%] rounded-sm bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.8)]" />
+                  <span className={`vs-blink h-[7%] w-[70%] rounded-sm bg-amber-400 ${con ? '' : 'shadow-[0_0_8px_rgba(245,158,11,0.8)]'}`} />
                   <span className="mt-[2px] w-full flex-1 rounded-t-sm bg-[linear-gradient(90deg,#1E40AF,#3B82F6_45%,#1D4ED8)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.25)]" />
-                  <span className="h-[6%] w-[180%] rounded-sm bg-[repeating-linear-gradient(135deg,#F59E0B_0_4px,#1F2937_4px_8px)]" />
+                  <span className={`h-[6%] w-[180%] rounded-sm ${con ? 'bg-amber-500' : 'bg-[repeating-linear-gradient(135deg,#F59E0B_0_4px,#1F2937_4px_8px)]'}`} />
                 </span>
               ))}
             </>
@@ -94,11 +96,17 @@ export default function VehicleScene({ status, type, approved = true, suspendedU
       </div>
 
       {/* 상태 한 줄 (강조) */}
-      <p className="mt-2 flex items-center gap-2 whitespace-nowrap text-[14px]">
-        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${txt.dot}`} aria-hidden="true" />
-        <b className={`font-bold ${txt.tone}`}>{txt.title}</b>
-        <span className="font-medium text-slate-600">{txt.sub}</span>
-      </p>
+      {con ? (
+        <p className="mt-2 whitespace-nowrap text-[15px] leading-[22px]">
+          <b className="font-extrabold text-neutral-900">{txt.title}</b> <span className="font-semibold text-neutral-600">{txt.sub}</span>
+        </p>
+      ) : (
+        <p className="mt-2 flex items-center gap-2 whitespace-nowrap text-[14px]">
+          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${txt.dot}`} aria-hidden="true" />
+          <b className={`font-bold ${txt.tone}`}>{txt.title}</b>
+          <span className="font-medium text-slate-600">{txt.sub}</span>
+        </p>
+      )}
     </div>
   )
 }

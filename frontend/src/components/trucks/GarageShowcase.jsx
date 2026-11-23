@@ -16,6 +16,7 @@ import { TONNAGES, isCommercialPlate } from '../../utils/format'
  * - 숫자(제원)는 지어내지 않고 고른 값만 보여 줌
  * - 동작 줄이기 설정이면 들어오는 움직임 · 회전판 · 조명 깜빡임 없음 (index.css garage-*)
  * props: type(CARGO | BOX | WING_BODY | REFRIGERATED | FREEZER), label(카고 …), tonnage('1' ~ '25'), plate(입력 중인 번호)
+ * tone="console"(기사 차량 등록, 작은모양_통일 규칙 3 · 4 · 5 · 15): 움직임 없음(끝 모양 · 크기 바뀜도 바로) · 판 모서리 0 · 판 그림자 없음 · 글자 14px 이상 · 번호판 4px. 기본은 그대로
  */
 // 차종별 컨셉 보드 사진 (카고는 큰 사진이 있어서 그걸 씀)
 const imgOf = (type) => (type === 'CARGO' || !type ? TRUCK_HERO : truckImg(type))
@@ -28,15 +29,16 @@ const tonScale = (ton) => {
   return 0.56 + 0.44 * (Math.log(t) / Math.log(TON_MAX))
 }
 
-export default function GarageShowcase({ type, label, tonnage, plate }) {
+export default function GarageShowcase({ type, label, tonnage, plate, tone }) {
+  const con = tone === 'console'
   const img = imgOf(type)
   const scale = tonScale(tonnage)
   return (
-    <figure className="relative overflow-hidden rounded-lg bg-[#07090F] text-white shadow-[0_18px_40px_rgba(2,6,23,0.35)]" aria-label={`${label} ${tonnage}톤 미리보기`}>
+    <figure className={`relative overflow-hidden bg-[#07090F] text-white ${con ? 'gw-still rounded-none' : 'rounded-lg shadow-[0_18px_40px_rgba(2,6,23,0.35)]'}`} aria-label={`${label} ${tonnage}톤 미리보기`}>
       <div className="relative aspect-[16/11] w-full overflow-hidden">
         {/* ① 뒷벽: 어두운 금속 골판 (세로 골 + 위쪽이 더 어두움) */}
         <div className="absolute inset-x-0 top-0 h-[60%] bg-[linear-gradient(180deg,#05070C_0%,#111827_55%,#1C2333_100%)]" aria-hidden="true" />
-        <div className="absolute inset-x-0 top-0 h-[60%] opacity-60 [background-image:repeating-linear-gradient(90deg,rgba(255,255,255,0.05)_0_2px,transparent_2px_26px,rgba(0,0,0,0.35)_26px_28px,transparent_28px_54px)]" aria-hidden="true" />
+        {!con && <div className="absolute inset-x-0 top-0 h-[60%] opacity-60 [background-image:repeating-linear-gradient(90deg,rgba(255,255,255,0.05)_0_2px,transparent_2px_26px,rgba(0,0,0,0.35)_26px_28px,transparent_28px_54px)]" aria-hidden="true" />}
         {/* 벽 아래 걸레받이 + 벽과 바닥이 만나는 선의 어두움 */}
         <div className="absolute inset-x-0 top-[58%] h-[2.2%] bg-[linear-gradient(180deg,#2A3245,#0B0F18)]" aria-hidden="true" />
 
@@ -47,7 +49,7 @@ export default function GarageShowcase({ type, label, tonnage, plate }) {
         <div key={type} className="garage-light absolute inset-0" aria-hidden="true">
           {[22, 50, 78].map((x) => (
             <div key={x} className="absolute top-0 -translate-x-1/2" style={{ left: `${x}%`, width: '19%' }}>
-              <div className="mx-auto h-[7px] w-full rounded-b-sm bg-gradient-to-b from-white to-slate-200 shadow-[0_0_18px_6px_rgba(255,255,255,0.55),0_0_60px_18px_rgba(165,180,252,0.25)]" />
+              <div className={`mx-auto h-[7px] w-full bg-gradient-to-b from-white to-slate-200 ${con ? '' : 'rounded-b-sm shadow-[0_0_18px_6px_rgba(255,255,255,0.55),0_0_60px_18px_rgba(165,180,252,0.25)]'}`} />
               <div className="mx-auto h-[300px] w-[170%] -translate-x-[20%] bg-[radial-gradient(60%_100%_at_50%_0%,rgba(255,255,255,0.20),transparent_70%)] [clip-path:polygon(38%_0,62%_0,100%_100%,0_100%)]" />
             </div>
           ))}
@@ -78,7 +80,7 @@ export default function GarageShowcase({ type, label, tonnage, plate }) {
 
         {/* ⑥ 화물차: 톤수만큼 커짐 (바닥 기준), 차종이 바뀌면 오른쪽에서 들어옴 */}
         <div className="absolute inset-x-0 bottom-[16%] flex justify-center">
-          <div className="w-[72%] origin-bottom transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `scale(${scale})` }}>
+          <div className={`w-[72%] origin-bottom ${con ? '' : 'transition-transform duration-500 ease-out motion-reduce:transition-none'}`} style={{ transform: `scale(${scale})` }}>
             <div key={type} className="garage-drive-in relative">
               {/* 접지 그림자: 넓고 옅은 것 + 바퀴 밑 진한 것 */}
               <div className="absolute inset-x-[2%] -bottom-[3%] h-[14%] rounded-[50%] bg-black/55 blur-[10px]" aria-hidden="true" />
@@ -130,7 +132,7 @@ export default function GarageShowcase({ type, label, tonnage, plate }) {
 
         {/* 머리 글자 */}
         <div className="absolute left-5 top-4 sm:left-6 sm:top-5">
-          <p className="text-[12px] font-semibold text-indigo-300">내 차고</p>
+          <p className={con ? 'text-[14px] font-bold text-indigo-200' : 'text-[12px] font-semibold text-indigo-300'}>내 차고</p>
           <p className="mt-1 text-[22px] font-bold leading-tight sm:text-[26px]">
             {label} <span className="tabular-nums text-indigo-200">{tonnage}톤</span>
           </p>
@@ -138,13 +140,13 @@ export default function GarageShowcase({ type, label, tonnage, plate }) {
       </div>
 
       {/* 아래 정보줄: 번호판 · 고른 값 · 크기 눈금 (유리판 느낌) */}
-      <figcaption className="relative grid grid-cols-1 items-center gap-4 border-t border-white/10 bg-[linear-gradient(180deg,#111726,#0A0E17)] px-5 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:gap-6 sm:px-6">
-        <Plate value={plate} />
+      <figcaption className={`relative grid grid-cols-1 items-center gap-4 border-t border-white/10 bg-[linear-gradient(180deg,#111726,#0A0E17)] px-5 py-4 ${con ? '' : 'shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'} sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:gap-6 sm:px-6`}>
+        <Plate value={plate} con={con} />
         <div className="flex gap-6">
-          <Spec label="차종" value={label} />
-          <Spec label="적재" value={<><span className="tabular-nums">{tonnage}</span><span className="ml-0.5 text-[13px] font-semibold text-slate-400">톤</span></>} />
+          <Spec label="차종" value={label} con={con} />
+          <Spec label="적재" value={<><span className="tabular-nums">{tonnage}</span><span className={`ml-0.5 font-semibold text-slate-400 ${con ? 'text-[14px]' : 'text-[13px]'}`}>톤</span></>} con={con} />
         </div>
-        <SizeGauge tonnage={tonnage} />
+        <SizeGauge tonnage={tonnage} con={con} />
       </figcaption>
     </figure>
   )
@@ -154,10 +156,10 @@ export default function GarageShowcase({ type, label, tonnage, plate }) {
  * 번호판 모양 (진한 글씨 · 볼트 두 개 · 살짝 도드라진 테두리). 공통 Plate 처럼 isCommercialPlate 로 색을 고름
  *   영업용(바 · 사 · 아 · 자 · 배) → 노란 판, 그 밖(자가용 · 입력 중) → 흰 판 (원칙 5: 없는 것을 영업용처럼 보이지 않게)
  */
-function Plate({ value }) {
+function Plate({ value, con }) {
   if (!value) {
     return (
-      <span className="inline-flex h-11 min-w-[150px] items-center justify-center rounded-md border border-dashed border-white/25 px-4 text-[13px] font-semibold text-slate-400">
+      <span className={`inline-flex h-11 min-w-[150px] items-center justify-center border border-dashed border-white/25 px-4 font-semibold text-slate-400 ${con ? 'rounded-[4px] text-[14px]' : 'rounded-md text-[13px]'}`}>
         번호를 입력해 주세요
       </span>
     )
@@ -166,7 +168,7 @@ function Plate({ value }) {
   const face = commercial ? 'bg-[linear-gradient(180deg,#FFD84D,#F2B705)]' : 'bg-gradient-to-b from-white to-slate-200'
   const bolt = commercial ? 'bg-[#8A6A00]' : 'bg-slate-500'
   return (
-    <span className={`relative inline-flex h-11 min-w-[150px] items-center justify-center rounded-md ${face} px-5 text-[19px] font-extrabold tracking-[0.04em] text-[#1A1A1A] shadow-[inset_0_0_0_2px_#1A1A1A,inset_0_2px_0_rgba(255,255,255,0.55),0_4px_12px_rgba(0,0,0,0.45)]`}>
+    <span className={`relative inline-flex h-11 min-w-[150px] items-center justify-center ${con ? 'rounded-[4px]' : 'rounded-md'} ${face} px-5 text-[19px] font-extrabold tracking-[0.04em] text-[#1A1A1A] shadow-[inset_0_0_0_2px_#1A1A1A,inset_0_2px_0_rgba(255,255,255,0.55),0_4px_12px_rgba(0,0,0,0.45)]`}>
       <span className={`absolute left-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${bolt} shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]`} aria-hidden="true" />
       <span className={`absolute right-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${bolt} shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]`} aria-hidden="true" />
       <span className="tabular-nums">{value}</span>
@@ -174,28 +176,28 @@ function Plate({ value }) {
   )
 }
 
-function Spec({ label, value }) {
+function Spec({ label, value, con }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] font-semibold text-slate-400">{label}</p>
+      <p className={`font-semibold text-slate-400 ${con ? 'text-[14px]' : 'text-[11px]'}`}>{label}</p>
       <p className="mt-0.5 truncate text-[17px] font-bold text-white">{value}</p>
     </div>
   )
 }
 
 /** 크기 눈금: 등록할 수 있는 톤수마다 눈금, 고른 톤수까지 채움 + 빛나는 점 (로그 눈금 = 차 크기 배율과 같은 규칙) */
-function SizeGauge({ tonnage }) {
+function SizeGauge({ tonnage, con }) {
   const pos = (t) => ((tonScale(t) - 0.56) / 0.44) * 100
   const cur = pos(tonnage)
   return (
     <div className="min-w-0">
-      <div className="flex items-baseline justify-between text-[11px] font-semibold text-slate-400">
+      <div className={`flex items-baseline justify-between font-semibold text-slate-400 ${con ? 'text-[14px]' : 'text-[11px]'}`}>
         <span>차 크기</span>
         <span>1톤 ~ 25톤</span>
       </div>
       <div className="relative mt-2.5 h-6">
         <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/10" aria-hidden="true" />
-        <span className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-gradient-to-r from-indigo-500 to-sky-300 transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${cur}%` }} aria-hidden="true" />
+        <span className={`absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-gradient-to-r from-indigo-500 to-sky-300 ${con ? '' : 'transition-[width] duration-500 motion-reduce:transition-none'}`} style={{ width: `${cur}%` }} aria-hidden="true" />
         {TONNAGES.map((t) => {
           const p = pos(t)
           const on = Number(t) <= Number(tonnage)
@@ -205,7 +207,7 @@ function SizeGauge({ tonnage }) {
             </span>
           )
         })}
-        <span className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_3px_rgba(99,102,241,0.45),0_0_14px_rgba(125,211,252,0.8)] transition-[left] duration-500 motion-reduce:transition-none" style={{ left: `${cur}%` }} aria-hidden="true" />
+        <span className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ${con ? 'border-2 border-indigo-400' : 'shadow-[0_0_0_3px_rgba(99,102,241,0.45),0_0_14px_rgba(125,211,252,0.8)] transition-[left] duration-500 motion-reduce:transition-none'}`} style={{ left: `${cur}%` }} aria-hidden="true" />
       </div>
     </div>
   )
