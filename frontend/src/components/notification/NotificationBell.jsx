@@ -21,7 +21,7 @@ const BELL = 'M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0'
 const MEDIA = { desktop: '(min-width: 1024px)', mobile: '(max-width: 1023.98px)' }
 
 /** screen = 'desktop'(lg 이상, 사이드바) | 'mobile'(lg 미만, 머리줄). role = 'COMPANY' | 'DRIVER' (이동할 화면) */
-// size="office": 화주 사무용 (3차 시안 화주틀 1번) — 40px 단추 · 20px 종 · 안 읽은 수는 종 옆 14px(22px 알약). 기본값은 기사 화면 그대로
+// size="office": 화주 사무용 (3차 시안 화주틀 1번) — 40×40 단추 · 22px 종 · 안 읽은 수는 종 오른쪽 위 14px 배지(20px). 기본값은 기사 화면 그대로
 const LOOK = {
   default: {
     btn: 'relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none',
@@ -30,11 +30,14 @@ const LOOK = {
     badge: 'absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold leading-none tabular-nums text-white ring-2 ring-white',
   },
   office: {
-    btn: 'relative inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-gray-600 transition-colors duration-(--co-d1) ease-(--co-eio) hover:bg-gray-100 hover:text-gray-900 motion-reduce:transition-none',
+    btn: 'relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors duration-(--co-d1) ease-(--co-eio) hover:bg-gray-100 hover:text-gray-900 motion-reduce:transition-none',
     on: 'bg-gray-100 text-gray-900',
-    icon: 'h-5 w-5 shrink-0',
-    // 종 옆에 붙는 빨간 알약 (종을 덮지 않음). 수가 길어지면 단추가 넓어짐
-    badge: 'inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[14px] font-bold leading-[22px] tabular-nums text-white',
+    icon: 'h-[22px] w-[22px] shrink-0',
+    // 종 오른쪽 위 모서리 배지: 왼쪽 아래 귀퉁이가 종 그림 상자 오른쪽 위 귀퉁이에 4 · 6px 걸침 (종 선은 안 덮음) → 오른쪽 · 위로 나감
+    // 위로 7px(흰 테 포함) 나가도 휴대폰 머리줄(단추 위 8px) 안
+    badge: 'absolute -top-[5px] left-[27px] inline-flex h-5 items-center justify-center rounded-full bg-red-600 text-[14px] font-bold leading-5 tabular-nums text-white ring-2 ring-white',
+    // 자릿수(1 · 2 · "99+")마다 배지 폭 고정, 단추 오른쪽으로 나가는 만큼(흰 테 포함 9 · 17 · 27px)만 오른쪽 여백 → 옆 메뉴 단추 · 사이드바 끝과 안 겹침. 수가 없으면 여백 없음 (지금 모양 그대로)
+    fit: [['w-5', 'me-[9px]'], ['w-7', 'me-[17px]'], ['w-[38px]', 'me-[27px]']],
   },
 }
 
@@ -148,6 +151,7 @@ function Bell({ role, look }) {
   }
 
   const label = count > 0 ? `알림, 안 읽은 알림 ${count}개` : '알림'
+  const [fitW, fitRoom] = (count > 0 && look.fit?.[count > 99 ? 2 : count > 9 ? 1 : 0]) || ['', '']
 
   return (
     <>
@@ -159,11 +163,11 @@ function Bell({ role, look }) {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-haspopup="dialog"
-        className={`${look.btn} ${FOCUS} ${open ? look.on : ''}`}
+        className={`${look.btn} ${FOCUS} ${open ? look.on : ''} ${fitRoom}`}
       >
         <svg viewBox="0 0 24 24" className={look.icon} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BELL} /></svg>
         {count > 0 && (
-          <span aria-hidden="true" className={look.badge}>
+          <span aria-hidden="true" className={`${look.badge} ${fitW}`}>
             {count > 99 ? '99+' : count}
           </span>
         )}

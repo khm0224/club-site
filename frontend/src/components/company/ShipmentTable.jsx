@@ -11,10 +11,11 @@ import { actionOf, arriveMs, bandsOf, cargoExtras, cargoText, dayWord, fullRoute
  * 칸: 상태 | 이 건 | (차 · 화물) | 일정 | 기사 | 운송비 · 할 일
  * - 칸 폭은 본문 폭(container query)으로: 1080 미만은 기사가 상태 아래로, 1360 이상은 차 · 화물 칸이 생김 (720 미만은 세로로)
  * - 줄 전체가 상세로 가는 링크 (1줄 글자 링크를 줄 전체로 늘림). 할 일 버튼은 그 위에 따로 눌림
- * - 상차일 띠(회색 막대)로 나눔. 띠 머리를 누르면 그 날 줄을 접음 (접으면 상태별 건수 요약, 그 안 줄이 바뀌면 머리가 반짝). 표마다 따로 기억
+ * - 상차일 띠(회색 막대)로 나눔. 띠 머리를 누르면 그 날 줄을 접음 (접으면 상태별 건수 요약 — 상태가 한 가지면 "n건"과 겹쳐 뺌, 그 안 줄이 바뀌면 머리가 반짝). 표마다 따로 기억
+ * - defaultCollapsed (취소 내역): 띠가 모두 접힌 채 시작 (나중에 생긴 띠도) + 표 위 [모두 펼치기 / 모두 접기]
  * - 같은 groupId 는 한 줄로 접음 ("묶음 n대 · 요청 a~b"). [n대 펼치기] → 한 대씩 (접혀 있으면 inert)
  * - changed: 자동 확인으로 상태가 바뀐 요청 id → 2.4초 옅은 남색 바탕(indigo-50)이 옅어짐 + 상태 표시가 0.92 → 1 (움직임 줄이기면 같은 바탕이 3초 그대로)
- * props: rows · now · order('desc' | 'asc') · actions('list' | 'home', shipmentRow actionOf) · changed(Set) · busyId · onCancel(r) · onCopy(r)
+ * props: rows · now · order('desc' | 'asc') · actions('list' | 'home', shipmentRow actionOf) · changed(Set) · busyId · onCancel(r) · onCopy(r) · defaultCollapsed
  */
 const COLS = 'grid gap-y-3 @min-[720px]:gap-x-4 @min-[720px]:gap-y-0 @min-[720px]:grid-cols-[148px_minmax(0,1fr)_176px_160px] @min-[1080px]:grid-cols-[156px_minmax(0,1fr)_184px_168px_144px] @min-[1360px]:grid-cols-[156px_minmax(0,520px)_minmax(232px,1fr)_184px_176px_144px]'
 const ROW_BASE = `relative items-start border-b border-gray-100 px-4 ${COLS} motion-reduce:transition-none`
@@ -29,10 +30,11 @@ const ROW_LINK = 'rounded-sm text-gray-900 underline-offset-4 hover:underline af
 
 const detailTo = (id) => `/company/requests/${id}`
 
-export default function ShipmentTable({ rows, now, order = 'desc', actions = 'list', changed, busyId, onCancel, onCopy }) {
+export default function ShipmentTable({ rows, now, order = 'desc', actions = 'list', changed, busyId, onCancel, onCopy, defaultCollapsed = false }) {
   const uid = useId()
   const [open, setOpen] = useState(() => new Set()) // 펼친 묶음 (groupId)
-  const [shut, setShut] = useState(() => new Set()) // 접은 상차일 띠 (b.day). 처음엔 모두 펼침, 자동 확인 · 줄이 바뀌어도 그대로
+  // 처음 모양(defaultCollapsed: 접힘, 아니면 펼침)과 다르게 바꾼 상차일 띠 (b.day). 자동 확인 · 같은 조건 다시 불러오기에도 그대로, 처음 보는 띠는 처음 모양으로
+  const [flipped, setFlipped] = useState(() => new Set())
   const flip = (set) => (key) => set((s) => {
     const n = new Set(s)
     if (n.has(key)) n.delete(key)
@@ -40,11 +42,25 @@ export default function ShipmentTable({ rows, now, order = 'desc', actions = 'li
     return n
   })
   const toggle = flip(setOpen)
-  const toggleBand = flip(setShut)
+  const toggleBand = flip(setFlipped)
   const bands = bandsOf(rows, now, order)
+  const isClosed = (day) => defaultCollapsed !== flipped.has(day)
+  const bandId = (day) => `${uid}band${day}`
+  const allOpen = bands.every((b) => !isClosed(b.day))
+  // 모두 펼치기 · 접기: 지금 띠를 다 같은 쪽으로 (처음 모양과 같으면 flipped 에서 뺌)
+  const setAll = (openAll) => setFlipped(new Set(openAll === defaultCollapsed ? bands.map((b) => b.day) : []))
   const ctx = { now, actions, changed: changed ?? new Set(), busyId, onCancel, onCopy }
   return (
     <div className="@container">
+      {defaultCollapsed && (
+        <div className="flex min-h-12 items-center justify-between gap-3 border-b border-gray-200 py-1 pl-4 pr-2">
+          <p className="text-[14px] leading-5 tabular-nums text-gray-600">날짜 {num(bands.length)}개 중 {num(bands.length - bands.filter((b) => isClosed(b.day)).length)}개 펼침</p>
+          <button type="button" onClick={() => setAll(!allOpen)} aria-expanded={allOpen} aria-controls={bands.map((b) => bandId(b.day)).join(' ')} className={ALL_BTN}>
+            <OfficeIcon name="down" size={16} className={`transition-[rotate] duration-(--co-d2) ease-(--co-eo) motion-reduce:transition-none ${allOpen ? 'rotate-180' : ''}`} />
+            {allOpen ? '모두 접기' : '모두 펼치기'}
+          </button>
+        </div>
+      )}
       <div aria-hidden="true" className={`hidden h-10 items-center border-b border-gray-200 bg-gray-50 px-4 text-[14px] font-semibold text-gray-600 @min-[720px]:grid ${COLS}`}>
         <span>상태</span>
         <span>이 건</span>
@@ -55,7 +71,7 @@ export default function ShipmentTable({ rows, now, order = 'desc', actions = 'li
       </div>
       <ul>
         {bands.map((b) => (
-          <Band key={b.day} b={b} id={`${uid}band${b.day}`} ctx={ctx} closed={shut.has(b.day)} onToggle={() => toggleBand(b.day)}>
+          <Band key={b.day} b={b} id={bandId(b.day)} ctx={ctx} closed={isClosed(b.day)} onToggle={() => toggleBand(b.day)}>
             {b.items.map((x) => (x.group
               ? <GroupRows key={x.key} g={x} ctx={ctx} open={open.has(x.key)} onToggle={() => toggle(x.key)} />
               : <Row key={x.shipmentId} r={x} ctx={ctx} />))}
@@ -69,6 +85,8 @@ export default function ShipmentTable({ rows, now, order = 'desc', actions = 'li
 /* ───────────── 상차일 띠 (누르면 접힘) ───────────── */
 // 띠 머리: 줄과 다른 회색 막대(gray-100, 위아래 gray-200 선). 위 줄 아래 선과 겹치게 -1px (relative: 줄 li 위에 그림) · 반짝일 때는 마우스 올림 회색을 빼서 옅은 남색이 보이게
 const BAND_BTN = `relative -mt-px flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-1 border-y border-gray-200 bg-gray-100 px-4 py-2.5 text-left ${EASE_COLOR} ${FOCUS_IN}`
+// 표 위 [모두 펼치기 / 모두 접기] (defaultCollapsed 일 때만): 글자 단추, 높이 40px
+const ALL_BTN = `inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 ${EASE_COLOR} ${FOCUS}`
 // 접힘 요약 순서: 상태 칩 순서 (수락 대기는 배차 대기 다음)
 const SUMMARY_ORDER = ['REQUESTED', 'PENDING', 'ASSIGNED', 'PICKED_UP', 'DELIVERED', 'COMPLETED', 'CANCELLED']
 
@@ -96,7 +114,7 @@ function Band({ b, id, ctx, closed, onToggle, children }) {
   )
 }
 
-/** 접힌 띠 오른쪽: 상태별 건수 "● 배차 대기 2 ● 운송 중 1" (점 = STATUS_TONE). 본문 720 미만은 아래 줄로 */
+/** 접힌 띠 오른쪽: 상태별 건수 "● 배차 대기 2 ● 운송 중 1" (점 = STATUS_TONE). 본문 720 미만은 아래 줄로. 상태가 한 가지면 "n건"과 같은 말이라 안 그림 */
 function BandSummary({ rows }) {
   const n = {}
   for (const r of rows) {
@@ -104,6 +122,7 @@ function BandSummary({ rows }) {
     n[k] = (n[k] ?? 0) + 1
   }
   const keys = [...SUMMARY_ORDER.filter((k) => n[k]), ...Object.keys(n).filter((k) => !SUMMARY_ORDER.includes(k))]
+  if (keys.length < 2) return null
   return (
     <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] font-medium leading-5 text-gray-700 @max-[719px]:ml-6 @max-[719px]:basis-full">
       {keys.map((k, i) => (

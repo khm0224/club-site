@@ -27,6 +27,7 @@ const TABS = [
  * - 검색 한 칸(주소 · 요청 번호 · 기사 이름) · 상차일 기간(전체 · 오늘 · 내일 · 이번 주 · 이번 달)은 서버가 전체 목록에서 거름 (khm QA)
  *   쪽 · 건수도 검색 결과 기준. 검색어는 입력을 멈춘 뒤(0.4초)에 보냄. 이 건 이름(title)은 서버 검색 대상이 아님
  * - 줄은 "운송 한 줄"(ShipmentTable): 상차일 띠(최근 날 위) · 같은 묶음은 한 줄로 접음
+ * - 취소 내역 탭은 상차일 띠가 모두 접힌 채 시작 (defaultCollapsed, 표 위 [모두 펼치기]). 불러온 목록의 탭(forStatus) 기준
  * - 목록에서 바로 (예전 목록과 같음): 배차 대기 [요청 취소](확인 후) · 하차 완료 [완료 확인] + "다시 요청" · 배차 완료 · 운송 중 · 완료 · 취소 [다시 요청]
  * - 목록/카드 전환은 없앰 (예전 ?view=card 주소는 그냥 무시)
  * - 이 화면은 자동 확인을 하지 않음 (홈만 1분마다)
@@ -107,7 +108,7 @@ export default function RequestListPage() {
           to: range ? toLocalIso(range[1]) : undefined,
         })
         // forStatus · forPage: 이 목록이 어느 탭 · 쪽 것인지 (다시 불러오는 동안 빈 화면 문구가 새 탭 것으로 바뀌지 않게)
-        // forQuery: 표 key — 탭 · 쪽 · 검색 · 기간이 바뀐 새 목록이 오면 띠 · 묶음 접힘을 처음(모두 펼침 · 묶음 접힘)으로. 같은 조건 다시 불러오기(취소 뒤)는 그대로
+        // forQuery: 표 key — 탭 · 쪽 · 검색 · 기간이 바뀐 새 목록이 오면 띠 · 묶음 접힘을 처음 모양(띠는 모두 펼침, 취소 내역은 모두 접힘 · 묶음 접힘)으로. 같은 조건 다시 불러오기(취소 뒤)는 그대로
         if (alive) { setData({ ...asPage(res.data), forStatus: status, forPage: page, forQuery: [status, page, keyword, period].join('|') }); setListError('') }
       } catch (err) {
         if (alive) setListError(errorMessage(err))
@@ -251,7 +252,7 @@ export default function RequestListPage() {
                 <Empty bare title="조건에 맞는 요청이 없어요" desc="검색어나 기간을 바꿔 보세요."
                   action={<button type="button" onClick={clearFilter} className={officeBtn('outline')}>검색 조건 지우기</button>} />
               )}
-              {rows.length > 0 && <ShipmentTable key={data.forQuery} rows={rows} now={now} order="desc" busyId={busyId} onCancel={onCancel} onCopy={onCopy} />}
+              {rows.length > 0 && <ShipmentTable key={data.forQuery} rows={rows} now={now} order="desc" busyId={busyId} onCancel={onCancel} onCopy={onCopy} defaultCollapsed={data.forStatus === 'CANCELLED'} />}
             </div>
           )}
 
