@@ -10,7 +10,7 @@ export default function ApplyPanel({ data, showFare, children }) {
   return (
     <div className="tabular-nums">
       {showFare && (
-        <div className="mb-3 rounded-none border-2 border-neutral-900 bg-yellow-50 p-4">
+        <div className="mb-3 border-y-2 border-neutral-900 bg-yellow-50 px-4 py-4">
           <p className="flex items-baseline justify-between gap-3">
             <span className="text-[20px] font-black leading-7 text-neutral-900">운송비</span>
             <b className="text-[40px] font-black leading-[44px] text-red-700">{won(data.estimatedFare)}</b>

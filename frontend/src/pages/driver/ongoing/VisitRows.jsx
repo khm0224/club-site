@@ -14,7 +14,7 @@ const ROLE_TONE = { PICKUP: 'text-blue-700', DELIVERY: 'text-red-700' }
 function Row({ role, word, cur, status, statusTone, address, detail, contact, phone, phoneLabel, cargo, memo }) {
   return (
     <li aria-current={cur ? 'step' : undefined}
-      className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 border py-3 pr-3.5 ${cur ? 'border-neutral-900 bg-blue-50 pl-5 shadow-[inset_6px_0_0_#171717]' : 'border-neutral-300 bg-neutral-100 pl-3.5'}`}>
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 border py-3 pr-3.5 ${cur ? 'border-l-[7px] border-neutral-900 bg-blue-50 pl-[14px]' : 'border-neutral-300 bg-neutral-100 pl-3.5'}`}>
       <div className="min-w-0">
         <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <span className={`text-[17px] font-black leading-6 ${ROLE_TONE[role] ?? 'text-neutral-900'}`}>{word}</span>

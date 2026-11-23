@@ -8,6 +8,7 @@ import { dueClass } from '../trip-row/tripStyle'
 
 /*
  * 수락 대기 (P3-5): 내 지원 · 받은 제안과 같은 운송 줄 모양 (TripPanel 판 · 빨간 운송비 · [거절] [배차 수락] 48px)
+ *   버튼 칸: TripRow 버튼 칸과 같음 — 640px 이상 236px 칸(1024px 미만은 오른쪽 정렬)을 반반, 휴대폰은 줄 폭 전체를 반반 (AssignmentDecision layout="stack")
  * 줄: 어디서 온 배차 · 회사 · ○분 전 / 경로 / 상차 시각 + 번호판 / 응답 기한(1시간 안 · 지남 = 빨강)
  * 불러오기 실패: 칸 안에 한 줄 + [다시 시도] 48px (진행 중 목록은 그대로)
  * headRef: 제목(수락 · 거절 뒤 · 바로가기 포커스 자리)
@@ -76,9 +77,9 @@ function PendingRow({ p, now, onDone, onBusy }) {
         )}
       </div>
       <p className="whitespace-nowrap text-right text-[24px] font-black leading-7 tabular-nums text-red-700 sm:text-[28px] sm:leading-[30px]">{won(p.estimatedFare)}</p>
-      <div className="col-span-2 mt-3 flex sm:justify-end lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mt-0">
+      <div className="col-span-2 mt-3 sm:w-[236px] sm:justify-self-end lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mt-0">
         <AssignmentDecision
-          layout="row"
+          layout="stack"
           assignmentId={p.shipmentAssignmentId}
           summary={{ route, pickupAt: p.pickupAt, plateNumber: p.plateNumber, fare: p.estimatedFare }}
           deadline={p.acceptDeadline}

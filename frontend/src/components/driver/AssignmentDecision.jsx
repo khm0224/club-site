@@ -173,7 +173,7 @@ export default function AssignmentDecision({ assignmentId, summary = {}, deadlin
       {reasonDialog}
       {/* 응답 기한 한 줄 (지났으면 버튼을 누를 수 없는 이유) */}
       {deadline && (
-        <p id={lineId} className={row || stack ? 'sr-only' : panel ? `mb-2 text-[16px] leading-6 tabular-nums ${soonDue(deadline, now) ? 'font-black text-red-700' : 'font-bold text-neutral-900'}` : `${lineClass} text-[13px] tabular-nums text-slate-600`}>
+        <p id={lineId} className={row || stack ? 'sr-only' : panel ? `mb-2 text-[16px] leading-6 tabular-nums ${soonDue(deadline, now) ? 'font-black text-red-700' : 'font-bold text-neutral-900'}` : `${lineClass} text-[15px] tabular-nums text-slate-600`}>
           {passed ? '수락 기한이 지났어요' : `${untilText(deadline)}까지 수락해 주세요`}
         </p>
       )}

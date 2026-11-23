@@ -18,7 +18,7 @@ import Fold from './Fold'
 export default function EligibilityFold({ elig, checks, canGo, descId, headRef }) {
   if (!elig) {
     return (
-      <h2 ref={headRef} tabIndex={-1} className={`rounded-none border border-neutral-900 px-3.5 py-3 text-[18px] font-black leading-7 text-neutral-900 ${FOCUS}`}>
+      <h2 ref={headRef} tabIndex={-1} className={`rounded-none border-y-2 border-neutral-900 px-3.5 py-3 text-[18px] font-black leading-7 text-neutral-900 ${FOCUS}`}>
         <span id={descId}>지원 조건을 확인하지 못했어요</span>
       </h2>
     )

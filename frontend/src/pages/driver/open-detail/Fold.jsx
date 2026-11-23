@@ -16,8 +16,8 @@ export default function Fold({ title, summary, defaultOpen = false, variant = 's
   const bodyId = useId()
   const box = variant === 'box'
   return (
-    <div className={box ? 'rounded-none border border-neutral-900' : 'border-t border-neutral-300'}>
-      <h2>
+    <div className={box ? 'border-y-2 border-neutral-900' : 'border-t border-neutral-300'}>
+      <h2 className={`font-black text-neutral-900 ${box ? 'text-[18px] leading-7' : 'text-[19px] leading-7 sm:text-[20px]'}`}>
         <button
           ref={ref}
           type="button"

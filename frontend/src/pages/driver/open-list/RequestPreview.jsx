@@ -30,7 +30,7 @@ export default function RequestPreview({ r, fit, state, now, busy = false, disab
         </h2>
         <p className="mt-2 text-[15px] font-bold leading-6 tabular-nums text-neutral-600">요청번호 {r.shipmentId} · {r.companyName ?? '화주'}</p>
 
-        <dl className="mt-3 space-y-2">
+        <dl className="mt-3 divide-y divide-neutral-300 border-y border-neutral-300">
           <Stop label="상차" tone="text-blue-700" place={fromOf(r)} address={r.pickupAddress}>
             {r.pickupAt ? `${dayTime(r.pickupAt)} 상차` : '상차 시각 없음'}{soon && <span className="font-black text-amber-800"> · 상차 임박</span>}
           </Stop>
@@ -65,20 +65,22 @@ export default function RequestPreview({ r, fit, state, now, busy = false, disab
         </p>
       </div>
 
-      <div className="flex-none border-t border-neutral-300 px-5 pb-3 pt-4">
-        <div className="rounded-none border-2 border-neutral-900 bg-yellow-50 p-4">
+      <div className="flex-none border-t-2 border-neutral-900">
+        <div className="bg-yellow-50 px-5 py-4">
           <p className="flex items-baseline justify-between gap-3">
             <span className="text-[20px] font-black leading-7 text-neutral-900">운송비</span>
             <b className="text-[40px] font-black leading-none tabular-nums text-red-700">{won(r.estimatedFare)}</b>
           </p>
           {unit && <p className="mt-2 text-right text-[18px] font-bold leading-6 tabular-nums text-neutral-700">km당 {num(unit)}원</p>}
         </div>
+        <div className="border-t-2 border-neutral-900 px-5 pb-3">
         <div className="mt-3">
           <Footer r={r} fit={fit} state={state} busy={busy} disabled={disabled} onApply={onApply} />
         </div>
         <div className={`mt-1 grid gap-2 ${fit?.state === 'vehicle' && !state ? 'grid-cols-2' : ''}`}>
           {fit?.state === 'vehicle' && !state && <Link to="/driver/vehicles/new" className={`${MORE} ${FOCUS}`}>차량 등록<Icon name="right" size={16} /></Link>}
           <Link to={`/driver/open/${r.shipmentId}`} className={`${MORE} ${FOCUS}`}>상세 전체 보기<Icon name="right" size={16} /></Link>
+        </div>
         </div>
       </div>
     </aside>
@@ -97,7 +99,7 @@ const LINE = 'flex items-start gap-2 text-[16px] font-bold leading-6'
 // 상차 · 하차 칸: 왼쪽 60px 이름, 오른쪽 지역(20px 900) · 전체 주소 · 시각
 function Stop({ label, tone, place, address, children }) {
   return (
-    <div className="grid grid-cols-[60px_minmax(0,1fr)] items-center gap-2 rounded-none border border-neutral-300 bg-neutral-100 p-3">
+    <div className="grid grid-cols-[60px_minmax(0,1fr)] items-center gap-2 py-3">
       <dt className={`text-center text-[18px] font-bold leading-6 ${tone}`}>{label}</dt>
       <dd className="min-w-0">
         <p className="text-[20px] font-black leading-7 text-neutral-900">{place}</p>

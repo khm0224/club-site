@@ -250,9 +250,10 @@ export default function OpenRequestListPage() {
       </div>
       <div ref={errRef} className="scroll-mt-20"><Alert live tone="console" className="mt-2">{error}</Alert></div>
 
-      {/* 거르기 한 줄: 정렬 · 내 차로 가능한 것만 · 건수(휴대폰) · 검색(PC lg 이상)
-          휴대폰은 화면 끝까지 흰 띠 + 아래 2px 먹색 선 (바로 아래 목록과 이어짐) */}
-      <div className="-mx-4 flex h-12 items-center gap-3 whitespace-nowrap border-b-2 border-neutral-900 bg-white px-4 sm:mx-0 sm:mt-4 sm:box-content sm:gap-2 sm:bg-transparent sm:px-0 sm:pb-3">
+      {/* 거르기 줄: 차량 제공 · 정렬 · 내 차로 가능한 것만 · 건수(휴대폰) · 검색(PC lg 이상)
+          휴대폰은 화면 끝까지 흰 띠 + 아래 2px 먹색 선 (바로 아래 목록과 이어짐). 폭이 모자라면 다음 줄로 (칸마다 줄바꿈 없음)
+          — 전에는 한 줄 고정이라 360 · 393 에서 [차량 조건에 맞는 것만] · 건수가 화면 밖으로 잘렸음 */}
+      <div className="-mx-4 flex flex-wrap items-center gap-x-3 gap-y-2 whitespace-nowrap border-b-2 border-neutral-900 bg-white px-4 py-2 sm:mx-0 sm:mt-4 sm:gap-2 sm:bg-transparent sm:px-0 sm:pb-3 sm:pt-0">
         <label className="text-[16px] font-bold">차량 제공 <select aria-label="차량 제공 여부" value={provisionFilter} onChange={e => setProvisionFilter(e.target.value)} className="h-12 border border-neutral-900 bg-white px-2"><option value="">전체</option><option value="COMPANY_PROVIDED">회사 차량 제공</option><option value="DRIVER_PROVIDED">기사 차량 이용</option></select></label>
         <span id="open-sort-label" className="sr-only">정렬</span>
         <Dropdown tone="console" id="open-sort" labelledBy="open-sort-label" value={sort} onChange={(v) => { setError(''); setNotice(''); setParams({ sort: v }) }} options={SORTS}
@@ -288,7 +289,7 @@ export default function OpenRequestListPage() {
       {/* 목록 판 (+ PC 1280px 이상 오른쪽 미리보기). 쪽을 넘기면 목록 판 머리로 스크롤 · 포커스 */}
       <div ref={areaRef} className="mt-4 xl:grid xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_480px] xl:items-start xl:gap-6">
         <section ref={listRef} tabIndex={-1} aria-label="요청 목록" className="-mx-4 scroll-mt-20 overflow-hidden rounded-none border-y border-neutral-900 bg-white outline-none sm:mx-0 sm:border">
-          <div className="hidden h-12 items-center justify-between gap-4 bg-neutral-800 px-4 text-[16px] font-bold leading-6 text-white sm:flex">
+          <div className="hidden items-center justify-between gap-4 bg-neutral-800 px-4 py-3 text-[16px] font-bold leading-6 text-white sm:flex">
             <span>상하차 정보 / 태그 <span className="tabular-nums">· 전체 {total}</span></span>
             <span>운송비 / km당</span>
           </div>

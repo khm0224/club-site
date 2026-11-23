@@ -296,7 +296,7 @@ function Row({ d, striped, opened, onToggle }) {
           </TripButton>
         )}
       >
-        {opened && <Detail d={d} id={panelId} striped={striped} />}
+        {opened && <Detail d={d} id={panelId} />}
       </TripRow>
     </li>
   )
@@ -307,7 +307,7 @@ const LOG = [['acceptedAt', '수락'], ['departedAt', '출발'], ['pickedUpAt', 
 const END_LABEL = { COMPLETED: '완료 확인', CANCELLED: '취소', REJECTED: '거절' }
 
 /** 펼친 상세 — 목록 응답(AssignmentResponse)에 들어 있는 값만 씀. 줄무늬 줄 위에서는 흰 칸, 흰 줄 위에서는 옅은 회색 칸 */
-function Detail({ d, id, striped }) {
+function Detail({ d, id }) {
   const active = ![...FINISHED, ...ENDED_WITHOUT_RUN].includes(d.assignmentStatus)
   const cancelled = ENDED_WITHOUT_RUN.includes(d.assignmentStatus)
   const time = driveTime(d.distanceKm)
@@ -315,7 +315,7 @@ function Detail({ d, id, striped }) {
   const steps = LOG.filter(([k]) => d[k])
   return (
     // 펼치면 바로 나타남 (움직임 없음, 작은모양_통일 규칙 4). 안을 눌러도 줄이 접히지 않게
-    <div id={id} onClick={(e) => e.stopPropagation()} className={`mt-4 cursor-auto rounded-none border border-neutral-300 p-4 ${striped ? 'bg-white' : 'bg-neutral-100'}`}>
+    <div id={id} onClick={(e) => e.stopPropagation()} className="mt-4 cursor-auto border-t border-neutral-300 pt-4">
       {/* 진행 기록 + 다음 행동 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ol className="flex flex-wrap items-center gap-y-1.5 text-[16px] font-bold leading-6 tabular-nums text-neutral-700" aria-label="진행 기록">
@@ -342,9 +342,9 @@ function Detail({ d, id, striped }) {
       {d.assignmentStatus === 'COMPLETED' && <RatingBox id={d.shipmentAssignmentId} />}
       {/* 3차 C1: 내가 수락한 운송이면 화주를 신고할 수 있음 (수락 전 · 거절은 서버가 409) */}
       {d.acceptedAt && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
-          <p className="text-[14px] text-slate-700">운송 중 문제가 있었나요? 관리자가 확인한 뒤 처리해요.</p>
-          <ReportButton assignmentId={d.shipmentAssignmentId} targetName={d.companyName} />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-300 pt-4">
+          <p className="text-[16px] font-semibold leading-6 text-neutral-700">운송 중 문제가 있었나요? 관리자가 확인한 뒤 처리해요.</p>
+          <ReportButton look="console" assignmentId={d.shipmentAssignmentId} targetName={d.companyName} />
         </div>
       )}
     </div>

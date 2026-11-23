@@ -26,7 +26,7 @@ export default function DetailHead({ data, status, titleRef }) {
   return (
     <>
       <p className="text-[15px] font-bold leading-6 tabular-nums text-neutral-600">{data.companyName ?? '화주'} · 요청번호 {data.shipmentId}</p>
-      <h1 ref={titleRef} tabIndex={-1} className={`mt-1.5 rounded-none ${FOCUS}`}>
+      <h1 ref={titleRef} tabIndex={-1} className={`mt-1.5 rounded-none text-[22px] font-black leading-7 sm:text-[26px] sm:leading-[34px] ${FOCUS}`}>
         <RouteLabel from={fromOf(data)} to={toOf(data)} size="title" />
         <span className="sr-only"> 요청</span>
       </h1>
@@ -42,7 +42,7 @@ export default function DetailHead({ data, status, titleRef }) {
       <TagRow label="기본" tags={basic} />
 
       {/* 시각 3칸 (휴대폰: 2 + 1) */}
-      <dl className="mt-4 grid grid-cols-2 rounded-none border border-neutral-900 tabular-nums sm:grid-cols-3">
+      <dl className="mt-4 grid grid-cols-2 border-y border-neutral-900 tabular-nums sm:grid-cols-3">
         <Time label="상차 예정">{dayTime(data.pickupAt) ?? '—'}</Time>
         <Time label="도착 예상 (약)" className="border-l border-neutral-900">{estimatedArrival(data.pickupAt, data.distanceKm)}</Time>
         <Time label="하차 기한" className="col-span-2 border-t border-neutral-900 sm:col-span-1 sm:border-l sm:border-t-0" none={!data.deliveryDueAt}>

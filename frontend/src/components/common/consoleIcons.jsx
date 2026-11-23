@@ -4,7 +4,7 @@
  * - 늘 aria-hidden (뜻은 옆 글자 · aria-label 이 전함)
  * - 공통 부품의 tone="console" (Alert · Dropdown) 도 이 파일을 씀
  * - 빈 화면 그림(EmptyArt 등 일러스트)은 이 규칙 밖
- * name: down · up · right · left · map · phone · warn · check · x · lock · info · search · plus · shield · user · building
+ * name: down · up · right · left · map · phone · warn · check · x · lock · info · search · plus · shield · user · building · flag
  */
 const PATH = {
   down: 'M6 9l6 6 6-6',
@@ -23,6 +23,7 @@ const PATH = {
   shield: 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4-4',
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
   building: 'M4 21V7l8-4 8 4v14M9 21v-5h6v5',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
 }
 
 export function Icon({ name, size = 20, className = '' }) {

@@ -11,8 +11,10 @@ import { DESC_MAX, DESC_MIN, reasonOptions } from './reportReasons'
  * 사유(하나 고르기) + 내용(10~1000자) → POST /api/reports. 신고당할 사람은 서버가 정함 (화면은 이름만 보여 줌)
  * 실패하면 서버 문구(이미 신고함 · 기간 지남 · 하루 한도 등)를 판 안에 보이고 판은 그대로, 성공하면 신고 1건으로 닫힘
  * 사유는 눈에 다 보이는 라디오 (60대 · 휴대폰에서 숨은 목록을 열지 않아도 되게). 방향키는 브라우저 기본 라디오 동작
+ * tone="console"(기사 운송 내역, 작은모양_통일 규칙 8 · 9 · 11): 판 · 라디오 · 칸 · 글자 수 · 오류 줄만 기사 모양. 동작 · 문구 같음, 없으면 기본 그대로
  */
-export default function ReportDialog({ assignmentId, targetName, role, onClose }) {
+export default function ReportDialog({ assignmentId, targetName, role, tone, onClose }) {
+  const con = tone === 'console'
   const options = reasonOptions(role)
   const [reason, setReason] = useState('')
   const [text, setText] = useState('')
@@ -55,15 +57,17 @@ export default function ReportDialog({ assignmentId, targetName, role, onClose }
       focusRef={firstRef}
       onOk={submit}
       onCancel={() => onClose(null)}
+      tone={tone}
     >
       <div className="mt-4">
-        <RadioList legend="신고 사유" required options={options} value={reason} firstRef={firstRef} disabled={busy}
+        <RadioList tone={tone} legend="신고 사유" required options={options} value={reason} firstRef={firstRef} disabled={busy}
           error={touched ? reasonError : ''} onChange={(v) => { setReason(v); setServerError('') }} />
       </div>
 
       <div className="mt-4">
-        <Field label="신고 내용" required error={textShown}>
+        <Field tone={tone} label="신고 내용" required error={textShown}>
           <Textarea
+            tone={tone}
             ref={textRef}
             value={text}
             onChange={(e) => { setText(e.target.value); setServerError('') }}
@@ -73,11 +77,11 @@ export default function ReportDialog({ assignmentId, targetName, role, onClose }
             aria-describedby={countId}
           />
         </Field>
-        <p id={countId} className={`mt-1 text-right text-xs tabular-nums ${over ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>
+        <p id={countId} className={con ? `mt-1 text-right text-[15px] font-bold tabular-nums ${over ? 'text-red-700' : 'text-neutral-600'}` : `mt-1 text-right text-xs tabular-nums ${over ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>
           {description.length} / {DESC_MAX}자 (최소 {DESC_MIN}자)
         </p>
       </div>
-      <Alert live className="mt-3">{serverError}</Alert>
+      <Alert live tone={tone} className="mt-3">{serverError}</Alert>
     </DialogFrame>
   )
 }

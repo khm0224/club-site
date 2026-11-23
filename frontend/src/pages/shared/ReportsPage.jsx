@@ -3,11 +3,15 @@ import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { getMyReports, getMySanctions } from '../../api/reportApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Button, Empty, FOCUS, LineIcon, Loading, PageHead } from '../../components/common/ui'
+import { Alert, Empty, FOCUS, Loading } from '../../components/common/ui'
 import AppealDialog from '../../components/report/AppealDialog'
 import { useModal } from '../../components/report/useModal'
 import OfficeReports from '../../components/report/OfficeReports'
-import { dateTime } from '../../utils/format'
+import { dateTime, num } from '../../utils/format'
+import StatusBox from '../driver/trip-row/StatusBox'
+import TripButton from '../driver/trip-row/TripButton'
+import TripHead from '../driver/trip-row/TripHead'
+import { BTN_PRIMARY } from '../driver/trip-row/tripStyle'
 
 /*
  * 내 신고 · 제재 (화주 · 기사 공용, /company/reports · /driver/reports)
@@ -15,9 +19,13 @@ import { dateTime } from '../../utils/format'
  * ② 내가 낸 신고 (D-17): 처리 상황
  * 내가 신고당한 건은 여기 없음 — 서버가 내려 주지 않고, 처리되기 전에는 본인이 알 수도 없음.
  * 두 목록은 따로 불러와서 한쪽이 실패해도 다른 쪽은 보임
- * 화주(role COMPANY)는 사무용 겉모양(components/report/OfficeReports). 기사는 이 파일 아래 기본 화면 그대로 (데이터 · 동작은 같이 씀)
+ * 화주(role COMPANY)는 사무용 겉모양(components/report/OfficeReports). 기사는 이 파일 아래 화면 (데이터 · 동작은 같이 씀)
+ * 기사 모양 (작은모양_통일 규칙): 운송 화면 머리(TripHead) · 1px 검정 판 · 상태 = StatusBox 5색 · 버튼 48px · 글자 14px 이상
+ *   신고 상태: 접수 wait · 검토 중 go · 처리함 done · 기각 off / 제재: 효력 중 bad · 경고 기록 wait · 취소됨 · 기간 끝남 off
+ *   낸 신고가 없으면 빈 판 + [운송 내역 보기] (신고는 운송 내역에서 함)
  */
-const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5'
+const REPORT_TONE = { RECEIVED: 'wait', IN_REVIEW: 'go', ACTION_TAKEN: 'done', DISMISSED: 'off' }
+const CARD = 'rounded-none border border-neutral-900 bg-white px-4 py-4 sm:px-5'
 
 // 신고 상태 → 점 색 · 한 줄 설명 (서버 statusLabel 은 접수 · 검토 중 · 처리함 · 기각)
 const STATUS = {
@@ -76,99 +84,101 @@ export default function ReportsPage() {
   }
 
   return (
-    <>
+    <div className="break-keep">
       {appealDialog}
-      <PageHead icon={<LineIcon d={FLAG} />} tile="bg-rose-100 text-rose-700" group={role === 'DRIVER' ? '내 정보' : '계정'} title="신고 · 제재"
-        desc="내가 낸 신고의 처리 상황과, 받은 제재가 있으면 사유와 이의 제기를 볼 수 있어요." />
-      {loadingAll && <Loading />}
+      <TripHead title="신고 · 제재" desc="내가 낸 신고의 처리 상황과, 받은 제재가 있으면 사유와 이의 제기를 볼 수 있어요." />
+      {loadingAll && <Loading tone="console" />}
 
       {/* ① 받은 제재: 없으면 이 칸 자체를 그리지 않음 (제재가 없는 대부분의 사람에게 겁을 주지 않게) */}
-      <Alert live className="mb-4">{sanctionsError}</Alert>
-      {sanctionsError && !sanctions && <Button variant="outline" className="mb-4" onClick={loadSanctions}>받은 제재 다시 불러오기</Button>}
+      <Alert live tone="console" className="mt-4">{sanctionsError}</Alert>
+      {sanctionsError && !sanctions && <div className="mt-3"><TripButton onClick={loadSanctions}>받은 제재 다시 불러오기</TripButton></div>}
       {sanctions?.length > 0 && (
-        <section aria-labelledby="my-sanctions-h" className="mb-8">
-          <h2 id="my-sanctions-h" className="mb-3 text-[17px] font-bold text-slate-900">받은 제재</h2>
-          <ul className="space-y-3">
+        <section aria-labelledby="my-sanctions-h" className="mt-5">
+          <h2 id="my-sanctions-h" className="flex items-baseline gap-2 text-[20px] font-black leading-7 text-neutral-900">
+            받은 제재 <span className="text-[16px] font-extrabold tabular-nums text-neutral-600">{num(sanctions.length)}건</span>
+          </h2>
+          <ul className="mt-2.5 space-y-3">
             {sanctions.map((s) => <SanctionCard key={s.sanctionId} s={s} onAppeal={() => onAppeal(s)} />)}
           </ul>
         </section>
       )}
 
       {/* ② 내가 낸 신고 */}
-      <Alert live className="mb-4">{reportsError}</Alert>
-      {reportsError && !reports && <Button variant="outline" className="mb-4" onClick={loadReports}>신고 다시 불러오기</Button>}
+      <Alert live tone="console" className="mt-4">{reportsError}</Alert>
+      {reportsError && !reports && <div className="mt-3"><TripButton onClick={loadReports}>신고 다시 불러오기</TripButton></div>}
       {reports && (
-        <section aria-labelledby="my-reports-h">
-          <h2 id="my-reports-h" className="mb-3 text-[17px] font-bold text-slate-900">내가 낸 신고</h2>
+        <section aria-labelledby="my-reports-h" className="mt-6">
+          <h2 id="my-reports-h" className="flex items-baseline gap-2 text-[20px] font-black leading-7 text-neutral-900">
+            내가 낸 신고 {reports.length > 0 && <span className="text-[16px] font-extrabold tabular-nums text-neutral-600">{num(reports.length)}건</span>}
+          </h2>
           {reports.length === 0 ? (
-            <Empty title="낸 신고가 없어요" desc={`${where} 신고할 수 있어요. 기사님이 수락한 운송부터 신고할 수 있어요.`} />
+            <div className="mt-2.5">
+              <Empty tone="console" title="낸 신고가 없어요" desc={`${where} 신고할 수 있어요. 기사님이 수락한 운송부터 신고할 수 있어요.`}
+                action={role === 'DRIVER' && <Link to="/driver/history" className={BTN_PRIMARY}>운송 내역 보기</Link>} />
+            </div>
           ) : (
-            <ul className="space-y-3">
-              {reports.map((r) => {
-                const s = STATUS[r.status] ?? { dot: 'bg-slate-400', note: '' }
-                return (
-                  <li key={r.reportId} className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 text-[13.5px] font-semibold leading-none text-slate-800">
-                          <span className={`h-2 w-2 rounded-full ${s.dot}`} aria-hidden="true" />
-                          {r.statusLabel}
-                        </span>
-                        <p className="mt-2 text-[16px] font-semibold text-slate-900">{r.reasonLabel}</p>
-                        <p className="text-[13px] text-slate-600">
-                          {r.reportedName ? `${r.reportedName}님 · ` : ''}
-                          {role === 'COMPANY'
-                            ? <Link to={`/company/requests/${r.shipmentId}`} className={`rounded underline underline-offset-4 hover:text-slate-900 ${FOCUS}`}>운송번호 {r.shipmentId}</Link>
-                            : <>운송번호 {r.shipmentId}</>}
-                        </p>
-                      </div>
-                      <p className="text-[13px] tabular-nums text-slate-600">{dateTime(r.createdAt)} 접수</p>
+            <ul className="mt-2.5 space-y-3">
+              {reports.map((r) => (
+                <li key={r.reportId} className={CARD}>
+                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                    <div className="min-w-0">
+                      <StatusBox tone={REPORT_TONE[r.status] ?? 'off'}>{r.statusLabel}</StatusBox>
+                      <p className="mt-2 text-[18px] font-black leading-7 text-neutral-900">{r.reasonLabel}</p>
+                      <p className="text-[15px] font-semibold leading-[22px] text-neutral-600">
+                        {r.reportedName ? `${r.reportedName}님 · ` : ''}
+                        {role === 'COMPANY'
+                          ? <Link to={`/company/requests/${r.shipmentId}`} className={`rounded underline underline-offset-4 hover:text-neutral-900 ${FOCUS}`}>운송번호 {r.shipmentId}</Link>
+                          : <>운송번호 {r.shipmentId}</>}
+                      </p>
                     </div>
-                    <p className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3 py-2.5 text-[14px] leading-relaxed text-slate-800">{r.description}</p>
-                    <p className="mt-2 text-[14px] text-slate-700">
-                      {s.note}
-                      {r.handledAt && <span className="ml-1.5 tabular-nums text-slate-600">({dateTime(r.handledAt)})</span>}
-                    </p>
-                  </li>
-                )
-              })}
+                    <p className="text-[15px] font-semibold leading-[22px] tabular-nums text-neutral-600">{dateTime(r.createdAt)} 접수</p>
+                  </div>
+                  <p className="mt-3 text-[15px] font-bold leading-[22px] text-neutral-600">신고 내용</p>
+                  <p className="whitespace-pre-wrap break-words text-[16px] font-semibold leading-6 text-neutral-900">{r.description}</p>
+                  <p className="mt-2 text-[16px] font-bold leading-6 text-neutral-900">
+                    {STATUS[r.status]?.note ?? ''}
+                    {r.handledAt && <span className="ml-1.5 font-semibold tabular-nums text-neutral-600">({dateTime(r.handledAt)})</span>}
+                  </p>
+                </li>
+              ))}
             </ul>
           )}
         </section>
       )}
-    </>
+    </div>
   )
 }
 
 /* 상태: 취소됨 > 효력 중 > 경고(기록) > 기간 끝남. 사유는 본인에게만 내려오는 글 */
 function SanctionCard({ s, onAppeal }) {
-  const state = s.revoked ? { text: '취소됨', cls: 'text-slate-600' }
-    : s.active ? { text: '효력 중', cls: 'font-bold text-rose-700' }
-      : s.sanctionType === 'WARNING' ? { text: '경고 기록', cls: 'text-slate-600' } : { text: '기간 끝남', cls: 'text-slate-600' }
+  const state = s.revoked ? { text: '취소됨', tone: 'off' }
+    : s.active ? { text: '효력 중', tone: 'bad' }
+      : s.sanctionType === 'WARNING' ? { text: '경고 기록', tone: 'wait' } : { text: '기간 끝남', tone: 'off' }
   return (
-    <li className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
+    <li className={CARD}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[16px] font-bold text-slate-900">{s.typeLabel} <span className={`ml-1 text-[14px] ${state.cls}`}>{state.text}</span></p>
-          <p className="text-[13px] tabular-nums text-slate-600">
+          <p className="flex flex-wrap items-center gap-2 text-[18px] font-black leading-7 text-neutral-900">{s.typeLabel} <StatusBox tone={state.tone}>{state.text}</StatusBox></p>
+          <p className="mt-1 text-[15px] font-semibold leading-[22px] tabular-nums text-neutral-600">
             {dateTime(s.createdAt)} 받음
             {s.sanctionType === 'SUSPENSION' && ` · ${dateTime(s.startsAt)} ~ ${dateTime(s.endsAt)}`}
           </p>
         </div>
-        {s.canAppeal && <Button variant="outline" onClick={onAppeal}>이의 제기하기</Button>}
+        {s.canAppeal && <TripButton onClick={onAppeal}>이의 제기하기</TripButton>}
       </div>
-      <p className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-rose-50 px-3 py-2.5 text-[14px] leading-relaxed text-slate-900">
-        <span className="block text-[13px] font-semibold text-rose-800">사유</span>{s.reason}
-      </p>
+      <div className="mt-3">
+        <p className="text-[15px] font-extrabold leading-[22px] text-red-700">사유</p>
+        <p className="whitespace-pre-wrap break-words text-[16px] font-semibold leading-6 text-neutral-900">{s.reason}</p>
+      </div>
       {s.sanctionType === 'SUSPENSION' && s.active && (
-        <p className="mt-2 text-[14px] text-slate-700">정지 기간에는 새 일(요청 등록 · 지원 · 수락 등)만 막혀요. 하던 운송과 정산은 그대로 할 수 있어요.</p>
+        <p className="mt-2 text-[16px] font-semibold leading-6 text-neutral-700">정지 기간에는 새 일(요청 등록 · 지원 · 수락 등)만 막혀요. 하던 운송과 정산은 그대로 할 수 있어요.</p>
       )}
       {s.appealText && (
-        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-[14px]">
-          <p className="whitespace-pre-wrap break-words"><b className="font-semibold text-slate-900">내 이의 제기</b> <span className="tabular-nums text-slate-600">{dateTime(s.appealedAt)}</span><br />{s.appealText}</p>
+        <div className="mt-3 space-y-2 border-t border-neutral-300 pt-3 text-[16px] leading-6">
+          <p className="whitespace-pre-wrap break-words font-semibold text-neutral-800"><b className="font-extrabold text-neutral-900">내 이의 제기</b> <span className="tabular-nums text-neutral-600">{dateTime(s.appealedAt)}</span><br />{s.appealText}</p>
           {s.appealReply
-            ? <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3 py-2.5"><b className="font-semibold text-slate-900">관리자 답</b> <span className="tabular-nums text-slate-600">{dateTime(s.appealRepliedAt)}</span><br />{s.appealReply}</p>
-            : <p className="font-semibold text-amber-700">관리자가 확인하고 있어요. 답이 오면 알림으로 알려 드려요.</p>}
+            ? <p className="whitespace-pre-wrap break-words font-semibold text-neutral-900"><b className="font-extrabold">관리자 답</b> <span className="tabular-nums text-neutral-600">{dateTime(s.appealRepliedAt)}</span><br />{s.appealReply}</p>
+            : <p className="font-extrabold text-amber-800">관리자가 확인하고 있어요. 답이 오면 알림으로 알려 드려요.</p>}
         </div>
       )}
     </li>
