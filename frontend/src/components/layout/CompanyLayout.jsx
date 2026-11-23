@@ -32,7 +32,6 @@ const ICON = {
   recurring: 'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3',
   report: 'M5 21V4M5 4h11l-2 4 2 4H5',
   vehicle: 'M3 6h12v11H3zM15 10h4l3 4v3h-7M7 17a2 2 0 110 4 2 2 0 010-4M18 17a2 2 0 110 4 2 2 0 010-4',
-  company: 'M4 21V3h12v18M16 9h4v12M2 21h20M8 7h4M8 11h4M8 15h4',
 }
 const GROUPS = [
   { title: null, items: [{ to: '/company', label: '홈', icon: ICON.home }] },
@@ -52,9 +51,9 @@ const GROUPS = [
   {
     title: '회사',
     items: [
-      { to: '/company/info', label: '회사 정보', icon: ICON.company },
+      // 회사 정보는 내 정보 > 회사 탭에만 (/company/info 는 그리로 넘김)
       { to: '/company/members', label: '소속 기사', icon: ICON.members },
-      { to: '/company/vehicles', label: '회사 차량 등록', icon: ICON.vehicle },
+      { to: '/company/vehicles', label: '회사 차량', icon: ICON.vehicle },
     ],
   },
   {

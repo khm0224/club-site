@@ -6,6 +6,7 @@ import { errorMessage } from '../../api/axios'
 import { Alert, Button, Empty, FOCUS, LineIcon, Loading, PageHead } from '../../components/common/ui'
 import AppealDialog from '../../components/report/AppealDialog'
 import { useModal } from '../../components/report/useModal'
+import OfficeReports from '../../components/report/OfficeReports'
 import { dateTime } from '../../utils/format'
 
 /*
@@ -14,6 +15,7 @@ import { dateTime } from '../../utils/format'
  * ② 내가 낸 신고 (D-17): 처리 상황
  * 내가 신고당한 건은 여기 없음 — 서버가 내려 주지 않고, 처리되기 전에는 본인이 알 수도 없음.
  * 두 목록은 따로 불러와서 한쪽이 실패해도 다른 쪽은 보임
+ * 화주(role COMPANY)는 사무용 겉모양(components/report/OfficeReports). 기사는 이 파일 아래 기본 화면 그대로 (데이터 · 동작은 같이 씀)
  */
 const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5'
 
@@ -56,13 +58,22 @@ export default function ReportsPage() {
     Promise.resolve().then(() => { loadReports(); loadSanctions() })
   }, [loadReports, loadSanctions])
 
-  const onAppeal = async (s) => {
-    const res = await askAppeal({ sanction: s })
+  // skin: 화주 사무용 판 (AppealDialog skin="office"). 기사는 넘기지 않음 → 기본 판 그대로
+  const onAppeal = async (s, skin) => {
+    const res = await askAppeal(skin ? { sanction: s, skin } : { sanction: s })
     if (res) await loadSanctions()
   }
 
   const where = role === 'DRIVER' ? '운송 내역에서 운송을 펼치면' : '요청 상세 화면에서'
   const loadingAll = !reports && !sanctions && !reportsError && !sanctionsError
+
+  // 화주만 사무용 겉모양. 기사 화면은 아래 기본 그대로
+  if (role === 'COMPANY') {
+    return (
+      <OfficeReports {...{ reports, sanctions, reportsError, sanctionsError, loadReports, loadSanctions, loadingAll, appealDialog }}
+        onAppeal={(s) => onAppeal(s, 'office')} noteOf={(status) => STATUS[status]?.note ?? ''} />
+    )
+  }
 
   return (
     <>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { FOCUS } from '../../common/ui'
 import { driveTime, num, toMs, won } from '../../../utils/format'
 import { ENTER, enterDelay, officeBtn, useChangeCount } from '../office'
-import { OfficeIcon, StatusChip, UrgentChip } from '../OfficeParts'
+import { OfficeIcon, StatusChip, UrgentChips } from '../OfficeParts'
 import { nameOf, routeText } from '../shipmentRow'
 import Collapse, { Chevron } from './Collapse'
 import { shortMs } from './detailText'
@@ -40,7 +40,7 @@ export default function DetailHeader({ data, now, onCopy }) {
           <h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[24px] font-bold leading-8 text-gray-900">
             {nameOf(data)}
             <span key={popN} className="inline-flex"><StatusChip status={data.status} pending={data.status === 'ASSIGNED' && data.assignment?.status === 'PENDING'} pop={popN > 0} /></span>
-            {data.urgent && <UrgentChip />}
+            <UrgentChips rows={[data]} now={now} />
           </h1>
           {routeLine && <p className="mt-0.5 text-[16px] font-medium leading-6 text-gray-700">{routeLine}</p>}
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[14px] leading-5 tabular-nums text-gray-600">

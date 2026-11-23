@@ -5,6 +5,8 @@ import { changePassword } from '../../api/userApi'
 import { errorMessage } from '../../api/axios'
 import { loginSuccess } from '../../store/userSlice'
 import { Alert, Button, Field, Input } from '../common/ui'
+import { INVALID_PLACEHOLDER, officeBtn } from '../company/office'
+import { Notice } from '../company/OfficeParts'
 
 const EMPTY = { currentPassword: '', newPassword: '', confirm: '' }
 
@@ -23,8 +25,9 @@ function validate({ currentPassword, newPassword, confirm }) {
  * 성공: 서버가 새 토큰 쿠키를 내려 줌 → 이 화면은 로그인 유지, 다른 기기는 로그아웃
  * 현재 비밀번호가 틀리면 서버가 400 (401 이 아님 → 로그인 화면으로 튕기지 않음) → 그 칸에 문구
  * 포커스: 펼치면 현재 비밀번호 칸, 닫히면 [비밀번호 변경] 버튼
+ * skin="office": 화주 내 정보(사무용) 겉모양. 없으면 기본(기사 화면) 그대로
  */
-export default function PasswordChangeSection({ pad = 'px-6' }) {
+export default function PasswordChangeSection({ pad = 'px-6', skin = 'default' }) {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(EMPTY)
   const [fieldErrors, setFieldErrors] = useState({})
@@ -93,6 +96,46 @@ export default function PasswordChangeSection({ pad = 'px-6' }) {
     } finally {
       setSaving(false)
     }
+  }
+
+  // 화주 사무용: 같은 동작 · 같은 문구, 겉모양만 (office 버튼 · Field skin · 안내 한 줄)
+  if (skin === 'office') {
+    return (
+      <section aria-labelledby="pw-change-title" className="border-t border-gray-100">
+        <div className={`flex flex-wrap items-center justify-between gap-3 py-3.5 ${pad}`}>
+          <div>
+            <h2 id="pw-change-title" className="text-[16px] font-semibold leading-6 text-gray-900">비밀번호</h2>
+            <p className="text-[15px] leading-6 text-gray-700">바꾸면 다른 기기에서는 모두 로그아웃돼요.</p>
+          </div>
+          {!open && <button ref={toggleRef} type="button" onClick={start} className={officeBtn('outline')}>비밀번호 변경</button>}
+        </div>
+        <div aria-live="polite">
+          {(notice || error) && (
+            <div className={`max-w-[560px] space-y-2 pb-4 ${pad}`}>
+              {notice && <Notice>{notice}</Notice>}
+              {error && <Notice tone="error">{error}</Notice>}
+            </div>
+          )}
+        </div>
+        {open && (
+          <form onSubmit={onSubmit} noValidate className={`max-w-[560px] space-y-4 pb-5 ${pad} ${INVALID_PLACEHOLDER}`}>
+            <Field skin="office" label="현재 비밀번호" required error={fieldErrors.currentPassword}>
+              <Input ref={currentRef} name="currentPassword" type="password" autoComplete="current-password" value={form.currentPassword} onChange={onChange} />
+            </Field>
+            <Field skin="office" label="새 비밀번호" required hint="8~50자" error={fieldErrors.newPassword}>
+              <Input name="newPassword" type="password" autoComplete="new-password" value={form.newPassword} onChange={onChange} />
+            </Field>
+            <Field skin="office" label="새 비밀번호 확인" required error={fieldErrors.confirm}>
+              <Input name="confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={onChange} />
+            </Field>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => close()} disabled={saving} className={`${officeBtn('outline')} disabled:cursor-not-allowed`}>취소</button>
+              <button type="submit" aria-busy={saving || undefined} className={officeBtn('primary')}>{saving ? '바꾸는 중…' : '변경'}</button>
+            </div>
+          </form>
+        )}
+      </section>
+    )
   }
 
   return (

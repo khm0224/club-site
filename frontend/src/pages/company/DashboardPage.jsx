@@ -10,11 +10,13 @@ import OfficeToast from '../../components/company/OfficeToast'
 import { OfficeIcon, Tick } from '../../components/company/OfficeParts'
 import { CARD, DELIVERED_TEXT, ENTER, enterDelay, officeBtn } from '../../components/company/office'
 import { hhmm, isOverdue, nameOf } from '../../components/company/shipmentRow'
+import { urgentRecruitingCount } from '../../utils/recruitment'
 import { num, toMs, won } from '../../utils/format'
 
 /*
  * 화주 홈 — 3차 시안 화주홈목록 3번 (사무용 겉모양). 위에서부터:
- * 1. 지금 손볼 것 : 상차 시각이 지났는데 배차 전(빨강) · 하차가 끝나 완료 확인 필요. 없으면 초록 체크 한 줄
+ * 1. 확인할 일 : 긴급 모집(배차 대기 + 상차 12시간 안, 빨강) · 하차 완료(완료 확인 필요, 보라) · 상차 지남 · 배차 전(회색, 곧 자동 취소)
+ *    줄마다 큰 건수 + 문장 + 할 일 버튼 (줄 전체가 눌림). 체크 칸은 없음 — 실제 일을 하면 사라짐. 없으면 회색 한 줄
  *    (지원한 기사님 수는 목록 API 에 없어 뺌)
  * 2. 숫자 줄 : 배차 대기 · 배차 완료 · 운송 중 · 하차 완료 · 이번 달 완료 · 이번 달 운송비 (완료 확인한 운송 기준)
  * 3. 오늘 · 내일 운송 : 배차 대기 · 배차 완료 · 운송 중 · 하차 완료 목록(각 50건)에서 상차일이 오늘 · 내일인 것 ("운송 한 줄", 오늘 위)
@@ -42,6 +44,12 @@ const CHANGE_TEXT = [
   ['completedThisMonth', '운송이 완료됐어요'],
 ]
 const statusMap = (rows) => new Map(rows.map((r) => [r.shipmentId, r.status]))
+// 확인할 일 건수 (홈 줄 · 바뀐 줄 강조가 같이 씀)
+const todoCounts = (rows, summary, now) => ({
+  urgent: urgentRecruitingCount(rows, now),
+  delivered: summary?.delivered ?? 0,
+  overdue: rows.filter((r) => isOverdue(r, now)).length,
+})
 
 export default function DashboardPage() {
   const [summary, setSummary] = useState(null)
@@ -52,6 +60,7 @@ export default function DashboardPage() {
   const [checkedAt, setCheckedAt] = useState(null) // 마지막으로 숫자를 확인한 시각
   const [now, setNow] = useState(() => Date.now()) // 상차 지남 · 찾는 중 n시간째 (1분마다)
   const [changed, setChanged] = useState(() => new Set()) // 자동 확인으로 바뀐 요청 id (3초)
+  const [todoChanged, setTodoChanged] = useState(() => new Set()) // 자동 확인으로 건수가 바뀐(새로 생긴) 확인할 일 줄 (3초)
   const [toast, setToast] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [confirm, confirmDialog] = useConfirm()
@@ -61,6 +70,7 @@ export default function DashboardPage() {
   const [perm, setPerm] = useState(() => (CAN_NOTIFY ? Notification.permission : 'denied'))
   const prev = useRef(null) // 직전 숫자 (바뀜 비교용). null = 아직 한 번도 못 불러옴
   const prevRows = useRef(new Map()) // 직전 목록의 id → 상태 (바뀐 줄 찾기)
+  const prevTodo = useRef(null) // 직전 확인할 일 건수 (바뀐 줄 찾기)
   const busy = useRef(false) // 불러오기 · 확인이 겹치지 않게
   const toastSeq = useRef(0)
   const flashTimer = useRef(null)
@@ -73,6 +83,7 @@ export default function DashboardPage() {
     setCheckedAt(Date.now())
     prev.current = s
     prevRows.current = statusMap(list)
+    prevTodo.current = todoCounts(list, s, Date.now())
   }
 
   // 현황 숫자 + 네 목록 (다시 불러오기 · 처음 실패 뒤의 확인 · 취소 뒤)
@@ -121,13 +132,16 @@ export default function DashboardPage() {
       }
       const list = await fetchLists()
       const old = prevRows.current
+      const oldTodo = prevTodo.current
       apply(s, list) // 둘 다 받은 뒤에 바꿈 → 목록을 못 받으면 다음 확인 때 같은 바뀜을 다시 알림
       refreshCounts() // 바뀜을 찾았으면 사이드바 건수도
       // 직전 응답과 id · 상태 비교 → 바뀐 줄 (새로 생긴 줄 포함)
       const hit = list.filter((r) => old.get(r.shipmentId) !== r.status)
       clearTimeout(flashTimer.current)
       setChanged(new Set(hit.map((r) => r.shipmentId)))
-      flashTimer.current = setTimeout(() => setChanged(new Set()), FLASH_MS)
+      const newTodo = prevTodo.current
+      setTodoChanged(new Set(Object.keys(newTodo).filter((k) => newTodo[k] > 0 && newTodo[k] !== oldTodo?.[k])))
+      flashTimer.current = setTimeout(() => { setChanged(new Set()); setTodoChanged(new Set()) }, FLASH_MS)
       const msg = CHANGE_TEXT.filter(([k]) => s[k] > before[k]).map(([, m]) => m).join(' · ') || '운송 현황이 바뀌었어요'
       const done = hit.filter((r) => r.status === 'DELIVERED')
       toastSeq.current += 1
@@ -202,7 +216,7 @@ export default function DashboardPage() {
   }
 
   const ready = !!summary && !!rows
-  const overdueN = rows ? rows.filter((r) => isOverdue(r, now)).length : 0
+  const todo = rows ? todoCounts(rows, summary, now) : null
   // 오늘 · 내일 상차 (상차 시각 순)
   const d0 = new Date(new Date(now).toDateString()).getTime()
   const soon = (rows ?? [])
@@ -240,8 +254,8 @@ export default function DashboardPage() {
 
       {ready && (
         <>
-          {/* 1. 지금 손볼 것 */}
-          <Todo overdueN={overdueN} deliveredN={summary.delivered} />
+          {/* 1. 확인할 일 */}
+          <Todo counts={todo} changed={todoChanged} />
 
           {/* 2. 숫자 줄 */}
           <section ref={kpiRef} aria-label="운송 현황" className={`mt-4 overflow-hidden ${CARD} ${ENTER}`} style={enterDelay(2)}>
@@ -292,37 +306,67 @@ export default function DashboardPage() {
   )
 }
 
-/** 지금 손볼 것: 건수가 있는 것만. 없으면 초록 체크 한 줄 */
-function Todo({ overdueN, deliveredN }) {
-  const items = [
-    overdueN > 0 && { key: 'od', icon: 'warn', text: '상차 시각이 지났는데 아직 배차 전이에요', n: overdueN, to: '/company/requests?status=REQUESTED', cls: 'bg-red-50 text-red-700 hover:bg-red-100' },
-    deliveredN > 0 && { key: 'dl', icon: 'check', text: '하차가 끝났어요. 완료 확인을 눌러 주세요', n: deliveredN, to: '/company/requests?status=DELIVERED', cls: `${DELIVERED_TEXT} hover:bg-gray-50` },
-  ].filter(Boolean)
+/*
+ * 확인할 일 줄 (급한 순서). 옆 색 막대 없이 줄 바탕 색 · 큰 건수 색으로 구분 (색만으로 알리지 않게 종류 이름 · 문장이 같이)
+ * 빨강 = 긴급 모집 하나뿐 · 보라 = 하차 완료(상태 6색) · 상차 지남은 회색 (곧 자동 취소라 화주가 꼭 할 일은 아님)
+ * 줄 전체가 눌림: 할 일 버튼(진짜 링크)의 ::after 를 줄 전체로 늘림 (링크 안에 버튼을 넣지 않음)
+ */
+const TODO = [
+  {
+    key: 'urgent', kind: '긴급 모집', text: '상차까지 12시간이 안 남았는데 아직 기사가 없어요', verb: '요청 보기', to: '/company/requests?status=REQUESTED', btn: 'danger',
+    row: 'bg-red-50 hover:bg-red-100/70', flash: 'motion-safe:bg-red-50', num: 'text-red-700', label: 'text-red-700',
+  },
+  {
+    key: 'delivered', kind: '하차 완료', text: '하차가 끝났어요. 완료 확인이 필요해요', verb: '완료 확인하러 가기', to: '/company/requests?status=DELIVERED', btn: 'outline',
+    row: 'bg-violet-50 hover:bg-violet-100/70', flash: 'motion-safe:bg-violet-50', num: DELIVERED_TEXT, label: DELIVERED_TEXT,
+  },
+  {
+    key: 'overdue', kind: '상차 지남 · 배차 전', text: '상차 시각이 지났는데 배차가 안 됐어요', verb: '요청 보기', to: '/company/requests?status=REQUESTED', btn: 'outline',
+    row: 'bg-white hover:bg-gray-50', flash: 'motion-safe:bg-white', num: 'text-gray-900', label: 'text-gray-700',
+  },
+]
+// 자동 확인으로 건수가 바뀐(새로 생긴) 줄: 목록 줄과 같은 강조 (2.4초 옅은 남색 → 원래 바탕, 움직임 줄이기면 3초 그대로 뒤 원래 바탕)
+const TODO_FLASH = 'motion-safe:animate-[co-flash_2.4s_var(--co-eio)_both] motion-reduce:bg-indigo-50'
+
+/** 확인할 일: 건수가 있는 것만, 제목 옆에 전체 건수. 없으면 조용한 회색 한 줄 (할 일이 있는 날이 눈에 띄게) */
+function Todo({ counts, changed }) {
+  const items = TODO.filter((t) => counts[t.key] > 0)
+  const total = items.reduce((a, t) => a + counts[t.key], 0)
   if (items.length === 0) {
     return (
-      <p className={`mt-5 flex min-h-14 items-center gap-2 px-5 text-[15px] font-semibold text-green-700 ${CARD} ${ENTER}`} style={enterDelay(1)}>
-        <OfficeIcon name="check" />지금 손볼 것이 없어요
+      <p className={`mt-5 flex min-h-10 items-center gap-2 text-[15px] font-medium leading-6 text-gray-700 ${ENTER}`} style={enterDelay(1)}>
+        <OfficeIcon name="check" size={18} />지금 확인할 일이 없어요
       </p>
     )
   }
+  const urgent = counts.urgent > 0
   return (
     <section aria-labelledby="todo-h" className={`mt-5 overflow-hidden ${CARD} ${ENTER}`} style={enterDelay(1)}>
-      <h2 id="todo-h" className="flex items-baseline gap-2 border-b border-gray-100 px-5 py-3 text-[16px] font-bold leading-6 text-gray-900">
-        지금 손볼 것 <span className="text-[15px] font-semibold text-gray-600">{items.length}가지</span>
+      <h2 id="todo-h" className="flex flex-wrap items-center gap-2.5 border-b border-gray-200 px-5 py-3 text-[18px] font-bold leading-7 text-gray-900">
+        확인할 일
+        <span className={`inline-flex h-[26px] items-center rounded-md px-2 text-[15px] font-bold tabular-nums leading-5 ${urgent ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-900'}`}>
+          <Tick value={total} />건{urgent && <span className="sr-only">, 긴급 모집 있음</span>}
+        </span>
       </h2>
-      <ul className="[&>li:last-child>a]:border-b-0">
-        {items.map((it) => (
-          <li key={it.key}>
-            <Link to={it.to} className={`group grid min-h-[52px] grid-cols-[20px_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-gray-100 px-5 py-2 text-[15px] font-semibold leading-[22px] transition-colors duration-(--co-d1) ease-(--co-eio) motion-reduce:transition-none ${it.cls} ${FOCUS_IN}`}>
-              <OfficeIcon name={it.icon} />
-              <span>{it.text}</span>
-              <b className="text-[16px] font-bold tabular-nums"><Tick value={it.n} />건</b>
-              <span className="inline-flex items-center gap-1 text-[14px] font-semibold text-gray-700">
-                보기<OfficeIcon name="right" size={16} className="transition-[translate] duration-(--co-d1) ease-(--co-eo) group-hover:translate-x-0.5 motion-reduce:transition-none" />
-              </span>
-            </Link>
-          </li>
-        ))}
+      <ul className="@container">
+        {items.map((t) => {
+          const hit = changed.has(t.key)
+          return (
+            <li key={t.key} className={`relative grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-b border-gray-100 px-5 py-3 last:border-b-0 transition-colors duration-(--co-d1) ease-(--co-eio) motion-reduce:transition-none @min-[560px]:grid-cols-[64px_minmax(0,1fr)_auto] ${hit ? `${t.flash} ${TODO_FLASH}` : t.row}`}>
+              <p id={`todo-n-${t.key}`} className={`whitespace-nowrap text-[24px] font-bold leading-8 tabular-nums ${t.num}`}>
+                <Tick value={counts[t.key]} /><small className="ml-0.5 text-[14px] font-semibold">건</small>
+              </p>
+              <p id={`todo-t-${t.key}`} className="min-w-0">
+                <span className={`block text-[14px] font-semibold leading-5 ${t.label}`}>{t.kind}</span>
+                <span className="block text-[15px] font-semibold leading-[22px] text-gray-900">{t.text}</span>
+              </p>
+              <Link to={t.to} aria-describedby={`todo-t-${t.key} todo-n-${t.key}`}
+                className={`${officeBtn(t.btn, 'lg')} col-start-2 justify-self-start after:absolute after:inset-0 after:content-[''] @min-[560px]:col-start-3`}>
+                {t.verb}
+              </Link>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

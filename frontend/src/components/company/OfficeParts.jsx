@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { FOCUS } from '../common/ui'
 import { PENDING_TONE, STATUS_TONE, needsCompanyVerify, officeBtn, statusLabel, useChangeCount } from './office'
 import { NOTE_SUB } from './request-form/formStyles'
+import { urgentChipsOf } from '../../utils/recruitment'
 
 /* 화주 사무용 작은 부품: 선 아이콘 · 상태 표시 · 건수 바뀜 (화주 홈 · 요청 목록) */
 
@@ -58,9 +59,15 @@ export function ProvisionChip({ type }) {
   )
 }
 
-/** 긴급 표시 (옅은 빨강 바탕) */
-export function UrgentChip() {
-  return <span className="inline-flex h-[22px] shrink-0 items-center rounded px-1.5 text-[14px] font-semibold leading-5 bg-red-50 text-red-700">긴급</span>
+/**
+ * 긴급 표시 (목록 한 줄 · 묶음 · 요청 상세 머리). 줄마다 자동(배차 대기 + 상차 12시간 안) · 할증을 따로 봄 (utils/recruitment urgentChipsOf)
+ * 긴급 모집 = 옅은 빨강 (아직 기사를 못 구함) · 할증 = 회색 (고른 옵션). now = 화면의 1분 시계
+ */
+const URGENT_TONE = { red: 'bg-red-50 text-red-700', neutral: 'bg-gray-100 text-gray-700' }
+export function UrgentChips({ rows, now }) {
+  return urgentChipsOf(rows, now).map((c) => (
+    <span key={c.label} className={`inline-flex h-[22px] shrink-0 items-center whitespace-nowrap rounded px-1.5 text-[14px] font-semibold leading-5 ${URGENT_TONE[c.tone]}`}>{c.label}</span>
+  ))
 }
 
 /**

@@ -5,7 +5,9 @@ import { useNavigate } from 'react-router-dom'
 import { withdrawMe } from '../../api/userApi'
 import { errorMessage } from '../../api/axios'
 import { logout } from '../../store/userSlice'
-import { Alert, Button, Field, Input } from '../common/ui'
+import { Alert, Button, Field, FOCUS, Input } from '../common/ui'
+import { EASE_COLOR, INVALID_PLACEHOLDER, officeBtn } from '../company/office'
+import { Notice } from '../company/OfficeParts'
 
 /*
  * 내 정보 맨 아래 회원 탈퇴 (S6) — 화주 내 정보 · 기사 차량 · 내 정보가 같이 씀
@@ -13,8 +15,9 @@ import { Alert, Button, Field, Input } from '../common/ui'
  * 성공: 서버가 모든 토큰을 무효로 함 + 토큰 쿠키 삭제 → 화면 상태를 비우고 로그인 화면 ?withdrawn=1
  * 비밀번호 틀림은 400 (401 이 아님 → 튕기지 않음) → 그 칸에 문구. 진행 중 운송이 있으면 400 → 위 Alert
  * 포커스: 펼치면 비밀번호 칸, 닫히면 [회원 탈퇴] 버튼 (PasswordChangeSection 과 같음)
+ * skin="office": 화주 내 정보(사무용) 겉모양 (안내 세 줄은 주의 안내 한 판으로). 없으면 기본(기사 화면) 그대로
  */
-export default function WithdrawSection({ pad = 'px-6' }) {
+export default function WithdrawSection({ pad = 'px-6', skin = 'default' }) {
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
   const [agreed, setAgreed] = useState(false)
@@ -74,6 +77,47 @@ export default function WithdrawSection({ pad = 'px-6' }) {
       else setError(msg)
       setSaving(false)
     }
+  }
+
+  // 화주 사무용: 같은 동작 · 같은 문구, 겉모양만 (빨강 테두리 버튼 · Field skin · 동의 줄 40px 이상)
+  if (skin === 'office') {
+    return (
+      <section aria-labelledby="withdraw-title" className="border-t border-gray-100">
+        <div className={`flex flex-wrap items-center justify-between gap-3 py-3.5 ${pad}`}>
+          <div>
+            <h2 id="withdraw-title" className="text-[16px] font-semibold leading-6 text-gray-900">회원 탈퇴</h2>
+            <p className="text-[15px] leading-6 text-gray-700">진행 중인 운송이 없을 때만 탈퇴할 수 있어요.</p>
+          </div>
+          {!open && <button ref={toggleRef} type="button" onClick={start} className={officeBtn('danger')}>회원 탈퇴</button>}
+        </div>
+        <div aria-live="polite">{open && error && <div className={`max-w-[560px] pb-4 ${pad}`}><Notice tone="error">{error}</Notice></div>}</div>
+        {open && (
+          <form onSubmit={onSubmit} noValidate className={`max-w-[560px] space-y-4 pb-5 ${pad} ${INVALID_PLACEHOLDER}`}>
+            <Notice tone="warn" detail="같은 이메일로 새로 가입할 수 있지만 지금 계정의 기록은 이어지지 않아요.">
+              이름 · 이메일 · 연락처는 바로 지워지고, 이 계정으로 다시 로그인할 수 없어요. 지난 운송 기록은 법에 따라 보관되며, 상대방에게는 &lsquo;탈퇴한 회원&rsquo;으로 보여요.
+            </Notice>
+            <Field skin="office" label="비밀번호" required error={fieldErrors.password}>
+              <Input ref={passwordRef} name="password" type="password" autoComplete="current-password" value={password}
+                onChange={(e) => { setPassword(e.target.value); setFieldErrors((p) => ({ ...p, password: undefined })) }} />
+            </Field>
+            <div>
+              <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[15px] leading-6 text-gray-800">
+                <input name="agreed" type="checkbox" checked={agreed} aria-invalid={!!fieldErrors.agreed}
+                  aria-describedby={fieldErrors.agreed ? 'withdraw-agree-error' : undefined}
+                  onChange={(e) => { setAgreed(e.target.checked); setFieldErrors((p) => ({ ...p, agreed: undefined })) }}
+                  className={`size-[18px] shrink-0 accent-red-700 ${FOCUS}`} />
+                위 안내를 확인했고, 탈퇴에 동의합니다.
+              </label>
+              {fieldErrors.agreed && <p id="withdraw-agree-error" className="mt-1 text-[14px] font-medium leading-5 text-rose-700">{fieldErrors.agreed}</p>}
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={close} disabled={saving} className={`${officeBtn('outline')} disabled:cursor-not-allowed`}>취소</button>
+              <button type="submit" aria-busy={saving || undefined} className={`inline-flex h-10 items-center justify-center whitespace-nowrap rounded-lg border border-red-700 bg-red-700 px-3.5 text-[15px] font-semibold text-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:border-red-800 hover:bg-red-800 aria-busy:cursor-progress motion-safe:active:translate-y-px ${EASE_COLOR} ${FOCUS}`}>{saving ? '탈퇴하는 중…' : '탈퇴하기'}</button>
+            </div>
+          </form>
+        )}
+      </section>
+    )
   }
 
   return (

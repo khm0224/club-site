@@ -24,7 +24,6 @@ const CompanyVehiclesPage = lazy(() => import('./pages/company/CompanyVehiclesPa
 const CompanyVehiclesLayout = lazy(() => import('./pages/company/CompanyVehiclesLayout'))
 const CompanyVehicleRegisterPage = lazy(() => import('./pages/company/CompanyVehicleRegisterPage'))
 const CompanyVehicleDetailPage = lazy(() => import('./pages/company/CompanyVehicleDetailPage'))
-const CompanyInfoPage = lazy(() => import('./pages/company/CompanyInfoPage'))
 const RecurringCreatePage = lazy(() => import('./pages/company/RecurringCreatePage'))
 const RecurringListPage = lazy(() => import('./pages/company/RecurringListPage'))
 
@@ -74,7 +73,8 @@ export default function App() {
             <Route path=":id/edit" element={<CompanyVehicleRegisterPage key="edit" />} />
             <Route path=":id" element={<CompanyVehicleDetailPage />} />
           </Route>
-          <Route path="info" element={<CompanyInfoPage />} />
+          {/* 회사 정보는 내 정보 > 회사 탭으로 옮김. 예전 주소는 그리로 */}
+          <Route path="info" element={<Navigate to="/company/me?tab=company" replace />} />
           <Route path="me" element={<CompanyMyInfoPage />} />
           <Route path="verify" element={<CompanyVerifyPage />} />
           <Route path="reports" element={<ReportsPage />} />

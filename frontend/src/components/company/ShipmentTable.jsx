@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { FOCUS, FOCUS_IN } from '../common/ui'
 import { cargoTypeLabel, num, toMs, won } from '../../utils/format'
 import { DELIVERED_TEXT, EASE_COLOR, PENDING_TONE, STATUS_TONE, officeBtn, statusLabel } from './office'
-import { OfficeIcon, ProvisionChip, StatusChip, UrgentChip } from './OfficeParts'
+import { OfficeIcon, ProvisionChip, StatusChip, UrgentChips } from './OfficeParts'
 import { actionOf, arriveMs, bandsOf, cargoExtras, cargoText, dayWord, fullRoute, hhmm, mostUrgent, routeText, subLine, vehicleText } from './shipmentRow'
 
 /*
@@ -146,7 +146,7 @@ function Row({ r, ctx }) {
       <div className="min-w-0">
         <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0 text-[16px] font-semibold leading-6">
           <Link to={detailTo(r.shipmentId)} data-row-link={r.shipmentId} className={`min-w-0 truncate ${ROW_LINK}`}><NameText r={r} /></Link>
-          {r.urgent && <UrgentChip />}
+          <UrgentChips rows={[r]} now={ctx.now} />
           <PlanTags rows={[r]} />
         </p>
         {r.title?.trim() && <p className="mt-0.5 truncate text-[15px] font-medium leading-[22px] text-gray-700"><RouteText r={r} /></p>}
@@ -182,7 +182,7 @@ function GroupRows({ g, ctx, open, onToggle }) {
         <div className="min-w-0">
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0 text-[16px] font-semibold leading-6">
             <Link to={detailTo(first.shipmentId)} data-row-link={first.shipmentId} className={`min-w-0 truncate ${ROW_LINK}`}><NameText r={first} /></Link>
-            {rows.some((r) => r.urgent) && <UrgentChip />}
+            <UrgentChips rows={rows} now={ctx.now} />
             <PlanTags rows={rows} />
           </p>
           {first.title?.trim() && <p className="mt-0.5 truncate text-[15px] font-medium leading-[22px] text-gray-700"><RouteText r={first} /></p>}
