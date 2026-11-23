@@ -65,3 +65,9 @@ export function useChangeCount(value) {
   }
   return n
 }
+
+/** 서버 403 문구가 '회사 인증 전' 사유인지 (소속 기사: 회사 인증이 끝난 뒤에… · 회사 차량: 회사 인증 후…) → [인증 정보 보기] 링크 */
+export const needsCompanyVerify = (message) => /회사 인증/.test(message ?? '')
+
+// 오류 칸(aria-invalid → bg-rose-50) 안 placeholder 는 공통 slate-500 이면 4.3:1 → 감싸는 곳에 붙여 gray-600 으로 (공통 Input · Textarea 는 그대로)
+export const INVALID_PLACEHOLDER = '[&_[aria-invalid=true]]:placeholder:text-gray-600'

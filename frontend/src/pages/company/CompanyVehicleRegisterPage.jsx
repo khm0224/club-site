@@ -1,109 +1,162 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { Alert, Button, Field, Input, LineIcon, PageHead } from '../../components/common/ui'
+import { useNavigate, useOutletContext, useParams } from 'react-router-dom'
+import { Dropdown, Field, Input } from '../../components/common/ui'
 import { VEHICLE_TYPES } from '../../utils/format'
 import { createCompanyVehicle, updateCompanyVehicle } from '../../api/companyVehicleApi'
 import { API_SERVER, errorMessage } from '../../api/axios'
+import { CARD, ENTER, INVALID_PLACEHOLDER, enterDelay, officeBtn } from '../../components/company/office'
+import { Key, Notice, OfficeHead } from '../../components/company/OfficeParts'
+import { FieldError } from '../../components/company/request-form/formParts'
+import { SELECT } from '../../components/company/request-form/formStyles'
+import { EDITABLE_STATE, PLATE_RE, VEHICLE_PATH, VEHICLE_STATE, plateKey } from '../../components/company/companyVehicle'
 
+/*
+ * 화주: 회사 차량 등록 · 수정 (/company/vehicles/new · /:id/edit) — 사무용 겉모양
+ * 칸: 차번(수정이면 못 바꿈) · 차종 · 최대 적재량 · 차량 상태 / 사진(선택, JPG · PNG 1장 5MB 이하)
+ * 검사 규칙은 예전과 같음 (차번 필수 + 형식 · 적재량 필수 0.01~99.99 소수 둘째 자리). 브라우저 말풍선 대신 칸 아래 문구 + 첫 칸으로 포커스
+ * 서버 문구 자리: 사진 → 사진 아래 · 차번/차량 번호 → 차번 아래 · 차종/톤수 → 적재량 아래 · 나머지 → 버튼 위
+ * 배차 진행 중(busy) 차량은 잠김: 위에 주의 안내 · 사진 고르기 · 삭제 · 저장 막힘
+ * photoData: null = 그대로 · '' = 사진 삭제 · data URL = 새 사진
+ */
 const EMPTY = { plate: '', type: 'CARGO', tonnage: '', status: 'AVAILABLE' }
-const STATES = { AVAILABLE: '운행 가능', MAINTENANCE: '정비 중', INACTIVE: '운행 중지' }
-const SELECT = 'h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-indigo-600'
-const plateKey = value => value.replace(/\s/g, '')
+const STATE_OPTIONS = EDITABLE_STATE.map(value => ({ value, label: VEHICLE_STATE[value] }))
+const LOCKED = 'disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-600 disabled:shadow-none disabled:hover:bg-gray-100'
+// 사진 고르기: 진짜 file 칸은 숨기고(sr-only) label 을 버튼 모양으로. 키보드 포커스 · 잠김은 안쪽 칸 기준
+const FILE_BTN = `${officeBtn('outline')} cursor-pointer has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-indigo-600 has-[input:focus-visible]:ring-offset-2 has-[input:disabled]:cursor-not-allowed has-[input:disabled]:border-gray-200 has-[input:disabled]:bg-gray-100 has-[input:disabled]:text-gray-600 has-[input:disabled]:shadow-none`
+
+// 같은 규칙, 문구만 칸 아래로 (예전: 브라우저 말풍선 + 차번 형식 한 줄)
+function validate(form) {
+  const errors = {}
+  if (!form.plate.trim()) errors.plate = '차번을 입력해 주세요.'
+  else if (!PLATE_RE.test(plateKey(form.plate))) errors.plate = '차번 형식을 확인해 주세요. 예: 경기80바1234'
+  const t = String(form.tonnage).trim()
+  const n = Number(t)
+  if (!t || Number.isNaN(n)) errors.tonnage = '최대 적재량을 입력해 주세요.'
+  else if (n < 0.01 || n > 99.99) errors.tonnage = '최대 적재량은 0.01~99.99 t 사이로 입력해 주세요.'
+  else if (Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) errors.tonnage = '최대 적재량은 소수점 둘째 자리까지 입력해 주세요.'
+  return errors
+}
+// 서버 문구가 어느 칸 이야기인지
+const serverField = message => (/사진/.test(message) ? 'photo' : /차번|차량 ?번호/.test(message) ? 'plate' : /차종|톤수/.test(message) ? 'tonnage' : 'form')
 
 export default function CompanyVehicleRegisterPage() {
   const { vehicles, reflectVehicle } = useOutletContext()
   const { id } = useParams()
   const navigate = useNavigate()
+  const formRef = useRef(null)
   const original = id ? vehicles.find(v => String(v.id) === id) : null
+  const locked = !!original?.busy
   const [form, setForm] = useState(() => ({ ...(original ?? EMPTY) }))
-  const [error, setError] = useState('')
+  const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const [photoData, setPhotoData] = useState(null)
   const [readingPhoto, setReadingPhoto] = useState(false)
   const readerRef = useRef(null)
   useEffect(() => () => readerRef.current?.abort(), [])
+  const setError = (key, message) => setErrors(e => ({ ...e, [key]: message }))
+  const focusField = key => formRef.current?.querySelector(`[data-field="${key}"]`)?.focus()
+
   const selectPhoto = event => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    if (!['image/jpeg', 'image/png'].includes(file.type)) return setError('사진은 JPG 또는 PNG 파일로 선택해 주세요.')
-    if (file.size > 5 * 1024 * 1024) return setError('사진은 5MB 이하로 선택해 주세요.')
+    if (!['image/jpeg', 'image/png'].includes(file.type)) return setError('photo', '사진은 JPG 또는 PNG 파일로 선택해 주세요.')
+    if (file.size > 5 * 1024 * 1024) return setError('photo', '사진은 5MB 이하로 선택해 주세요.')
     readerRef.current?.abort()
     const reader = new FileReader()
     readerRef.current = reader
     setReadingPhoto(true)
-    setError('')
+    setError('photo', '')
     reader.onload = () => { setPhotoData(String(reader.result)); setReadingPhoto(false) }
-    reader.onerror = () => { setError('사진을 읽을 수 없습니다. 다시 선택해 주세요.'); setReadingPhoto(false) }
+    reader.onerror = () => { setError('photo', '사진을 읽을 수 없습니다. 다시 선택해 주세요.'); setReadingPhoto(false) }
     reader.readAsDataURL(file)
   }
+  const removePhoto = () => { readerRef.current?.abort(); setReadingPhoto(false); setPhotoData(''); setError('photo', '') }
   const preview = photoData === null ? original?.imageUrl ? `${API_SERVER}${original.imageUrl}` : null : photoData || null
-  const change = (key, value) => setForm(f => ({ ...f, [key]: value }))
+  const change = (key, value) => { setForm(f => ({ ...f, [key]: value })); setErrors(e => (e[key] || e.form ? { ...e, [key]: '', form: '' } : e)) }
+
   const save = async event => {
     event.preventDefault()
-    if (busy || readingPhoto || original?.busy) return
-    if (!/^(?:[가-힣]{2})?\d{2,3}[가-힣]\d{4}$/.test(plateKey(form.plate))) return setError('차번 형식을 확인해 주세요. 예: 경기80바1234')
+    if (busy || readingPhoto || locked) return
+    const found = validate(form)
+    if (found.plate || found.tonnage) {
+      setErrors(found)
+      focusField(found.plate ? 'plate' : 'tonnage')
+      return
+    }
     const body = { plate: form.plate.trim(), type: form.type, tonnage: Number(form.tonnage), status: form.status, photoData }
-    setBusy(true); setError('')
+    setBusy(true); setErrors({})
     try {
       const response = id ? await updateCompanyVehicle(id, body) : await createCompanyVehicle(body)
       reflectVehicle(response.data)
-      navigate('/company/vehicles', { replace: true })
-    } catch (e) { setError(errorMessage(e)) } finally { setBusy(false) }
+      navigate(VEHICLE_PATH, { replace: true })
+    } catch (e) {
+      const message = errorMessage(e)
+      const key = serverField(message)
+      setErrors({ [key]: message })
+      setBusy(false)
+      requestAnimationFrame(() => focusField(key))
+    }
   }
+
   return (
     <>
-      <Link to="/company/vehicles" className="mb-5 inline-block rounded text-sm font-semibold text-slate-600 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600">‹ 회사 차량 목록</Link>
-      <PageHead group="회사" title={id ? '차량 상세 수정' : '차량 상세 등록'}
-        icon={<LineIcon d="M3 6h12v11H3zM15 10h4l3 4v3h-7M7 17a2 2 0 110 4 2 2 0 010-4M18 17a2 2 0 110 4 2 2 0 010-4" />}
+      <OfficeHead back={{ to: VEHICLE_PATH, label: '회사 차량 목록' }} title={id ? '차량 상세 수정' : '차량 상세 등록'} className={ENTER} style={enterDelay(0)}
         desc="차량 정보를 입력해 주세요. 담당 기사는 실제 배차에 따라 자동으로 표시돼요." />
-      <p className="mb-4 text-sm text-slate-600">등록 정보는 회사 차량 목록에 저장돼요. 신규 차량은 미승인으로 등록되며, 임시로 회사 관리자가 목록의 ‘차량 승인’ 버튼으로 승인할 수 있어요.</p>
-      {id && !original ? <Alert>차량 정보를 찾을 수 없어요. 목록으로 돌아가 차량을 다시 선택해 주세요.</Alert> : (
-        <section className="max-w-5xl rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-          <h2 className="mb-6 text-lg font-bold">차량 기본 정보</h2>
-          <form onSubmit={save}>
-            <div className="grid gap-6 sm:grid-cols-2">
-              <Field label="차번" required><Input autoFocus required readOnly={!!id} maxLength={20} placeholder="예: 경기80바1234" value={form.plate} onChange={e => change('plate', e.target.value)} /></Field>
-              <Field label="차종" required><select aria-label="차종" className={SELECT} value={form.type} onChange={e => change('type', e.target.value)}>{VEHICLE_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select></Field>
-              <Field label="최대 적재량 (t)" required><Input required type="number" min="0.01" max="99.99" step="0.01" placeholder="예: 2.5" value={form.tonnage} onChange={e => change('tonnage', e.target.value)} /></Field>
-              <Field label="차량 상태" required><select aria-label="차량 상태" className={SELECT} value={form.status} onChange={e => change('status', e.target.value)}>{Object.entries(STATES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
+      <div className={`mt-4 ${ENTER}`} style={enterDelay(1)}>
+        <Notice>등록 정보는 회사 차량 목록에 저장돼요. 신규 차량은 미승인으로 등록되며, 임시로 회사 관리자가 목록의 <Key>차량 승인 (임시)</Key> 버튼으로 승인할 수 있어요.</Notice>
+      </div>
+      <div className={`mt-5 ${ENTER}`} style={enterDelay(2)}>
+        {id && !original ? <Notice tone="error">차량 정보를 찾을 수 없어요. 목록으로 돌아가 차량을 다시 선택해 주세요.</Notice> : (
+          <form ref={formRef} onSubmit={save} noValidate aria-labelledby="veh-form-h" className={`max-w-4xl ${CARD} ${INVALID_PLACEHOLDER}`}>
+            <div className="px-5 py-5 sm:px-6">
+              <h2 id="veh-form-h" className="text-[16px] font-bold leading-6 text-gray-900">차량 기본 정보</h2>
+              {locked && <Notice tone="warn" className="mt-3">배차 진행 중인 차량은 정보를 수정할 수 없어요.</Notice>}
+              <div className="mt-4 grid gap-5 sm:grid-cols-2">
+                <Field skin="office" label="차번" required error={errors.plate} hint={id ? '등록된 차번은 바꿀 수 없어요.' : undefined}>
+                  <Input data-field="plate" autoFocus required readOnly={!!id} maxLength={20} placeholder="예: 경기80바1234" value={form.plate}
+                    className="text-[15px] read-only:bg-gray-50 read-only:text-gray-700" onChange={e => change('plate', e.target.value)} />
+                </Field>
+                <Field skin="office" label="차종" required>
+                  <Dropdown value={form.type} onChange={v => change('type', v)} options={VEHICLE_TYPES} buttonClassName={`${SELECT} w-full text-[15px]`} />
+                </Field>
+                <Field skin="office" label="최대 적재량 (t)" required error={errors.tonnage} hint="0.01~99.99 t, 소수점 둘째 자리까지">
+                  <Input data-field="tonnage" required type="number" inputMode="decimal" min="0.01" max="99.99" step="0.01" placeholder="예: 2.5" value={form.tonnage}
+                    className="text-[15px] tabular-nums" onChange={e => change('tonnage', e.target.value)} />
+                </Field>
+                <Field skin="office" label="차량 상태" required>
+                  <Dropdown value={form.status} onChange={v => change('status', v)} options={STATE_OPTIONS} buttonClassName={`${SELECT} w-full text-[15px]`} />
+                </Field>
+              </div>
             </div>
-            <section aria-labelledby="vehicle-photo-title" className="mt-8 border-t border-slate-100 pt-6">
-              <h2 id="vehicle-photo-title" className="text-lg font-bold">차량 사진 <span className="text-sm font-normal text-slate-500">선택</span></h2>
-              <p className="mt-2 text-sm text-slate-500">JPG·PNG 사진 1장, 최대 5MB. 사진 없이도 차량을 등록할 수 있어요.</p>
-              {preview && <img src={preview} alt="등록할 차량 사진 미리보기" className="mt-4 max-h-64 w-full max-w-md rounded-lg border border-slate-200 object-contain" />}
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <input aria-label="차량 사진 선택" type="file" accept="image/jpeg,image/png" disabled={busy || original?.busy} onChange={selectPhoto} className="max-w-full text-sm file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-4 file:py-2 file:font-semibold" />
-                {readingPhoto && <span role="status" className="text-sm text-slate-500">사진 읽는 중…</span>}
-                {preview && <Button type="button" variant="outline" disabled={busy || original?.busy} onClick={() => { readerRef.current?.abort(); setReadingPhoto(false); setPhotoData('') }}>사진 삭제</Button>}
+
+            <section aria-labelledby="vehicle-photo-title" className="border-t border-gray-200 px-5 py-5 sm:px-6">
+              <h2 id="vehicle-photo-title" className="text-[16px] font-bold leading-6 text-gray-900">차량 사진 <span className="ml-1 text-[14px] font-medium text-gray-600">선택</span></h2>
+              <p className="mt-1 text-[15px] leading-6 text-gray-700">JPG·PNG 사진 1장, 최대 5MB. 사진 없이도 차량을 등록할 수 있어요.</p>
+              {preview && <img src={preview} alt="등록할 차량 사진 미리보기" className="mt-4 max-h-64 w-full max-w-md rounded-lg border border-gray-200 bg-gray-50 object-contain" />}
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <label className={FILE_BTN}>
+                  <input aria-label="차량 사진 선택" data-field="photo-input" type="file" accept="image/jpeg,image/png" disabled={busy || locked} onChange={selectPhoto} className="sr-only" />
+                  {preview ? '사진 바꾸기' : '사진 선택'}
+                </label>
+                {preview && <button type="button" className={`${officeBtn('outline')} ${LOCKED}`} disabled={busy || locked} onClick={removePhoto}>사진 삭제</button>}
+                {readingPhoto && <span role="status" className="text-[14px] text-gray-600">사진 읽는 중…</span>}
               </div>
+              <div aria-live="polite"><FieldError field="photo">{errors.photo}</FieldError></div>
+              <p className="mt-4 text-[14px] leading-5 text-gray-600">자동차등록증 · 보험가입증명서 · 자동차검사 증명서 첨부는 준비 중이에요.</p>
             </section>
-            <section aria-labelledby="vehicle-documents-title" className="mt-8 border-t border-slate-100 pt-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 id="vehicle-documents-title" className="text-lg font-bold">증빙서류</h2>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500">준비 중</span>
-              </div>
-              <p className="mt-2 text-sm leading-6 text-slate-600">차량 확인에 필요한 서류를 첨부하는 공간이에요. 현재는 안내용이며 파일 첨부·저장·심사는 지원하지 않아요.</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                {[
-                  ['자동차등록증', '차량 명의·차번·제원 확인'],
-                  ['보험가입증명서', '차량 보험 가입 정보 확인'],
-                  ['자동차검사 증명서', '차량 검사 정보 확인'],
-                ].map(([title, description]) => (
-                  <div key={title} className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4">
-                    <p className="font-semibold text-slate-800">{title}</p>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">{description}</p>
-                    <Button type="button" variant="outline" className="mt-3" disabled>＋ 서류 첨부</Button>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <div className="mt-5" aria-live="polite"><Alert>{error}</Alert></div>
-            {original?.busy && <Alert>배차 진행 중인 차량은 정보를 수정할 수 없어요.</Alert>}
-            <div className="mt-8 flex justify-end gap-3 border-t border-slate-100 pt-6"><Button type="button" variant="outline" onClick={() => navigate('/company/vehicles')}>취소</Button><Button type="submit" busy={busy} disabled={readingPhoto || original?.busy}>{id ? '수정 완료' : '차량 등록'}</Button></div>
+
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-gray-200 px-5 py-4 sm:px-6">
+              <div role="alert" className="mr-auto min-w-0">{errors.form && <Notice tone="error" data-field="form" tabIndex={-1}>{errors.form}</Notice>}</div>
+              <button type="button" className={officeBtn('outline', 'lg')} onClick={() => navigate(VEHICLE_PATH)}>취소</button>
+              <button type="submit" data-submit className={`${officeBtn('primary', 'lg')} min-w-[112px] ${LOCKED}`} aria-busy={busy || undefined}
+                onClick={busy ? e => e.preventDefault() : undefined} disabled={readingPhoto || locked}>
+                {busy ? '저장 중…' : id ? '수정 완료' : '차량 등록'}
+              </button>
+            </div>
           </form>
-        </section>
-      )}
+        )}
+      </div>
     </>
   )
 }

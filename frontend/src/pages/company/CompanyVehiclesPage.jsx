@@ -1,70 +1,178 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
-import { Alert, Button, Input, LineIcon, PageHead } from '../../components/common/ui'
+import { Alert, Empty, Pagination } from '../../components/common/ui'
 import { approveCompanyVehicle } from '../../api/companyVehicleApi'
 import { errorMessage } from '../../api/axios'
 import { vehicleLabel } from '../../utils/format'
+import { CARD, EASE_COLOR, ENTER, enterDelay, officeBtn } from '../../components/company/office'
+import { Key, NeutralChip, Notice, OfficeHead, OfficeIcon, PlateChip } from '../../components/company/OfficeParts'
+import { PeriodSegment } from '../../components/company/OfficeFilters'
+import OfficeToast from '../../components/company/OfficeToast'
+import { SELECT } from '../../components/company/request-form/formStyles'
+import { VEHICLE_PATH, VEHICLE_STATE, approvalLabel, approved, plateKey } from '../../components/company/companyVehicle'
 
-const VEHICLE_ICON = 'M3 6h12v11H3zM15 10h4l3 4v3h-7M7 17a2 2 0 110 4 2 2 0 010-4M18 17a2 2 0 110 4 2 2 0 010-4'
-const STATES = { AVAILABLE: ['운행 가능', 'bg-emerald-100 text-emerald-800'], RESERVED: ['운송 예약됨', 'bg-indigo-100 text-indigo-800'], BOOKED: ['배차 예정', 'bg-indigo-100 text-indigo-800'], IN_USE: ['운송 중', 'bg-blue-100 text-blue-800'], MAINTENANCE: ['정비 중', 'bg-amber-100 text-amber-800'], INACTIVE: ['운행 중지', 'bg-slate-100 text-slate-600'] }
-const SELECT = 'h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-indigo-600'
-const plateKey = value => value.replace(/\s/g, '')
+/*
+ * 화주: 회사 차량 목록 (/company/vehicles) — 사무용 겉모양
+ * 머리 "등록 차량 n대" + [＋ 차량 등록] · 담당 기사 계산 방법 안내 (14px)
+ * 거르기: 차번(띄어쓰기 무시) · 담당 기사 검색 + 차량 상태 (판 폭 780 이상은 붙은 단추, 좁으면 select — 같은 값)
+ * 줄: 줄 전체가 상세로 가는 링크 (차번 글자가 실제 링크, after 로 줄 전체). [수정] · [차량 승인 (임시)] 은 그 위에 따로 눌림
+ *   칸은 판 폭(container)으로: 1080 이상 7칸, 720~1080 승인은 차번 아래 · 차종과 적재량은 한 칸, 720 미만은 세로로
+ * [수정]: 배차 진행 중(busy)이면 잠김. [차량 승인 (임시)]: 플랫폼 심사가 생길 때까지 회사 관리자가 직접 승인 → 끝나면 오른쪽 아래 알림
+ * 10대씩 쪽 나눔 (공통 Pagination, 한 쪽뿐이면 숨음)
+ */
+const PER_PAGE = 10
+const STATUS_OPTIONS = [{ value: '', label: '전체' }, ...Object.entries(VEHICLE_STATE).map(([value, label]) => ({ value, label }))]
+const COLS = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 @min-[720px]:items-center @min-[720px]:gap-x-4 @min-[720px]:gap-y-0 @min-[720px]:grid-cols-[minmax(132px,1fr)_minmax(120px,1fr)_112px_minmax(96px,1fr)_minmax(232px,auto)] @min-[1080px]:grid-cols-[minmax(140px,1fr)_minmax(96px,1fr)_88px_112px_88px_minmax(96px,1fr)_minmax(232px,auto)]'
+// 넓을 때 칸 머리가 있어 낭독기에만, 좁을 때는 보이는 칸 이름
+const Lbl = ({ children }) => <span className="mr-1.5 font-normal text-gray-600 @min-[720px]:sr-only">{children}</span>
+const ROW_LINK = 'inline-flex min-h-10 items-center rounded-md after:absolute after:inset-0 after:content-[""] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-indigo-600'
+const LOCKED = 'disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-600 disabled:shadow-none disabled:hover:bg-gray-100'
+const SEARCH = `h-11 w-full rounded-lg border border-gray-300 bg-white pl-11 pr-3.5 text-[15px] text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.05)] outline-none transition-[border-color,box-shadow] duration-(--co-d1) ease-(--co-eio) placeholder:text-gray-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 motion-reduce:transition-none`
 
 export default function CompanyVehiclesPage() {
   const { vehicles, reflectVehicle } = useOutletContext()
+  const navigate = useNavigate()
+  const headingRef = useRef(null)
   const [approving, setApproving] = useState(null)
   const [error, setError] = useState('')
+  const [toast, setToast] = useState(null)
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
+
   const approve = async vehicle => {
     if (approving !== null) return
     setApproving(vehicle.id)
     setError('')
-    try { reflectVehicle((await approveCompanyVehicle(vehicle.id)).data) }
-    catch (e) { setError(errorMessage(e)) }
-    finally { setApproving(null) }
+    try {
+      reflectVehicle((await approveCompanyVehicle(vehicle.id)).data)
+      setToast({ id: Date.now(), text: `${vehicle.plate} 차량을 승인했어요.` })
+    } catch (e) { setError(errorMessage(e)) } finally { setApproving(null) }
   }
-  const navigate = useNavigate()
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('')
-  const [page, setPage] = useState(1)
-  const filtered = vehicles.filter(v => (!status || v.status === status) && (plateKey(v.plate).includes(plateKey(query)) || v.driver.includes(query.trim())))
-  const pages = Math.max(1, Math.ceil(filtered.length / 10))
+  const closeToast = hadFocus => {
+    setToast(null)
+    if (hadFocus) headingRef.current?.focus()
+  }
+  // 담당 기사가 없으면(null) 기사 이름 검색에서 빼기만 (HEAD 는 여기서 멈췄음)
+  const filtered = vehicles.filter(v => (!status || v.status === status) && (plateKey(v.plate).includes(plateKey(query)) || (v.driver ?? '').includes(query.trim())))
+  const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE))
   const current = Math.min(page, pages)
-  const open = vehicle => navigate(vehicle ? `/company/vehicles/${vehicle.id}/edit` : '/company/vehicles/new')
+  const start = (current - 1) * PER_PAGE
+  const shown = filtered.slice(start, start + PER_PAGE)
+  const filtering = query.trim() !== '' || status !== ''
+  const pickStatus = v => { setStatus(v); setPage(1) }
+  const clear = () => { setQuery(''); setStatus(''); setPage(1) }
+  const edit = vehicle => navigate(vehicle ? `${VEHICLE_PATH}/${vehicle.id}/edit` : `${VEHICLE_PATH}/new`)
+
   return (
     <>
-      <PageHead icon={<LineIcon d={VEHICLE_ICON} />} group="회사" title="회사 차량 등록"
+      <OfficeHead headingRef={headingRef} title="등록 차량" count={`${vehicles.length}대`} className={ENTER} style={enterDelay(0)}
         desc="회사 차량을 등록하고 상태와 담당 기사를 관리해요."
-        right={<Button onClick={() => open(null)}>＋ 차량 등록</Button>} />
-      <p className="mb-4 text-sm text-slate-600">임시로 회사 관리자가 아래 ‘차량 승인’ 버튼으로 자기 회사 차량을 승인할 수 있어요. 승인 후에도 차량 상태·중량·일정 조건을 충족해야 배차에 사용할 수 있어요.</p>
-      <div aria-live="polite"><Alert>{error}</Alert></div>
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-xl font-bold">등록 차량 <span className="text-indigo-700">{vehicles.length}대</span></h2>
-          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <Input aria-label="차번 또는 담당 기사 검색" placeholder="차번 또는 담당 기사 검색" value={query} onChange={e => { setQuery(e.target.value); setPage(1) }} />
-            <select aria-label="차량 상태 필터" className={`${SELECT} sm:min-w-36`} value={status} onChange={e => { setStatus(e.target.value); setPage(1) }}><option value="">전체 상태</option>{Object.entries(STATES).map(([key, state]) => <option key={key} value={key}>{state[0]}</option>)}</select>
+        note="담당 기사는 확정된 배차·운송 기록을 기준으로 표시돼요. 완료·취소 후에는 없음으로 표시돼요."
+        right={<button type="button" onClick={() => edit(null)} className={officeBtn('primary', 'lg')}><OfficeIcon name="plus" size={18} />차량 등록</button>} />
+
+      <div className={`mt-4 ${ENTER}`} style={enterDelay(1)}>
+        <Notice detail="승인 후에도 차량 상태·중량·일정 조건을 충족해야 배차에 사용할 수 있어요.">
+          임시로 회사 관리자가 <Key>차량 승인 (임시)</Key> 버튼으로 자기 회사 차량을 승인할 수 있어요.
+        </Notice>
+      </div>
+
+      {/* 검색 · 차량 상태 */}
+      <div className={`@container mt-4 ${ENTER}`} style={enterDelay(2)}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <label className="relative min-w-0 flex-[1_1_280px] @min-[780px]:max-w-[360px]">
+            <span className="sr-only">차번 또는 담당 기사 검색</span>
+            <OfficeIcon name="search" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-600" />
+            <input type="search" value={query} placeholder="차번 · 담당 기사" className={SEARCH}
+              onChange={e => { setQuery(e.target.value); setPage(1) }} />
+          </label>
+          <div className="hidden @min-[780px]:block">
+            <PeriodSegment label="차량 상태" value={status} onChange={pickStatus} options={STATUS_OPTIONS} />
           </div>
+          <label className="w-full @min-[780px]:hidden">
+            <span className="sr-only">차량 상태</span>
+            <select value={status} onChange={e => pickStatus(e.target.value)} className={`${SELECT} w-full text-[15px]`}>
+              {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.value ? o.label : '전체 상태'}</option>)}
+            </select>
+          </label>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <caption className="sr-only">회사 차량 목록</caption>
-            <thead className="bg-slate-50"><tr>{['차번', '차종', '최대 적재량', '차량 상태', '담당 기사', '관리'].map(label => <th key={label} scope="col" className="px-5 py-4">{label}</th>)}</tr></thead>
-            <tbody className="divide-y divide-slate-200">
-              {filtered.slice((current - 1) * 10, current * 10).map(v => <tr key={v.id}>
-                <td className="px-5 py-5 font-bold"><Link to={`/company/vehicles/${v.id}`} aria-label={`${v.plate} 상세 정보 보기`} className="rounded underline-offset-4 hover:text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-600">{v.plate}</Link><span className={`mt-1 block text-xs font-normal ${v.verificationStatus === 'APPROVED' ? 'text-emerald-700' : 'text-amber-700'}`}>{v.verificationStatus === 'APPROVED' ? '승인 완료' : '미승인'}</span></td><td className="px-5 py-5">{vehicleLabel(v.type)}</td><td className="px-5 py-5 tabular-nums">{v.tonnage} t</td>
-                <td className="px-5 py-5"><span className={`inline-block rounded-lg px-3 py-1 font-semibold ${STATES[v.status][1]}`}>{STATES[v.status][0]}</span></td>
-                <td className="px-5 py-5">{v.driver ? <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-full bg-indigo-50 font-bold text-indigo-800">{v.driver.slice(0, 1)}</span>{v.driver}</span> : <span className="text-slate-500">없음</span>}</td>
-                <td className="px-5 py-5"><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={v.busy || approving !== null} aria-label={`${v.plate} 정보 수정`} onClick={() => open(v)}>{v.busy ? '배차 진행 중' : '수정'}</Button>{v.verificationStatus !== 'APPROVED' && <Button disabled={approving !== null} busy={approving === v.id} aria-label={`${v.plate} 차량 승인`} onClick={() => approve(v)}>차량 승인</Button>}</div></td>
-              </tr>)}
-              {!filtered.length && <tr><td colSpan={6} className="px-5 py-16 text-center text-slate-500">{vehicles.length ? '검색 조건에 맞는 차량이 없어요.' : '등록된 차량이 없어요. 차량 등록 버튼으로 추가해 주세요.'}</td></tr>}
-            </tbody>
-          </table>
-        </div>
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <div><p className="font-semibold">총 {filtered.length}대</p><p className="mt-1 text-sm text-slate-500">담당 기사는 확정된 배차·운송 기록을 기준으로 표시돼요. 완료·취소 후에는 없음으로 표시돼요.</p></div>
-          <nav aria-label="차량 목록 페이지" className="flex items-center gap-2"><Button variant="outline" aria-label="이전 페이지" disabled={current === 1} onClick={() => setPage(current - 1)}>‹</Button><span aria-current="page" className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">{current}</span><Button variant="outline" aria-label="다음 페이지" disabled={current >= pages} onClick={() => setPage(current + 1)}>›</Button></nav>
-        </div>
+        <p className="sr-only" aria-live="polite">{filtering ? `검색 결과 ${filtered.length}대` : ''}</p>
+      </div>
+
+      <div aria-live="polite"><Alert className="mt-4">{error}</Alert></div>
+
+      <section aria-labelledby="veh-list-h" className={`mt-4 overflow-hidden ${CARD} ${ENTER}`} style={enterDelay(3)}>
+        <h2 id="veh-list-h" className="sr-only">회사 차량 목록</h2>
+        {!filtered.length ? (
+          vehicles.length
+            ? <Empty bare title="검색 조건에 맞는 차량이 없어요" desc="검색어나 차량 상태를 바꿔 보세요." action={<button type="button" onClick={clear} className={officeBtn('outline')}>검색 조건 지우기</button>} />
+            : <Empty bare title="등록된 차량이 없어요" desc="차량 등록 버튼으로 추가해 주세요." action={<button type="button" onClick={() => edit(null)} className={officeBtn('primary', 'lg')}><OfficeIcon name="plus" size={18} />차량 등록</button>} />
+        ) : (
+          <div className="@container">
+            <div aria-hidden="true" className={`hidden h-10 border-b border-gray-200 bg-gray-50 px-5 text-[14px] font-semibold text-gray-600 @min-[720px]:grid ${COLS}`}>
+              <span>차번</span>
+              <span className="@min-[1080px]:hidden">차종 · 최대 적재량</span>
+              <span className="hidden @min-[1080px]:block">차종</span>
+              <span className="hidden @min-[1080px]:block">최대 적재량</span>
+              <span>차량 상태</span>
+              <span className="hidden @min-[1080px]:block">승인</span>
+              <span>담당 기사</span>
+              <span className="text-right">관리</span>
+            </div>
+            <ul>
+              {shown.map(v => (
+                <li key={v.id} className={`relative border-b border-gray-100 px-5 py-3 last:border-b-0 hover:bg-gray-50 ${EASE_COLOR} ${COLS}`}>
+                  {/* DOM 순서 = 넓은 칸 순서. 720 미만만 order 로 [차번 | 상태] 다음 줄에 차종 · 담당 기사 · 버튼 */}
+                  {/* 차번: 실제 링크 + after 로 줄 전체 */}
+                  <div className="order-1 min-w-0 @min-[720px]:order-none">
+                    <Link to={`${VEHICLE_PATH}/${v.id}`} aria-label={`${v.plate} 상세 정보 보기`} className={ROW_LINK}><PlateChip number={v.plate} /></Link>
+                    <p className="text-[14px] font-semibold leading-5 @min-[1080px]:hidden"><span className="sr-only">승인 </span><Approval v={v} /></p>
+                  </div>
+                  <p className="order-3 col-span-2 text-[15px] leading-6 text-gray-800 @min-[720px]:order-none @min-[720px]:col-span-1 @min-[1080px]:hidden">
+                    <Lbl>차종</Lbl>{vehicleLabel(v.type)} · <span className="tabular-nums">{v.tonnage} t</span>
+                  </p>
+                  <p className="hidden text-[15px] leading-6 text-gray-800 @min-[1080px]:block"><span className="sr-only">차종 </span>{vehicleLabel(v.type)}</p>
+                  <p className="hidden text-[15px] leading-6 tabular-nums text-gray-800 @min-[1080px]:block"><span className="sr-only">최대 적재량 </span>{v.tonnage} t</p>
+                  <p className="order-2 justify-self-end @min-[720px]:order-none @min-[720px]:justify-self-start">
+                    <span className="sr-only">차량 상태 </span><NeutralChip>{VEHICLE_STATE[v.status] ?? v.status}</NeutralChip>
+                  </p>
+                  <p className="hidden text-[14px] font-semibold leading-5 @min-[1080px]:block"><span className="sr-only">승인 </span><Approval v={v} /></p>
+                  <p className="order-4 col-span-2 text-[15px] leading-6 text-gray-800 @min-[720px]:order-none @min-[720px]:col-span-1">
+                    <Lbl>담당 기사</Lbl>{v.driver || <span className="text-gray-600">없음</span>}
+                  </p>
+                  {/* 줄 링크 위로 올라와 따로 눌림 (relative z-1) */}
+                  <div className="relative z-[1] order-5 col-span-2 flex flex-wrap gap-2 @min-[720px]:order-none @min-[720px]:col-span-1 @min-[720px]:justify-end">
+                    <button type="button" className={`${officeBtn('outline')} ${LOCKED}`} disabled={v.busy || approving !== null} aria-label={`${v.plate} 정보 수정`} onClick={() => edit(v)}>{v.busy ? '배차 진행 중' : '수정'}</button>
+                    {!approved(v) && (
+                      <button type="button" className={`${officeBtn('primary')} ${LOCKED}`} disabled={approving !== null && approving !== v.id} aria-busy={approving === v.id || undefined}
+                        aria-label={`${v.plate} 차량 승인 (임시)`} onClick={approving === v.id ? undefined : () => approve(v)}>
+                        {approving === v.id ? '승인 중…' : '차량 승인 (임시)'}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* 쪽: 왼쪽 "23대 중 1~10", 가운데 쪽 번호 (요청 목록과 같은 자리) */}
+        {filtered.length > 0 && (
+          <div className="grid grid-cols-1 items-center justify-items-center gap-2 border-t border-gray-200 px-5 py-3 sm:grid-cols-[1fr_auto_1fr] sm:justify-items-stretch sm:gap-3">
+            <p className="text-[14px] leading-5 tabular-nums text-gray-600">총 {filtered.length}대 중 {start + 1}~{start + shown.length}</p>
+            <div className="[&>nav]:mt-0">
+              <Pagination page={current} totalPages={pages} onChange={setPage} />
+            </div>
+            <span aria-hidden="true" className="hidden sm:block" />
+          </div>
+        )}
       </section>
+      <OfficeToast toast={toast} onClose={closeToast} />
     </>
   )
+}
+
+// 승인 상태: 미승인만 주황 글자 (화주가 할 일). 승인 완료는 회색
+function Approval({ v }) {
+  return approved(v) ? <span className="text-gray-700">{approvalLabel(v)}</span> : <span className="text-amber-800">{approvalLabel(v)}</span>
 }
