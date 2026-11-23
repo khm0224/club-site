@@ -134,6 +134,25 @@ export function Field({ label, required, hint, error, invalid = false, skin, ton
   const note = error || hint
   const ctx = { id, labelId: `${id}-label`, describedBy: note ? `${id}-note` : undefined, invalid: bad, setLabelOnly }
   const office = skin === 'office'
+  // skin="public"(로그인 · 가입 · 비밀번호 찾기, 메인 공개 화면 모양): 이름표 15px 600 slate-800 · 도움말 14px slate-600 · 오류 = 경고 그림 + 14px rose-700. 연결 방식은 같음
+  if (skin === 'public') {
+    return (
+      <div>
+        <label id={ctx.labelId} htmlFor={labelOnly ? undefined : id} className={`mb-2 block text-[15px] font-semibold leading-6 ${bad ? 'text-rose-700' : 'text-slate-800'}`}>
+          {label} {required && <span className="text-rose-700" aria-hidden="true">*</span>}
+        </label>
+        <FieldCtx.Provider value={ctx}>{children}</FieldCtx.Provider>
+        {note && (error
+          ? (
+            <p id={ctx.describedBy} className="mt-2 flex items-start gap-1.5 text-[14px] font-medium leading-5 text-rose-700">
+              <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5L2.5 20h19zM12 10v4.5M12 17.3v.2" /></svg>
+              <span className="min-w-0">{note}</span>
+            </p>
+          )
+          : <p id={ctx.describedBy} className="mt-2 text-[14px] leading-5 text-slate-600">{note}</p>)}
+      </div>
+    )
+  }
   if (tone === 'console') {
     return (
       <div>

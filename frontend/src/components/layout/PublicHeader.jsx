@@ -8,7 +8,8 @@ import { homeOf } from '../../utils/routes'
  * 공개 화면 헤더.
  * links: 같은 페이지 안 이동 메뉴 [{ href: '#fee', label: '요금 안내' }] (메인에서만 넘김, 768px 이상에서 보임)
  * - 맨 위에서는 히어로 윗부분과 같은 색(indigo-50)으로 이어지고, 스크롤하면 흰 바탕 + 아래 선이 생긴다 (반투명·블러는 쓰지 않음)
- * - 메뉴는 버튼 모양 없이 글자만. 지금 보고 있는 섹션은 진하게, 나머지는 흐리게 (토스식)
+ * - 메뉴는 버튼 모양 없이 글자만. 지금 보고 있는 섹션은 진하게, 나머지는 slate-600 (indigo-50 위 4.5:1 이상)
+ * - 누르는 곳은 모두 44px 이상 (로고 · 섹션 링크 · 메뉴 · 로그인 · 시작하기 · 내 화면으로)
  */
 export default function PublicHeader({ links = [] }) {
   const user = useSelector((s) => s.user)
@@ -24,7 +25,7 @@ export default function PublicHeader({ links = [] }) {
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-12">
-          <Link to="/" className={`rounded-md ${FOCUS}`}><Logo /></Link>
+          <Link to="/" className={`inline-flex min-h-11 items-center rounded-md ${FOCUS}`}><Logo /></Link>
           {links.length > 0 && (
             <nav aria-label="페이지 안내" className="hidden items-center gap-7 md:flex">
               {links.map((l) => {
@@ -34,7 +35,7 @@ export default function PublicHeader({ links = [] }) {
                     key={l.href}
                     href={l.href}
                     aria-current={on ? 'location' : undefined}
-                    className={`rounded py-2 text-[15px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'text-slate-900' : 'text-slate-500 hover:text-slate-900'}`}
+                    className={`inline-flex h-11 min-w-11 items-center justify-center rounded text-[15px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${on ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
                   >
                     {l.label}
                   </a>
@@ -49,11 +50,11 @@ export default function PublicHeader({ links = [] }) {
         <nav aria-label="계정" className="flex items-center gap-2 text-[15px] font-semibold sm:gap-5">
           {/* 로그인 여부를 서버에서 받기 전에는 비워 둠 (로그인 · 시작하기가 잠깐 보였다 바뀌지 않게) */}
           {!ready ? null : user ? (
-            <Link to={homeOf(user.userType)} className={`inline-flex h-9 items-center rounded-lg bg-slate-900 px-4 text-[14px] text-white transition-colors hover:bg-slate-700 motion-reduce:transition-none ${FOCUS}`}>내 화면으로</Link>
+            <Link to={homeOf(user.userType)} className={`inline-flex h-11 items-center rounded-xl bg-slate-900 px-4 text-[15px] text-white transition-colors hover:bg-slate-700 motion-reduce:transition-none ${FOCUS}`}>내 화면으로</Link>
           ) : (
             <>
-              <Link to="/login" className={`rounded px-2 py-2 text-slate-700 transition-colors hover:text-slate-900 motion-reduce:transition-none sm:px-0 ${FOCUS}`}>로그인</Link>
-              <Link to="/signup" className={`inline-flex h-9 items-center rounded-lg bg-slate-900 px-4 text-[14px] text-white transition-colors hover:bg-slate-700 motion-reduce:transition-none ${FOCUS}`}>시작하기</Link>
+              <Link to="/login" className={`inline-flex h-11 min-w-11 items-center justify-center rounded px-2 text-slate-700 transition-colors hover:text-slate-900 motion-reduce:transition-none sm:px-1 ${FOCUS}`}>로그인</Link>
+              <Link to="/signup" className={`inline-flex h-11 items-center rounded-xl bg-slate-900 px-4 text-[15px] text-white transition-colors hover:bg-slate-700 motion-reduce:transition-none ${FOCUS}`}>시작하기</Link>
             </>
           )}
         </nav>
@@ -78,7 +79,7 @@ function MobileSectionMenu({ links, active }) {
   return (
     <div ref={box} className="md:hidden">
       <button type="button" aria-expanded={open} aria-controls="public-section-menu" onClick={() => setOpen((v) => !v)}
-        className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[14px] text-slate-700 hover:bg-slate-100 ${FOCUS}`}>
+        className={`inline-flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-[15px] text-slate-700 hover:bg-slate-100 ${FOCUS}`}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d={open ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} /></svg>
         메뉴
       </button>

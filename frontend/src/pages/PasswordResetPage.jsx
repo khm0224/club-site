@@ -4,7 +4,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { confirmPasswordReset, requestPasswordReset } from '../api/authApi'
 import { errorMessage } from '../api/axios'
 import { phoneFormat } from '../utils/format'
-import { Alert, Button, Field, Input, FOCUS } from '../components/common/ui'
+import { Alert, Field, Input, FOCUS } from '../components/common/ui'
+import PublicButton from '../components/auth/PublicButton'
+import { AUTH_H1, AUTH_LEAD, BTN_PRIMARY, INVALID_PH, TEXT_BTN, TEXT_LINK } from '../components/auth/publicLook'
 import PublicHeader from '../components/layout/PublicHeader'
 
 const RESEND_WAIT = 60 // 서버 S2 규칙과 같음 (60초 안 재요청은 429)
@@ -131,62 +133,63 @@ export default function PasswordResetPage() {
   return (
     <div className="min-h-screen bg-white">
       <PublicHeader />
-      <main className="mx-auto w-full max-w-[22.5rem] px-4 pb-16 pt-14 sm:pt-20">
-        <h1 className="text-2xl font-bold text-slate-900">비밀번호 찾기</h1>
-        <p className="mt-1.5 text-[15px] text-slate-600">
+      {/* 공개 화면 모양 (메인과 같은 글자 · 버튼, publicLook) */}
+      <main className="mx-auto w-full max-w-[26rem] px-4 pb-20 pt-12 sm:pt-16">
+        <h1 className={AUTH_H1}>비밀번호 찾기</h1>
+        <p className={AUTH_LEAD}>
           {step === 'info' ? '가입한 이메일과 본인인증한 휴대폰 번호를 입력해 주세요.' : '문자로 받은 인증번호와 새 비밀번호를 입력해 주세요.'}
         </p>
 
-        <Alert live className="mt-8">{error}</Alert>
+        <Alert live className="mt-10">{error}</Alert>
 
         {step === 'info' ? (
-          <form onSubmit={onRequest} noValidate className={`space-y-4 ${error ? 'mt-4' : 'mt-8'}`}>
-            <Field label="이메일" error={fieldErrors.email}>
-              <Input ref={emailRef} name="email" type="email" autoComplete="email" placeholder="name@company.com" value={info.email}
+          <form onSubmit={onRequest} noValidate className={`space-y-5 ${INVALID_PH} ${error ? 'mt-4' : 'mt-10'}`}>
+            <Field skin="public" label="이메일" error={fieldErrors.email}>
+              <Input big ref={emailRef} name="email" type="email" autoComplete="email" placeholder="name@company.com" value={info.email}
                 onChange={(e) => { setInfo({ ...info, email: e.target.value }); clearFieldError('email') }} autoFocus />
             </Field>
-            <Field label="휴대폰 번호" error={fieldErrors.phone}>
-              <Input name="phone" inputMode="numeric" autoComplete="tel" placeholder="010-0000-0000" value={info.phone}
+            <Field skin="public" label="휴대폰 번호" error={fieldErrors.phone}>
+              <Input big name="phone" inputMode="numeric" autoComplete="tel" placeholder="010-0000-0000" value={info.phone}
                 onChange={(e) => { setInfo({ ...info, phone: phoneFormat(e.target.value) }); clearFieldError('phone') }} />
             </Field>
-            <Button type="submit" size="lg" className="mt-6 w-full" busy={busy}>{busy ? '보내는 중…' : '인증번호 받기'}</Button>
+            <PublicButton type="submit" className={`${BTN_PRIMARY} mt-2`} busy={busy}>{busy ? '보내는 중…' : '인증번호 받기'}</PublicButton>
           </form>
         ) : (
-          <form onSubmit={onReset} noValidate className={`space-y-4 ${error ? 'mt-4' : 'mt-8'}`}>
+          <form onSubmit={onReset} noValidate className={`space-y-5 ${INVALID_PH} ${error ? 'mt-4' : 'mt-10'}`}>
             <Alert live type="info">{notice}</Alert>
             {import.meta.env.DEV && (
               // 시연: 문자 대신 백엔드 콘솔에 찍힘 (응답 · 화면에는 일부러 없음)
-              <p className="rounded-lg border border-dashed border-slate-300 px-4 py-3 text-[13px] text-slate-600">
-                <span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[12px] font-semibold text-slate-500">시연용</span>
+              <p className="rounded-lg border border-dashed border-slate-300 px-4 py-3 text-[14px] text-slate-600">
+                <span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[14px] font-semibold text-slate-700">시연용</span>
                 인증번호는 백엔드 콘솔의 <b className="font-semibold">[문자 발송 흉내]</b> 줄에 있어요.
               </p>
             )}
-            <Field label="인증번호" hint="3분 안에 입력해 주세요." error={fieldErrors.code}>
-              <Input ref={codeRef} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6자리 숫자" value={form.code}
+            <Field skin="public" label="인증번호" hint="3분 안에 입력해 주세요." error={fieldErrors.code}>
+              <Input big ref={codeRef} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6자리 숫자" value={form.code}
                 onChange={(e) => { setForm({ ...form, code: e.target.value.replace(/\D/g, '') }); clearFieldError('code') }} />
             </Field>
-            <Field label="새 비밀번호" hint="8~50자" error={fieldErrors.newPassword}>
-              <Input name="newPassword" type="password" autoComplete="new-password" value={form.newPassword}
+            <Field skin="public" label="새 비밀번호" hint="8~50자" error={fieldErrors.newPassword}>
+              <Input big name="newPassword" type="password" autoComplete="new-password" value={form.newPassword}
                 onChange={(e) => { setForm({ ...form, newPassword: e.target.value }); clearFieldError('newPassword') }} />
             </Field>
-            <Field label="새 비밀번호 확인" error={fieldErrors.confirm}>
-              <Input name="confirm" type="password" autoComplete="new-password" value={form.confirm}
+            <Field skin="public" label="새 비밀번호 확인" error={fieldErrors.confirm}>
+              <Input big name="confirm" type="password" autoComplete="new-password" value={form.confirm}
                 onChange={(e) => { setForm({ ...form, confirm: e.target.value }); clearFieldError('confirm') }} />
             </Field>
-            <Button type="submit" size="lg" className="mt-6 w-full" busy={busy}>{busy ? '바꾸는 중…' : '비밀번호 바꾸기'}</Button>
-            <div className="flex items-center justify-between text-[14px]">
-              <button type="button" onClick={backToInfo} className={`rounded font-semibold text-slate-500 hover:text-slate-900 ${FOCUS}`}>정보 다시 입력</button>
+            <PublicButton type="submit" className={`${BTN_PRIMARY} mt-2`} busy={busy}>{busy ? '바꾸는 중…' : '비밀번호 바꾸기'}</PublicButton>
+            <div className="flex items-center justify-between text-[15px]">
+              <button type="button" onClick={backToInfo} className={TEXT_BTN}>정보 다시 입력</button>
               <button type="button" onClick={send} disabled={busy || resendLeft > 0}
-                className={`rounded font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 disabled:text-slate-400 disabled:no-underline ${FOCUS}`}>
+                className={`inline-flex min-h-11 items-center rounded px-1 font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline ${FOCUS}`}>
                 {resendLeft > 0 ? <>다시 받기 <span className="tabular-nums">({resendLeft}초)</span></> : '다시 받기'}
               </button>
             </div>
           </form>
         )}
 
-        <p className="mt-6 border-t border-slate-200 pt-6 text-sm text-slate-600">
-          비밀번호가 생각났나요?{' '}
-          <Link to="/login" className={`rounded font-semibold text-indigo-700 underline-offset-4 hover:underline ${FOCUS}`}>로그인</Link>
+        <p className="mt-8 flex flex-wrap items-center gap-x-2 border-t border-slate-200 pt-6 text-[16px] text-slate-600">
+          비밀번호가 생각났나요?
+          <Link to="/login" className={TEXT_LINK}>로그인</Link>
         </p>
       </main>
     </div>

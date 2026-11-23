@@ -3,7 +3,9 @@ import { flushSync } from 'react-dom'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { checkEmail, signupCompany, signupDriver, signupPersonal } from '../api/authApi'
 import { errorMessage } from '../api/axios'
-import { Alert, Button, FOCUS, Field, Input, Logo } from '../components/common/ui'
+import { Alert, FOCUS, Field, Input, Logo } from '../components/common/ui'
+import PublicButton from '../components/auth/PublicButton'
+import { AUTH_H1, AUTH_H2, AUTH_KICKER, AUTH_LEAD, BTN_OUTLINE, BTN_PRIMARY, INVALID_PH, TEXT_BTN, TEXT_LINK } from '../components/auth/publicLook'
 import PolicyAgreeRow from '../components/account/PolicyAgreeRow'
 import { bizFormat } from '../utils/format'
 
@@ -243,52 +245,53 @@ export default function SignupPage() {
   const emailNote = emailState === 'dup' ? MSG.emailDup : emailState === 'ok' ? MSG.emailOk : ''
 
   return (
-    <div className="min-h-screen px-4 py-10">
-      <div className="mx-auto w-full max-w-2xl">
-        <div className="mb-8 flex justify-center">
-          <Link to="/" className={`rounded-lg ${FOCUS}`}><Logo /></Link>
+    <div className="min-h-screen bg-white">
+      {/* 공개 화면 머리줄 모양 (로고만 — 키보드 순서가 예전과 같게) */}
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center px-4 sm:px-6 lg:px-8">
+          <Link to="/" className={`inline-flex min-h-11 items-center rounded-md ${FOCUS}`}><Logo /></Link>
         </div>
+      </header>
+      <main className="mx-auto w-full max-w-2xl px-4 pb-20 pt-12 sm:pt-16">
 
         {!role ? (
           /* 1단계: 유형 선택 */
-          <div className="rounded-3xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
-            <h1 className="text-2xl font-bold">회원가입</h1>
-            <p className="mt-1 text-sm text-slate-500">어떤 회원으로 가입할지 선택해 주세요.</p>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div>
+            <h1 className={AUTH_H1}>회원가입</h1>
+            <p className={AUTH_LEAD}>어떤 회원으로 가입할지 선택해 주세요.</p>
+            {/* 고르는 칸: 색 상자 없이 흰 바탕 + 회색 테두리 (마우스를 올리면 진한 테두리) */}
+            <div className="mt-10 grid gap-4 sm:grid-cols-2">
               {[
-                { r: 'COMPANY', t: '화주', d: '운송 요청을 등록하고 진행 상황을 확인해요.', icon: 'M4 21V7l8-4 8 4v14M9 21v-6h6v6' },
-                { r: 'DRIVER', t: '기사', d: '내 차량에 맞는 요청을 수락하고 운송해요.', icon: 'M3 7h13v10H3zM16 10h4l1 3v4h-5' },
+                { r: 'COMPANY', t: '화주', d: '운송 요청을 등록하고 진행 상황을 확인해요.' },
+                { r: 'DRIVER', t: '기사', d: '내 차에 맞는 요청에 지원하고 운송해요.' },
               ].map((o) => (
                 <button key={o.r} type="button" onClick={() => { resetChecks(); setParams({ role: o.r }) }}
-                  className={`group rounded-2xl p-6 text-left ring-1 ring-slate-200 transition-[background-color,box-shadow] motion-reduce:transition-none hover:bg-indigo-50/50 hover:ring-2 hover:ring-indigo-600 ${FOCUS}`}>
-                  <span className="grid h-12 w-12 place-items-center rounded-xl bg-indigo-50 text-indigo-700 group-hover:bg-indigo-700 group-hover:text-white">
-                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d={o.icon} /></svg>
-                  </span>
-                  <p className="mt-4 text-lg font-bold">{o.t}</p>
-                  <p className="mt-1 text-sm text-slate-500">{o.d}</p>
+                  className={`flex min-h-32 flex-col items-start rounded-xl border border-slate-300 bg-white p-6 text-left transition-colors motion-reduce:transition-none hover:border-slate-900 hover:bg-slate-50 ${FOCUS}`}>
+                  <span className="text-xl font-bold text-slate-900">{o.t}</span>
+                  <span className="mt-2 text-[16px] leading-relaxed text-slate-600">{o.d}</span>
                 </button>
               ))}
             </div>
-            <p className="mt-6 text-center text-sm text-slate-500">이미 계정이 있나요? <Link to="/login" className={`rounded font-semibold text-indigo-700 ${FOCUS}`}>로그인</Link></p>
+            <p className="mt-8 flex flex-wrap items-center gap-x-2 text-[16px] text-slate-600">이미 계정이 있나요? <Link to="/login" className={TEXT_LINK}>로그인</Link></p>
           </div>
         ) : (
           /* 2단계: 정보 입력 — 브라우저 기본 검사 말풍선 대신 칸 아래 한 줄(design.md 3.5) */
-          <form onSubmit={onSubmit} noValidate className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
-            <div className="flex items-center justify-between">
+          <form onSubmit={onSubmit} noValidate className={INVALID_PH}>
+            <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold text-indigo-700">{isShipper ? '화주' : '기사'} 회원가입</p>
-                <h1 className="mt-1 text-2xl font-bold">정보를 입력해 주세요</h1>
+                <p className={AUTH_KICKER}>{isShipper ? '화주' : '기사'} 회원가입</p>
+                <h1 className={`mt-2 ${AUTH_H1}`}>정보를 입력해 주세요</h1>
               </div>
-              <button type="button" onClick={() => { resetChecks(); setParams({}) }} className={`rounded text-sm font-semibold text-slate-500 hover:text-slate-800 ${FOCUS}`}>유형 변경</button>
+              <button type="button" onClick={() => { resetChecks(); setParams({}) }} className={`${TEXT_BTN} shrink-0 text-[15px]`}>유형 변경</button>
             </div>
 
-            <div className="mt-6 space-y-6">
+            <div className="mt-10 space-y-10">
               {isShipper && (
                 <fieldset>
-                  <legend className="text-sm font-bold text-slate-900">가입 유형</legend>
+                  <legend className={AUTH_H2}>가입 유형</legend>
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     {[['personal', '개인'], ['company', '회사']].map(([type, label]) => (
-                      <label key={type} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 font-semibold has-checked:border-indigo-600 has-checked:bg-indigo-50">
+                      <label key={type} className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-slate-300 px-4 py-2 text-[16px] font-semibold text-slate-900 has-checked:border-indigo-700 has-checked:bg-indigo-50">
                         <input
                           type="radio"
                           name="signupType"
@@ -299,7 +302,7 @@ export default function SignupPage() {
                             setFieldErrors({})
                             setParams({ role, type })
                           }}
-                          className="accent-indigo-700"
+                          className="h-5 w-5 accent-indigo-700"
                         />
                         {label}
                       </label>
@@ -308,67 +311,68 @@ export default function SignupPage() {
                 </fieldset>
               )}
 
-              <section className="space-y-4">
-                <h2 className="text-sm font-bold text-slate-900">계정 정보</h2>
-                <Field label="이메일 (로그인 아이디)" required
+              <section className="space-y-5">
+                <h2 className={AUTH_H2}>계정 정보</h2>
+                <Field skin="public" label="이메일 (로그인 아이디)" required
                   error={fieldErrors.email || (emailState === 'dup' && MSG.emailDup)}
                   hint={emailState === 'ok' ? MSG.emailOk : undefined}>
                   <div className="flex gap-2">
-                    <Input name="email" type="email" value={form.email} onChange={onChange} onBlur={onCheckEmail} placeholder="name@company.com" />
-                    <Button type="button" variant="outline" className="shrink-0" onClick={onCheckEmail}>중복 확인</Button>
+                    <Input big name="email" type="email" value={form.email} onChange={onChange} onBlur={onCheckEmail} placeholder="name@company.com" />
+                    <button type="button" className={`${BTN_OUTLINE} shrink-0`} onClick={onCheckEmail}>중복 확인</button>
                   </div>
                 </Field>
                 {/* 중복 확인 결과를 화면 낭독기가 읽도록 (눈에 보이는 문구는 칸 아래 한 줄) */}
                 <p role="status" className="sr-only">{emailNote}</p>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="비밀번호" required hint="8자 이상" error={fieldErrors.password}>
-                    <Input name="password" type="password" value={form.password} onChange={onChange} autoComplete="new-password" />
+                <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                  <Field skin="public" label="비밀번호" required hint="8자 이상" error={fieldErrors.password}>
+                    <Input big name="password" type="password" value={form.password} onChange={onChange} autoComplete="new-password" />
                   </Field>
-                  <Field label="비밀번호 확인" required error={fieldErrors.passwordConfirm}>
-                    <Input name="passwordConfirm" type="password" value={form.passwordConfirm} onChange={onChange} onBlur={onConfirmBlur} autoComplete="new-password" />
+                  <Field skin="public" label="비밀번호 확인" required error={fieldErrors.passwordConfirm}>
+                    <Input big name="passwordConfirm" type="password" value={form.passwordConfirm} onChange={onChange} onBlur={onConfirmBlur} autoComplete="new-password" />
                   </Field>
-                  <Field label={isShipper && !isPersonal ? '담당자 이름' : '이름'} required error={fieldErrors.name}>
-                    <Input name="name" value={form.name} onChange={onChange} />
+                  <Field skin="public" label={isShipper && !isPersonal ? '담당자 이름' : '이름'} required error={fieldErrors.name}>
+                    <Input big name="name" value={form.name} onChange={onChange} />
                   </Field>
-                  <Field label="휴대폰 번호" error={fieldErrors.phone}>
-                    <Input name="phone" value={form.phone} onChange={onChange} placeholder="010-1234-5678" inputMode="numeric" />
+                  <Field skin="public" label="휴대폰 번호" error={fieldErrors.phone}>
+                    <Input big name="phone" value={form.phone} onChange={onChange} placeholder="010-1234-5678" inputMode="numeric" />
                   </Field>
                 </div>
               </section>
 
               {isShipper && !isPersonal && (
-                <section className="space-y-4 border-t border-slate-100 pt-6">
-                  <h2 className="text-sm font-bold text-slate-900">회사 정보</h2>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="회사명" required error={fieldErrors.companyName}><Input name="companyName" value={form.companyName} onChange={onChange} /></Field>
-                    <Field label="사업자등록번호" required error={fieldErrors.businessNumber}><Input name="businessNumber" value={form.businessNumber} onChange={onChange} placeholder="000-00-00000" inputMode="numeric" /></Field>
-                    <Field label="대표자명"><Input name="representativeName" value={form.representativeName} onChange={onChange} /></Field>
-                    <Field label="회사 전화번호"><Input name="companyPhone" value={form.companyPhone} onChange={onChange} inputMode="numeric" /></Field>
+                <section className="space-y-5 border-t border-slate-200 pt-10">
+                  <h2 className={AUTH_H2}>회사 정보</h2>
+                  <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                    <Field skin="public" label="회사명" required error={fieldErrors.companyName}><Input big name="companyName" value={form.companyName} onChange={onChange} /></Field>
+                    <Field skin="public" label="사업자등록번호" required error={fieldErrors.businessNumber}><Input big name="businessNumber" value={form.businessNumber} onChange={onChange} placeholder="000-00-00000" inputMode="numeric" /></Field>
+                    <Field skin="public" label="대표자명"><Input big name="representativeName" value={form.representativeName} onChange={onChange} /></Field>
+                    <Field skin="public" label="회사 전화번호"><Input big name="companyPhone" value={form.companyPhone} onChange={onChange} inputMode="numeric" /></Field>
                   </div>
-                  <Field label="회사 주소"><Input name="address" value={form.address} onChange={onChange} /></Field>
+                  <Field skin="public" label="회사 주소"><Input big name="address" value={form.address} onChange={onChange} /></Field>
                 </section>
               )}
               {role === 'DRIVER' && (
-                <section className="space-y-4 border-t border-slate-100 pt-6">
-                  <h2 className="text-sm font-bold text-slate-900">기사 정보</h2>
-                  <p className="-mt-2 text-xs text-slate-500">일하는 방식(직영 · 지입 · 개인 · 혼합)은 가입 후 인증할 때 선택해요. 차량은 인증 후 [차량 · 내 정보] 화면에서 등록합니다.</p>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="운전면허 번호" required error={fieldErrors.licenseNumber}><Input name="licenseNumber" value={form.licenseNumber} onChange={onChange} placeholder="11-23-456789-01" /></Field>
-                    <Field label="면허 만료일"><Input name="licenseExpiryDate" type="date" value={form.licenseExpiryDate} onChange={onChange} /></Field>
-                    <Field label="주 활동 지역"><Input name="mainLocation" value={form.mainLocation} onChange={onChange} placeholder="예) 경기 남부" /></Field>
-                    <Field label="선호 시작 시간"><Input name="preferredStartTime" type="time" value={form.preferredStartTime} onChange={onChange} /></Field>
-                    <Field label="선호 종료 시간"><Input name="preferredEndTime" type="time" value={form.preferredEndTime} onChange={onChange} /></Field>
+                <section className="space-y-5 border-t border-slate-200 pt-10">
+                  <h2 className={AUTH_H2}>기사 정보</h2>
+                  <p className="-mt-2 text-[15px] leading-relaxed text-slate-600">일하는 방식(직영 · 지입 · 개인 · 혼합)은 가입 후 인증할 때 선택해요. 차량은 인증 후 [차량 · 내 정보] 화면에서 등록합니다.</p>
+                  <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                    <Field skin="public" label="운전면허 번호" required error={fieldErrors.licenseNumber}><Input big name="licenseNumber" value={form.licenseNumber} onChange={onChange} placeholder="11-23-456789-01" /></Field>
+                    <Field skin="public" label="면허 만료일"><Input big name="licenseExpiryDate" type="date" value={form.licenseExpiryDate} onChange={onChange} /></Field>
+                    <Field skin="public" label="주 활동 지역"><Input big name="mainLocation" value={form.mainLocation} onChange={onChange} placeholder="예) 경기 남부" /></Field>
+                    <Field skin="public" label="선호 시작 시간"><Input big name="preferredStartTime" type="time" value={form.preferredStartTime} onChange={onChange} /></Field>
+                    <Field skin="public" label="선호 종료 시간"><Input big name="preferredEndTime" type="time" value={form.preferredEndTime} onChange={onChange} /></Field>
                   </div>
                 </section>
               )}
 
-              <fieldset className="space-y-2.5 border-t border-slate-100 pt-6">
-                <legend className="mb-2 text-sm font-bold text-slate-900">약관 동의</legend>
+              <div className="border-t border-slate-200 pt-10"><fieldset className="space-y-1">
+                <legend className={`mb-3 ${AUTH_H2}`}>약관 동의</legend>
                 {[
                   ['terms', 'agreeTerms', '이용약관에 동의합니다'],
                   ['privacy', 'agreePrivacy', '개인정보 수집 · 이용에 동의합니다'],
                 ].map(([type, name, label]) => (
                   <PolicyAgreeRow
+                    size="lg"
                     key={name}
                     type={type}
                     name={name}
@@ -377,17 +381,17 @@ export default function SignupPage() {
                     onChange={(e) => { setForm((f) => ({ ...f, [name]: e.target.checked })); setError('') }}
                   />
                 ))}
-              </fieldset>
+              </fieldset></div>
 
               {/* 칸을 알 수 없는 서버 오류 · 약관 미동의: 제출 버튼 바로 위. 칸은 늘 그려 두고 문구만 넣고 뺌 */}
               <div>
                 <Alert live className="mb-4">{error}</Alert>
-                <Button type="submit" size="lg" className="w-full" busy={loading}>{loading ? '가입 중…' : '회원가입'}</Button>
+                <PublicButton type="submit" className={BTN_PRIMARY} busy={loading}>{loading ? '가입 중…' : '회원가입'}</PublicButton>
               </div>
             </div>
           </form>
         )}
-      </div>
+      </main>
     </div>
   )
 }
