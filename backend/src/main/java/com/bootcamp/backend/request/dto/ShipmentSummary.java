@@ -47,6 +47,7 @@ public record ShipmentSummary(
 		BigDecimal estimatedFare,
 		PaymentMethod paymentMethod,
 		boolean urgent,
+        boolean urgentSurcharge,
 		LocalDateTime pickupAt,
 		LocalDateTime deliveryDueAt,
 		String pickupMemo,
@@ -57,13 +58,19 @@ public record ShipmentSummary(
 		String companyName) {
 
 	public static ShipmentSummary from(Shipment s) {
+        return from(s, LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul")));
+    }
+
+    public static ShipmentSummary from(Shipment s, LocalDateTime now) {
 		return new ShipmentSummary(s.getShipmentId(), s.getTitle(), s.getGroupId(), s.getTripType(),
 				s.getPickupAddress(), s.getPickupDetailAddress(), s.getPickupSido(), s.getPickupSigungu(),
 				s.getDeliveryAddress(), s.getDeliveryDetailAddress(), s.getDeliverySido(), s.getDeliverySigungu(),
 				s.getCargoType(), s.getCargoDescription(), s.getCargoPackagingType(), s.getCargoQuantity(),
 				s.getCargoWeightKg(), s.getCargoTemperature(), s.isFragile(), s.isNonStackable(), s.isKeepDry(),
 				s.getRequiredVehicleType(), s.getRequiredTonnage(), s.isRequiresLift(), s.getDistanceKm(),
-				s.getEstimatedFare(), s.getPaymentMethod(), s.isUrgent(), s.getPickupAt(), s.getDeliveryDueAt(),
+				s.getEstimatedFare(), s.getPaymentMethod(), s.isUrgent() || (s.getStatus() == ShipmentStatus.REQUESTED
+                    && com.bootcamp.backend.request.service.RecruitmentPolicy.urgent(s.getPickupAt(), now)),
+                s.isUrgent(), s.getPickupAt(), s.getDeliveryDueAt(),
 				s.getPickupMemo(), s.getDeliveryMemo(), s.getNotes(), s.getStatus(), s.getRequestedAt(),
 				s.getSenderCompany() == null ? null : s.getSenderCompany().getCompanyName());
 	}

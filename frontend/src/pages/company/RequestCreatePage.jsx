@@ -9,6 +9,7 @@ import RoutePanel from '../../components/company/request-form/RoutePanel'
 import ProvidedVehiclePicker from '../../components/company/request-form/ProvidedVehiclePicker'
 import StepCard from '../../components/company/request-form/StepCard'
 import { ConfirmStep, ProvidedStep, ScheduleStep, VehicleStep } from '../../components/company/request-form/StepBodies'
+import { recruitmentPhase, urgentSurchargeOf } from '../../utils/recruitment'
 import { MobileFeeBar, QuoteSide } from '../../components/company/request-form/QuotePanel'
 import { Key, Notice } from '../../components/company/request-form/formParts'
 import RequestMapPreview from '../../components/dev/RequestMapPreview'
@@ -155,7 +156,7 @@ function RequestCreateForm() {
   // 왕복을 해제해도 회수 입력은 보존하되 계산·전송에서는 제외합니다.
   const activeCargoItems = cargoItems.filter((item) => roundTrip || (!item.returnsToOrigin && item.from !== 'delivery'))
   // 긴급: (기본 + 거리 + 톤수)의 20% 할증 + 기사 목록 맨 위 (서버가 계산 · 정렬)
-  const [urgent, setUrgent] = useState(copied?.urgent ?? false)
+  const [urgent, setUrgent] = useState(urgentSurchargeOf(copied))
   const [sharedLoad, setSharedLoad] = useState(copied?.loadType === 'SHARED_ALLOWED')
   const [coordinates, setCoordinates] = useState(() => restored?.coordinates ?? {})
   const places = [['pickup', '상차지'], ...stopIds.map((id, index) => [id, `경유지 ${index + 1}`]), ['delivery', '최종 목적지'], ...(roundTrip ? [['return', '복귀지 (출발지)']] : [])]
@@ -172,6 +173,7 @@ function RequestCreateForm() {
   const [quoteNotice, setQuoteNotice] = useState('')
   const [refreshRoute, setRefreshRoute] = useState(0)
   const [now, setNow] = useState(Date.now)
+  const autoUrgent = recruitmentPhase(form.pickupAt, now) === 'urgent'
   const matchedDistance = roadDistance?.key === routeKey && roadDistance.addressKey === routeAddresses ? roadDistance : null
   const segmentDistances = places.slice(1).map((_, i) => matchedDistance ? matchedDistance.segmentMeters[i] / 1000 : null)
   const autoDistance = matchedDistance ? Math.round(matchedDistance.distanceMeters / 100) / 10 : null
@@ -400,7 +402,7 @@ function RequestCreateForm() {
   const stepCtx = {
     form, stopIds, cargoItems: activeCargoItems, roundTrip, coordinates, now, distanceKm, distanceError,
     vehicle, optionName, providedCount, providedRows, availability, providedSelection, providedSelectionKey,
-    urgent, sharedLoad,
+    urgent: urgent || autoUrgent, sharedLoad,
   }
   const stepErrors = STEPS.map((n) => validateStep(n, stepCtx, { submit: submitted }))
   const statusOf = (n) => {
@@ -666,7 +668,7 @@ function RequestCreateForm() {
           </StepCard>
 
           <StepCard {...stepProps(3)}>
-            <ScheduleStep form={form} onChange={onChange} stopIds={stopIds} roundTrip={roundTrip} urgent={urgent} onUrgent={setUrgent} errors={errors} />
+            <ScheduleStep form={form} onChange={onChange} stopIds={stopIds} roundTrip={roundTrip} urgent={urgent} autoUrgent={autoUrgent} onUrgent={setUrgent} errors={errors} />
           </StepCard>
 
           <StepCard {...stepProps(4)}>

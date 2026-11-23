@@ -81,6 +81,7 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 	private final NotificationService notificationService;
 	private final EntityManager entityManager;
 	private final Clock clock;
+    private final com.bootcamp.backend.request.service.RequestDeadlineTransition requestDeadline;
 
 	/** endAndReopen 이 끝낸 배차 · 다시 연 요청 행 + 다시 공개됐는지 (상차 시각 전이면 공개, M1) */
 	private record Ended(ShipmentAssignment assignment, Shipment shipment, boolean reopenedToDrivers) {
@@ -129,7 +130,7 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 		DecisionRef ref = ref(userId, assignmentId);
 		LocalDateTime now = LocalDateTime.now(clock);
 		Ended ended = endAndReopen(ref.getShipmentId(), ref.getGroupId(), assignmentId, userId, clean,
-				a -> pendingWithinDeadline(a, now, NOT_PENDING_REJECT), a -> a.reject(clean));
+				a -> pendingWithinDeadline(a, now, NOT_PENDING_REJECT), a -> a.reject(clean), now);
 
 		notificationService.send(ended.shipment().getSenderUser().getUserId(),
 				NotificationType.SHIPMENT_STATUS_CHANGED, "기사님이 배차를 거절했습니다",
@@ -152,7 +153,7 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 		Ended ended = endAndReopen(ref.getShipmentId(), ref.getGroupId(), assignmentId, userId, clean,
 				a -> a.getStatus() == AssignmentStatus.ACCEPTED ? null
 						: a.getStatus() == AssignmentStatus.PENDING ? PENDING_REJECT_FIRST : BEFORE_DEPARTURE,
-				a -> a.cancel(clean));
+				a -> a.cancel(clean), LocalDateTime.now(clock));
 
 		notificationService.send(ended.shipment().getSenderUser().getUserId(), NotificationType.ASSIGNMENT_CANCELLED,
 				"기사님이 배차를 취소했습니다",
@@ -178,7 +179,7 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 		Ended ended = endAndReopen(ref.getShipmentId(), ref.getGroupId(), assignmentId, userId, clean,
 				a -> a.getStatus() == AssignmentStatus.PENDING || a.getStatus() == AssignmentStatus.ACCEPTED ? null
 						: BEFORE_DEPARTURE,
-				a -> a.cancel(clean));
+				a -> a.cancel(clean), LocalDateTime.now(clock));
 
 		notificationService.send(ended.assignment().getDriver().getUser().getUserId(),
 				NotificationType.ASSIGNMENT_CANCELLED, "배차가 취소되었습니다",
@@ -208,7 +209,7 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 							throw new NotExpirable();
 						}
 						return null;
-					}, a -> a.cancel(EXPIRED_REASON));
+					}, a -> a.cancel(EXPIRED_REASON), now);
 		} catch (NotExpirable skipped) {
 			return false; // 이 메서드 안에서 잡으므로 트랜잭션은 rollback-only 가 되지 않음 (바뀐 것도 없음)
 		}
@@ -220,7 +221,7 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 		notificationService.send(ended.shipment().getSenderUser().getUserId(), NotificationType.ASSIGNMENT_CANCELLED,
 				"기사님이 기한 안에 수락하지 않았습니다",
 				title + (ended.reopenedToDrivers() ? "기사님이 기한 안에 수락하지 않아 다시 모집해요."
-						: "기사님이 기한 안에 수락하지 않아 배차가 취소됐어요. 상차 시각이 지나 기사에게 다시 공개하지 않았습니다."),
+						: "기사님이 기한 안에 수락하지 않아 배차가 취소됐어요. 상차 시각이 지나 운송 요청도 자동 취소되었습니다."),
 				ended.shipment().getShipmentId());
 		return true;
 	}
@@ -265,13 +266,12 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 	 * 5. 이력 2행 (배차 · 요청, 같은 사유). actorUserId = null 이면 시스템 (자동 만료, 10번 #16)
 	 */
 	private Ended endAndReopen(Long shipmentId, UUID groupId, Long assignmentId, Long actorUserId, String reason,
-			Function<ShipmentAssignment, String> conflictFor, Consumer<ShipmentAssignment> end) {
+			Function<ShipmentAssignment, String> conflictFor, Consumer<ShipmentAssignment> end, LocalDateTime now) {
 		Shipment shipment = lockForReopen(shipmentId, groupId);
 		ShipmentAssignment assignment = lockAssignment(assignmentId, conflictFor);
 		ShipmentApplication application = assignment.getShipmentApplication() == null ? null
 				: applicationRepository.findByIdForUpdate(assignment.getShipmentApplication().getShipmentApplicationId())
 						.orElseThrow();
-		LocalDateTime now = LocalDateTime.now(clock);
 
 		AssignmentStatus assignmentBefore = assignment.getStatus();
 		ShipmentStatus shipmentBefore = shipment.getStatus();
@@ -281,6 +281,8 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 		}
 		statusHistoryService.recordAssignment(assignment, assignmentBefore, actorUserId, reason);
 		statusHistoryService.recordShipment(shipment, shipmentBefore, actorUserId, reason);
+        entityManager.flush(); // Deadline protection must see the assignment's new closed state.
+        requestDeadline.closeLocked(shipment, now, false);
 		return new Ended(assignment, shipment, shipment.getPickupAt().isAfter(now));
 	}
 
@@ -321,6 +323,7 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 	}
 
 	private static String reopenNote(Ended ended) {
+        if (ended.shipment().getStatus() == ShipmentStatus.CANCELLED) return "상차 시각이 지나 운송 요청도 자동 취소되었습니다.";
 		return ended.reopenedToDrivers() ? "요청이 다시 공개되어 새 지원을 받습니다."
 				: "상차 시각이 지나 기사에게 다시 공개하지 않았습니다.";
 	}

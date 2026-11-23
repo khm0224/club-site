@@ -90,12 +90,12 @@ export function CountStepper({ label, value, min, max, onChange, unit, field, in
 }
 
 /** 체크 한 줄 (다른 화물과 함께 · 긴급 · 동의) — 판 전체가 누르는 곳 (44px 이상) */
-export function CheckRow({ checked, onChange, children, note, noteId, field, invalid = false, errorId, align = 'center' }) {
+export function CheckRow({ checked, onChange, children, note, noteId, field, invalid = false, errorId, align = 'center', disabled = false }) {
   return (
     <div className={`rounded-lg border ${invalid ? 'border-rose-300 bg-rose-50' : 'border-gray-200 bg-gray-50'}`}>
       {/* 여백까지 label 이라 판 어디를 눌러도 체크됨 */}
       <label className={`flex min-h-12 cursor-pointer gap-2.5 px-4 py-3 text-[14px] font-medium text-gray-900 ${note ? 'pb-1' : ''} ${align === 'start' ? 'items-start' : 'items-center'}`}>
-        <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} data-field={field}
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange?.(event.target.checked)} data-field={field}
           aria-invalid={invalid || undefined} aria-describedby={[noteId, errorId].filter(Boolean).join(' ') || undefined}
           className={`size-[18px] shrink-0 accent-indigo-700 ${align === 'start' ? 'mt-px' : ''} ${FOCUS}`} />
         <span>{children}</span>

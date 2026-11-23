@@ -53,7 +53,7 @@ class AssignmentExpiryServiceTest extends Ver18SpringTest {
 	private static final String REASON = "수락 기한이 지나 자동으로 취소됐어요.";
 	private static final String DRIVER_TEXT = "수락 기한이 지나 배차가 취소됐어요.";
 	private static final String SHIPPER_REOPENED = "기사님이 기한 안에 수락하지 않아 다시 모집해요.";
-	private static final String SHIPPER_PICKUP_PASSED = "기사님이 기한 안에 수락하지 않아 배차가 취소됐어요. 상차 시각이 지나 기사에게 다시 공개하지 않았습니다.";
+	private static final String SHIPPER_PICKUP_PASSED = "기사님이 기한 안에 수락하지 않아 배차가 취소됐어요. 상차 시각이 지나 운송 요청도 자동 취소되었습니다.";
 
 	@Autowired
 	JdbcTemplate jdbc;
@@ -223,7 +223,7 @@ class AssignmentExpiryServiceTest extends Ver18SpringTest {
 
 		assertEquals("CANCELLED", assignmentCol(id, "status"));
 		assertEquals("CANCELLED", appCol(a, "status"));
-		assertEquals("REQUESTED", shipmentStatus(s));
+		assertEquals("CANCELLED", shipmentStatus(s));
 		assertFalse(openIds().contains(s));
 		List<String> shipperBodies = notifications(hwaju, s);
 		assertEquals(1, shipperBodies.size());
