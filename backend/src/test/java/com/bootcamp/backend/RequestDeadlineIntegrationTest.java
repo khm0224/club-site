@@ -81,11 +81,11 @@ class RequestDeadlineIntegrationTest extends Ver18SpringTest {
         jdbc.update("update shipments set estimated_fare=50000 where shipment_id=?",automatic);
         jdbc.update("update shipments set is_urgent=true where shipment_id=?",paid);
         clear();
-        var page=shipments.findOpenRepresentatives(NOW,null,NOW.plusHours(12),PageRequest.of(0,50,Sort.by("estimatedFare").descending()));
+        var page=shipments.findOpenRepresentatives(NOW,null,NOW.plusHours(12),NOW.minusHours(24),PageRequest.of(0,50,Sort.by("estimatedFare").descending()));
         var ids=page.stream().map(Shipment::getShipmentId).toList();
         assertTrue(ids.indexOf(automatic)<ids.indexOf(normal));
         assertTrue(ids.indexOf(paid)<ids.indexOf(normal));
-        assertEquals(page.getTotalElements(),shipments.findOpenRepresentatives(NOW,null,NOW.plusHours(12),PageRequest.of(0,1)).getTotalElements());
+        assertEquals(page.getTotalElements(),shipments.findOpenRepresentatives(NOW,null,NOW.plusHours(12),NOW.minusHours(24),PageRequest.of(0,1)).getTotalElements());
     }
     @Test void pickupDeadlineCancelsRequestReleasesReservationAndKeepsOriginalHistory() {
         long id=shipment(NOW);
