@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../utils/useReducedMotion'
-import { SHIPMENT_STATUS, ASSIGNMENT_STATUS } from '../../utils/format'
+import { statusLabel } from '../../components/company/office'
 import { WRAP, ease } from './shared'
 
 // 메인 페이지 구간 (MainPage.jsx 에서 나눔)
+// 단계 글자는 화주 화면 상태 이름(office statusLabel) 그대로. 흐름: 요청 등록 → 기사 지원 → 화주 선정 → 기사 수락 → 출발 · 상차 · 하차 → 화주 완료 확인
 const STORY = [
-  { video: '1-pack', short: '화물 등록', badge: SHIPMENT_STATUS.REQUESTED, t: '화물을 등록하면', d: '주소와 화물 정보만 넣으면 요금이 바로 확정되고, 기사님들에게 요청이 보여요.' },
-  { video: '2-load', short: '기사 수락과 상차', badge: ASSIGNMENT_STATUS.PICKED_UP, t: '조건이 맞는 기사님이\n수락하고 상차해요', d: '차종과 톤수가 맞는 기사님만 요청을 볼 수 있어서, 엉뚱한 차가 오지 않아요.' },
-  { video: '3-drive', short: '실시간 운송', badge: SHIPMENT_STATUS.PICKED_UP, t: '지금 어디쯤인지\n화면에서 바로 봐요', d: '출발, 상차, 하차가 바뀔 때마다 화주 화면에 바로 반영돼요. 전화로 물어볼 필요가 없어요.' },
-  { video: '4-deliver', short: '하차 완료', badge: ASSIGNMENT_STATUS.DELIVERED, t: '받는 곳에 도착하면\n운송 끝', d: '하차 완료와 함께 운송 내역과 요금이 그대로 남아요.' },
+  { video: '1-pack', short: '화물 등록', badge: statusLabel('REQUESTED'), t: '화물을 등록하면', d: '주소 · 화물 · 일정을 넣으면 요금이 바로 나오고, 요청은 모든 기사님의 요청 찾기에 올라가요.' },
+  { video: '2-load', short: '기사 선정과 수락', badge: statusLabel('ASSIGNED'), t: '지원한 기사님 중에서\n골라 맡겨요', d: '차종과 톤수에 맞는 차가 있는 기사님만 지원할 수 있어요. 고른 기사님이 수락하면 배차가 확정되고, 우리 회사 기사님에게 바로 맡길 수도 있어요.' },
+  { video: '3-drive', short: '운송 중 확인', badge: statusLabel('PICKED_UP'), t: '어느 단계인지\n화면에서 바로 봐요', d: '기사님이 출발 · 상차 · 하차를 누르면 시각과 함께 화주 화면에 남아요. 화면은 30초마다 저절로 확인해요.' },
+  { video: '4-deliver', short: '하차와 완료 확인', badge: statusLabel('DELIVERED'), t: '하차가 끝나면\n완료 확인으로 마무리해요', d: '기사님이 하차를 마치면 화주가 완료 확인을 눌러 운송을 끝내요. 운송 기록과 요금은 그대로 남아요.' },
 ]
 
 const clamp = (v) => Math.min(1, Math.max(0, v))
@@ -185,7 +186,7 @@ export default function ScrollFilm() {
                 ) : (
                   <img src={frameUrl(Math.round((CHAPTER_START[i] + CHAPTER_START[i + 1]) / 2))} alt="" className="aspect-video w-full rounded-2xl object-cover" loading="lazy" />
                 )}
-                <p className="mt-4 text-sm font-semibold text-indigo-300">{String(i + 1).padStart(2, '0')} {s.badge.label}</p>
+                <p className="mt-4 text-sm font-semibold text-indigo-300">{String(i + 1).padStart(2, '0')} {s.badge}</p>
                 <p className="mt-1 text-2xl font-bold">{s.short}</p>
                 <p className="mt-2 text-[17px] leading-relaxed text-slate-300">{s.d}</p>
               </li>
@@ -203,6 +204,8 @@ export default function ScrollFilm() {
 
         {/* 글이 잘 읽히도록 왼쪽·아래 어둡게 */}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-slate-950/50 md:bg-gradient-to-r md:from-slate-950/90 md:via-slate-950/45 md:to-transparent" />
+        {/* 아래 단계 줄이 밝은 장면 위에서도 읽히게 아래쪽만 한 번 더 어둡게 */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-slate-950/85 to-transparent" />
 
         <div className={`${WRAP} relative flex h-full flex-col justify-between pb-10 pt-24 sm:pb-12`}>
           <div className="max-w-xl">{head}</div>
@@ -218,8 +221,8 @@ export default function ScrollFilm() {
                   className="absolute inset-x-0 bottom-0"
                   style={{ opacity: o, transform: `translateY(${(1 - o) * 16}px)` }}
                 >
-                  <p className="text-base font-semibold text-indigo-300 tabular-nums">
-                    {String(i + 1).padStart(2, '0')} / {String(STORY.length).padStart(2, '0')} · {s.badge.label}
+                  <p className="text-base font-semibold text-indigo-200 tabular-nums">
+                    {String(i + 1).padStart(2, '0')} / {String(STORY.length).padStart(2, '0')} · {s.badge}
                   </p>
                   <p className="mt-3 whitespace-pre-line text-[30px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">{s.t}</p>
                   <p className="mt-4 text-[17px] leading-relaxed text-slate-200 sm:text-lg">{s.d}</p>
@@ -237,7 +240,7 @@ export default function ScrollFilm() {
                   <span className="block h-[3px] overflow-hidden rounded-full bg-white/20">
                     <span className="block h-full origin-left bg-white" style={{ transform: `scaleX(${fill})` }} />
                   </span>
-                  <span className={`mt-2.5 hidden text-sm font-semibold sm:block ${i === chapter ? 'text-white' : 'text-slate-400'}`}>{s.short}</span>
+                  <span className={`mt-2.5 hidden text-sm font-semibold sm:block ${i === chapter ? 'text-white' : 'text-slate-200'}`}>{s.short}</span>
                 </li>
               )
             })}

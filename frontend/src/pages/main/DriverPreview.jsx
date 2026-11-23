@@ -1,43 +1,65 @@
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../utils/useReducedMotion'
-import { won } from '../../utils/format'
-
-import { IconCheckTiny, IconCheckSmall } from './icons'
+import { driveTime, num, perKm, untilText, won } from '../../utils/format'
+import { DRIVER_ICON } from '../../utils/driverIcons'
+import StatusBox from '../driver/trip-row/StatusBox'
+import { Pin } from '../driver/open-list/RouteLabel'
+import { ROLE, headlineOf, isFinal, phaseOf, stepsOf, targetOf } from '../driver/ongoing/trip'
+import { dayTime, whenParts } from '../driver/open-list/requestText'
+import { calcFee } from './shared'
+import { IconCheckSmall } from './icons'
 
 // 메인 페이지 구간 (MainPage.jsx 에서 나눔)
-/** 기사 화면 예시: 휴대폰 안에서 실제로 쓰는 것처럼 저절로 진행되는 데모.
- * 요청 수락 → 진행 중으로 이동 → 출발 → 상차 완료 → 하차 완료 → 다시 요청 찾기(새 요청이 올라옴) → 반복.
- * 화면에 보일 때만 움직이고, 멈춤 버튼과 움직임 줄이기를 지킨다. 금액은 요금 공식 값. */
-const DEMO_JOBS = [
-  // 공식: 50,000 + 35km×1,500 + 1톤×20,000 = 122,500 / 50,000 + 50km×1,500 + 2.5톤×20,000 + 윙바디 10,000 = 185,000
-  // 50,000 + 12km×1,500 + 1톤×20,000 = 88,000
-  { fee: 122500, from: '서울 송파구', to: '경기 성남시', v: '카고 1톤, 35km', when: '내일 09:00' },
-  { fee: 185000, from: '인천 중구', to: '서울 강서구', v: '윙바디 2.5톤, 50km', when: '모레 14:00' },
-  { fee: 88000, from: '서울 성동구', to: '서울 강남구', v: '카고 1톤, 12km', when: '오늘 16:00' },
+/*
+ * 기사 화면 예시: 휴대폰 안에서 지금 기사 앱과 같은 순서로 저절로 진행되는 데모 (배차 콘솔 모양 · 아래 탭 5칸)
+ *   요청 찾기 → 요청 상세 [이 요청에 지원하기] → "지원했어요 · 화주가 검토 중이에요" → 선정 알림 →
+ *   진행 중 · 수락 대기 [배차 수락] → 출발하기 → 상차지 도착했어요 → 상차 완료 → 하차지 도착했어요 → 하차 완료 → 처음으로
+ * 머리글 · "지금:" · 큰 버튼 · 단계 줄 글자는 진행 중 화면이 쓰는 trip.js(headlineOf · phaseOf · stepsOf · ROLE) 그대로.
+ * 화면에 보일 때만 움직이고, 움직임 줄이기면 진행 중 한 장면(상차지로 가는 중)에 멈춘다. 금액은 요금 공식 값.
+ */
+const D0 = new Date()
+const pad = (n) => String(n).padStart(2, '0')
+const T = (h, m, day = 0) => {
+  const d = new Date(D0.getFullYear(), D0.getMonth(), D0.getDate() + day)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(h)}:${pad(m)}:00`
+}
+
+// 요청 찾기 줄 (요금 = calcFee, 내 차 = 카고 1톤 → 윙바디 2.5톤 요청은 "맞는 차 없음")
+const JOBS = [
+  { from: '경기 이천시', to: '서울 강남구', km: 35, type: 'CARGO', ton: '1', pickupAt: T(13, 0), dueAt: T(16, 0) },
+  { from: '인천 중구', to: '서울 강서구', km: 50, type: 'WING_BODY', ton: '2.5', pickupAt: T(9, 0, 1), dueAt: T(12, 0, 1), noCar: true },
+  { from: '서울 성동구', to: '서울 강남구', km: 12, type: 'CARGO', ton: '1', pickupAt: T(15, 0), dueAt: T(17, 0) },
+].map((j) => ({ ...j, fee: calcFee({ km: j.km, ton: j.ton, vehicle: j.type }).total }))
+const JOB = JOBS[0]
+const PLATE = '경기12바3456'
+
+// 진행 중 카드 값 (AssignmentResponse · VisitItem 모양)
+const BASE = {
+  shipmentAssignmentId: 1, shipmentId: 1024, companyName: '이화물산', tripType: 'ONE_WAY', plateNumber: PLATE,
+  pickupAt: JOB.pickupAt, deliveryDueAt: JOB.dueAt, acceptedAt: T(9, 12),
+  pickupSido: '경기도', pickupSigungu: '이천시', deliverySido: '서울특별시', deliverySigungu: '강남구',
+}
+const visit = (role, id, over) => ({ executionId: id, visitRole: role, current: false, arrivedAt: null, completedAt: null, scheduledAt: role === 'PICKUP' ? JOB.pickupAt : JOB.dueAt, ...over })
+const RUN = [
+  { d: { ...BASE, assignmentStatus: 'ACCEPTED' }, visits: null },
+  { d: { ...BASE, assignmentStatus: 'DEPARTED', departedAt: T(11, 40) }, visits: [visit('PICKUP', 1, { current: true }), visit('DELIVERY', 2)] },
+  { d: { ...BASE, assignmentStatus: 'DEPARTED', departedAt: T(11, 40) }, visits: [visit('PICKUP', 1, { current: true, arrivedAt: T(12, 52) }), visit('DELIVERY', 2)] },
+  { d: { ...BASE, assignmentStatus: 'PICKED_UP', departedAt: T(11, 40), pickedUpAt: T(13, 5) }, visits: [visit('PICKUP', 1, { arrivedAt: T(12, 52), completedAt: T(13, 5) }), visit('DELIVERY', 2, { current: true })] },
+  { d: { ...BASE, assignmentStatus: 'PICKED_UP', departedAt: T(11, 40), pickedUpAt: T(13, 5) }, visits: [visit('PICKUP', 1, { arrivedAt: T(12, 52), completedAt: T(13, 5) }), visit('DELIVERY', 2, { current: true, arrivedAt: T(13, 58) })] },
 ]
+const bigLabel = (d, tg) => (d.assignmentStatus === 'ACCEPTED' ? '출발하기' : tg.arrived ? (ROLE[tg.role] ?? ROLE.PICKUP).done : `${(ROLE[tg.role] ?? ROLE.PICKUP).place} 도착했어요`)
 
-// [이름, 머무는 시간(ms)]
-const DEMO = [
-  ['list', 1600],
-  ['tapAccept', 650],
-  ['accepted', 900],
-  ['toOngoing', 1500],
-  ['tapDepart', 650],
-  ['departed', 1300],
-  ['tapPickup', 650],
-  ['pickedUp', 1300],
-  ['tapComplete', 650],
-  ['done', 2000],
-  ['backList', 2200],
+// [장면, 머무는 시간(ms)]. tap* = 손가락이 버튼을 누르는 순간
+const SCENES = [
+  ['list', 1700], ['tapRow', 600], ['detail', 1500], ['tapApply', 650], ['applied', 1700],
+  ['selected', 2300], ['pending', 1500], ['tapAccept', 650],
+  ['run0', 1500], ['tap0', 600], ['run1', 1400], ['tap1', 600], ['run2', 1400], ['tap2', 600],
+  ['run3', 1400], ['tap3', 600], ['run4', 1700], ['tap4', 600], ['done', 2300],
 ]
+const STILL = SCENES.findIndex(([n]) => n === 'run1')
 
-const DEMO_STEPS = ['수락', '출발', '상차', '하차']
-
-const TAB_ICONS = [
-  ['요청 찾기', 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3'],
-  ['진행 중', 'M3 7h13v10H3zM16 10h4l1 3v4h-5'],
-  ['운송 내역', 'M4 6h16M4 12h16M4 18h10'],
-  ['내 정보', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0'],
+const TABS = [
+  ['요청 찾기', DRIVER_ICON.open], ['진행 중', DRIVER_ICON.ongoing], ['내 운송', DRIVER_ICON.history], ['정산', DRIVER_ICON.settlements], ['내 정보', DRIVER_ICON.me],
 ]
 
 export default function DriverPreview() {
@@ -65,7 +87,7 @@ export default function DriverPreview() {
     return () => io.disconnect()
   }, [])
 
-  // 등장 순서: 휴대폰이 아래에서 솟아오름(1.1초) → 화면이 켜짐 → 데모 시작. 화면을 벗어나면 처음으로
+  // 등장 순서: 휴대폰이 아래에서 솟아오름(1.1초) → 화면이 켜짐 → 데모 시작
   useEffect(() => {
     if (reduce || !inView) return
     const t = setTimeout(() => setReady(true), 1700)
@@ -76,38 +98,30 @@ export default function DriverPreview() {
   const run = ready && !reduce
   useEffect(() => {
     if (!run) return
-    const t = setTimeout(() => setI((v) => (v + 1) % DEMO.length), DEMO[i][1])
+    const t = setTimeout(() => setI((v) => (v + 1) % SCENES.length), SCENES[i][1])
     return () => clearTimeout(t)
   }, [i, run])
 
-  const phase = reduce ? 'list' : DEMO[i][0]
-  const at = (name) => DEMO.findIndex(([n]) => n === name)
-  const past = (name) => i >= at(name)
-  const onOngoing = !reduce && past('toOngoing') && !past('backList')
-  // 진행 단계: 0 수락, 1 출발, 2 상차, 3 하차
-  const step = past('done') ? 3 : past('pickedUp') ? 2 : past('departed') ? 1 : 0
-  const next = [
-    ['출발하기', '상차지로 출발할 때 눌러 주세요.', 'tapDepart'],
-    ['상차 완료', '짐을 다 실었으면 눌러 주세요.', 'tapPickup'],
-    ['하차 완료', '하차지에 짐을 내렸으면 눌러 주세요.', 'tapComplete'],
-  ][step]
-  const listJobs = !reduce && past('backList') ? [DEMO_JOBS[1], DEMO_JOBS[2]] : [DEMO_JOBS[0], DEMO_JOBS[1]]
-  const accepted = !reduce && past('accepted') && !past('backList')
+  const k = reduce ? STILL : i
+  const scene = SCENES[k][0]
+  const at = (name) => SCENES.findIndex(([n]) => n === name)
+  const past = (name) => k >= at(name)
+  const screen = past('pending') ? 'ongoing' : past('detail') ? 'detail' : 'list'
+  // 진행 중 카드 단계 (0~4), 마지막 하차 완료 뒤 = done
+  const m = scene.match(/^(run|tap)(\d)$/)
+  const step = m ? Number(m[2]) : null
 
   return (
-    <figure ref={ref} className="relative mx-auto w-[300px] sm:w-[330px]">
+    <figure ref={ref} className="relative mx-auto w-full max-w-[340px]">
       {/* 뒤쪽 빛: 휴대폰이 올라오면 같이 퍼짐 */}
       <div
         className={`pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(99,102,241,0.35),transparent)] transition-[opacity,scale] duration-[1400ms] ease-out motion-reduce:transition-none ${shown ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`}
         aria-hidden="true"
       />
 
-      {/* 옆에 떠오르는 알림: 데모 장면과 맞춰서 */}
-      <DemoChip show={!reduce && ready && past('backList')} className="-left-24 top-[22%]" icon="bell">
-        새 요청이 도착했어요
-      </DemoChip>
-      <DemoChip show={!reduce && ready && past('done') && !past('backList')} className="-right-24 bottom-[30%]" icon="check">
-        하차 완료 · 내역 저장
+      {/* 옆에 떠오르는 알림 (1280px 이상): 운송을 마쳤을 때만 (선정 알림은 휴대폰 화면 안에 이미 보임) */}
+      <DemoChip show={!reduce && ready && scene === 'done'} className="-right-24 bottom-[30%]">
+        운송을 마쳤어요
       </DemoChip>
 
       {/* 휴대폰 틀: 아래에서 기울어진 채 솟아올라 바로 섬 */}
@@ -116,165 +130,230 @@ export default function DriverPreview() {
           shown ? 'translate-y-0 rotate-0 scale-100 opacity-100' : 'translate-y-[160px] -rotate-6 scale-90 opacity-0'
         }`}
       >
-        {/* 옆 버튼 */}
         <span className="absolute -left-[3px] top-28 h-12 w-[3px] rounded-l bg-slate-800" aria-hidden="true" />
         <span className="absolute -right-[3px] top-36 h-16 w-[3px] rounded-r bg-slate-800" aria-hidden="true" />
-        <div
-          className="relative h-[620px] overflow-hidden rounded-[38px] bg-page text-slate-900"
-          aria-hidden="true"
-        >
-          {/* 카메라 섬 */}
+        <div className="relative h-[640px] overflow-hidden rounded-[38px] bg-page text-neutral-900" aria-hidden="true">
           <span className="absolute left-1/2 top-2.5 z-30 h-6 w-24 -translate-x-1/2 rounded-full bg-slate-950" />
           {/* 화면 켜짐: 검은 화면이 걷힘 */}
           <span className={`absolute inset-0 z-40 bg-slate-950 transition-opacity duration-700 motion-reduce:hidden ${shown ? 'opacity-0 delay-[900ms]' : 'opacity-100'}`} />
-          {/* 알림: 수락하면 잠깐 */}
-          <div
-            className={`absolute inset-x-4 top-11 z-20 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-[13px] font-semibold text-white shadow-lg transition-[opacity,translate] duration-300 ${
-              phase === 'toOngoing' ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'
-            }`}
-          >
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-500"><IconCheckTiny /></span>
-            배차 완료! 진행 중 화면으로 이동해요
+
+          {/* 머리줄 (기사 휴대폰 머리줄: 로고 · 알림 종) */}
+          <div className="flex h-[88px] items-end justify-between border-b border-neutral-300 bg-white px-4 pb-2.5">
+            <span className="text-[17px] font-black">화물잇다</span>
+            <span className="relative grid h-9 w-9 place-items-center">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" /></svg>
+              {past('selected') && !past('pending') && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white" />}
+            </span>
           </div>
 
-          {/* 두 화면을 옆으로 넘김 */}
-          <div className={`flex h-full w-[200%] transition-transform duration-500 ease-out ${onOngoing ? '-translate-x-1/2' : 'translate-x-0'}`}>
-            {/* ① 요청 찾기 */}
-            <div className="h-full w-1/2">
-              <div className="bg-white px-5 pb-4 pt-11">
-                <div className="flex items-center justify-between">
-                  <p className="text-[20px] font-bold">공개 요청</p>
-                  <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">
-                    운행 가능
-                    <span className="relative h-6 w-11 rounded-full bg-indigo-600"><span className="absolute right-0.5 top-0.5 h-5 w-5 rounded-full bg-white" /></span>
-                  </span>
-                </div>
-                <p className="mt-1 text-[13px] text-slate-600">내 차(카고 1톤 · 윙바디 2.5톤)로 할 수 있는 요청만 보여요</p>
-              </div>
-              <div className="space-y-3 p-4">
-                {listJobs.map((j, k) => {
-                  const first = k === 0 && !past('backList')
-                  const isNew = past('backList') && k === 1
-                  return (
-                    <div
-                      key={j.from}
-                      className={`rounded-2xl bg-white p-4 ring-1 transition-[box-shadow,opacity,translate] duration-500 ${isNew ? 'animate-[demo-in_600ms_ease-out_both] ring-indigo-300' : 'ring-slate-200'}`}
-                    >
-                      <div className="flex items-baseline justify-between">
-                        <p className="text-[24px] font-bold leading-none tabular-nums tracking-tight">{won(j.fee)}</p>
-                        <span className={`text-[12px] ${isNew ? 'font-semibold text-indigo-700' : 'text-slate-500'}`}>{isNew ? '방금 올라옴' : j.when}</span>
-                      </div>
-                      <div className="mt-3 space-y-1 text-[14px]">
-                        <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-indigo-600" />{j.from}</p>
-                        <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full border-2 border-indigo-600" />{j.to}</p>
-                      </div>
-                      <p className="mt-2 text-[13px] text-slate-600">{j.v}</p>
-                      <DemoButton
-                        tap={first && phase === 'tapAccept'}
-                        className={first && accepted ? 'bg-emerald-600' : 'bg-indigo-700'}
-                      >
-                        {first && accepted ? '수락했어요' : '수락하기'}
-                      </DemoButton>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* ② 진행 중 */}
-            <div className="h-full w-1/2">
-              <div className="bg-white px-5 pb-4 pt-11">
-                <p className="text-[20px] font-bold">진행 중</p>
-                <p className="mt-1 text-[13px] text-slate-600">운송 1건을 진행하고 있어요</p>
-              </div>
-              <div className="p-4">
-                <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-                  <div className="flex items-baseline justify-between">
-                    <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ring-1 ${['bg-indigo-50 text-indigo-700 ring-indigo-200', 'bg-sky-50 text-sky-700 ring-sky-200', 'bg-violet-50 text-violet-700 ring-violet-200', 'bg-emerald-50 text-emerald-700 ring-emerald-200'][step]}`}>
-                      {['배차 완료', '출발', '상차 완료', '하차 완료'][step]}
-                    </span>
-                    <p className="text-[22px] font-bold leading-none tabular-nums">{won(DEMO_JOBS[0].fee)}</p>
-                  </div>
-                  {/* 단계 */}
-                  <ol className="mt-4 grid grid-cols-4">
-                    {DEMO_STEPS.map((s, k) => (
-                      <li key={s} className="relative text-center">
-                        {k > 0 && <span className={`absolute right-1/2 top-[8px] h-0.5 w-full transition-colors duration-500 ${k <= step ? 'bg-indigo-600' : 'bg-slate-200'}`} />}
-                        <span className={`relative z-10 mx-auto block h-[18px] w-[18px] rounded-full transition-colors duration-500 ${k === step ? 'bg-indigo-600 ring-4 ring-indigo-100' : k < step ? 'bg-indigo-600' : 'border-2 border-slate-300 bg-white'}`} />
-                        <span className={`mt-1.5 block text-[12px] font-semibold ${k <= step ? 'text-slate-900' : 'text-slate-500'}`}>{s}</span>
-                      </li>
-                    ))}
-                  </ol>
-                  <div className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-[14px]">
-                    <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-indigo-600" />{DEMO_JOBS[0].from}</p>
-                    <p className="flex items-center gap-2"><span className="h-2 w-2 rounded-full border-2 border-indigo-600" />{DEMO_JOBS[0].to}</p>
-                  </div>
-                  {/* 지금 할 일 */}
-                  {step < 3 ? (
-                    <div className="mt-4 rounded-xl bg-indigo-50 p-3">
-                      <p className="text-[13px] font-semibold text-indigo-900">지금 할 일 · {next[1]}</p>
-                      <DemoButton tap={phase === next[2]} className="h-12 bg-indigo-700 text-[16px]">{next[0]}</DemoButton>
-                    </div>
-                  ) : (
-                    <div className="mt-4 flex animate-[demo-in_500ms_ease-out_both] items-center gap-3 rounded-xl bg-emerald-50 p-3">
-                      <span className="grid h-8 w-8 place-items-center rounded-full bg-emerald-600 text-white"><IconCheckSmall /></span>
-                      <span>
-                        <span className="block text-[15px] font-bold text-emerald-800">운송 완료</span>
-                        <span className="block text-[12px] text-emerald-800">운송 내역에 저장됐어요</span>
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+          {/* 선정 알림 (알림 종 목록의 한 줄과 같은 제목 · 글) */}
+          <div className={`absolute inset-x-3 top-[92px] z-20 border-2 border-neutral-900 bg-white p-3 shadow-lg transition-[opacity,translate] duration-300 motion-reduce:transition-none ${scene === 'selected' ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'}`}>
+            <p className="text-[14px] font-bold text-neutral-600">선정됨 · 방금</p>
+            <p className="mt-0.5 text-[16px] font-black">지원이 선정되었습니다</p>
+            <p className="mt-0.5 text-[14px] font-semibold leading-5 text-neutral-700">[{JOB.from} → {JOB.to}]에 선정되었습니다. 배차를 확인하고 수락해 주세요.</p>
           </div>
 
-          {/* 아래 탭바 */}
-          <div className="absolute inset-x-0 bottom-0 grid grid-cols-4 border-t border-slate-200 bg-white pb-6 pt-2">
-            <span className="absolute bottom-2 left-1/2 h-1 w-28 -translate-x-1/2 rounded-full bg-slate-900" />
-            {TAB_ICONS.map(([t, d], k) => (
-              <span key={t} className={`flex flex-col items-center gap-0.5 text-[11px] font-semibold transition-colors duration-300 ${k === (onOngoing ? 1 : 0) ? 'text-indigo-700' : 'text-slate-500'}`}>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
-                {t}
-              </span>
-            ))}
+          <div className="h-[488px] overflow-hidden px-3 pt-3">
+            {screen === 'list' && <ListScreen tap={scene === 'tapRow'} />}
+            {screen === 'detail' && <DetailScreen tap={scene === 'tapApply'} applied={past('applied')} />}
+            {screen === 'ongoing' && <OngoingScreen scene={scene} step={step} />}
+          </div>
+
+          {/* 아래 탭바 5칸 (DriverLayout TABS): 지금 칸은 검정 글자 + 위쪽 3px 검정 막대 */}
+          <div className="absolute inset-x-0 bottom-0 grid grid-cols-5 border-t border-neutral-300 bg-white pb-5">
+            {TABS.map(([t, d], n) => {
+              const on = n === (screen === 'ongoing' ? 1 : 0)
+              return (
+                <span key={t} className={`relative flex h-14 flex-col items-center justify-center gap-0.5 whitespace-nowrap text-[14px] tracking-tight ${on ? 'font-extrabold text-neutral-900 before:absolute before:inset-x-2 before:top-0 before:h-[3px] before:bg-neutral-900' : 'font-bold text-neutral-600'}`}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" strokeLinejoin="miter"><path d={d} /></svg>
+                  {t}
+                </span>
+              )
+            })}
           </div>
         </div>
       </div>
-      <figcaption className="sr-only">기사 앱 예시: 요청을 수락하고 출발, 상차, 하차를 버튼 하나씩 눌러 처리하는 모습. 금액은 요금 공식으로 계산한 값입니다.</figcaption>
+      <figcaption className="sr-only">
+        기사 앱 예시: 요청 찾기에서 요청에 지원하고, 화주가 선정하면 진행 중에서 배차를 수락한 뒤, 출발 · 상차지 도착 · 상차 완료 · 하차지 도착 · 하차 완료를 큰 버튼으로 처리하는 모습. 금액은 요금 공식으로 계산한 값입니다.
+      </figcaption>
     </figure>
   )
 }
 
+/** 요청 찾기 (OpenRequestListPage 휴대폰 모양: 제목 + 운행 스위치 / 거르기 줄 / 줄 목록) */
+function ListScreen({ tap }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between">
+        <p className="text-[22px] font-black leading-7">요청 찾기</p>
+        <span className="inline-flex items-center gap-2 text-[15px] font-black text-emerald-700">
+          운행 켬<span className="relative h-7 w-11 bg-emerald-600"><span className="absolute left-[22px] top-1 h-5 w-5 bg-white" /></span>
+        </span>
+      </div>
+      <div className="-mx-3 mt-2 flex items-center gap-2 border-b-2 border-neutral-900 bg-white px-3 py-2 text-[15px] font-bold">
+        <span className="h-4 w-4 border-2 border-neutral-900" />차량 조건에 맞는 것만
+        <span className="ml-auto font-black tabular-nums">3건</span>
+      </div>
+      <div className="-mx-3 bg-white">
+        {JOBS.map((j, n) => (
+          <div key={j.from} className={`relative px-3 py-2.5 ${n === 0 && tap ? 'bg-blue-50' : n % 2 ? 'bg-neutral-100' : 'bg-white'}`}>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2">
+              <div className="min-w-0 space-y-1 text-[16px] font-black leading-[22px]">
+                <p className="flex items-center gap-1.5"><Pin kind="up" size="stacked" /><span className="truncate">{j.from}</span></p>
+                <p className="flex items-center gap-1.5"><Pin kind="down" size="stacked" /><span className="truncate">{j.to}</span></p>
+              </div>
+              <div className="text-right tabular-nums">
+                <p className="text-[20px] font-black leading-none text-red-700">{won(j.fee)}</p>
+                <p className="mt-1.5 text-[14px] font-bold text-neutral-900">km당 {num(perKm(j.fee, j.km))}원</p>
+              </div>
+            </div>
+            <p className="mt-1.5 border-l-2 border-neutral-400 pl-2 text-[14px] font-bold leading-5 tabular-nums text-neutral-700">{(({ pickup, due, km }) => [pickup, due, km].join(' · '))(whenParts({ pickupAt: j.pickupAt, deliveryDueAt: j.dueAt, distanceKm: j.km }))}</p>
+            {j.noCar && <p className="mt-1 text-[14px] font-bold text-neutral-600">맞는 차 없음</p>}
+            {n === 0 && tap && <Tap />}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** 요청 상세 (OpenRequestDetailPage: 화주 · 번호 / 경로 / 상태 네모 · km / 운송비 / 내 차 / 주 버튼) */
+function DetailScreen({ tap, applied }) {
+  return (
+    <div>
+      <p className="text-[14px] font-bold tabular-nums text-neutral-600">이화물산 · 요청번호 1024</p>
+      <div className="mt-1 space-y-1 text-[20px] font-black leading-7">
+        <p className="flex items-center gap-2"><Pin kind="up" size="title" />{JOB.from}</p>
+        <p className="flex items-center gap-2"><Pin kind="down" size="title" />{JOB.to}</p>
+      </div>
+      <p className="mt-2 flex items-center gap-2.5">
+        <StatusBox tone="wait">배차 대기</StatusBox>
+        <span className="text-[16px] font-extrabold tabular-nums text-neutral-700">{JOB.km}km · {driveTime(JOB.km)}</span>
+      </p>
+      <div className="mt-3 grid grid-cols-2 border-y border-neutral-900 text-[14px] tabular-nums">
+        <p className="py-2 pr-2"><span className="block font-bold text-neutral-600">상차 예정</span><b className="text-[16px] font-black">{dayTime(JOB.pickupAt)}</b></p>
+        <p className="border-l border-neutral-900 py-2 pl-2"><span className="block font-bold text-neutral-600">하차 기한</span><b className="text-[16px] font-black">{dayTime(JOB.dueAt)}</b></p>
+      </div>
+      <div className="mt-3 flex items-baseline justify-between">
+        <span className="text-[15px] font-bold text-neutral-600">운송비</span>
+        <span className="text-[26px] font-black tabular-nums text-red-700">{won(JOB.fee)}</span>
+      </div>
+      <p className="mt-2 flex items-center gap-1.5 text-[15px] font-bold text-neutral-900">
+        <span className="text-green-700"><IconCheckSmall /></span>내 차
+        <span className="border border-neutral-900 px-1 text-[14px] font-black tabular-nums">{PLATE}</span>지원 가능
+      </p>
+      {applied ? (
+        <p className="mt-3 border-l-4 border-neutral-900 bg-neutral-100 px-3 py-3 text-[16px] font-bold">지원했어요 · 화주가 검토 중이에요</p>
+      ) : (
+        <span className={`relative mt-3 grid h-14 place-items-center overflow-hidden bg-neutral-900 text-[20px] font-black text-white transition-transform duration-200 motion-reduce:transition-none ${tap ? 'scale-[0.98]' : ''}`}>
+          이 요청에 지원하기{tap && <Tap />}
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** 진행 중: 수락 대기 줄 → 운행 카드 (RunCard · ActionPanel 모양, 글자는 trip.js) → 끝나면 빈 안내 */
+function OngoingScreen({ scene, step }) {
+  const head = <p className="text-[22px] font-black leading-7">진행 중</p>
+  if (scene === 'pending' || scene === 'tapAccept') {
+    return (
+      <div>
+        {head}
+        <p className="mt-3 text-[18px] font-black">수락 대기 <span className="text-[15px] font-extrabold text-neutral-600">1건</span></p>
+        <div className="-mx-3 mt-2 border-y border-neutral-900 bg-white px-3 py-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2">
+            <div className="min-w-0">
+              <p className="text-[14px] font-bold text-neutral-600">지원 선정 · 이화물산 · 방금 배차</p>
+              <div className="mt-1 space-y-1 text-[16px] font-black leading-[22px]">
+                <p className="flex items-center gap-1.5"><Pin kind="up" size="stacked" />{JOB.from}</p>
+                <p className="flex items-center gap-1.5"><Pin kind="down" size="stacked" />{JOB.to}</p>
+              </div>
+            </div>
+            <p className="text-[20px] font-black tabular-nums text-red-700">{won(JOB.fee)}</p>
+          </div>
+          <p className="mt-1.5 text-[15px] font-extrabold tabular-nums">상차 {dayTime(JOB.pickupAt)}</p>
+          <p className="text-[15px] font-bold tabular-nums">{untilText(T(9, 35))}까지 응답</p>
+          <div className="mt-2.5 grid grid-cols-2 gap-2 text-[16px] font-extrabold">
+            <span className="grid h-12 place-items-center border-2 border-neutral-900 bg-white">거절</span>
+            <span className={`relative grid h-12 place-items-center overflow-hidden bg-neutral-900 text-white transition-transform duration-200 motion-reduce:transition-none ${scene === 'tapAccept' ? 'scale-[0.97]' : ''}`}>
+              배차 수락{scene === 'tapAccept' && <Tap />}
+            </span>
+          </div>
+        </div>
+      </div>
+    )
+  }
+  if (scene === 'done') {
+    return (
+      <div>
+        {head}
+        <div className="mt-5 border-2 border-neutral-900 bg-white px-4 py-6 text-center">
+          <p className="text-[18px] font-black">진행 중인 운송이 없어요</p>
+          <p className="mt-1 text-[15px] font-bold text-neutral-600">요청 찾기에서 지원할 요청을 골라 보세요.</p>
+        </div>
+      </div>
+    )
+  }
+  const { d, visits } = RUN[step]
+  const tg = targetOf(d, visits)
+  const steps = stepsOf(d, visits, tg)
+  const tapping = scene.startsWith('tap')
+  const final = tg.arrived && isFinal(d, tg.visit)
+  return (
+    <div>
+      {head}
+      <div className="-mx-3 mt-3 border-y border-neutral-900 bg-white">
+        <div className="flex min-h-11 items-center justify-between gap-2 bg-neutral-800 px-3 text-[15px] font-bold text-white">
+          <span className="truncate">{d.companyName} · 운송번호 {d.shipmentId}</span>
+          <span className="shrink-0 border border-white/70 px-1 text-[14px] tabular-nums">{d.plateNumber}</span>
+        </div>
+        <div className="px-3 pb-3 pt-3">
+          <p className="text-[20px] font-black leading-7">{headlineOf(tg)}</p>
+          <p className="mt-1 text-[16px] font-extrabold text-neutral-700">지금: <b className="font-black text-blue-700">{phaseOf(d, tg)}</b></p>
+          {tg.arrived && tg.role === 'DELIVERY' && (
+            <div className="mt-2">
+              <p className="text-[15px] font-extrabold">인수자 이름 <span className="text-red-700">*</span></p>
+              <p className="mt-1 flex h-11 items-center border-2 border-neutral-900 px-2.5 text-[16px] font-bold">홍길동</p>
+            </div>
+          )}
+          {final && <p className="mt-2 text-[15px] font-extrabold leading-5 text-neutral-800">누르면 진행 중에서 빠지고 되돌릴 수 없어요.</p>}
+          <span className={`relative mt-2.5 grid h-14 place-items-center overflow-hidden bg-neutral-900 text-[20px] font-black text-white transition-transform duration-200 motion-reduce:transition-none ${tapping ? 'scale-[0.98]' : ''}`}>
+            {bigLabel(d, tg)}{tapping && <Tap />}
+          </span>
+          <p className="mt-3 border-t border-neutral-300 pt-2 text-[14px] font-bold leading-6 text-neutral-700">
+            {steps.map((s, n) => (
+              <span key={n}>
+                {n > 0 && <span className="mx-1 text-neutral-500">→</span>}
+                <span className={`whitespace-nowrap tabular-nums ${s.kind === 'cur' ? 'font-black text-blue-700' : s.kind === 'todo' ? 'text-neutral-500' : ''}`}>{s.text}</span>
+              </span>
+            ))}
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** 손가락 누르는 원 */
+function Tap() {
+  return <span className="pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 animate-[demo-tap_650ms_ease-out_both] rounded-full bg-white/40 motion-reduce:hidden" />
+}
+
 /** 휴대폰 옆에 떠오르는 알림 조각 (1280px 이상에서만) */
-function DemoChip({ show, className = '', icon, children }) {
+function DemoChip({ show, className = '', children }) {
   return (
     <div
-      className={`absolute z-20 hidden items-center gap-2.5 whitespace-nowrap rounded-2xl bg-white px-4 py-3 text-[14px] font-semibold text-slate-900 shadow-[0_18px_40px_rgba(2,6,23,0.35)] transition-[opacity,translate,scale] duration-500 ease-[cubic-bezier(0.2,0.9,0.25,1.2)] xl:flex ${className} ${
+      className={`absolute z-20 hidden items-center gap-2.5 whitespace-nowrap rounded-2xl bg-white px-4 py-3 text-[14px] font-semibold text-slate-900 shadow-[0_18px_40px_rgba(2,6,23,0.35)] transition-[opacity,translate,scale] duration-500 ease-[cubic-bezier(0.2,0.9,0.25,1.2)] motion-reduce:transition-none xl:flex ${className} ${
         show ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-3 scale-90 opacity-0'
       }`}
       aria-hidden="true"
     >
-      <span className={`grid h-8 w-8 place-items-center rounded-full text-white ${icon === 'bell' ? 'bg-indigo-600' : 'bg-emerald-600'}`}>
-        {icon === 'bell' ? (
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" /></svg>
-        ) : (
-          <IconCheckSmall />
-        )}
+      <span className="grid h-8 w-8 place-items-center rounded-full bg-emerald-600 text-white">
+        <IconCheckSmall />
       </span>
       {children}
     </div>
   )
 }
 
-/** 데모 속 버튼: tap 이면 손가락 누르는 원이 생기고 버튼이 살짝 눌린다 */
-function DemoButton({ tap, className = '', children }) {
-  return (
-    <span className={`relative mt-3 flex h-11 items-center justify-center overflow-hidden rounded-xl text-[15px] font-semibold text-white transition-[transform,background-color] duration-200 ${tap ? 'scale-[0.97]' : 'scale-100'} ${className}`}>
-      {children}
-      {tap && <span className="pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 animate-[demo-tap_650ms_ease-out_both] rounded-full bg-white/40" />}
-    </span>
-  )
-}
-
-/* ───────────── 요금 직접 계산 ───────────── */

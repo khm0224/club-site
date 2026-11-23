@@ -750,7 +750,8 @@ export function PendingAcceptBadge() {
   return <span className="inline-flex h-7 items-center rounded-md bg-amber-50 px-2.5 text-[13px] font-semibold text-amber-700 ring-1 ring-amber-200">수락 대기</span>
 }
 
-export function Segment({ label, labelledBy, value, onChange, options, manual = false, disabled = false, className = '', labelClassName = 'text-[15px] font-semibold text-slate-700' }) {
+// size="lg": 칸 높이 44px (메인 공개 화면 요금 계산기). 기본(없음)은 그대로 40px
+export function Segment({ label, labelledBy, value, onChange, options, manual = false, disabled = false, className = '', labelClassName = 'text-[15px] font-semibold text-slate-700', size }) {
   const id = useId()
   const pick = disabled ? () => {} : onChange
   const { groupProps, itemProps } = useRadioKeys({ values: options.map((o) => o.value), value, onChange: pick, manual })
@@ -769,7 +770,7 @@ export function Segment({ label, labelledBy, value, onChange, options, manual = 
               aria-disabled={disabled || undefined}
               {...itemProps(i)}
               onClick={() => pick(o.value)}
-              className={`h-10 whitespace-nowrap rounded-md px-1 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
+              className={`${size === 'lg' ? 'h-11' : 'h-10'} whitespace-nowrap rounded-md px-1 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
                 on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -783,7 +784,8 @@ export function Segment({ label, labelledBy, value, onChange, options, manual = 
 }
 
 // ===== 계속 움직이는 연출의 일시정지 버튼 (design.md 2.6: 5초 넘게 스스로 움직이면 멈출 수 있어야 함) =====
-export function PauseToggle({ paused, onToggle, className = '' }) {
+// size="lg": 누르는 칸 44px (메인 공개 화면). 기본(없음)은 그대로 36px
+export function PauseToggle({ paused, onToggle, className = '', size }) {
   return (
     <button
       type="button"
@@ -791,7 +793,7 @@ export function PauseToggle({ paused, onToggle, className = '' }) {
       aria-pressed={paused}
       aria-label={paused ? '움직임 다시 재생' : '움직임 멈추기'}
       title={paused ? '움직임 다시 재생' : '움직임 멈추기'}
-      className={`grid h-9 w-9 place-items-center rounded-full bg-white/95 text-slate-700 ring-1 ring-slate-300 transition-colors hover:bg-white hover:text-slate-900 motion-reduce:transition-none ${FOCUS} ${className}`}
+      className={`grid ${size === 'lg' ? 'h-11 w-11' : 'h-9 w-9'} place-items-center rounded-full bg-white/95 text-slate-700 ring-1 ring-slate-300 transition-colors hover:bg-white hover:text-slate-900 motion-reduce:transition-none ${FOCUS} ${className}`}
     >
       {paused ? (
         <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>

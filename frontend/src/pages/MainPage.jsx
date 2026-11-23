@@ -5,10 +5,11 @@ import { estimateFee } from '../api/requestApi'
 import TruckPhoto from '../components/trucks/TruckPhoto'
 import { TRUCK_IMG } from '../components/trucks/truckImages'
 import { useReducedMotion } from '../utils/useReducedMotion'
-import TrackPreview from '../components/landing/TrackPreview'
+import ProgressPreview from '../components/landing/ProgressPreview'
 import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, won } from '../utils/format'
+import { STATUS_TONE, statusLabel } from '../components/company/office'
 import { TONNAGE_OPTIONS, BTN, WRAP, FEE, calcFee, useCountTo } from './main/shared'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
 import SiteFooter from './main/SiteFooter'
@@ -26,7 +27,7 @@ const DriverPreview = lazy(() => import('./main/DriverPreview'))
 
 const NAV = [
   { href: '#how', label: '이용 방법' },
-  { href: '#track', label: '실시간 위치' },
+  { href: '#progress', label: '진행 상황' },
   { href: '#fee', label: '요금 안내' },
   { href: '#vehicle', label: '차량 안내' },
   { href: '#driver', label: '기사님' },
@@ -54,7 +55,7 @@ export default function MainPage() {
               전화 말고 바로 확인하세요
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600 sm:text-xl">
-              출발지와 도착지, 차종만 넣으면 요금이 바로 나와요. 요청하면 조건이 맞는 기사님이 직접 수락합니다.
+              거리 · 차종 · 톤수를 넣으면 요금이 바로 나와요. 요청을 올리면 지원한 기사님 중에서 골라 맡기고, 기사님이 수락하면 배차가 확정돼요.
             </p>
           </div>
           <div className="order-3 lg:order-2">
@@ -70,10 +71,10 @@ export default function MainPage() {
       <section className="bg-page">
         <ul className={`${WRAP} grid gap-x-10 gap-y-7 py-10 sm:grid-cols-2 lg:grid-cols-4`}>
           {[
-            { t: '요금 공식 공개', d: '거리, 톤수, 차종으로만 계산해요' },
+            { t: '요금 공식 공개', d: '거리 · 톤수 · 차종에 정해진 추가만 더해요' },
             { t: '숨은 요금 없음', d: '요청할 때 본 금액 그대로예요' },
-            { t: '기사 직접 수락', d: '차종과 톤수가 맞는 기사님만 수락해요' },
-            { t: '진행 상황 공개', d: '단계는 바로, 위치는 5~10분마다 바뀌어요' },
+            { t: '골라서 맡기기', d: '지원한 기사님 중에서 고르고, 수락하면 확정돼요' },
+            { t: '진행 상황 공개', d: '출발 · 상차 · 하차가 시각과 함께 보여요' },
           ].map((p) => (
             <li key={p.t} className="border-t-2 border-slate-900 pt-4">
               <span className="block text-lg font-bold">{p.t}</span>
@@ -88,8 +89,8 @@ export default function MainPage() {
       {/* ③ 이용 방법: 스크롤하는 만큼 재생되는 영상 (이미지 시퀀스) */}
       <ScrollFilm />
 
-      {/* ③-2 실시간 위치: 로그인 후 대시보드 미리보기 (지도 강조) */}
-      <TrackPreview />
+      {/* ③-2 진행 상황: 로그인 후 화주 요청 상세 윗부분 미리보기 (문구는 detailText nowText · stepsOf 그대로) */}
+      <ProgressPreview />
 
       {/* ④ 요금 안내: 왼쪽 요금표 + 오른쪽 직접 계산 */}
       <section id="fee" className="bg-white">
@@ -122,7 +123,7 @@ export default function MainPage() {
             <dl className="mt-2 border-t border-slate-300">
               {[
                 ['윙바디 차량', `+${won(FEE.vehicle.WING_BODY)}`],
-                ['냉장 · 냉동탑차 차량', `+${won(FEE.vehicle.REFRIGERATED)}`],
+                ['냉장탑차 · 냉동탑차 차량', `+${won(FEE.vehicle.REFRIGERATED)}`],
                 ['냉장·냉동 화물', `+${won(FEE.cargo.COLD)}`],
                 ['파손 주의 화물', `+${won(FEE.cargo.FRAGILE)}`],
                 ['경유지 1곳당', `+${won(FEE.stop)}`],
@@ -134,7 +135,8 @@ export default function MainPage() {
                 </div>
               ))}
             </dl>
-            <p className="mt-4 text-[15px] text-slate-600">모두 더한 뒤 100원 단위로 올려요. 왕복은 거리 요금을 {FEE.roundTripDiscountPercent}% 깎고, 왕복의 실제 도착지에는 경유 추가가 붙지 않아요. 이 외의 추가 요금은 없어요.</p>
+            <p className="mt-4 text-[15px] text-slate-600">모두 더한 뒤 100원 단위로 올려요. 냉장 · 냉동 화물이면 파손 주의 추가는 붙지 않아요. 왕복은 거리 요금을 {FEE.roundTripDiscountPercent}% 깎고, 왕복의 실제 도착지에는 경유 추가가 붙지 않아요. 긴급 추가는 왕복 할인 뒤 금액으로 계산하고, 차종 · 화물 추가에는 붙지 않아요. 이 외의 추가 요금은 없어요.</p>
+            <p className="mt-2 text-[15px] text-slate-600">요청할 때는 주소로 도로 거리를 계산해요. 차가 여러 대면 화물은 운임이 적게 나오게 나눠요.</p>
           </Reveal>
 
           <Reveal delay={120}>
@@ -148,13 +150,13 @@ export default function MainPage() {
         <div className={`${WRAP} py-20 lg:py-28`}>
           <Reveal className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-20">
             <h2 className="text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">화물에 맞는 차를 고르세요</h2>
-            <p className="max-w-md text-lg leading-relaxed text-slate-600 lg:text-right">요청할 때 차종을 고르면, 그 차를 가진 기사님에게만 보여요. 카드에 마우스를 올려 보세요.</p>
+            <p className="max-w-md text-lg leading-relaxed text-slate-600 lg:text-right">요청은 모든 기사님에게 보이고, 고른 차종에 톤수가 맞는 차를 가진 기사님만 지원할 수 있어요. 차종은 카고 · 탑차 · 윙바디 · 냉장탑차 · 냉동탑차 5가지예요.</p>
           </Reveal>
           <ul className="mt-12 grid gap-5 md:grid-cols-3">
             {[
               { name: '카고', type: 'CARGO', d: '적재함 위가 열린 기본 화물차예요.', fit: '일반 화물, 팔레트, 건축 자재' },
-              { name: '윙바디', type: 'WING_BODY', d: '적재함 옆면이 날개처럼 열려요.', fit: '지게차 상하차, 박스 대량 운송' },
-              { name: '냉장 · 냉동탑차', type: 'REFRIGERATED', d: '적재함 온도를 낮게 유지해요. 냉동탑차는 냉장도 돼요.', fit: '냉장, 냉동 식품' },
+              { name: '탑차 · 윙바디', type: 'WING_BODY', d: '탑차는 지붕과 옆면이 막힌 상자형, 윙바디는 옆면이 날개처럼 열려요.', fit: '박스 대량 운송, 지게차 상하차(윙바디)' },
+              { name: '냉장탑차 · 냉동탑차', type: 'REFRIGERATED', d: '냉장탑차는 0~10℃, 냉동탑차는 영하로 유지해요. 냉동탑차는 냉장도 돼요.', fit: '냉장, 냉동 식품' },
             ].map((v, i) => (
               <Reveal as="li" key={v.name} delay={i * 100}>
                 <VehicleCard v={v} />
@@ -170,16 +172,16 @@ export default function MainPage() {
           <Reveal>
             <p className="text-lg font-semibold text-indigo-300">기사님이신가요?</p>
             <h2 className="mt-3 text-[32px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
-              내 차에 맞는 일만
+              내 차에 맞는 일을
               <br />
-              골라서 받으세요
+              골라서 지원하세요
             </h2>
             <ul className="mt-8 space-y-4 text-lg text-slate-200">
               {[
                 '운임이 먼저 보여서, 보고 고르면 돼요',
-                '내 차종과 톤수로 할 수 있는 일인지 바로 알려줘요',
-                '출발, 상차, 하차는 버튼 하나로 처리해요',
-                '쉬는 날은 배차 받기를 꺼두면 돼요',
+                '내 차종과 톤수로 지원할 수 있는 일인지 바로 알려줘요',
+                '다음 할 일은 늘 같은 자리 큰 버튼 하나로 처리해요',
+                '쉬는 날은 운행을 꺼 두면 돼요',
               ].map((t) => (
                 <li key={t} className="flex gap-3">
                   <span className="mt-1 text-indigo-300"><IconCheckSmall /></span>
@@ -190,7 +192,7 @@ export default function MainPage() {
             <Link to="/signup?role=DRIVER" className={`${BTN} mt-10 h-14 bg-white px-7 text-lg text-slate-900 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-offset-slate-900`}>
               기사로 가입하기
             </Link>
-            <p className="mt-4 text-[15px] text-slate-400">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에도 버튼 하나로 처리해요.</p>
+            <p className="mt-4 text-[15px] text-slate-400">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에는 큰 버튼과 길찾기 · 전화로 처리해요.</p>
           </Reveal>
           {/* 휴대폰은 자체 등장 연출(아래에서 솟아오름)이 있어서 Reveal로 감싸지 않음 */}
           <Suspense fallback={<div className="min-h-[560px]" aria-hidden="true" />}><DriverPreview /></Suspense>
@@ -203,7 +205,7 @@ export default function MainPage() {
           <ReceiptPrint className="relative overflow-hidden bg-indigo-800 text-white lg:grid lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="p-8 pb-12 sm:p-12 sm:pb-14 lg:p-14 lg:pb-16">
               {/* 출력 정보 줄 (영수증 머리) */}
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-indigo-400/50 pb-3 font-mono text-[12px] tracking-wide text-indigo-200">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-indigo-400/50 pb-3 font-mono text-[14px] tracking-wide text-indigo-200">
                 <span>NO. HWM-0001 · 견적 예시</span>
                 <span>화물잇다 요금표 기준</span>
               </div>
@@ -213,7 +215,7 @@ export default function MainPage() {
                 <br />
                 요금부터 확인해 보세요
               </h2>
-              <p className="mt-4 max-w-lg text-lg leading-relaxed text-indigo-100">가입은 이메일만 있으면 1분이면 끝나요. 요금을 보고 마음에 들 때 요청하면 돼요.</p>
+              <p className="mt-4 max-w-lg text-lg leading-relaxed text-indigo-100">가입하고 본인인증(회사는 사업자 확인까지)을 마치면, 몇 분 안에 첫 요청을 올릴 수 있어요. 요금을 보고 마음에 들 때 요청하면 돼요.</p>
               {/* 요금 줄: 영수증처럼 항목 · 점선 · 금액 */}
               <dl className="mt-9 max-w-md space-y-2.5 border-t border-dashed border-indigo-400/50 pt-5 text-[16px] text-indigo-100">
                 {[
@@ -235,7 +237,7 @@ export default function MainPage() {
               {/* 바코드 */}
               <div className="mt-8 flex items-end gap-4 text-white/90">
                 <Barcode className="h-10 w-48" />
-                <span className="pb-0.5 font-mono text-[12px] tracking-[0.2em] text-indigo-200">HWM 0001 2026</span>
+                <span className="pb-0.5 font-mono text-[14px] tracking-[0.2em] text-indigo-200">HWM 0001 2026</span>
               </div>
             </div>
 
@@ -248,7 +250,7 @@ export default function MainPage() {
               <p className="text-[14px] font-semibold text-indigo-200">지금 바로</p>
               <Link to="/signup?role=COMPANY" className={`${BTN} h-14 w-full bg-white text-lg text-indigo-800 hover:bg-indigo-50 active:bg-indigo-100 focus-visible:ring-white focus-visible:ring-offset-indigo-800`}>화주로 가입하기</Link>
               <a href="#top-search" className={`${BTN} h-14 w-full border border-indigo-300 text-lg text-white hover:bg-white/10 active:bg-white/20 focus-visible:ring-white focus-visible:ring-offset-indigo-800`}>요금 먼저 확인하기</a>
-              <p className="mt-1 text-[13px] text-indigo-200">로그인하지 않아도 요금은 볼 수 있어요.</p>
+              <p className="mt-1 text-[14px] text-indigo-200">로그인하지 않아도 요금은 볼 수 있어요.</p>
             </div>
           </ReceiptPrint>
         </div>
@@ -405,12 +407,12 @@ function FareSearch() {
   }
 
   const cell = (k) =>
-    `relative flex min-w-0 flex-col justify-center px-5 py-3 transition-colors motion-reduce:transition-none ${
+    `relative flex min-w-0 flex-col justify-center px-5 py-2 transition-colors motion-reduce:transition-none ${
       errors[k] ? 'bg-rose-50' : 'focus-within:bg-indigo-50'
     }`
-  const lab = (k) => `text-[13px] font-semibold ${errors[k] ? 'text-rose-700' : 'text-slate-600'}`
-  const inp = 'mt-1 w-full min-w-0 bg-transparent text-lg font-medium text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-500'
-  const ddBtn = 'mt-1 text-lg font-medium text-slate-900'
+  const lab = (k) => `text-[14px] font-semibold ${errors[k] ? 'text-rose-700' : 'text-slate-600'}`
+  const inp = 'h-11 w-full min-w-0 bg-transparent text-lg font-medium text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-500'
+  const ddBtn = 'h-11 text-lg font-medium text-slate-900'
 
   // 오류 때도 칸 이름(라벨)은 그대로, 칸 높이도 그대로. 오류 문장은 검색창 아래 안내 줄에 "거리: …"처럼 첫 번째 것만.
   // 그 줄에 나온 칸의 입력만 aria-describedby 로 줄과 연결 (다른 오류 칸은 aria-invalid 만)
@@ -441,7 +443,7 @@ function FareSearch() {
         {field(
           'distanceKm',
           '거리',
-          <span className="mt-1 flex items-baseline gap-1.5">
+          <span className="flex items-center gap-1.5">
             <input id={id('distanceKm')} {...errProps('distanceKm')} type="number" inputMode="decimal" min="1" max="2000" className={`${inp} mt-0 tabular-nums`} placeholder="35" value={form.distanceKm} onChange={(e) => set('distanceKm', e.target.value)} />
             <span className="text-base font-medium text-slate-600">km</span>
           </span>,
@@ -473,7 +475,7 @@ function FareSearch() {
             {msg}
           </>
         ) : (
-          '지도 연동 전이라 거리는 직접 입력해요. 로그인하지 않아도 확인할 수 있어요.'
+          '로그인 없이 볼 때는 거리를 직접 넣어요. 요청할 때는 주소로 계산해요.'
         )}
       </p>
 
@@ -501,7 +503,8 @@ function FareResult({ fee, form }) {
           {form.from} → {form.to}, {vehicleLabel} {form.tonnage}톤
         </p>
         <p className="mt-2 text-[44px] font-bold leading-none tracking-tight tabular-nums">{won(fee.total)}</p>
-        {/* 요청 화면은 state.copy 를 받아 폼을 채움(fromCopy, 상세의 "다시 요청"과 같은 통로). 로그인을 거쳐도 ProtectedRoute → 로그인 → 여기로 state 가 이어짐 */}
+        {/* 요청 화면은 state.copy 를 받아 폼을 채움(restoreRequest, 상세의 "다시 요청"과 같은 통로). 로그인을 거쳐도 ProtectedRoute → 로그인 → 여기로 state 가 이어짐
+            거리는 요청 화면이 주소로 다시 계산(restoreRequest 가 distanceKm 를 건너뜀). 화물 종류는 넘기지 않음 → 폼 기본값 */}
         <Link
           to="/company/requests/new"
           state={{
@@ -511,7 +514,6 @@ function FareResult({ fee, form }) {
               distanceKm: form.distanceKm,
               requiredVehicleType: form.vehicle,
               requiredTonnage: form.tonnage,
-              cargoType: '일반 화물', // 요청 화면 CARGO_TYPES 라벨과 같은 형식 (위 요금 확인도 이 값으로 계산)
             },
           }}
           className={`${BTN} mt-6 h-14 bg-indigo-700 px-7 text-lg text-white hover:bg-indigo-800 active:bg-indigo-900`}
@@ -573,12 +575,18 @@ const HERO_QUOTES = [
   vehicle: VEHICLE_TYPES.find((v) => v.value === q.type)?.label ?? q.type,
   fee: calcFee({ km: q.km, ton: q.ton, vehicle: q.type }).total,
 }))
+/* 진행 상태: 화주 화면의 상태 이름(office statusLabel) · 색(STATUS_TONE). 설명은 detailText nowText 제목을 카드 한 줄에 맞게 줄인 것 */
+const heroStatus = (status, d, { pending = false, done = false } = {}) => {
+  const tone = pending ? STATUS_TONE.REQUESTED : STATUS_TONE[status]
+  return { label: statusLabel(status, pending), d, dot: tone.dot, ring: tone.chip.split(' ')[0], done }
+}
 const HERO_STATUS = [
-  { label: '배차 대기', d: '기사님을 찾고 있어요', dot: 'bg-amber-500', ring: 'bg-amber-50', ping: 'bg-amber-400' },
-  { label: '배차 완료', d: '기사님이 수락했어요', dot: 'bg-indigo-600', ring: 'bg-indigo-50', ping: 'bg-indigo-400' },
-  { label: '상차 완료', d: '짐을 싣고 출발했어요', dot: 'bg-violet-600', ring: 'bg-violet-50', ping: 'bg-violet-400' },
-  { label: '운송 중', d: '받는 곳으로 가는 중', dot: 'bg-sky-600', ring: 'bg-sky-50', ping: 'bg-sky-400' },
-  { label: '하차 완료', d: '도착해서 내렸어요', dot: 'bg-emerald-600', ring: 'bg-emerald-50', done: true },
+  heroStatus('REQUESTED', '기사님 찾는 중'),
+  heroStatus('ASSIGNED', '수락 기다리는 중', { pending: true }),
+  heroStatus('ASSIGNED', '출발 전'),
+  heroStatus('PICKED_UP', '하차지로 가는 중'),
+  heroStatus('DELIVERED', '완료 확인할 차례'),
+  heroStatus('COMPLETED', '운송이 끝났어요', { done: true }),
 ]
 
 /** ms마다 0 → length-1 순환. 움직임 줄이기면 멈춤 */
@@ -651,7 +659,7 @@ function HeroArt() {
     <div ref={ref} className="relative mx-auto w-full max-w-[560px]">
       <HeroArtScene q={q} qi={qi} st={st} si={si} fee={fee} paused={stopped} />
       {/* 계속 움직이는 연출이라 멈춤 버튼 (움직임 줄이기 설정이면 이미 멈춰 있어서 숨김) */}
-      {!reduce && <PauseToggle paused={paused} onToggle={() => setPaused((v) => !v)} className="absolute bottom-0 right-0 z-10" />}
+      {!reduce && <PauseToggle size="lg" paused={paused} onToggle={() => setPaused((v) => !v)} className="absolute bottom-0 right-0 z-10" />}
     </div>
   )
 }
@@ -665,7 +673,7 @@ function HeroArtScene({ q, qi, st, si, fee, paused }) {
       </div>
 
       {/* 예시 표시 (design.md 4.1): 그림 전체에 한 번, 배경 판 위 왼쪽 빈자리에 작은 글자만. 떠다니지 않음 */}
-      <p className="absolute left-1 top-1 text-[13px] text-slate-600">예시 화면</p>
+      <p className="absolute left-1 top-1 text-[14px] text-slate-600">예시 화면</p>
 
       {/* 화물차(컨셉 보드 사진)가 땅에 서 있고, 뒤쪽에 상차를 기다리는 팔레트 화물. 정보 카드만 떠 있다 */}
       <div className="absolute bottom-[65px] left-1 w-[290px] sm:bottom-[78px] sm:left-2 sm:w-[380px]">
@@ -677,9 +685,9 @@ function HeroArtScene({ q, qi, st, si, fee, paused }) {
 
       {/* 예상 요금: 금액은 숫자가 굴러가듯, 조건 줄은 아래에서 올라오며 바뀜 */}
       <div className="animate-float-a absolute right-0 top-0 w-[184px] rounded-2xl bg-white px-5 py-4 shadow-[0_18px_40px_rgba(15,23,42,0.16)] ring-1 ring-slate-200 [animation-delay:-1s] will-change-transform">
-        <p className="text-[13px] font-semibold text-slate-600">예상 요금</p>
+        <p className="text-[14px] font-semibold text-slate-600">예상 요금</p>
         <p className="text-[26px] font-bold leading-tight tabular-nums text-slate-900">{won(fee)}</p>
-        <p className="mt-0.5 h-5 overflow-hidden text-[13px] text-slate-600">
+        <p className="mt-0.5 h-5 overflow-hidden text-[14px] leading-5 text-slate-600">
           <span key={qi} className="animate-ticker block">{q.km}km, {q.vehicle} {q.ton}톤</span>
         </p>
       </div>
@@ -688,26 +696,23 @@ function HeroArtScene({ q, qi, st, si, fee, paused }) {
       <div className="animate-float-c absolute left-0 top-14 flex items-center gap-2 rounded-full bg-white py-2 pl-2 pr-4 shadow-[0_14px_32px_rgba(15,23,42,0.14)] ring-1 ring-slate-200 [animation-delay:-3.5s] will-change-transform">
         <span className="grid h-7 w-7 place-items-center rounded-full bg-emerald-50 text-emerald-700"><IconCheckSmall /></span>
         <span className="h-5 overflow-hidden text-[14px] font-semibold text-slate-900">
-          <span key={qi} className="animate-ticker block whitespace-nowrap">{q.vehicle} {q.ton}톤 기사님과 조건 일치</span>
+          <span key={qi} className="animate-ticker block whitespace-nowrap">{q.vehicle} {q.ton}톤 이상 차만 지원해요</span>
         </span>
       </div>
 
-      {/* 진행 상태: 배차 대기 → 배차 완료 → 상차 완료 → 운송 중 → 하차 완료 */}
-      <div className="animate-float-b absolute bottom-0 left-4 flex w-[250px] items-center sm:w-[280px] gap-3 rounded-2xl bg-white py-3 pl-3 pr-4 shadow-[0_14px_32px_rgba(15,23,42,0.14)] ring-1 ring-slate-200 [animation-delay:-5s] will-change-transform">
+      {/* 진행 상태: 배차 대기 → 수락 대기 → 배차됨 → 운송 중 → 하차 완료 → 완료 (화주 화면 상태 이름) */}
+      <div className="animate-float-b absolute bottom-0 left-4 flex w-[280px] items-center sm:w-[300px] gap-3 rounded-2xl bg-white py-3 pl-3 pr-4 shadow-[0_14px_32px_rgba(15,23,42,0.14)] ring-1 ring-slate-200 [animation-delay:-5s] will-change-transform">
         <span className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors duration-300 ${st.ring}`}>
           {st.done ? (
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-600 text-white"><IconCheckTiny /></span>
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-green-600 text-white"><IconCheckTiny /></span>
           ) : (
-            <>
-              <span className={`absolute h-3 w-3 animate-ping rounded-full opacity-60 motion-reduce:animate-none ${st.ping}`} />
-              <span className={`h-3 w-3 rounded-full ${st.dot}`} />
-            </>
+            <span className={`h-3 w-3 rounded-full ${st.dot}`} />
           )}
         </span>
         <span className="h-10 min-w-0 overflow-hidden">
           <span key={si} className="animate-ticker block">
             <span className="block text-[15px] font-bold text-slate-900">{st.label}</span>
-            <span className="block truncate text-[13px] text-slate-600">{st.d}</span>
+            <span className="block truncate text-[14px] leading-5 text-slate-600">{st.d}</span>
           </span>
         </span>
         {/* 단계 점 */}
@@ -771,7 +776,7 @@ function useQuickAnchorJump() {
 const SECTIONS = [
   { id: 'top', label: '처음으로' },
   { id: 'how', label: '이용 방법' },
-  { id: 'track', label: '실시간 위치' },
+  { id: 'progress', label: '진행 상황' },
   { id: 'fee', label: '요금 안내' },
   { id: 'vehicle', label: '차량 안내' },
   { id: 'driver', label: '기사님' },

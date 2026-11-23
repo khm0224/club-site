@@ -99,17 +99,14 @@ export default function FeePlayground() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-lg font-bold">공식으로 계산해 보기</p>
         {auto && (
-          <span className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[13px] font-semibold text-slate-600" aria-live="off">
-            <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-              <span className="absolute inset-0 animate-ping rounded-full bg-indigo-500 opacity-60" />
-              <span className="relative h-1.5 w-1.5 rounded-full bg-indigo-500" />
-            </span>
+          <span className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[14px] font-semibold text-slate-600" aria-live="off">
+            <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" aria-hidden="true" />
             자동 예시 중 · 직접 바꿔 보세요
           </span>
         )}
       </div>
       <p className="mt-1 text-[15px] text-slate-600">
-        주소 없이 조건만 바꿔 보며 요금이 어떻게 정해지는지 보는 계산기예요. 실제 견적은 <a href="#top-search" className={`rounded font-semibold text-indigo-700 underline underline-offset-4 ${FOCUS}`}>맨 위 요금 검색</a>에서 받아요.
+        주소 없이 조건만 바꿔 보며 요금이 어떻게 정해지는지 보는 계산기예요. 실제 요금은 요청할 때 주소로 계산해요.
       </p>
 
       <div className={`mt-8 rounded-lg ${glow('km')}`}>
@@ -124,24 +121,25 @@ export default function FeePlayground() {
           max="300"
           value={f.km}
           onChange={(e) => set('km')(Number(e.target.value))}
-          className={`mt-3 h-2 w-full cursor-pointer accent-indigo-700 ${FOCUS}`}
+          className={`mt-1 h-11 w-full cursor-pointer accent-indigo-700 ${FOCUS}`}
         />
-        <div className="mt-1 flex justify-between text-[13px] text-slate-600 tabular-nums"><span>1km</span><span>300km</span></div>
+        <div className="flex justify-between text-[14px] text-slate-600 tabular-nums"><span>1km</span><span>300km</span></div>
       </div>
 
       <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-        <div className={`rounded-lg ${glow('ton')}`}><Segment label="톤수" value={f.ton} onChange={set('ton')} options={TONNAGE_OPTIONS} /></div>
-        <div className={`rounded-lg ${glow('vehicle')}`}><Segment label="차종" value={f.vehicle} onChange={set('vehicle')} options={VEHICLE_TYPES} /></div>
+        <div className={`rounded-lg ${glow('ton')}`}><Segment size="lg" label="톤수" value={f.ton} onChange={set('ton')} options={TONNAGE_OPTIONS} /></div>
+        <div className={`rounded-lg ${glow('vehicle')}`}><Segment size="lg" label="차종" value={f.vehicle} onChange={set('vehicle')} options={VEHICLE_TYPES} /></div>
         <div className={`rounded-lg xl:col-span-2 ${glow('cargo')}`}>
-          <Segment label="화물" value={f.cargo} onChange={set('cargo')} options={CARGO_OPTIONS} />
+          <Segment size="lg" label="화물" value={f.cargo} onChange={set('cargo')} options={CARGO_OPTIONS} />
         </div>
       </div>
 
       <div className="mt-10 border-t border-slate-300 pt-6">
         {/* 왼쪽: 예상 요금 + 원형 차트 / 오른쪽: 요청 버튼 + 그 폭 안의 항목별 금액 */}
         <FeeDonut parts={parts} sum={sum} total={total}>
-          <Link to="/company/requests/new" className={`${BTN} h-12 w-full bg-indigo-700 px-6 text-white hover:bg-indigo-800 active:bg-indigo-900`}>
-            이 조건으로 요청하기
+          {/* 요청 화면(restoreRequest)이 받는 칸만: 차종 · 톤수. 거리는 주소로 다시 계산, 화물 온도 · 파손은 요청 화면에서 고름 */}
+          <Link to="/company/requests/new" state={{ copy: { requiredVehicleType: f.vehicle, requiredTonnage: f.ton } }} className={`${BTN} h-12 w-full bg-indigo-700 px-6 text-white hover:bg-indigo-800 active:bg-indigo-900`}>
+            이 차종 · 톤수로 요청하기
           </Link>
         </FeeDonut>
       </div>
@@ -209,7 +207,7 @@ function FeeDonut({ parts, sum, total, children }) {
             >
               <span className={`h-2.5 w-2.5 shrink-0 self-center rounded-full ${x.d}`} aria-hidden="true" />
               <dt className="text-[14px] text-slate-600">
-                {x.k} <span className="tabular-nums text-[12px] text-slate-500">{Math.round((x.v / sum) * 100)}%</span>
+                {x.k} <span className="tabular-nums text-[14px] text-slate-600">{Math.round((x.v / sum) * 100)}%</span>
               </dt>
               <dd className="ml-auto text-[16px] font-bold tabular-nums text-slate-900">{won(x.v)}</dd>
             </div>

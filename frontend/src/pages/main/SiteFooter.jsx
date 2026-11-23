@@ -7,9 +7,9 @@ import { WRAP } from './shared'
  * 실제 서비스 푸터 구성(로고·소개 / 메뉴 열 / 아래 줄 저작권·고지)을 따르되,
  * 없는 회사 정보(대표, 사업자번호, 주소, 고객센터 번호)와 없는 페이지(약관 등)는 만들지 않는다. */
 const FOOTER_COLS = [
-  { t: '서비스', links: [['이용 방법', '#how'], ['실시간 위치', '#track'], ['요금 안내', '#fee'], ['차량 안내', '#vehicle']] },
+  { t: '서비스', links: [['이용 방법', '#how'], ['진행 상황', '#progress'], ['요금 안내', '#fee'], ['차량 안내', '#vehicle']] },
   { t: '화주', links: [['화주로 가입하기', '/signup?role=COMPANY'], ['운송 요청하기', '/company/requests/new'], ['로그인', '/login']] },
-  { t: '기사님', links: [['기사로 가입하기', '/signup?role=DRIVER'], ['공개 요청 보기', '/driver/open'], ['로그인', '/login']] },
+  { t: '기사님', links: [['기사로 가입하기', '/signup?role=DRIVER'], ['요청 찾기', '/driver/open'], ['로그인', '/login']] },
 ]
 
 export default function SiteFooter() {
@@ -20,7 +20,7 @@ export default function SiteFooter() {
         <div>
           <Logo />
           <p className="mt-4 max-w-xs text-[15px] leading-relaxed text-slate-600">
-            화주와 화물차 기사님을 바로 잇는 운송 서비스. 요금은 공식대로, 진행 상황과 위치는 화면에서 바로.
+            화주와 화물차 기사님을 바로 잇는 운송 서비스. 요금은 공식대로, 진행 상황은 화면에서 바로.
           </p>
         </div>
 
@@ -57,12 +57,12 @@ export default function SiteFooter() {
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-[13px] text-slate-600">100원 단위 올림, 표에 없는 요금 없음</p>
+          <p className="mt-2 text-[14px] text-slate-600">100원 단위 올림 · 경유 · 긴급 · 왕복은 요금 안내에</p>
         </div>
       </div>
 
       <div className="border-t border-slate-200">
-        <div className={`${WRAP} flex flex-col gap-3 py-6 text-[13px] leading-relaxed text-slate-600 lg:flex-row lg:items-start lg:justify-between lg:gap-10`}>
+        <div className={`${WRAP} flex flex-col gap-3 py-6 text-[14px] leading-relaxed text-pretty text-slate-600 lg:flex-row lg:items-start lg:justify-between lg:gap-10`}>
           <div>
             <p className="font-semibold text-slate-700">© 2026 화물잇다</p>
             <p className="mt-1">한림대학교 KDT Java 풀스택 부트캠프 팀 프로젝트. 실제 운송 서비스를 제공하지 않는 포트폴리오용 사이트예요.</p>
