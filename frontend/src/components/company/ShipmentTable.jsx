@@ -125,7 +125,7 @@ function Row({ r, ctx }) {
     <li className={`${ROW} ${flashOr(hit)}`}>
       <StatusCell r={r} now={ctx.now} pop={hit} driver={<DriverText r={r} />} />
       <div className="min-w-0">
-        <p className="flex min-w-0 items-center gap-2 text-[16px] font-semibold leading-6">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0 text-[16px] font-semibold leading-6">
           <Link to={detailTo(r.shipmentId)} data-row-link={r.shipmentId} className={`min-w-0 truncate ${ROW_LINK}`}><NameText r={r} /></Link>
           {r.urgent && <UrgentChip />}
           <PlanTags rows={[r]} />
@@ -161,7 +161,7 @@ function GroupRows({ g, ctx, open, onToggle }) {
       <li className={`${ROW} ${open ? 'border-gray-200' : ''} ${flashOr(hit)}`}>
         <StatusCell r={lead} now={ctx.now} pop={hit} driver={driverLine} />
         <div className="min-w-0">
-          <p className="flex min-w-0 items-center gap-2 text-[16px] font-semibold leading-6">
+          <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0 text-[16px] font-semibold leading-6">
             <Link to={detailTo(first.shipmentId)} data-row-link={first.shipmentId} className={`min-w-0 truncate ${ROW_LINK}`}><NameText r={first} /></Link>
             {rows.some((r) => r.urgent) && <UrgentChip />}
             <PlanTags rows={rows} />
@@ -218,7 +218,8 @@ function GroupRows({ g, ctx, open, onToggle }) {
 }
 
 /* ───────────── 칸 ───────────── */
-/** 경로 글자: 동 · 읍 · 면까지 (넘치면 말줄임) + 전체 주소는 title · 낭독기 (예전 목록 Addr 과 같음) */
+// 계획 칩 (편도 · 경유 · 차량 제공): ProvisionChip 과 같은 22px · 14px. 1줄 제목 옆에 다 안 들어가면 칩 묶음째 제목 아래 줄로 (제목이 잘리지 않게)
+const TAG = 'inline-flex h-[22px] shrink-0 items-center whitespace-nowrap rounded px-1.5 text-[14px] font-semibold leading-5'
 function PlanTags({ rows }) {
   const company = rows.filter(r => r.vehicleProvisionType === 'COMPANY_PROVIDED').length
   const driver = rows.filter(r => r.vehicleProvisionType === 'DRIVER_PROVIDED').length
@@ -226,10 +227,10 @@ function PlanTags({ rows }) {
   const oneWay = rows.filter(r => r.tripType === 'ONE_WAY').length
   const stops = rows.map(r => r.stopCount).filter(n => n != null)
   const grouped = rows.length > 1
-  const chip = 'inline-flex rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600'
-  return <span className="inline-flex flex-wrap items-center gap-1.5">
+  const chip = `${TAG} bg-gray-100 text-gray-600`
+  return <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
     {grouped ? <>
-      {company > 0 && <span className="inline-flex rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">회사 제공 {company}대</span>}
+      {company > 0 && <span className={`${TAG} bg-indigo-50 text-indigo-700`}>회사 제공 {company}대</span>}
       {driver > 0 && <span className={chip}>기사 차량 {driver}대</span>}
       {company + driver < rows.length && <span className={chip}>제공 미지정 {rows.length - company - driver}대</span>}
     </> : <ProvisionChip type={rows[0].vehicleProvisionType} />}
@@ -241,6 +242,7 @@ function PlanTags({ rows }) {
   </span>
 }
 
+/** 경로 글자: 동 · 읍 · 면까지 (넘치면 말줄임) + 전체 주소는 title · 낭독기 (예전 목록 Addr 과 같음) */
 function RouteText({ r }) {
   return (
     <span title={fullRoute(r)}>
