@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { FOCUS, FOCUS_IN, Plate } from '../../../components/common/ui'
 import { Icon } from '../../../components/common/consoleIcons'
-import { driveTime, num, perKm, won } from '../../../utils/format'
+import { driveTime, num, perKm, vehicleLabel, won } from '../../../utils/format'
 import { Tag } from './TagLine'
 import { cargoText, dayTime, fromOf, isSoon, previewTagsOf, toOf, vehicleText } from './requestText'
 
@@ -42,6 +42,16 @@ export default function RequestPreview({ r, fit, state, now, busy = false, disab
         <p className="mt-4 flex flex-wrap gap-1.5 border-b border-neutral-300 pb-4">
           {previewTagsOf(r).map((t) => <Tag key={t.label} tone={t.tone} size="preview">{t.label}</Tag>)}
         </p>
+
+        {r.providedVehicle && (
+          <div className="my-3 border border-indigo-300 bg-indigo-50 p-3">
+            <p className="text-[17px] font-extrabold text-indigo-700">이 요청의 회사 제공 차량</p>
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-[17px] font-bold text-neutral-900">
+              <Plate tone="console" number={r.providedVehicle.plate} />
+              <span>{vehicleLabel(r.providedVehicle.type)} · {num(r.providedVehicle.tonnage, '톤')}</span>
+            </p>
+          </div>
+        )}
 
         <dl className="mt-2">
           <Fact label="운행 거리:">{r.distanceKm != null ? num(r.distanceKm, 'km') : '-'}</Fact>
@@ -151,6 +161,8 @@ function Footer({ r, fit, state, busy, disabled, onApply }) {
     ? <p className={`${LINE} text-neutral-600`}>내 차 확인 중…</p>
     : fit.state === 'unknown'
       ? <p className={`${LINE} text-neutral-800`}>내 정보를 못 불러왔어요. 지원하면 서버가 확인해요</p>
+      : r.vehicleProvisionType === 'OPTIONAL'
+        ? <p className={`${LINE} text-indigo-700`}>내 차량 또는 회사 제공 차량을 선택하고 지원해요</p>
       : fit.companyProvided
         ? <p className={`${LINE} text-indigo-700`}>회사 차량 제공 · 본인 차량 없이 지원 가능하며 최종 조건은 지원 시 확인해요</p>
       : fit.car
@@ -172,7 +184,7 @@ function Footer({ r, fit, state, busy, disabled, onApply }) {
         </p>
       )}
       <button type="button" onClick={() => onApply?.(r, fit)} disabled={busy || disabled} className={off ? CTA_DRIVE : CTA_MAIN}>
-        {busy ? '지원 중…' : off ? '운행 켜고 지원하기' : '지원하기'}
+        {busy ? '지원 중…' : r.vehicleProvisionType === 'OPTIONAL' ? '차량 선택하고 지원하기' : off ? '운행 켜고 지원하기' : '지원하기'}
       </button>
     </>
   )

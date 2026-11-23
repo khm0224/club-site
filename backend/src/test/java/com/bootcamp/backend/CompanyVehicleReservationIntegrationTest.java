@@ -113,6 +113,94 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
     long scalar(String sql) throws Exception {
         try(var c=Ver18Database.get().getPostgresDatabase().getConnection();var s=c.createStatement();var r=s.executeQuery(sql)) { assertTrue(r.next());return r.getLong(1); }
     }
+    UUID createTwoCompanyPlans(Long firstVehicle,Long secondVehicle) throws Exception {
+        String request=P4RoundTripRegistrationTest.request(false,"ONE_WAY",2,
+            P4RoundTripRegistrationTest.cargo("납품",0,4,400,"[]"))
+            .replaceFirst("\\{","{\"providedVehicleCount\":2,\"providedVehicles\":["
+                +"{\"vehicleNumber\":1,\"vehicleId\":"+firstVehicle+",\"deferVehicleSelection\":"+(firstVehicle==null)+"},"
+                +"{\"vehicleNumber\":2,\"vehicleId\":"+secondVehicle+",\"deferVehicleSelection\":"+(secondVehicle==null)+"}],");
+        Res created=post("/api/requests",request,login("hwaju@test.com"));
+        assertEquals(201,created.status(),created.body());
+        UUID group=UUID.fromString(field(created.body(),"groupId"));
+        selectedPlans.add(scalar("select min(shipment_id) from shipments where group_id='"+group+"'"));
+        selectedPlans.add(scalar("select max(shipment_id) from shipments where group_id='"+group+"'"));
+        executeSql("update drivers set is_drivable=true where user_id=(select user_id from users where email='choi@test.com')");
+        return group;
+    }
+    @Test void differentReservedCompanyVehiclesStaySeparateThroughListApplyAndSelection() throws Exception {
+        long firstVehicle=car(true,"CARGO",true),secondVehicle=car(true,"CARGO",true);
+        executeSql("update vehicles set tonnage=8 where vehicle_id="+firstVehicle);
+        executeSql("update vehicles set tonnage=11 where vehicle_id="+secondVehicle);
+        UUID group=createTwoCompanyPlans(firstVehicle,secondVehicle);
+        long first=scalar("select min(shipment_id) from shipments where group_id='"+group+"'");
+        long second=scalar("select max(shipment_id) from shipments where group_id='"+group+"'");
+        long driverUser=scalar("select user_id from users where email='choi@test.com'");
+        var page=openRequests.getOpenList(driverUser,"latest",1,50);
+        var rows=page.getContent().stream().filter(r -> group.equals(r.item().shipment().groupId())).toList();
+        assertEquals(2,rows.size());
+        assertEquals(firstVehicle,rows.stream().filter(r -> r.item().shipment().shipmentId()==first).findFirst().orElseThrow().providedVehicle().vehicleId());
+        assertEquals(secondVehicle,rows.stream().filter(r -> r.item().shipment().shipmentId()==second).findFirst().orElseThrow().providedVehicle().vehicleId());
+        // A full first page forces the separate countQuery instead of inferring the total from its size.
+        assertEquals(page.getTotalElements(),openRequests.getOpenList(driverUser,"latest",1,1).getTotalElements());
+        String driver=login("choi@test.com");
+        Res listed=get("/api/requests/open?size=50",driver);
+        assertEquals(200,listed.status(),listed.body());
+        assertTrue(listed.body().contains("\"providedVehicle\":{\"vehicleId\":"+secondVehicle+","));
+        Res applied=post("/api/requests/"+second+"/applications",
+            "{\"vehicleId\":"+secondVehicle+",\"vehicleUsageType\":\"COMPANY_PROVIDED\"}",driver);
+        assertEquals(201,applied.status(),applied.body());
+        assertEquals(""+second,field(applied.body(),"shipmentId"));
+        var otherDetail=openRequests.getOpenDetail(driverUser,first);
+        assertNull(otherDetail.myApplication());
+        assertEquals(firstVehicle,otherDetail.vehicleOptions().getFirst().vehicleId());
+        assertTrue(otherDetail.eligibility().canApply());
+        // Shipper review must not show applicants for the other reserved vehicle.
+        Res firstApplicants=get("/api/requests/"+first+"/applications",login("hwaju@test.com"));
+        assertEquals(200,firstApplicants.status(),firstApplicants.body());
+        assertFalse(firstApplicants.body().contains("\"shipmentApplicationId\":"+field(applied.body(),"shipmentApplicationId")));
+        Res firstApplied=post("/api/requests/"+first+"/applications",
+            "{\"vehicleId\":"+firstVehicle+",\"vehicleUsageType\":\"COMPANY_PROVIDED\"}",driver);
+        assertEquals(201,firstApplied.status(),firstApplied.body());
+        executeSql("update drivers set is_drivable=true where user_id=(select user_id from users where email='kim@test.com')");
+        Res competing=post("/api/requests/"+second+"/applications",
+            "{\"vehicleId\":"+secondVehicle+",\"vehicleUsageType\":\"COMPANY_PROVIDED\"}",login("kim@test.com"));
+        assertEquals(201,competing.status(),competing.body());
+        Res selected=post("/api/applications/"+field(applied.body(),"shipmentApplicationId")+"/select","{}",login("hwaju@test.com"));
+        assertEquals(200,selected.status(),selected.body());
+        assertEquals(1,scalar("select count(*) from shipment_assignments where shipment_id="+second+" and vehicle_id="+secondVehicle+" and status='PENDING'"));
+        assertEquals(1,scalar("select count(*) from shipments where shipment_id="+first+" and status='REQUESTED'"));
+        assertEquals(1,scalar("select count(*) from shipment_applications where shipment_id="+first+" and status='PENDING'"));
+        assertEquals(1,scalar("select count(*) from shipment_applications where shipment_application_id="
+            +field(competing.body(),"shipmentApplicationId")+" and status='REJECTED'"));
+        assertEquals(409,post("/api/applications/"+field(competing.body(),"shipmentApplicationId")+"/select","{}",login("hwaju@test.com")).status());
+        var remaining=openRequests.getOpenList(driverUser,"latest",1,50).getContent().stream()
+            .filter(r -> group.equals(r.item().shipment().groupId())).toList();
+        assertEquals(1,remaining.size());
+        assertEquals(first,remaining.getFirst().item().shipment().shipmentId());
+        assertEquals(firstVehicle,remaining.getFirst().providedVehicle().vehicleId());
+        // A stale click on the filled second request must never apply to the first vehicle instead.
+        assertEquals(404,post("/api/requests/"+second+"/applications","{}",driver).status());
+    }
+    @Test void reservedAndDeferredCompanyPlansAreSeparate() throws Exception {
+        long vehicle=car(true,"CARGO",true);
+        car(true,"CARGO",true);
+        UUID group=createTwoCompanyPlans(vehicle,null);
+        var rows=openRequests.getOpenList(null,"latest",1,50).getContent().stream()
+            .filter(r -> group.equals(r.item().shipment().groupId())).toList();
+        assertEquals(2,rows.size());
+        assertEquals(1,rows.stream().filter(r -> r.providedVehicle()!=null).count());
+        assertEquals(vehicle,rows.stream().filter(r -> r.providedVehicle()!=null).findFirst().orElseThrow().providedVehicle().vehicleId());
+    }
+    @Test void identicalDeferredCompanyPlansStillHaveOneRepresentative() throws Exception {
+        car(true,"CARGO",true);
+        car(true,"CARGO",true);
+        UUID group=createTwoCompanyPlans(null,null);
+        var rows=openRequests.getOpenList(null,"latest",1,50).getContent().stream()
+            .filter(r -> group.equals(r.item().shipment().groupId())).toList();
+        assertEquals(1,rows.size());
+        assertNull(rows.getFirst().providedVehicle());
+        assertEquals(2,rows.getFirst().groupRemaining());
+    }
     void executeSql(String sql) throws Exception {
         try(var c=Ver18Database.get().getPostgresDatabase().getConnection();var s=c.createStatement()) { s.executeUpdate(sql); }
     }

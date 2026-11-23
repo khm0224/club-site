@@ -119,7 +119,8 @@ public class ApplicationServiceImpl implements ApplicationService {
 			usage = provided ? VehicleUsageType.COMPANY_PROVIDED : VehicleUsageType.DRIVER_PROVIDED;
 		}
 
-		if (applicationRepository.findMyActive(driver.getDriverId(), shipment).isPresent()) {
+		if (applicationRepository.findMyActive(driver.getDriverId(), shipment,
+                shipmentRepository.hasDistinctPlans(shipment.getGroupId())).isPresent()) {
 			throw BusinessException.conflict(DUPLICATE);
 		}
 		if (applicationRepository.countByShipment_ShipmentIdAndDriver_DriverId(shipment.getShipmentId(),

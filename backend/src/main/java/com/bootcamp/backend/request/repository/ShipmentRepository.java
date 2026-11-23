@@ -38,6 +38,8 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
         + " or mixed.tripType is distinct from s.tripType or mixed.pickupAddress is distinct from s.pickupAddress"
         + " or mixed.deliveryAddress is distinct from s.deliveryAddress or mixed.pickupAt is distinct from s.pickupAt"
         + " or mixed.deliveryDueAt is distinct from s.deliveryDueAt"
+        + " or (select r.vehicleId from CompanyVehicleReservationView r where r.shipmentId = mixed.shipmentId)"
+        + " is distinct from (select r.vehicleId from CompanyVehicleReservationView r where r.shipmentId = s.shipmentId)"
         + " or exists (select p.stopId from ShipmentStop p where p.shipment = mixed and not exists"
         + " (select q.stopId from ShipmentStop q where q.shipment = s and q.seq = p.seq and q.address = p.address and q.stopType = p.stopType))"
         + " or exists (select p.stopId from ShipmentStop p where p.shipment = s and not exists"
@@ -78,7 +80,7 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 
 	/**
 	 * P3-1 기사 공개 목록 (M1): REQUESTED 이고 상차 시각이 지금 이후. 묶음(group_id)은 남은 행 중 번호가 가장 작은 1행만
-	 * → 조건이 같은 묶음은 대표 1행. 차량 제공·경로·화물·운임·일정이 다른 묶음은 각 행을 노출합니다.
+	 * → 조건이 같은 묶음은 대표 1행. 차량 제공·지정 차량·경로·화물·운임·일정이 다른 묶음은 각 행을 노출합니다.
 	 * P6 차단 (B5): 보는 기사(viewerUserId)와 화주 사이에 진행 중 차단이 있으면(어느 쪽이 차단했든) 빠짐.
 	 *   where 와 countQuery 에 같은 조건. Java 에서 결과를 걸러 내면 쪽 크기 · 전체 건수가 틀어지므로 쿼리 안에서 거름.
 	 *   viewerUserId 가 null 이면 비교가 모두 거짓 → 거르지 않음.

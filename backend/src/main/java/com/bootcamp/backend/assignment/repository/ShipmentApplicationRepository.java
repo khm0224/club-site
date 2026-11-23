@@ -42,17 +42,17 @@ public interface ShipmentApplicationRepository extends JpaRepository<ShipmentApp
 	List<ShipmentApplicationStatus> ACTIVE = List.of(ShipmentApplicationStatus.PENDING,
 			ShipmentApplicationStatus.SELECTED);
 
-	/** 이 요청(묶음이면 같은 묶음 어느 행이든)에 대한 이 기사의 진행 중 지원서. 지원 중복 검사 · 상세 myApplication 이 같이 씀 */
-	default Optional<ShipmentApplication> findMyActive(Long driverId, Shipment shipment) {
-		return shipment.getGroupId() == null
+	/** 같은 조건의 묶음만 지원서를 공유합니다. 지정 차량 등 계획이 다르면 해당 요청만 조회합니다. */
+	default Optional<ShipmentApplication> findMyActive(Long driverId, Shipment shipment, boolean separatePlans) {
+		return shipment.getGroupId() == null || separatePlans
 				? findFirstByShipment_ShipmentIdAndDriver_DriverIdAndStatusIn(shipment.getShipmentId(), driverId, ACTIVE)
 				: findFirstByShipment_GroupIdAndDriver_DriverIdAndStatusIn(shipment.getGroupId(), driverId, ACTIVE);
 	}
 
 	/** P3-5b 직접 배차: 이 요청(묶음이면 같은 묶음 어느 행이든)에 이 기사의 검토 중(PENDING) 지원서 → 지원자 목록에서 선정하라고 409 */
-	default Optional<ShipmentApplication> findPendingOf(Long driverId, Shipment shipment) {
+	default Optional<ShipmentApplication> findPendingOf(Long driverId, Shipment shipment, boolean separatePlans) {
 		List<ShipmentApplicationStatus> pending = List.of(ShipmentApplicationStatus.PENDING);
-		return shipment.getGroupId() == null
+		return shipment.getGroupId() == null || separatePlans
 				? findFirstByShipment_ShipmentIdAndDriver_DriverIdAndStatusIn(shipment.getShipmentId(), driverId, pending)
 				: findFirstByShipment_GroupIdAndDriver_DriverIdAndStatusIn(shipment.getGroupId(), driverId, pending);
 	}

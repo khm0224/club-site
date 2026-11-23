@@ -105,11 +105,12 @@ public class AcceptServiceImpl implements AcceptService {
 		Map<Long, Long> stopCounts = ids.isEmpty() ? Map.of()
 				: shipmentStopRepository.countByShipmentIds(ids).stream().collect(Collectors.toMap(
 						ShipmentStopRepository.StopCount::getShipmentId, ShipmentStopRepository.StopCount::getStopCount));
+        var providedVehicles = vehicleReservations.forShipments(ids);
 		return PageResponse.of(result, s -> {
 			GroupCount g = s.getGroupId() == null ? null : groups.get(s.getGroupId());
 			return new OpenShipmentListItem(ShipmentListItem.of(s, null, stopCounts.getOrDefault(s.getShipmentId(), 0L)),
 					g == null ? null : Math.toIntExact(g.getTotal()),
-					g == null ? null : Math.toIntExact(g.getRemaining()));
+					g == null ? null : Math.toIntExact(g.getRemaining()), providedVehicles.get(s.getShipmentId()));
 		});
 	}
 
@@ -137,7 +138,8 @@ public class AcceptServiceImpl implements AcceptService {
 		}
 
 		// P3-3: 이 요청(묶음이면 묶음 전체)에 내 진행 중 지원서가 있으면 공개 요청에서는 그 이유가 우선
-		ShipmentApplication myActive = applicationRepository.findMyActive(driver.getDriverId(), shipment)
+		ShipmentApplication myActive = applicationRepository.findMyActive(driver.getDriverId(), shipment,
+                shipmentRepository.hasDistinctPlans(shipment.getGroupId()))
 				.orElse(null);
 		if (myActive != null && access == Access.OPEN) {
 			blockedReason = ApplicationServiceImpl.DUPLICATE;

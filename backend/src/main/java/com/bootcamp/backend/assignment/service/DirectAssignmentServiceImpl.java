@@ -98,7 +98,8 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 
 		Driver driver = driverRepository.findByUserIdForUpdateTimeout(driverUserId)
 				.orElseThrow(() -> BusinessException.badRequest(NOT_OUR_DRIVER));
-		if (applicationRepository.findPendingOf(driver.getDriverId(), row).isPresent()) {
+		if (applicationRepository.findPendingOf(driver.getDriverId(), row,
+                shipmentRepository.hasDistinctPlans(row.getGroupId())).isPresent()) {
 			throw BusinessException.conflict(APPLIED);
 		}
 		// P6 차단 (B5): 보낸 사람과 차단 관계면 400 (후보 목록에서도 빠짐, 기사 잠금 뒤 · 아직 아무것도 안 바꿈)
