@@ -21,7 +21,23 @@ const BELL = 'M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0'
 const MEDIA = { desktop: '(min-width: 1024px)', mobile: '(max-width: 1023.98px)' }
 
 /** screen = 'desktop'(lg 이상, 사이드바) | 'mobile'(lg 미만, 머리줄). role = 'COMPANY' | 'DRIVER' (이동할 화면) */
-export default function NotificationBell({ screen, role }) {
+// size="office": 화주 사무용 (3차 시안 화주틀 1번) — 40px 정사각 단추 · 20px 종 · 안 읽은 수 14px(22px 알약). 기본값은 기사 화면 그대로
+const LOOK = {
+  default: {
+    btn: 'relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none',
+    on: 'bg-slate-100 text-slate-900',
+    icon: 'h-6 w-6',
+    badge: 'absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold leading-none tabular-nums text-white ring-2 ring-white',
+  },
+  office: {
+    btn: 'relative grid h-10 w-10 place-items-center rounded-lg text-gray-600 transition-colors duration-(--co-d1) ease-(--co-eio) hover:bg-gray-100 hover:text-gray-900 motion-reduce:transition-none',
+    on: 'bg-gray-100 text-gray-900',
+    icon: 'h-5 w-5',
+    badge: 'absolute -right-0.5 top-0 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-white bg-red-600 px-[5px] text-[14px] font-bold leading-[18px] tabular-nums text-white',
+  },
+}
+
+export default function NotificationBell({ screen, role, size = 'default' }) {
   const query = MEDIA[screen]
   const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
   useEffect(() => {
@@ -30,10 +46,10 @@ export default function NotificationBell({ screen, role }) {
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [query])
-  return matches ? <Bell role={role} /> : null
+  return matches ? <Bell role={role} look={LOOK[size] ?? LOOK.default} /> : null
 }
 
-function Bell({ role }) {
+function Bell({ role, look }) {
   const navigate = useNavigate()
   const panelId = useId()
   const btnRef = useRef(null)
@@ -142,11 +158,11 @@ function Bell({ role }) {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-haspopup="dialog"
-        className={`relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none ${FOCUS} ${open ? 'bg-slate-100 text-slate-900' : ''}`}
+        className={`${look.btn} ${FOCUS} ${open ? look.on : ''}`}
       >
-        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BELL} /></svg>
+        <svg viewBox="0 0 24 24" className={look.icon} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BELL} /></svg>
         {count > 0 && (
-          <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold leading-none tabular-nums text-white ring-2 ring-white">
+          <span aria-hidden="true" className={look.badge}>
             {count > 99 ? '99+' : count}
           </span>
         )}

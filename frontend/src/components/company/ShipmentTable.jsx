@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FOCUS } from '../common/ui'
 import { cargoTypeLabel, num, toMs, won } from '../../utils/format'
-import { officeBtn } from './office'
+import { DELIVERED_TEXT, officeBtn } from './office'
 import { OfficeIcon, ProvisionChip, StatusChip, UrgentChip } from './OfficeParts'
 import { actionOf, arriveMs, bandsOf, cargoExtras, cargoText, dayWord, fullRoute, hhmm, mostUrgent, routeText, subLine, vehicleText } from './shipmentRow'
 
@@ -203,7 +203,7 @@ function NameText({ r }) {
 
 function StatusCell({ r, now, pop, driver }) {
   const sub = subLine(r, now)
-  const tone = { bad: 'font-semibold text-red-700', wait: 'font-semibold text-amber-800', gray: 'font-medium text-gray-600' }
+  const tone = { bad: 'font-semibold text-red-700', wait: 'font-semibold text-amber-800', delivered: `font-semibold ${DELIVERED_TEXT}`, gray: 'font-medium text-gray-600' }
   return (
     <div className="min-w-0">
       <StatusChip status={r.status} pending={r.status === 'ASSIGNED' && !!r.assignmentPending} pop={pop} />
@@ -250,7 +250,7 @@ function When({ r, now }) {
         {line('상차', p)}
         {line('하차', d, '까지')}
       </dl>
-      {eta != null && <p className={`mt-0.5 text-[14px] leading-5 ${r.status === 'PICKED_UP' ? 'font-semibold text-blue-700' : 'text-gray-600'}`}>도착 약 {hhmm(eta)} (계산)</p>}
+      {eta != null && <p className={`mt-0.5 text-[14px] leading-5 ${r.status === 'PICKED_UP' ? 'font-semibold text-cyan-800' : 'text-gray-600'}`}>도착 약 {hhmm(eta)} (계산)</p>}
     </div>
   )
 }

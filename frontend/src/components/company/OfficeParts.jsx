@@ -1,5 +1,5 @@
 import { SHIPMENT_STATUS } from '../../utils/format'
-import { useChangeCount } from './office'
+import { PENDING_TONE, STATUS_TONE, useChangeCount } from './office'
 
 /* 화주 사무용 작은 부품: 선 아이콘 · 상태 표시 · 건수 바뀜 (화주 홈 · 요청 목록) */
 
@@ -12,6 +12,8 @@ const PATH = {
   search: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L21 21',
   x: 'M6 6l12 12M18 6L6 18',
   bell: 'M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0',
+  truck: 'M3 6h12v11H3zM15 10h4l3 4v3h-7M7 17a2 2 0 110 4 2 2 0 010-4M18 17a2 2 0 110 4 2 2 0 010-4',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3',
 }
 /** 선 아이콘 (2px · 둥근 끝). 장식이라 aria-hidden */
 export function OfficeIcon({ name, size = 20, className = '' }) {
@@ -22,36 +24,36 @@ export function OfficeIcon({ name, size = 20, className = '' }) {
   )
 }
 
-// 상태 5색: 기다림(amber-800) · 진행(blue-700) · 끝(green-700) · 안 함(gray-600). 문제(red-700)는 긴급 · 상차 지남
-const TONE = {
-  REQUESTED: 'bg-amber-50 text-amber-800',
-  ASSIGNED: 'bg-blue-50 text-blue-700',
-  PICKED_UP: 'bg-blue-50 text-blue-700',
-  DELIVERED: 'bg-amber-50 text-amber-800',
-  COMPLETED: 'bg-green-50 text-green-700',
-  CANCELLED: 'bg-gray-100 text-gray-600',
-}
+// 상태 6색은 office.js STATUS_TONE (상태마다 색 하나). 문제(red-700)는 긴급 · 상차 지남
 const POP = 'motion-safe:animate-[co-pop_var(--co-d2)_var(--co-eo)_both]'
+// 화주 칩 이름: ASSIGNED 는 탭 · 사이드바와 같은 "배차됨" (수락 전도 이 상태라 "완료"로 읽히지 않게). 나머지는 SHIPMENT_STATUS 그대로 (기사 화면 · 표는 그대로)
+const CHIP_LABEL = { ASSIGNED: '배차됨' }
 
 /** 상태: 옅은 색 바탕 + 점 + 색 글자. pop = 자동 확인으로 방금 바뀜 (0.92 → 1) */
 // pending: 선정만 되고 기사님이 아직 수락 전인 ASSIGNED → "수락 대기"(주황). khm QA 의 PendingAcceptBadge 와 같은 뜻
 export function StatusChip({ status, pending = false, pop = false }) {
-  const tone = pending ? TONE.REQUESTED : TONE[status] ?? TONE.CANCELLED
+  const tone = pending ? PENDING_TONE : STATUS_TONE[status] ?? STATUS_TONE.CANCELLED
   return (
-    <span className={`inline-flex h-[26px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[14px] font-semibold leading-5 ${tone} ${pop ? POP : ''}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-      {pending ? '수락 대기' : SHIPMENT_STATUS[status]?.label ?? status}
+    <span className={`inline-flex h-[26px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[14px] font-semibold leading-5 ${tone.chip} ${pop ? POP : ''}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
+      {pending ? '수락 대기' : CHIP_LABEL[status] ?? SHIPMENT_STATUS[status]?.label ?? status}
     </span>
   )
 }
 
 /**
- * 차량 제공 여부 (ggm: 회사 차량 제공 / 기사 차량 이용). 회사 차량 = 옅은 남색, 기사 차량 = 옅은 회색. 값이 없으면(예전 요청) 그리지 않음
+ * 차량 제공 여부 (ggm: 회사 차량 제공 / 기사 차량 이용). 값이 없으면(예전 요청) 그리지 않음
+ * 상태가 아니라서 상태 색을 쓰지 않음 (파랑은 배차됨 하나만): 회사 차량 = 흰 바탕 회색 테두리 + 트럭 16px, 기사 차량 = 옅은 회색
  */
 export function ProvisionChip({ type }) {
   if (type !== 'COMPANY_PROVIDED' && type !== 'DRIVER_PROVIDED') return null
   const company = type === 'COMPANY_PROVIDED'
-  return <span className={`inline-flex h-[22px] shrink-0 items-center rounded px-1.5 text-[14px] font-semibold leading-5 ${company ? 'bg-indigo-50 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>{company ? '회사 차량 제공' : '기사 차량 이용'}</span>
+  return (
+    <span className={`inline-flex h-[22px] shrink-0 items-center gap-1 rounded px-1.5 text-[14px] font-semibold leading-5 ${company ? 'border border-gray-300 bg-white text-gray-800' : 'bg-gray-100 text-gray-600'}`}>
+      {company && <OfficeIcon name="truck" size={16} />}
+      {company ? '회사 차량 제공' : '기사 차량 이용'}
+    </span>
+  )
 }
 
 /** 긴급 표시 (옅은 빨강 바탕) */

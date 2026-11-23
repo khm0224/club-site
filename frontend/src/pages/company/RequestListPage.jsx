@@ -4,6 +4,7 @@ import { cancelRequest, getRequest, getMyRequests, getSummary } from '../../api/
 import { errorMessage } from '../../api/axios'
 import { Alert, Empty, FOCUS, Loading, Pagination } from '../../components/common/ui'
 import { useConfirm } from '../../components/common/useConfirm'
+import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import ShipmentTable from '../../components/company/ShipmentTable'
 import { PeriodSegment, UnderlineTabs } from '../../components/company/OfficeFilters'
 import { OfficeIcon } from '../../components/company/OfficeParts'
@@ -73,6 +74,8 @@ export default function RequestListPage() {
   const [summary, setSummary] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [confirm, confirmDialog] = useConfirm()
+  const { me, refreshCounts } = useLayoutMe() // refreshCounts: 틀(사이드바) 상태 건수 다시 불러오기
+  const locked = me != null && (me.verificationStatus !== 'APPROVED' || needsReverify(me)) // 요청 버튼 잠긴 모양
   const headingRef = useRef(null)
   const focusRow = useRef(null) // 취소 뒤 다시 불러오면 포커스를 둘 줄 (누른 버튼이 사라짐)
   const [now, setNow] = useState(() => Date.now()) // "찾는 중 n시간째" · 상차 지남 (1분마다)
@@ -162,6 +165,7 @@ export default function RequestListPage() {
     setCancelError('')
     try {
       await cancelRequest(r.shipmentId)
+      refreshCounts()
       focusRow.current = r.shipmentId
       setReload((n) => n + 1)
     } catch (err) {
@@ -187,8 +191,9 @@ export default function RequestListPage() {
           {STATUS_TITLE[status] ?? '전체 요청'}
           {data && <span className="text-[16px] font-semibold tabular-nums text-gray-600">{num(total)}건</span>}
         </h1>
-        <Link to="/company/requests/new" className={officeBtn('primary', 'lg')}>
-          <OfficeIcon name="plus" size={18} />운송 요청하기
+        {/* 인증 전 · 본인인증만 풀림이면 사이드바와 같은 잠긴 모양 (회색 + 자물쇠). 가는 곳은 그대로 등록 화면 (거기서 인증 안내) */}
+        <Link to="/company/requests/new" className={officeBtn(locked ? 'locked' : 'primary', 'lg')}>
+          <OfficeIcon name={locked ? 'lock' : 'plus'} size={18} />운송 요청하기
         </Link>
       </header>
       <Alert className="mt-4">{cancelError}</Alert>
