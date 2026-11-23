@@ -3,7 +3,7 @@ import { Dropdown, FOCUS, Field, Input, Segment } from '../../common/ui'
 import { CARGO_TEMPERATURES, CARGO_TYPES, PACKAGING_TYPES, num, packagingCountUnit } from '../../../utils/format'
 import { maxOnboardKg, pointSummary, totalWeightKg, unloadPlan } from '../../../utils/cargoPlan'
 import { EASE_COLOR, officeBtn } from '../office'
-import { FieldError, Required, StepError } from './formParts'
+import { FieldError, Key, Notice, Required, StepError } from './formParts'
 import { NOTE, SELECT, SELECT_BASE, fieldError } from './formStyles'
 
 /*
@@ -156,7 +156,7 @@ export default function CargoPanel({ form, onChange, onPick, cargoItems, stopIds
                     )
                   })}
                   {Number(item.quantity) > 0 && (
-                    <p className={`${NOTE} tabular-nums`}>나머지 {num(rest)}{unit}{topic(unit)} 최종 하차지에서 내려요.</p>
+                    <p className={NOTE}>나머지 <Key>{num(rest)}{unit}</Key>{topic(unit)} 최종 하차지에서 내려요.</p>
                   )}
                 </div>
               )}
@@ -199,7 +199,7 @@ function PointTable({ cargoItems, stopIds, placeName, itemName, roundTrip }) {
     <section aria-labelledby={titleId} className="border-t border-gray-200 pt-4">
       <h3 id={titleId} className="text-[15px] font-bold text-gray-900">지점별 싣고 내리는 것</h3>
       {empty ? (
-        <p className={`mt-2 ${NOTE}`}>화물을 입력하면 지점별로 싣고 내리는 양이 여기에 보여요.</p>
+        <Notice className="mt-2">화물을 입력하면 지점별로 싣고 내리는 양이 여기에 보여요.</Notice>
       ) : (
         <>
           <table className="mt-3 hidden w-full text-[14px] sm:table">
@@ -235,8 +235,8 @@ function PointTable({ cargoItems, stopIds, placeName, itemName, roundTrip }) {
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[14px] font-semibold text-gray-900 tabular-nums">
-            최대 동시 적재 {num(maxOnboardKg(cargoItems, stopIds, { roundTrip }))} kg · 화물 합계 {num(totalWeightKg(cargoItems))} kg
+          <p className={`mt-3 ${NOTE}`}>
+            최대 동시 적재 <Key>{num(maxOnboardKg(cargoItems, stopIds, { roundTrip }))} kg</Key> · 화물 합계 <Key>{num(totalWeightKg(cargoItems))} kg</Key>
           </p>
         </>
       )}

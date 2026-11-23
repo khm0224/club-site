@@ -95,7 +95,7 @@ export function Button({ variant = 'primary', size = 'md', className = '', busy 
  */
 const FieldCtx = createContext(null)
 
-// skin="office"(화주 운송 요청 등록만): 이름표 14px gray-700 · 아래 줄(도움말 · 오류) 14px · 오류 rose-700 · * rose-700. 연결 방식은 같음. 없으면 기본 그대로
+// skin="office"(화주 운송 요청 등록만): 이름표 14px gray-700 · 도움말 15px gray-700 · 오류 14px rose-700 · * rose-700. 연결 방식은 같음. 없으면 기본 그대로
 export function Field({ label, required, hint, error, invalid = false, skin, children }) {
   const id = useId()
   // Dropdown 은 버튼이라 label htmlFor 로 이으면 라벨 클릭이 목록을 열고 닫음 → 그때는 aria-labelledby 로만 연결
@@ -110,7 +110,7 @@ export function Field({ label, required, hint, error, invalid = false, skin, chi
         {label} {required && <span className={office ? 'text-rose-700' : 'text-rose-500'} aria-hidden="true">*</span>}
       </label>
       <FieldCtx.Provider value={ctx}>{children}</FieldCtx.Provider>
-      {note && <p id={ctx.describedBy} className={office ? `mt-1.5 text-[14px] leading-5 ${error ? 'font-medium text-rose-700' : 'text-gray-600'}` : `mt-1 text-xs ${error ? 'text-rose-600' : 'text-slate-600'}`}>{note}</p>}
+      {note && <p id={ctx.describedBy} className={office ? `mt-1.5 ${error ? 'text-[14px] font-medium leading-5 text-rose-700' : 'text-[15px] leading-6 text-gray-700'}` : `mt-1 text-xs ${error ? 'text-rose-600' : 'text-slate-600'}`}>{note}</p>}
     </div>
   )
 }

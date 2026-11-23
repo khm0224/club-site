@@ -2,6 +2,7 @@ import { num, won } from '../../../utils/format'
 import { providedVehicleSummary } from '../../../utils/providedVehicleSelection'
 import { CARD, officeBtn } from '../office'
 import { StepIndex } from './StepCard'
+import { Key, Notice } from './formParts'
 import { NOTE } from './formStyles'
 
 /*
@@ -10,14 +11,16 @@ import { NOTE } from './formStyles'
  * - VehiclePlanList: 차량별 경로 · 예상 운송비 (4단계). 1대여도 한 줄
  * - QuoteSide: PC 오른쪽 고정 판 (단계 목록 → 운송비 · 상태 → 등록 버튼 → 요금 항목)
  * - MobileFeeBar: 좁은 화면 아래 고정 바. 견적이 만료 · 오류 · 없음이면 금액 대신 짧은 상태 + [다시 조회]
- * quoteState: { tone: 'ok' | 'idle' | 'warn' | 'error', text, short }
+ * quoteState: { tone: 'ok' | 'idle' | 'warn' | 'error', text, detail?(둘째 줄), short }
  */
 const TONE_TEXT = { ok: 'text-gray-700', idle: 'text-gray-700', warn: 'font-semibold text-amber-800', error: 'font-semibold text-rose-700' }
+// 견적 상태 → 안내 줄 모양: 유효 · 조회 전 = 판 없는 상태 안내, 만료 = 주의 판, 오류 = 오류 판
+const NOTICE_TONE = { ok: 'plain', idle: 'plain', warn: 'warn', error: 'error' }
 
 export function QuoteStatus({ quoteState, onReload, className = '' }) {
   return (
     <div className={`space-y-2 ${className}`}>
-      <p role="status" className={`text-[14px] leading-5 ${TONE_TEXT[quoteState.tone]}`}>{quoteState.text}</p>
+      <Notice role="status" tone={NOTICE_TONE[quoteState.tone]} icon={quoteState.tone === 'ok' ? 'clock' : undefined} detail={quoteState.detail}>{quoteState.text}</Notice>
       <button type="button" data-quote-reload className={officeBtn('outline')} onClick={onReload}>견적 다시 조회</button>
     </div>
   )
@@ -30,11 +33,15 @@ export function VehiclePlanList({ quote, roundTrip, providedRows }) {
     <section aria-label="차량별 경로·예상 운송비" className="border-t border-gray-200 pt-4">
       <h3 className="text-[15px] font-bold text-gray-900">차량별 경로·예상 운송비</h3>
       {!vehicles.length ? (
-        <p className={`mt-1 ${NOTE}`}>주소와 화물·차량 조건을 입력하면 차량별 견적을 조회해요.</p>
+        <Notice className="mt-1">주소와 화물·차량 조건을 입력하면 차량별 견적을 조회해요.</Notice>
       ) : (
         <>
           {/* 1대면 모든 경유지에 작업이 있어 이 안내가 뜻이 없음 */}
-          {vehicles.length > 1 && <p className={`mt-1 ${NOTE}`}>화물은 운임이 적게 나오게 나눴어요. 화물을 배분한 뒤 작업이 없는 경유지는 제외해요. 차량마다 거리와 운송비가 달라질 수 있어요.</p>}
+          {vehicles.length > 1 && (
+            <Notice icon="truck" className="mt-1" detail="차량마다 작업이 없는 경유지는 빼고 계산해서, 거리와 운송비가 달라질 수 있어요.">
+              운임이 적게 나오게 화물을 <Key>{vehicles.length}대</Key>에 나눴어요.
+            </Notice>
+          )}
           <ol className="mt-3 divide-y divide-gray-200">
             {vehicles.map((vehicle) => (
               <li key={vehicle.vehicleNumber} className="py-3 text-[14px] first:pt-0 last:pb-0">
@@ -76,7 +83,7 @@ export function QuoteSide({ steps, onGo, fee, feeRows, vehicleCount, optionLine,
           <p className="mt-0.5 text-[28px] font-bold leading-tight tabular-nums text-gray-900">{fee ? won(fee.total) : '-'}</p>
           {/* 지금 쓰는 안: 추천안 · 1대 · 3.5톤 · 냉장탑차 */}
           {optionLine && <p className="mt-1 text-[14px] font-semibold text-gray-800">{optionLine}</p>}
-          {vehicleCount > 1 && <p className={`mt-1 ${NOTE}`}>{vehicleCount}대 견적 합계 · 아래 요금 항목은 전체 차량 합계예요.</p>}
+          {vehicleCount > 1 && <p className={`mt-1 ${NOTE} tabular-nums`}>{vehicleCount}대 견적 합계 · 아래 요금 항목은 전체 차량 합계예요.</p>}
           <QuoteStatus quoteState={quoteState} onReload={onReload} className="mt-3" />
           <SubmitButton loading={loading} className="mt-4 w-full">이 내용으로 요청 등록</SubmitButton>
         </div>
@@ -108,7 +115,7 @@ export function MobileFeeBar({ fee, vehicleCount, quoteState, onReload, loading 
           ) : (
             <>
               <p className="text-[20px] font-bold leading-tight tabular-nums text-gray-900">{won(fee.total)}</p>
-              {vehicleCount > 1 && <p className="text-[14px] text-gray-600">{vehicleCount}대 차량별 견적 합계</p>}
+              {vehicleCount > 1 && <p className={`${NOTE} tabular-nums`}>{vehicleCount}대 차량별 견적 합계</p>}
             </>
           )}
         </div>

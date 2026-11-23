@@ -4,7 +4,7 @@ import { PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, num, vehicleLabel, won } from
 import { NOTES_MAX, STEP_TITLES, TITLE_MAX, priceDiffText } from '../../../utils/requestSteps'
 import { EASE_COLOR, officeBtn } from '../office'
 import { QuoteStatus, VehiclePlanList } from './QuotePanel'
-import { CheckRow, CountStepper, FieldError, StepError } from './formParts'
+import { CheckRow, CountStepper, FieldError, Key, Notice, StepError } from './formParts'
 import { NOTE, SELECT, fieldError } from './formStyles'
 
 /* 운송 요청 등록 3 ~ 6단계 안쪽. 상태 · 검사는 페이지가 가지고, 여기는 그리기와 바꾸기 호출만 */
@@ -47,28 +47,37 @@ export function ScheduleStep({ form, onChange, stopIds, roundTrip, urgent, onUrg
  * 추천의 근거 한 줄 (원래 3번 칸 맨 위 추천 줄의 문구). 추천안 카드 안에, 25톤으로도 안 되는 두 경우는 카드 없이 이 안내만
  * 입력마다 읽히지 않게 role 없는 문단
  */
-function adviceText(advice) {
+// [사실, 다음 할 일]. 카드 안에서는 한 문단(adviceText), 추천안이 없을 때는 주의 판의 두 줄
+function adviceParts(advice) {
   if (!advice) return null
-  if (advice.kind === 'tonnage') return `1대에 실리는 최대 무게 ${num(advice.kg)} kg 기준이에요. 부피가 크면 한 단계 큰 차를 골라 주세요.`
-  if (advice.kind === 'split') return `1대에 다 실을 수 없어요. ${advice.count}대 이상으로 나눠 주세요.`
-  if (advice.kind === 'unsplittable') return '1대에 실을 수 없는 화물이 있어요. 화물을 나눠 따로 등록해 주세요.'
-  return '25톤을 넘어요. 화물을 나눠 따로 등록해 주세요.'
+  if (advice.kind === 'tonnage') return [`1대에 실리는 최대 무게 ${num(advice.kg)} kg 기준이에요.`, '부피가 크면 한 단계 큰 차를 골라 주세요.']
+  if (advice.kind === 'split') return ['1대에 다 실을 수 없어요.', `${advice.count}대 이상으로 나눠 주세요.`]
+  if (advice.kind === 'unsplittable') return ['1대에 실을 수 없는 화물이 있어요.', '화물을 나눠 따로 등록해 주세요.']
+  return ['25톤을 넘어요.', '화물을 나눠 따로 등록해 주세요.']
 }
+const adviceText = (advice) => adviceParts(advice)?.join(' ') ?? null
 const specText = (option) => `${option.count}대 · ${option.tonnage}톤 · ${vehicleLabel(option.vehicleType || null)}`
+
+// 차이 문구(requestSteps.priceDiffText, 문구 그대로) 안의 금액만 굵게
+const keyAmount = (text) => text.split(/([\d,]+원)/).map((part, i) => (i % 2 ? <Key key={i}>{part}</Key> : part))
 
 // 카드 한 장의 운송비 자리: 금액 + 차이 / 조회 중 / 실패 / 만료 / 입력 전 / (불가능한 안은) 이유
 function CardPrice({ card, diff, problem }) {
-  if (problem) return <span className="block text-[14px] font-medium text-rose-700">{problem}</span>
+  // 고를 수 없는 이유 = 칸 아래 오류와 같은 문구 그대로
+  if (problem) return <Notice tone="error">{problem}</Notice>
   if (card.state === 'ok') {
     return (
       <>
         <span className="block text-[20px] font-bold leading-tight tabular-nums text-gray-900">{won(card.quote.fee.total)}</span>
-        {diff && <span className={`block text-[14px] tabular-nums ${diff.endsWith('적어요') ? 'font-semibold text-indigo-800' : 'text-gray-700'}`}>{diff}</span>}
+        {diff && <span className={`block text-[15px] leading-6 tabular-nums ${diff.endsWith('적어요') ? 'font-medium text-indigo-800 [&_b]:text-inherit' : 'text-gray-700'}`}>{keyAmount(diff)}</span>}
       </>
     )
   }
-  const text = { loading: '견적 조회 중…', error: '견적을 불러오지 못했어요. 견적을 다시 조회해 주세요.', expired: '견적이 만료됐어요. 고르면 다시 조회해요.', waiting: '주소와 화물을 입력하면 견적을 조회해요.' }[card.state]
-  return text ? <span className={`block text-[14px] ${card.state === 'error' ? 'font-medium text-rose-700' : 'text-gray-700'}`}>{text}</span> : null
+  if (card.state === 'loading') return <Notice icon="clock">견적 조회 중…</Notice>
+  if (card.state === 'error') return <Notice tone="error" detail="견적을 다시 조회해 주세요.">견적을 불러오지 못했어요.</Notice>
+  if (card.state === 'expired') return <Notice tone="warn" detail="고르면 다시 조회해요.">견적이 만료됐어요.</Notice>
+  if (card.state === 'waiting') return <Notice>주소와 화물을 입력하면 견적을 조회해요.</Notice>
+  return null
 }
 
 // 카드 안 차량별 한 줄: 1번 · 286.4 km · 412,000원
@@ -130,7 +139,7 @@ export function VehicleStep({ form, mine, recommended, same, useRecommended, bas
     <>
       {/* 25톤으로도 안 되면 추천안 카드 없이 원래 안내만 */}
       {!recommended && baseAdvice && (
-        <p className="rounded-lg bg-gray-50 px-3.5 py-2.5 text-[15px] font-semibold text-gray-900">{adviceText(baseAdvice)}</p>
+        <Notice tone="warn" detail={adviceParts(baseAdvice)[1]}>{adviceParts(baseAdvice)[0]}</Notice>
       )}
       <fieldset className="min-w-0">
         <legend className="mb-2 text-[14px] font-medium text-gray-700">차량 구성 고르기</legend>
@@ -156,7 +165,8 @@ export function VehicleStep({ form, mine, recommended, same, useRecommended, bas
               card={cards.mine} diff={priceDiffText(mineTotal, recTotal, '직접 정한 안')} onSelect={() => onChoose('mine')} />
           </div>
         )}
-        <p role="status" className="mt-2 text-[14px] font-medium text-gray-800 empty:hidden">{choiceNote}</p>
+        {/* live 영역은 늘 있고, 바뀐 때만 안내 한 줄 */}
+        <div role="status" className="mt-2 empty:hidden">{choiceNote && <Notice>{choiceNote}</Notice>}</div>
       </fieldset>
 
       <section aria-labelledby={`${radioName}-mine`} className="space-y-4 border-t border-gray-200 pt-4">
@@ -168,7 +178,7 @@ export function VehicleStep({ form, mine, recommended, same, useRecommended, bas
               field="vehicleCount" invalid={!!countError} describedBy={countError ? countErrorId : undefined} />
             <FieldError id={countErrorId}>{countError}</FieldError>
             {mine.count > 1 && (
-              <p className={`mt-2 ${NOTE}`}>전체 화물을 포장 수량 기준으로 배분하고, 차량별 작업 경유지·거리·운임을 계산해요. 배분 후 차량별 적재 한도를 확인해요.</p>
+              <p className={`mt-2 ${NOTE}`}>전체 화물을 포장 수량 기준으로 배분한 뒤, 차량별 작업 경유지 · 거리 · 운임을 계산하고 적재 한도를 확인해요.</p>
             )}
           </div>
         </div>
@@ -206,26 +216,31 @@ export function VehicleStep({ form, mine, recommended, same, useRecommended, bas
 /** 5단계 기사 · 회사 차량: 제공 대수 · 사용 가능 차량 · 다시 조회 · 차량 고르기 (동작은 원래와 같음) */
 export function ProvidedStep({ form, vehicleCount, providedCount, maxProvidedCount, onProvidedCount, availability, onRecheck, picker, errors }) {
   const noVehicles = !!form.pickupAt && availability && !availability.error && availability.count === 0
+  const recheck = <button type="button" className={officeBtn('outline')} onClick={onRecheck}>사용 가능 차량 다시 조회</button>
+  // 사용 가능 차량 한 줄: 일정 전 · 확인 중 · 조회 실패(서버 문구 그대로) · 대수
+  const availabilityNotice = !form.pickupAt ? <Notice detail="사용 가능한 차량을 확인한 뒤 제공 대수를 고를 수 있어요."><Key>운송 일정</Key>을 먼저 입력해 주세요.</Notice>
+    : !availability ? <Notice icon="clock">조건과 일정에 맞는 사용 가능 차량을 확인하고 있어요.</Notice>
+    : availability.error ? <Notice tone="error">{`차량 조회 실패: ${availability.error}`}</Notice>
+    : <Notice icon="truck" detail="미승인 · 정비 중 · 예약이 겹치는 차량은 빠져요.">조건 · 일정에 맞는 회사 차량 <Key>{availability.count}대</Key> · 최대 <Key>{maxProvidedCount}대</Key>까지 제공할 수 있어요.</Notice>
   return (
     <>
       {noVehicles && providedCount === 0 ? (
-        // 쓸 수 있는 회사 차량이 0대: 한 줄 안내 + 다시 조회, [다음]은 통과 (모두 기사 차량 이용)
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-50 px-4 py-3">
-          <p className="text-[14px] font-medium text-gray-800">현재 조건과 일정에 맞는 회사 차량이 없어요. 모든 운송은 기사 차량 이용으로 등록해요.</p>
-          <button type="button" className={officeBtn('outline')} onClick={onRecheck}>사용 가능 차량 다시 조회</button>
-        </div>
+        // 쓸 수 있는 회사 차량이 0대: 주의 판 + 다시 조회, [다음]은 통과 (모두 기사 차량 이용)
+        <Notice tone="warn" action={recheck} detail={<>모든 운송(<Key>{vehicleCount}대</Key>)은 기사 차량 이용으로 등록해요.</>}>
+          현재 조건과 일정에 맞는 회사 차량이 없어요.
+        </Notice>
       ) : (
         <div className="space-y-2">
           <p className="text-[14px] font-medium text-gray-700">회사 제공 차량</p>
           <div className="sm:w-[calc(50%-0.5rem)]">
             <CountStepper label="회사 제공 차량" value={providedCount} min={0} max={maxProvidedCount} onChange={onProvidedCount} unit="대" />
           </div>
-          <p className={NOTE}>{!form.pickupAt ? '운송 일정을 먼저 입력해 주세요. 사용 가능한 차량을 확인한 뒤 제공 대수를 선택할 수 있어요.'
-            : !availability ? '조건과 일정에 맞는 사용 가능 차량을 확인하고 있어요.'
-            : availability.error ? `차량 조회 실패: ${availability.error}`
-            : `현재 조건과 일정에 맞는 사용 가능 차량 ${availability.count}대 · 최대 ${maxProvidedCount}대 제공 가능해요. 미승인·정비 중·예약이 겹치는 차량은 제외돼요.`}</p>
-          {form.pickupAt && <button type="button" className={officeBtn('outline')} onClick={onRecheck}>사용 가능 차량 다시 조회</button>}
-          <p className={NOTE}>{providedCount}건은 회사 차량 제공, 나머지 {vehicleCount - providedCount}건은 기사 차량 이용으로 등록해요. 아래에서 제공할 운송 계획과 실제 차량을 선택해 주세요.</p>
+          {availabilityNotice}
+          {form.pickupAt && recheck}
+          {/* 둘째 줄(아래에서 고르기)은 회사 차량을 1대 이상 제공할 때만 */}
+          <Notice detail={providedCount > 0 ? '아래에서 제공할 운송 계획과 차량을 골라 주세요.' : null}>
+            회사 차량 제공 <Key>{providedCount}대</Key> · 기사 차량 이용 <Key>{vehicleCount - providedCount}대</Key>로 등록해요.
+          </Notice>
           {picker}
         </div>
       )}
@@ -240,7 +255,7 @@ export function ConfirmStep({ form, onChange, onPick, errors, summaries }) {
   const consentError = errors?.get('excludedCargoConfirmed')
   return (
     <>
-      <Field skin="office" label="이 건 이름 (선택)" hint={`기사님에게도 보여요. ${form.title.length}/${TITLE_MAX}`} {...fieldError(errors, 'title')}>
+      <Field skin="office" label="이 건 이름 (선택)" hint={<span className="flex justify-between gap-3"><span>기사님에게도 보여요.</span>{' '}<span className="tabular-nums">{form.title.length}/{TITLE_MAX}</span></span>} {...fieldError(errors, 'title')}>
         <Input name="title" data-field="title" maxLength={TITLE_MAX} value={form.title} onChange={onChange} placeholder="예) 월요일 부산 정기 납품" />
       </Field>
       <Field skin="office" label="결제 방식" required {...fieldError(errors, 'paymentMethod')}>
@@ -256,7 +271,7 @@ export function ConfirmStep({ form, onChange, onPick, errors, summaries }) {
         </CheckRow>
         <FieldError id={consentErrorId}>{consentError}</FieldError>
       </div>
-      <Field skin="office" label="요청 사항" hint={`${form.notes.length}/${NOTES_MAX}`} {...fieldError(errors, 'notes')}>
+      <Field skin="office" label="요청 사항" hint={<span className="block text-right tabular-nums">{form.notes.length}/{NOTES_MAX}</span>} {...fieldError(errors, 'notes')}>
         <Textarea name="notes" data-field="notes" maxLength={NOTES_MAX} value={form.notes} onChange={onChange} placeholder="예) 지게차 하차 가능, 도착 30분 전 연락 부탁드립니다." />
       </Field>
       <section aria-label="입력한 내용" className="rounded-xl border border-gray-200 bg-gray-50 p-4">

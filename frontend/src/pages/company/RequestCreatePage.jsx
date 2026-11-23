@@ -3,13 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { createRequest, getRegistrationQuote, getRoadDistance } from '../../api/requestApi'
 import { getAvailableCompanyVehicles } from '../../api/companyVehicleApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, AppTitle, Loading } from '../../components/common/ui'
+import { AppTitle, Loading } from '../../components/common/ui'
 import CargoPanel from '../../components/company/request-form/CargoPanel'
 import RoutePanel from '../../components/company/request-form/RoutePanel'
 import ProvidedVehiclePicker from '../../components/company/request-form/ProvidedVehiclePicker'
 import StepCard from '../../components/company/request-form/StepCard'
 import { ConfirmStep, ProvidedStep, ScheduleStep, VehicleStep } from '../../components/company/request-form/StepBodies'
 import { MobileFeeBar, QuoteSide } from '../../components/company/request-form/QuotePanel'
+import { Key, Notice } from '../../components/company/request-form/formParts'
 import RequestMapPreview from '../../components/dev/RequestMapPreview'
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
@@ -167,6 +168,7 @@ function RequestCreateForm() {
   const [roadDistance, setRoadDistance] = useState(null)
   const [distanceError, setDistanceError] = useState('')
   // 등록 때 견적이 없거나 서버가 견적 · 경로 충돌을 알리면 견적 상태 줄에 보일 문구 (새 견적이 오면 지움)
+  // 서버 문구는 글자 그대로(문자열), 이 화면 문구는 { text, detail } 두 줄
   const [quoteNotice, setQuoteNotice] = useState('')
   const [refreshRoute, setRefreshRoute] = useState(0)
   const [now, setNow] = useState(Date.now)
@@ -251,7 +253,7 @@ function RequestCreateForm() {
   // mine = 직접 정하기 설정(모집 대수 · 톤수 · 차종 — 원래 칸 그대로). 카드를 골라도 mine 은 바뀌지 않음
   // choice: null(아직 안 고름 → 추천안이 있으면 추천안) · 'recommended' · 'mine'. 불러온 요청은 그때 고른 값이라 'mine'
   const [choice, setChoice] = useState(copied ? 'mine' : null)
-  const [choiceNote, setChoiceNote] = useState('') // 직접 정하기 설정을 바꿔 직접 정한 안으로 넘어갔을 때 한 줄 (role=status)
+  const [choiceNote, setChoiceNote] = useState(null) // 직접 정하기 설정을 바꿔 직접 정한 안으로 넘어갔을 때 한 줄 (role=status)
   const [refetch, setRefetch] = useState({ recommended: 0, mine: 0 }) // 만료된 카드를 고를 때 그 칸만 한 번 더 묻기
   const mine = { count: vehicleCount, tonnage: form.requiredTonnage, vehicleType: form.requiredVehicleType }
   const planCtx = { cargoItems: activeCargoItems, stopIds, roundTrip, temperature: form.cargoTemperature }
@@ -266,7 +268,7 @@ function RequestCreateForm() {
   const mineProblems = vehicleOptionErrors(mine, planCtx)
   // 직접 정하기 설정을 바꾸면 직접 정한 안으로 (추천안을 쓰던 중이었으면 한 줄로 알림)
   const editMine = (apply) => (value) => {
-    if (useRecommended) setChoiceNote('직접 정하기 설정을 바꿔서 직접 정한 안으로 바꿨어요.')
+    if (useRecommended) setChoiceNote(<>직접 정하기 설정을 바꿔서 <Key>직접 정한 안</Key>으로 바꿨어요.</>)
     setChoice('mine')
     apply(value)
   }
@@ -338,7 +340,7 @@ function RequestCreateForm() {
   }
   const chooseOption = (kind) => {
     setChoice(kind)
-    setChoiceNote('')
+    setChoiceNote(null)
     setQuoteNotice('')
     // 보관한 견적이 만료됐으면 그 카드만 한 번 더 묻기 (그동안 "견적 조회 중…")
     const key = kind === 'recommended' ? recommendedKey : mineKey
@@ -487,7 +489,7 @@ function RequestCreateForm() {
       return
     }
     if (!fee || !currentQuote || Date.parse(currentQuote.expiresAt) <= now) {
-      setQuoteNotice('유효한 견적이 필요해요. 견적을 다시 조회하고 금액을 확인해 주세요.')
+      setQuoteNotice({ text: '유효한 견적이 필요해요.', detail: '견적을 다시 조회하고 금액을 확인해 주세요.' })
       setFocusRequest({ quote: true })
       return
     }
@@ -610,17 +612,18 @@ function RequestCreateForm() {
     ['왕복 할인', fee.roundTripDiscount ? -fee.roundTripDiscount : 0],
   ]
   // 견적 상태 한 줄 (오른쪽 판 · 4단계) + 아래 바의 짧은 상태
-  const quoteState = quoteNotice ? { tone: 'error', text: quoteNotice, short: '견적 확인 필요' }
-    : expiredQuote ? { tone: 'warn', text: '견적이 만료됐어요. 다시 조회한 금액을 확인해 주세요.', short: '견적 만료' }
+  // 견적 상태 (오른쪽 판 · 4단계): text = 사실, detail = 이유나 다음 할 일. 서버 문구는 그대로 text 에만
+  const quoteState = quoteNotice ? { tone: 'error', ...(typeof quoteNotice === 'string' ? { text: quoteNotice } : quoteNotice), short: '견적 확인 필요' }
+    : expiredQuote ? { tone: 'warn', text: '견적이 만료됐어요.', detail: '다시 조회한 금액을 확인해 주세요.', short: '견적 만료' }
     : quoteError ? { tone: 'error', text: quoteError, short: '견적 확인 필요' }
-    : fee ? { tone: 'ok', text: `견적 유효시간: ${new Date(currentQuote.expiresAt).toLocaleTimeString('ko-KR')}까지 · 등록 시 같은 거리와 운임으로 확정돼요.`, short: '' }
-    : !useRecommended && baseAdvice && mineProblems.length ? { tone: 'idle', text: '직접 정한 안으로는 실을 수 없어서 견적을 조회하지 않았어요. 추천안을 고르거나 직접 정하기 설정을 바꿔 주세요.', short: '견적 확인 필요' }
+    : fee ? { tone: 'ok', text: <>견적은 <Key>{new Date(currentQuote.expiresAt).toLocaleTimeString('ko-KR')}</Key>까지 유효해요.</>, detail: '등록하면 같은 거리와 운임으로 확정돼요.', short: '' }
+    : !useRecommended && baseAdvice && mineProblems.length ? { tone: 'idle', text: '직접 정한 안으로는 실을 수 없어서 견적을 조회하지 않았어요.', detail: '추천안을 고르거나 직접 정하기 설정을 바꿔 주세요.', short: '견적 확인 필요' }
     : { tone: 'idle', text: '주소와 화물·차량 조건을 입력하면 차량별 견적을 조회해요.', short: '견적 확인 필요' }
 
   const stepProps = (n) => ({
     n, title: STEP_TITLES[n - 1], status: statuses[n - 1], open: openSteps.has(n) && statuses[n - 1] !== 'locked',
     summary: summaries[n - 1], onToggle: () => toggleStep(n), onNext: () => goNext(n), last: n === STEP_COUNT,
-    footer: serverError?.step === n ? <Alert>{serverError.message}</Alert> : null,
+    footer: serverError?.step === n ? <Notice tone="error" role="alert">{serverError.message}</Notice> : null,
   })
 
   return (
@@ -633,11 +636,13 @@ function RequestCreateForm() {
         lg:[&_[data-field]]:scroll-mt-6 lg:[&_[data-step-heading]]:scroll-mt-6 xl:[&_[data-field]]:scroll-mb-6">
 
         <div className="min-w-0 space-y-4">
-          <Alert>{error}</Alert>
+          {error && <Notice tone="error" role="alert">{error}</Notice>}
+          {/* 불러온 요청: 다시 정할 것(일정 · 동의)이 있는 할 일 안내 — 이 화면에서 하나뿐인 info 판 */}
           {copied && (
-            <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-[14px] text-indigo-900" role="status">
-              요청번호 {copied.shipmentId}의 내용을 불러왔어요. <b className="font-semibold">운송 일정과 경유 예정 시각을 새로 정하고, 제외 화물 안내에 다시 동의해 주세요.</b>
-            </p>
+            <Notice tone="info" role="status"
+              detail={<><Key>운송 일정 · 경유 예정 시각</Key>을 새로 정하고, <Key>제외 화물 안내</Key>에 다시 동의해 주세요.</>}>
+              요청번호 <Key>{copied.shipmentId}</Key>의 내용을 불러왔어요.
+            </Notice>
           )}
 
           <StepCard {...stepProps(1)}>

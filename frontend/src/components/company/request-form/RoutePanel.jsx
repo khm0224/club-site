@@ -1,8 +1,8 @@
 import { useId } from 'react'
-import { Alert, Field, Input, Segment } from '../../common/ui'
+import { Field, Input, Segment } from '../../common/ui'
 import { TRIP_TYPES } from '../../../utils/format'
 import { officeBtn } from '../office'
-import { StepError } from './formParts'
+import { Key, Notice, StepError } from './formParts'
 import { NOTE, fieldError } from './formStyles'
 
 /*
@@ -93,7 +93,7 @@ export default function RoutePanel({
               {!last && (
                 <div className="flex min-h-4 flex-wrap items-center gap-x-4 gap-y-2 py-4">
                   {km !== null && (
-                    <p className={`${NOTE} tabular-nums`}><span className="sr-only">다음 지점까지 </span>약 {km.toFixed(1)} km</p>
+                    <p className={NOTE}><span className="sr-only">다음 지점까지 </span><Key>약 {km.toFixed(1)} km</Key></p>
                   )}
                   {addStopHere && (
                     <>
@@ -112,20 +112,21 @@ export default function RoutePanel({
 
       <div className="border-t border-gray-200 pt-4">
         {autoDistance > 0 ? (
-          <p className="text-[15px] font-semibold text-gray-900 tabular-nums">{multipleVehicles ? '전체 경유지를 포함한 참고 경로' : '전체 도로 거리'} 약 {autoDistance.toFixed(1)} km</p>
+          <Notice icon="pin">{multipleVehicles ? '전체 경유지를 포함한 참고 경로' : '전체 도로 거리'} <Key>약 {autoDistance.toFixed(1)} km</Key></Notice>
         ) : distanceError ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div role="status"><StepError field="distance">{errors?.get('distance') || distanceError}</StepError></div>
-            <button type="button" className={officeBtn('outline')} onClick={onRetryDistance}>도로 거리 다시 조회</button>
-          </div>
+          // 거리 조회 실패: 오류 판 + 같은 판 안의 [도로 거리 다시 조회]. 문구는 서버 · 원래 문구 그대로, 포커스 자리(data-field) 그대로
+          <Notice tone="error" role="status" data-field="distance" tabIndex={-1}
+            action={<button type="button" className={officeBtn('outline')} onClick={onRetryDistance}>도로 거리 다시 조회</button>}>
+            {errors?.get('distance') || distanceError}
+          </Notice>
         ) : (
           <>
-            <p role="status" className="text-[14px] text-gray-600">주소를 선택하면 도로 거리를 자동으로 조회해요.</p>
+            <Notice role="status">주소를 선택하면 도로 거리를 자동으로 조회해요.</Notice>
             <StepError field="distance" className="mt-2">{errors?.get('distance')}</StepError>
           </>
         )}
       </div>
-      {addressSearchError && <Alert>{addressSearchError}</Alert>}
+      {addressSearchError && <Notice tone="error" role="alert">{addressSearchError}</Notice>}
     </>
   )
 }
