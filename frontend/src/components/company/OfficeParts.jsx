@@ -1,5 +1,4 @@
-import { SHIPMENT_STATUS } from '../../utils/format'
-import { PENDING_TONE, STATUS_TONE, useChangeCount } from './office'
+import { PENDING_TONE, STATUS_TONE, statusLabel, useChangeCount } from './office'
 
 /* 화주 사무용 작은 부품: 선 아이콘 · 상태 표시 · 건수 바뀜 (화주 홈 · 요청 목록) */
 
@@ -26,8 +25,7 @@ export function OfficeIcon({ name, size = 20, className = '' }) {
 
 // 상태 6색은 office.js STATUS_TONE (상태마다 색 하나). 문제(red-700)는 긴급 · 상차 지남
 const POP = 'motion-safe:animate-[co-pop_var(--co-d2)_var(--co-eo)_both]'
-// 화주 칩 이름: ASSIGNED 는 탭 · 사이드바와 같은 "배차됨" (수락 전도 이 상태라 "완료"로 읽히지 않게). 나머지는 SHIPMENT_STATUS 그대로 (기사 화면 · 표는 그대로)
-const CHIP_LABEL = { ASSIGNED: '배차됨' }
+// 칩 이름은 office.js statusLabel (날짜 띠 접힘 요약과 같은 이름)
 
 /** 상태: 옅은 색 바탕 + 점 + 색 글자. pop = 자동 확인으로 방금 바뀜 (0.92 → 1) */
 // pending: 선정만 되고 기사님이 아직 수락 전인 ASSIGNED → "수락 대기"(주황). khm QA 의 PendingAcceptBadge 와 같은 뜻
@@ -36,7 +34,7 @@ export function StatusChip({ status, pending = false, pop = false }) {
   return (
     <span className={`inline-flex h-[26px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[14px] font-semibold leading-5 ${tone.chip} ${pop ? POP : ''}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
-      {pending ? '수락 대기' : CHIP_LABEL[status] ?? SHIPMENT_STATUS[status]?.label ?? status}
+      {statusLabel(status, pending)}
     </span>
   )
 }

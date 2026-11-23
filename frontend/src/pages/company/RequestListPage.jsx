@@ -107,7 +107,8 @@ export default function RequestListPage() {
           to: range ? toLocalIso(range[1]) : undefined,
         })
         // forStatus · forPage: 이 목록이 어느 탭 · 쪽 것인지 (다시 불러오는 동안 빈 화면 문구가 새 탭 것으로 바뀌지 않게)
-        if (alive) { setData({ ...asPage(res.data), forStatus: status, forPage: page }); setListError('') }
+        // forQuery: 표 key — 탭 · 쪽 · 검색 · 기간이 바뀐 새 목록이 오면 띠 · 묶음 접힘을 처음(모두 펼침 · 묶음 접힘)으로. 같은 조건 다시 불러오기(취소 뒤)는 그대로
+        if (alive) { setData({ ...asPage(res.data), forStatus: status, forPage: page, forQuery: [status, page, keyword, period].join('|') }); setListError('') }
       } catch (err) {
         if (alive) setListError(errorMessage(err))
       } finally {
@@ -250,7 +251,7 @@ export default function RequestListPage() {
                 <Empty bare title="조건에 맞는 요청이 없어요" desc="검색어나 기간을 바꿔 보세요."
                   action={<button type="button" onClick={clearFilter} className={officeBtn('outline')}>검색 조건 지우기</button>} />
               )}
-              {rows.length > 0 && <ShipmentTable rows={rows} now={now} order="desc" busyId={busyId} onCancel={onCancel} onCopy={onCopy} />}
+              {rows.length > 0 && <ShipmentTable key={data.forQuery} rows={rows} now={now} order="desc" busyId={busyId} onCancel={onCancel} onCopy={onCopy} />}
             </div>
           )}
 

@@ -21,7 +21,7 @@ const BELL = 'M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0'
 const MEDIA = { desktop: '(min-width: 1024px)', mobile: '(max-width: 1023.98px)' }
 
 /** screen = 'desktop'(lg 이상, 사이드바) | 'mobile'(lg 미만, 머리줄). role = 'COMPANY' | 'DRIVER' (이동할 화면) */
-// size="office": 화주 사무용 (3차 시안 화주틀 1번) — 40px 정사각 단추 · 20px 종 · 안 읽은 수 14px(22px 알약). 기본값은 기사 화면 그대로
+// size="office": 화주 사무용 (3차 시안 화주틀 1번) — 40px 단추 · 20px 종 · 안 읽은 수는 종 옆 14px(22px 알약). 기본값은 기사 화면 그대로
 const LOOK = {
   default: {
     btn: 'relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none',
@@ -30,10 +30,11 @@ const LOOK = {
     badge: 'absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold leading-none tabular-nums text-white ring-2 ring-white',
   },
   office: {
-    btn: 'relative grid h-10 w-10 place-items-center rounded-lg text-gray-600 transition-colors duration-(--co-d1) ease-(--co-eio) hover:bg-gray-100 hover:text-gray-900 motion-reduce:transition-none',
+    btn: 'relative inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-gray-600 transition-colors duration-(--co-d1) ease-(--co-eio) hover:bg-gray-100 hover:text-gray-900 motion-reduce:transition-none',
     on: 'bg-gray-100 text-gray-900',
-    icon: 'h-5 w-5',
-    badge: 'absolute -right-0.5 top-0 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-white bg-red-600 px-[5px] text-[14px] font-bold leading-[18px] tabular-nums text-white',
+    icon: 'h-5 w-5 shrink-0',
+    // 종 옆에 붙는 빨간 알약 (종을 덮지 않음). 수가 길어지면 단추가 넓어짐
+    badge: 'inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[14px] font-bold leading-[22px] tabular-nums text-white',
   },
 }
 

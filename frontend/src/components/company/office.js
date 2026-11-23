@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FOCUS } from '../common/ui'
+import { SHIPMENT_STATUS } from '../../utils/format'
 
 /*
  * 화주 "사무용" 겉모양 (3차 시안 화주홈목록 9번 · 10번). 화주 홈 · 요청 목록에서만 씀
@@ -37,6 +38,10 @@ export const STATUS_TONE = {
   CANCELLED: { dot: 'bg-gray-400', chip: 'bg-gray-100 text-gray-600' },
 }
 export const PENDING_TONE = STATUS_TONE.REQUESTED
+// 화주 칩 이름: ASSIGNED 는 탭 · 사이드바와 같은 "배차됨" (수락 전도 이 상태라 "완료"로 읽히지 않게). 나머지는 SHIPMENT_STATUS 그대로 (기사 화면 · 표는 그대로)
+const CHIP_LABEL = { ASSIGNED: '배차됨' }
+/** 상태 칩 · 날짜 띠 접힘 요약이 같이 쓰는 이름. pending = ASSIGNED + 수락 전 → "수락 대기" */
+export const statusLabel = (status, pending = false) => (pending ? '수락 대기' : CHIP_LABEL[status] ?? SHIPMENT_STATUS[status]?.label ?? status)
 // 하차 완료 글자색 (홈 할 일 줄 · 목록 상태 아래 줄)
 export const DELIVERED_TEXT = 'text-violet-700'
 
