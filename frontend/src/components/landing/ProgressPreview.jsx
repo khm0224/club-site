@@ -125,7 +125,7 @@ export default function ProgressPreview() {
   const head = (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12">
       <div>
-        <p className={EYEBROW}>진행 상황</p>
+        <p className={EYEBROW}>03 · 진행 상황</p>
         <h2 className={`${H2} mt-2`}>맡긴 뒤에도 어느 단계인지 보여요</h2>
       </div>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3 lg:justify-end">
@@ -143,7 +143,7 @@ export default function ProgressPreview() {
   // 휴대폰 · 태블릿: 연출 없이 완료 장면을 담백하게 (단계는 세로 줄, 그 아래 운송 경로)
   if (!desk) {
     return (
-      <Stage id="progress" className="bg-white">
+      <Stage id="progress" className="bg-page">
         {head}
         <p className="sr-only">화주 요청 상세 예시: 요청 등록부터 완료 확인까지 단계마다 시각이 남는 모습. 이름과 번호는 예시예요.</p>
         <div className="mt-6 grid gap-3" aria-hidden="true">
@@ -218,7 +218,7 @@ export default function ProgressPreview() {
   )
 
   return (
-    <Stage id="progress" className="bg-white">
+    <Stage id="progress" className="bg-page">
       {head}
       {/* PC: 기사님 휴대폰(수락) → 화주 노트북(요청 상세). 휴대폰은 노트북 자리 위에 겹쳐 떠 있다가 사라짐 */}
       <div ref={boxRef} className="relative mt-6">

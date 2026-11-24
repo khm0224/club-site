@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Dropdown, PauseToggle } from '../components/common/ui'
+import { Dropdown, FOCUS, PauseToggle } from '../components/common/ui'
 import { estimateFee } from '../api/requestApi'
 import TruckPhoto from '../components/trucks/TruckPhoto'
 import { TRUCK_IMG } from '../components/trucks/truckImages'
@@ -35,9 +35,9 @@ const SHOW_DECOR = false
 
 const NAV = [
   { href: '#how', label: '이용 방법' },
-  { href: '#progress', label: '진행 상황' },
   { href: '#fee', label: '요금 안내' },
   { href: '#vehicle', label: '차량 안내' },
+  { href: '#progress', label: '진행 상황' },
   { href: '#driver', label: '기사님' },
 ]
 
@@ -46,11 +46,11 @@ export default function MainPage() {
   useSectionSnap()
   const heroRef = useHeroExpand()
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="main-v2 min-h-screen bg-white text-slate-900">
       <PublicHeader links={NAV} />
       <SideNav />
 
-      {/* 첫 화면: 히어로 + 신뢰 포인트가 화면 높이(헤더 제외)에 딱 맞게 끝남 */}
+      {/* 첫 화면: 히어로가 화면 높이(헤더 제외)에 딱 맞게 끝남. 강점 네 가지는 바로 아래 "왜 화물잇다" 에서 */}
       {/* PC: 처음에는 양옆 · 아래 16px 띄운 둥근 판, 내리기 시작하면 화면 가득 (useHeroExpand, 토스식) */}
       <div id="top" ref={heroRef} className="flex min-h-[calc(100svh-4rem)] flex-col">
       {/* ① 히어로 + 요금 검색 */}
@@ -80,30 +80,15 @@ export default function MainPage() {
         </div>
       </section>
 
-      {/* ② 신뢰 포인트: 아이콘 상자 없이 운송장 칸처럼 위 굵은 선 + 글 */}
-      <section className="bg-page">
-        <ul className={`${WRAP} grid gap-x-10 gap-y-7 py-10 sm:grid-cols-2 lg:grid-cols-4`}>
-          {[
-            { t: '요금 공식 공개', d: '거리 · 톤수 · 차종에 정해진 추가만 더해요' },
-            { t: '숨은 요금 없음', d: '요청할 때 본 금액 그대로예요' },
-            { t: '골라서 맡기기', d: '지원한 기사님 중에서 고르고, 수락하면 확정돼요' },
-            { t: '진행 상황 공개', d: '출발 · 상차 · 하차가 시각과 함께 보여요' },
-          ].map((p) => (
-            <li key={p.t} className="border-t-2 border-slate-900 pt-4">
-              <span className="block text-lg font-bold">{p.t}</span>
-              <span className="mt-1 block text-[15px] text-slate-600">{p.d}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       </div>
+
+      {/* ② 왜 화물잇다: 지금까지 vs 화물잇다에서 (강점 네 가지 → 아래 챕터로) */}
+      <WhySection />
 
       {/* ③ 이용 방법: 스크롤하는 만큼 재생되는 영상 (이미지 시퀀스) */}
       <ScrollFilm />
 
-      {/* ③-2 진행 상황: 로그인 후 화주 요청 상세 윗부분 미리보기 (문구는 detailText nowText · stepsOf 그대로) */}
-      <ProgressPreview />
 
       {/* ④ 요금 안내: 배경(옅은 점 격자 + 두 색 번짐) / 머리표 + 제목 줄(+ 요금 기준 도움말) / 큰 계산기 / 아래 공식 한 줄(원 그래프 색과 같은 점) */}
       <Stage id="fee" className="relative isolate overflow-hidden bg-page">
@@ -111,7 +96,7 @@ export default function MainPage() {
           {/* relative z-20: 도움말 판이 아래 계산기 위로 뜨게 (Reveal 마다 따로 쌓이므로) */}
           <Reveal className="relative z-20 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
             <div>
-              <p className={EYEBROW}>요금 안내</p>
+              <p className={EYEBROW}>01 · 요금</p>
               <h2 className={`${H2} mt-2`}>요금은 공식 하나로 정해져요</h2>
             </div>
             <div className="flex flex-wrap items-end gap-x-5 gap-y-3 lg:justify-end">
@@ -131,7 +116,7 @@ export default function MainPage() {
       <Stage id="vehicle" className="bg-white">
           <Reveal className="grid gap-3 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end lg:gap-16">
             <div>
-              <p className={EYEBROW}>차량 안내</p>
+              <p className={EYEBROW}>02 · 기사와 차량</p>
               <h2 className={`${H2} mt-2`}>화물에 맞는 차를 고르세요</h2>
             </div>
             <p className={`${LEAD} lg:justify-self-end lg:text-right`}>요청은 모든 기사님에게 보이고, 차종과 톤수가 맞는 기사님만 지원해요.</p>
@@ -142,6 +127,9 @@ export default function MainPage() {
       </Stage>
 
       {/* ⑥ 기사님: 왼쪽 장점 줄이 오른쪽 휴대폰 데모 장면에 맞춰 밝아짐 */}
+      {/* ⑤-2 진행 상황 (강점 03): 로그인 후 화주 요청 상세 윗부분 미리보기 (문구는 detailText nowText · stepsOf 그대로) */}
+      <ProgressPreview />
+
       <DriverSection />
 
       {/* ⑦ 마무리: 운송장 (#start) */}
@@ -274,11 +262,72 @@ const DRIVER_POINTS = [
   '쉬는 날은 운행을 꺼 두면 돼요',
 ]
 
+/* ───────────── 왜 화물잇다 (스토리의 시작) ─────────────
+ * 첫 화면 바로 아래. "지금까지 이렇게 하던 일 → 화물잇다에서는" 네 줄로 왜 써야 하는지 한눈에.
+ * 줄마다 자세히 보기 → 아래 강점 챕터(01 요금 · 02 기사와 차량 · 03 진행 상황)로 이동. 들어올 때 줄이 차례로 나타남(Reveal)
+ * PC: [항목 | 지금까지(회색) | → | 화물잇다에서(굵게)] 표 / 휴대폰: 항목마다 판 하나(위 지금까지 · 아래 화물잇다) */
+const WHY = [
+  { k: '요금', before: '업체마다 전화해서 묻고, 흥정해서 정해요', after: '거리 · 차종 · 톤수를 넣으면 공식대로 바로 나와요', to: '#fee', more: '01 요금' },
+  { k: '기사', before: '아는 기사님께 하나씩 연락해 빈 차를 찾아요', after: '맞는 차를 가진 기사님이 지원하고, 그중에서 골라 맡겨요', to: '#vehicle', more: '02 기사와 차량' },
+  { k: '진행', before: '도착했는지 기사님께 전화해서 확인해요', after: '출발 · 상차 · 하차가 시각과 함께 남아요', to: '#progress', more: '03 진행 상황' },
+  { k: '금액', before: '끝나고 나서 추가 요금이 붙기도 해요', after: '요청할 때 본 금액 그대로예요', to: '#fee', more: '01 요금' },
+]
+
+function WhySection() {
+  return (
+    <Stage id="why" className="bg-white">
+      <Reveal>
+        <div>
+          <p className={EYEBROW}>왜 화물잇다인가요</p>
+          <h2 className={`${H2} mt-2`}>
+            전화 돌리고 흥정하던 일,
+            <br />
+            화면 하나로 끝내요
+          </h2>
+        </div>
+        <p className={`${LEAD} mt-4 max-w-2xl`}>화주는 요금 · 기사 · 진행 상황을 한곳에서 보고, 기사님은 내 차에 맞는 일만 골라요.</p>
+      </Reveal>
+
+      <div className="mt-10 lg:mt-12">
+        {/* PC 머리 줄 */}
+        <div aria-hidden="true" className="hidden grid-cols-[88px_minmax(0,0.85fr)_32px_minmax(0,1.35fr)_136px] items-center gap-x-6 border-b border-slate-200 pb-3 text-[15px] font-semibold text-slate-500 lg:grid">
+          <span />
+          <span>지금까지</span>
+          <span />
+          <span className="text-indigo-700">화물잇다에서</span>
+          <span />
+        </div>
+        <ul className="grid gap-3 lg:block lg:gap-0">
+          {WHY.map((w, i) => (
+            <Reveal as="li" key={w.k} delay={i * 80} className="rounded-xl bg-page p-5 lg:grid lg:grid-cols-[88px_minmax(0,0.85fr)_32px_minmax(0,1.35fr)_136px] lg:items-center lg:gap-x-6 lg:rounded-none lg:border-b lg:border-slate-200 lg:bg-transparent lg:px-0 lg:py-6">
+              <p className="text-[15px] font-semibold text-slate-500 lg:text-[17px] lg:text-slate-900">{w.k}</p>
+              <p className="mt-2 text-[16px] leading-relaxed text-slate-500 lg:mt-0 lg:text-[18px]">
+                <span className="sr-only">지금까지: </span>{w.before}
+              </p>
+              <span aria-hidden="true" className="hidden text-slate-300 lg:block">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              </span>
+              <p className="mt-3 flex gap-2 text-[17px] font-semibold leading-relaxed text-slate-900 lg:mt-0 lg:text-[20px]">
+                <span className="mt-1 shrink-0 text-indigo-700 lg:mt-1.5" aria-hidden="true"><IconCheckSmall /></span>
+                <span><span className="sr-only">화물잇다에서: </span>{w.after}</span>
+              </p>
+              <a href={w.to} className={`mt-3 inline-flex min-h-11 items-center gap-1 rounded-lg text-[15px] font-semibold text-indigo-700 hover:text-indigo-900 lg:mt-0 lg:justify-self-end ${FOCUS}`}>
+                {w.more}
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </a>
+            </Reveal>
+          ))}
+        </ul>
+      </div>
+    </Stage>
+  )
+}
+
 /** 왼쪽 글 + 오른쪽 기사 앱 데모. 데모가 요청 찾기면 1번 줄, 요청 상세면 2번 줄, 진행 중이면 3번 줄이 밝아짐 (DriverPreview onBeat) */
 function DriverSection() {
   const [beat, setBeat] = useState(null)
   return (
-    <Stage id="driver" className="overflow-hidden bg-page text-slate-900">
+    <Stage id="driver" className="overflow-hidden bg-white text-slate-900">
       <div className="grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
         <Reveal>
           <p className={EYEBROW}>기사님이신가요?</p>
@@ -291,7 +340,7 @@ function DriverSection() {
             {DRIVER_POINTS.map((t, n) => {
               const on = beat === n
               return (
-                <li key={t} className={`relative flex gap-3 rounded-lg py-1.5 pl-4 pr-2 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-white font-semibold text-slate-900' : 'text-slate-600'}`}>
+                <li key={t} className={`relative flex gap-3 rounded-lg py-1.5 pl-4 pr-2 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-slate-50 font-semibold text-slate-900' : 'text-slate-600'}`}>
                   {/* 지금 데모 장면에 맞는 줄: 왼쪽 막대 (색만으로 구분하지 않게 굵기 · 바탕도 같이) */}
                   <span aria-hidden="true" className={`absolute inset-y-1.5 left-0 w-[3px] origin-top rounded-full bg-indigo-600 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none ${on ? 'scale-y-100 opacity-100' : 'scale-y-0 opacity-0'}`} />
                   <span className={`mt-1 transition-colors duration-300 motion-reduce:transition-none ${on ? 'text-indigo-700' : 'text-slate-400'}`}><IconCheckSmall /></span>
@@ -778,10 +827,11 @@ function useHeroExpand() {
  * 움직임은 transform(scaleX) · opacity 만. 움직임 줄이기면 바로 바뀜 */
 const SECTIONS = [
   { id: 'top', label: '처음으로' },
+  { id: 'why', label: '왜 화물잇다' },
   { id: 'how', label: '이용 방법' },
-  { id: 'progress', label: '진행 상황' },
   { id: 'fee', label: '요금 안내' },
   { id: 'vehicle', label: '차량 안내' },
+  { id: 'progress', label: '진행 상황' },
   { id: 'driver', label: '기사님' },
   { id: 'start', label: '시작하기' },
 ]
