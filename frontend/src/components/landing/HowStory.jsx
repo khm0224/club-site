@@ -293,7 +293,7 @@ function HowLive() {
   }, [showing, k, first, last])
 
   // ── 스크롤 자리 t · 재생 시각 ms 로 모든 값 계산 ──
-  const { w, h, sx, sy, tx = 300, ty = 300 } = geo
+  const { w, h, sx, sy, sh, tx = 300, ty = 300 } = geo
   const cx = w / 2
   const cy = h / 2 + 12
   const A = (range) => seg(ms, range[0], range[1])
@@ -326,11 +326,13 @@ function HowLive() {
   const intro = t < T_INTRO_END // 제목은 노트북이 켜진 직후 한 번만, 그 뒤 같은 자리에 단계 글
   // 노트북(주인공은 화면)을 화면 오른쪽 끝 가까이까지 (16px 남김: 닫힌 뚜껑이 원근으로 본체보다 아주 살짝 넓어 보이는 몫)
   const bleed = Math.max(0, (w - 1440) / 2) + 40 - 16
-  // 섹션 끝(4단계 뒤, 길이는 그대로): 왼쪽 글이 살짝 떠올랐다가 곡선을 그리며 작아져 노트북 화면 속으로 빨려 들어가고 → 뚜껑이 닫힘
+  // 섹션 끝(4단계 뒤, 길이는 그대로): 왼쪽 글이 살짝 떠올랐다가 곡선을 그리며 작아져 노트북 화면 속으로 빨려 들어가는 동시에 뚜껑이 닫힘
+  //   (함께 시작: 글은 0.65초 만에 화면에 닿아 사라지고, 뚜껑은 처음엔 천천히 내려오다 글이 들어간 뒤 빠르게 덮음.
+  //   글이 가는 곳은 조금 내려온 화면 가운데 = 가운데보다 살짝 아래. 글은 노트북보다 위 층이라 화면 위에서 작아지며 사라짐)
   //   스크롤 자리(T_ABSORB)를 넘으면 시간 애니메이션으로 끝까지 (CSS 전환, 위로 가면 뚜껑이 열리고 글이 되돌아옴)
   const absorbed = phase === 'done' && t >= T_ABSORB
   const dx = sx - tx
-  const dy = sy - ty
+  const dy = sy + sh * 0.12 - ty
 
   // 건너뛰기: 바로 끝 모습으로 (이 탭에서는 다시 재생하지 않음)
   const skip = () => { markSeen(); setMs(P.end); phaseRef.current = 'done'; setPhase('done') }
@@ -358,8 +360,8 @@ function HowLive() {
           <div className="relative z-30 h-full" style={{ opacity: textIn, visibility: textIn > 0 ? 'visible' : 'hidden' }}>
             <div ref={textRef} className="absolute inset-x-0 top-[9svh]">
             {/* 빨려 들어감: 가로 · 세로를 다른 곡선으로 움직여 포물선 (세로는 살짝 떠올랐다 내려감) → 크기 · 흐림 · 투명 */}
-            <div style={{ translate: absorbed ? `${dx}px 0` : '0 0', transition: `translate ${absorbed ? '900ms cubic-bezier(.55,0,.25,1)' : '700ms cubic-bezier(.2,.8,.2,1) 350ms'}` }}>
-            <div style={{ translate: absorbed ? `0 ${dy}px` : '0 0', transition: `translate ${absorbed ? '900ms cubic-bezier(.45,-0.6,.55,1)' : '700ms cubic-bezier(.2,.8,.2,1) 350ms'}` }}>
+            <div style={{ translate: absorbed ? `${dx}px 0` : '0 0', transition: `translate ${absorbed ? '650ms cubic-bezier(.5,0,.3,1)' : '800ms cubic-bezier(.2,.8,.2,1)'}` }}>
+            <div style={{ translate: absorbed ? `0 ${dy}px` : '0 0', transition: `translate ${absorbed ? '650ms cubic-bezier(.45,-0.3,.5,1)' : '800ms cubic-bezier(.2,.8,.2,1)'}` }}>
             <div
               style={{
                 scale: absorbed ? '0.05' : '1',
@@ -367,8 +369,8 @@ function HowLive() {
                 filter: absorbed ? 'blur(3px)' : 'blur(0px)',
                 transformOrigin: '50% 160px',
                 transition: absorbed
-                  ? 'scale 900ms cubic-bezier(.6,0,.35,1), opacity 320ms ease-in 580ms, filter 600ms ease-in 200ms'
-                  : 'scale 700ms cubic-bezier(.2,.8,.2,1) 350ms, opacity 300ms ease-out 350ms, filter 500ms ease-out 350ms',
+                  ? 'scale 650ms cubic-bezier(.55,0,.35,1), opacity 260ms ease-in 390ms, filter 400ms ease-in 200ms'
+                  : 'scale 800ms cubic-bezier(.2,.8,.2,1), opacity 300ms ease-out 150ms, filter 500ms ease-out',
               }}
             >
               <div className={SWAP} style={{ translate: intro ? '0 0' : '0 -56px', opacity: intro ? 1 : 0 }} inert={!intro}>

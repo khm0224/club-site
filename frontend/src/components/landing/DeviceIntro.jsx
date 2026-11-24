@@ -158,8 +158,8 @@ export function Laptop({ shown, open, power, closed = false, children }) {
             transformStyle: 'preserve-3d',
             backfaceVisibility: 'hidden', // 닫혔을 때 화면 면이 뒤집혀 비쳐 보이지 않게 (두께 판 · 뒷판은 그대로 보임)
             transform: `rotateX(${up ? 0 : -90}deg)`,
-            // 닫을 때: 글이 화면으로 들어간 뒤 천천히 덮음 · 다시 열 때: 바로
-            transition: closed ? 'transform 1000ms cubic-bezier(.45,0,.2,1) 450ms' : open ? 'transform 1200ms cubic-bezier(.25,.8,.2,1)' : 'none',
+            // 닫을 때: 글이 화면으로 들어가는 것과 함께 시작 (처음엔 천천히 → 글이 화면에 닿아 사라진 뒤 빠르게 덮음) · 다시 열 때: 바로
+            transition: closed ? 'transform 1100ms cubic-bezier(.7,0,.3,1)' : open ? 'transform 1200ms cubic-bezier(.25,.8,.2,1)' : 'none',
             willChange: 'transform',
           }}
         >
