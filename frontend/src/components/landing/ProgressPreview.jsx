@@ -11,7 +11,7 @@ import { H2, LEAD, calcFee, useDesktop, useInView } from '../../pages/main/share
 import Stage from '../../pages/main/Stage'
 import { TimesCard } from '../company/detail/InfoCards'
 import ProgressMap from './ProgressMap'
-import { DriveBy, Laptop, PhoneAccept } from './DeviceIntro'
+import { Laptop, PhoneAccept } from './DeviceIntro'
 
 /*
  * 메인 "진행 상황" 섹션 (#progress): 로그인 후 화주 요청 상세 윗부분(머리 · ① 지금 · 배차 기사)을 미리 보여 주는 예시.
@@ -74,8 +74,10 @@ const RAIL = [
 
 const SR = { done: '끝남', cur: '지금', todo: '아직' }
 
-// 첫 연출 (PC): 기사님 휴대폰 알림 → 손가락이 [배차 수락] → 휴대폰이 사라지고 → 화물차가 지나감 → 노트북 뚜껑이 열리고 → 로고 → 화면이 켜짐 (ms, 화면에 들어온 뒤 시각)
-const INTRO = [['in', 150], ['aim', 1500], ['tap', 2200], ['done', 2400], ['away', 3500], ['truck', 3700], ['lid', 5900], ['logo', 7150], ['on', 7950]]
+// 첫 연출 (PC): 기사님 휴대폰 알림 → 손가락이 [배차 수락] → 휴대폰이 사라지고 → 노트북 뚜껑이 열리고 (약 5초, 누르면 바로 노트북 화면)
+// 완료까지 재생한 뒤 5초 쉬고 처음부터 저절로 다시 (화면 밖이거나 멈춤이면 쉼) → 로고 → 화면이 켜짐 (ms, 화면에 들어온 뒤 시각)
+const INTRO = [['in', 150], ['aim', 1300], ['tap', 1900], ['done', 2100], ['away', 3000], ['lid', 3350], ['logo', 4450], ['on', 5050]]
+const LOOP_MS = 5000 // 완료 장면에서 쉬었다가 처음(휴대폰)부터 다시
 const introAt = (name) => INTRO.findIndex((x) => x[0] === name)
 const FEE_1024 = calcFee({ km: 35, ton: '1' }).total
 
@@ -104,6 +106,14 @@ export default function ProgressPreview() {
     const t = setTimeout(() => setI((v) => Math.min(v + 1, LAST)), i <= 1 ? 1100 : PHASE_MS)
     return () => clearTimeout(t)
   }, [i, playing, paused])
+
+  // 완료 장면에서 쉬었다가 처음부터 다시 (보이는 동안만, 멈춤이면 쉼)
+  const inView = useInView(boxRef, { threshold: 0.2 })
+  useEffect(() => {
+    if (!animate || !introDone || i < LAST || paused || !inView) return undefined
+    const t = setTimeout(() => { setI(1); setStep(-1) }, LOOP_MS)
+    return () => clearTimeout(t)
+  }, [animate, introDone, i, paused, inView])
 
   const k = animate ? i : LAST
   const { data, now, note } = PHASES[k]
@@ -204,9 +214,17 @@ export default function ProgressPreview() {
       {head}
       {/* PC: 기사님 휴대폰(수락) → 화주 노트북(요청 상세). 휴대폰은 노트북 자리 위에 겹쳐 떠 있다가 사라짐 */}
       <div ref={boxRef} className="relative mt-6">
+        {/* 첫 연출 중에는 눌러서 건너뛰기 (바로 노트북 화면) */}
+        {animate && seen && !introDone && (
+          <button type="button" onClick={() => setStep(INTRO.length - 1)} className={`group/skip absolute inset-0 z-40 cursor-pointer ${FOCUS}`} aria-label="첫 연출 건너뛰기">
+            <span aria-hidden="true" className="absolute bottom-4 right-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-slate-900/90 px-3.5 text-[14px] font-semibold text-white shadow-[0_8px_20px_rgba(15,23,42,0.2)] transition-opacity duration-200 group-hover/skip:opacity-100">
+              건너뛰기
+              <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M3 3.5v9l6-4.5zM9 3.5v9l6-4.5z" /></svg>
+            </span>
+          </button>
+        )}
         {phone && <PhoneAccept stage={phone} fee={FEE_1024} />}
-        <DriveBy on={animate && step === introAt('truck')} />
-        <Laptop shown={past('truck')} open={past('lid')} power={power}>{win}</Laptop>
+        <Laptop shown={past('away')} open={past('lid')} power={power}>{win}</Laptop>
       </div>
     </Stage>
   )

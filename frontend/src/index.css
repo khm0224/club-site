@@ -448,37 +448,6 @@ body {
 @keyframes detail-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .detail-in { animation: none; } }
 
-/* 메인 진행 상황 거리 (ProgressRoad): 달릴 때 덜컹 한 번 · 상차 때 차체가 내려앉음 · 속도선 · 배기 연기 · 전조등 · 완료 도장. 끝없는 반복 없음 */
-.road-bob { animation: road-bob 1.7s ease-in-out 1; }
-@keyframes road-bob { /* Tailwind 의 translate 속성과 따로 노는 transform 만 */
-  0%, 100% { transform: translateY(0); }
-  18%, 54% { transform: translateY(-1.2px); }
-  36%, 72% { transform: translateY(0.4px); }
-}
-.road-load { animation: road-load 2.6s ease-out 1; }
-@keyframes road-load { /* 도착(1.7초)한 뒤 상자가 실릴 때 1.5px 내려앉음 */
-  0%, 66% { transform: translateY(0); }
-  76%, 100% { transform: translateY(1.5px); }
-}
-.road-speed { opacity: 0; animation: road-speed 1.7s ease-in-out 1; }
-@keyframes road-speed {
-  0% { opacity: 0; transform: translateX(10px); }
-  25%, 70% { opacity: 1; transform: translateX(0); }
-  100% { opacity: 0; transform: translateX(-6px); }
-}
-.road-puff { opacity: 0; animation: road-puff 1s ease-out 1 both; }
-@keyframes road-puff {
-  0% { opacity: 0.85; transform: translate(0, 0) scale(0.5); }
-  100% { opacity: 0; transform: translate(-150%, -60%) scale(2.4); }
-}
-.road-blink { opacity: 0; animation: road-blink 900ms steps(1) 1.75s 1 both; }
-@keyframes road-blink { 0%, 50% { opacity: 1; } 25%, 75%, 100% { opacity: 0; } }
-@keyframes road-stamp { /* 기울기는 rotate 속성(-rotate-12), 여기는 크기 · 투명도만 */
-  from { opacity: 0; transform: scale(1.5); }
-  to { opacity: 1; transform: scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .road-bob, .road-load, .road-speed, .road-puff, .road-blink { animation: none; }
 }
 
 /* 메인 요금 영수증: 줄이 왼쪽부터 써지듯 나타남 (FeePlayground, 다시 계산할 때마다 위에서부터 차례로) */
@@ -492,41 +461,13 @@ body {
 /* 메인 진행 상황 운송 경로 그림: 퍼지는 원 (ProgressMap) */
 @keyframes map-ping { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 
-/* 메인 진행 상황 첫 연출: 휴대폰 → (탑차가 왼쪽 → 오른쪽으로 지나감) → 노트북 (DeviceIntro DriveBy). 2.2초, transform · opacity 만 */
-.intro-drive { animation: intro-drive 2.2s cubic-bezier(.45,.05,.35,1) both; }
-@keyframes intro-drive {
-  0% { transform: translateX(-820px); }
-  40% { transform: translateX(-30px); }
-  58% { transform: translateX(30px); }
-  100% { transform: translateX(940px); }
-}
-.intro-pitch { animation: intro-pitch 2.2s ease-in-out both; }
-@keyframes intro-pitch {
-  0% { transform: rotate(-0.6deg); }
-  34% { transform: rotate(0deg); }
-  44% { transform: rotate(0.9deg); }    /* 느려질 때 앞이 살짝 숙임 */
-  56% { transform: rotate(0deg); }
-  66% { transform: rotate(-0.9deg); }   /* 다시 가속: 앞이 들림 */
-  100% { transform: rotate(-0.3deg); }
-}
-.intro-rim { animation: intro-rim 2.2s cubic-bezier(.45,.05,.35,1) both; filter: blur(0.4px); }
-@keyframes intro-rim { from { transform: rotate(0deg); } to { transform: rotate(2520deg); } }
-.intro-bob { animation: intro-bob 0.13s linear 16 alternate; }
-@keyframes intro-bob { from { transform: translateY(0); } to { transform: translateY(-1.3px); } }
-.intro-road { animation: intro-road 2.2s ease both; }
-@keyframes intro-road { 0% { opacity: 0; } 14%, 82% { opacity: 1; } 100% { opacity: 0; } }
-.intro-lane { animation: intro-lane 2.2s cubic-bezier(.45,.05,.35,1) both; }
-@keyframes intro-lane { from { background-position: 0 0; } to { background-position: -470px 0; } }
-.intro-speed { opacity: 0; animation: intro-speed 2.2s ease-out both; transform-origin: right center; }
-@keyframes intro-speed { 0%, 8% { opacity: 0; transform: scaleX(0.4); } 22% { opacity: 1; transform: scaleX(1); } 40%, 58% { opacity: 0; } 78% { opacity: 1; transform: scaleX(1.2); } 100% { opacity: 0; } }
-.intro-ghost { animation: intro-ghost 2.2s linear both; }
-@keyframes intro-ghost { 0%, 6% { opacity: 0; transform: translateX(0); } 20% { opacity: 0.18; transform: translateX(-16px); } 38%, 60% { opacity: 0; transform: translateX(0); } 82% { opacity: 0.2; transform: translateX(-20px); } 100% { opacity: 0; } }
-.intro-dust { opacity: 0; animation: intro-dust 0.7s ease-out 0.25s 3 both; }
-@keyframes intro-dust { 0% { opacity: 0.9; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(-34px, -8px) scale(2.2); } }
-.intro-sheen { animation: intro-sheen 2.2s ease-in-out both; }
-@keyframes intro-sheen { from { transform: translateX(-120%); } to { transform: translateX(520%); } }
-.intro-smoke { opacity: 0; animation: intro-smoke 0.9s ease-out 0.9s 2 both; }
-@keyframes intro-smoke { 0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(-26px, -10px) scale(2.4); } }
-@media (prefers-reduced-motion: reduce) {
-  .intro-drive, .intro-pitch, .intro-rim, .intro-bob, .intro-road, .intro-lane, .intro-speed, .intro-ghost, .intro-dust, .intro-sheen, .intro-smoke { animation: none; }
-}
+
+/* 첫 화면 상자 모으기 안내 (HeroParcels): 1.5초 뒤 나타나 5초 보이고 사라짐 */
+.hp-hint { opacity: 0; animation: hp-hint 7s ease 1.5s both; }
+@keyframes hp-hint { 0% { opacity: 0; transform: translateY(6px); } 8%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hp-hint { display: none; } }
+
+/* 차량 안내 톤수별 적재함 (VehicleMatch LoadBeds): 팔레트가 위에서 내려앉음 (그림자 · 크기 · 투명도) */
+.bed-drop { opacity: 0; animation: bed-drop 420ms cubic-bezier(.2,.9,.3,1.15) both; }
+@keyframes bed-drop { 0% { opacity: 0; transform: translateY(-10px) scale(1.18); box-shadow: 0 14px 18px rgba(15,23,42,0.12); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bed-drop { animation: none; opacity: 1; } }

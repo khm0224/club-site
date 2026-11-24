@@ -17,7 +17,7 @@ import { useReducedMotion } from '../../utils/useReducedMotion'
  *   그 뒤 조건이 바뀌면(사람이든 자동 예시든) 영수증 줄 금액 · 합계 · 원이 같은 순간에 바뀜 (금액은 굴러가고, 새로 생긴 줄은 왼쪽부터 써짐).
  * - 자동 예시: 이름 붙은 예시 6개를 차례로. 조건이 한 번에 바뀌고(바뀐 칸만 잠깐 빛남) 원 · 예상 요금이 같이 바뀌며, 영수증은 위에서부터 한 줄씩 다시 써짐 → 3.4초 쉼 → 다음.
  *   사람이 조건을 바꿀 때는 영수증을 다시 쓰지 않고 줄 금액만 굴러서 바뀜 (슬라이더를 끌 때 깜빡이지 않게).
- *   계산기를 누르거나(마우스 · 터치) 키보드로 만지면 그 값에서 멈춤(멈춤 단추는 따로 두지 않음). 화면 밖이면 쉼. 움직임 줄이기면 자동 예시 없이 바로 값.
+ *   계산기를 누르거나(마우스 · 터치) 키보드로 만지면 그 값에서 멈춤(멈춤 단추는 따로 두지 않음). 마지막으로 만진 뒤 10초 가만히 있으면 다시 자동. 화면 밖이면 쉼. 움직임 줄이기면 자동 예시 없이 바로 값.
  * 거리 슬라이더는 1km 단위. 첫 예시만 주소로 계산한 도로 거리처럼 소수(35.37km)라서 100원 올림이 실제로 생김.
  */
 
@@ -39,6 +39,7 @@ const START = PRESETS[0].f
 const FIELDS = ['km', 'ton', 'vehicle', 'cargo', 'roundTrip', 'urgent'] // 자동 예시가 바꾸는 순서 (화면 순서)
 const STEP_MS = 140 // 처음 영수증 한 줄 쓰는 간격
 const HOLD_MS = 3400 // 자동 예시: 다 바뀐 뒤 쉬는 시간
+const IDLE_MS = 10000 // 사람이 만진 뒤 이만큼 가만히 있으면 자동 예시 다시
 
 const kmText = (km) => `${Number.isInteger(km) ? km : km.toFixed(2)}km`
 
@@ -144,7 +145,17 @@ export default function FeePlayground() {
   }, [running, preset])
 
   // 사용자가 계산기를 만지면(마우스 · 터치 · 키보드) 자동 예시를 멈춤 → 그 값에서 이어감
-  const stopAuto = () => { if (auto) { clearSeq(); setAuto(false); setFlash(null) } }
+  // 만지는 동안은 멈춤. 마지막으로 만진 뒤 10초 동안 아무것도 안 하면 다음 예시부터 다시 자동 (화면에 보일 때만)
+  const [touched, setTouched] = useState(0)
+  const stopAuto = () => {
+    if (auto) { clearSeq(); setAuto(false); setFlash(null) }
+    setTouched((n) => n + 1)
+  }
+  useEffect(() => {
+    if (auto || reduce || !inView) return undefined
+    const t = setTimeout(() => setAuto(true), IDLE_MS)
+    return () => clearTimeout(t)
+  }, [auto, touched, reduce, inView])
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
   const isFlash = (k) => !!flash?.keys?.includes(k)
   const fl = (k) => (isFlash(k) ? 'fee-flash rounded-lg' : '')

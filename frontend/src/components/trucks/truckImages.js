@@ -40,17 +40,3 @@ export const TRUCK_SIDE = {
 TRUCK_IMG.BOX = TRUCK_IMG.WING_BODY
 TRUCK_IMG.FREEZER = TRUCK_IMG.REFRIGERATED
 export const truckImg = (type) => TRUCK_IMG[type] ?? TRUCK_IMG.CARGO
-
-// 오른쪽을 보는 탑차 (냉장탑차 사진의 냉동기를 덮고 좌우로 뒤집은 것, 글자 · 로고는 원래 방향으로 다시 붙임). 메인 진행 상황 첫 연출에서 왼쪽 → 오른쪽으로 달림
-// rig 는 냉장탑차 rig 를 좌우로 옮긴 값 (휠 그림도 뒤집어 씀: flip)
-export const BOX_RIGHT = {
-  src: '/trucks/box-right.webp', w: 439, h: 254,
-  rig: {
-    rims: [
-      { src: '/trucks/cold-rim1.webp', x: 53.3, y: 77.56, w: 6.38, h: 16.14, sx: 0.683, flip: true },
-      { src: '/trucks/cold-rim2.webp', x: 13.9, y: 76.38, w: 4.78, h: 12.99, sx: 0.636, flip: true },
-    ],
-    lights: [{ x: 74.5, y: 63.5 }, { x: 97.4, y: 65 }],
-    exhaust: { x: 3, y: 79 },
-  },
-}

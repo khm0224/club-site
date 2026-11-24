@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { useDesktop } from './shared'
 
@@ -9,10 +9,12 @@ import { useDesktop } from './shared'
  *   - 모이는 중 마우스가 첫 화면 밖으로 나가면 상자는 다시 흩어짐. 상차 핀만 있고 9초 동안 하차가 없으면 핀은 사라짐
  *   - 단추 · 입력칸 · 링크 위에서는 모이지 않음 (요금 검색을 쓰는 데 방해되지 않게)
  * 마우스가 없는 화면(터치)은 떠다니기만. 움직임 줄이기면 그리지 않음. 화면 밖 · 탭이 안 보이면 멈춤
+ * 처음 온 사람에게만 오른쪽 아래 작은 안내 한 줄 (1.5초 뒤 나타나 5초 보이고 사라짐, 한 번 모아 보면 다시 안 띄움 — localStorage hp-hint)
+ * 크기 · 진하기는 배경 장식 수준 (8~14px · 옅게, 26개) — 글과 요금 검색이 주인공
  * 그림은 canvas 하나 (낭독기에서는 숨김, 누르는 곳 없음)
  */
 const GATHER_R = 340
-const MERGE_R = 34
+const MERGE_R = 28
 const MERGE_MIN = 5
 const MERGE_MAX = 10
 const LAND_MS = 1000
@@ -258,6 +260,8 @@ export default function HeroParcels() {
   const desk = useDesktop()
   const reduce = useReducedMotion() || !desk
   const ref = useRef(null)
+  const hintRef = useRef(null) // 처음 한 번 안내 (한 번 모아 보면 바로 숨기고 다시 안 띄움)
+  const [hint] = useState(() => { try { return !localStorage.getItem('hp-hint') } catch { return true } })
 
   useEffect(() => {
     if (reduce) return undefined
@@ -283,7 +287,7 @@ export default function HeroParcels() {
 
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches
     const spawn = (p, edge) => {
-      p.s = rand(13, 22)
+      p.s = rand(8, 14)
       p.rot = rand(-0.06, 0.06)
       p.vr = rand(-0.03, 0.03)
       const a = rand(0, Math.PI * 2)
@@ -306,7 +310,7 @@ export default function HeroParcels() {
       }
       return p
     }
-    const count = W < 768 ? 12 : 34
+    const count = W < 768 ? 10 : 26
     const ps = Array.from({ length: count }, () => spawn({}, false))
 
     const ptr = { x: 0, y: 0, in: false, ok: false }
@@ -410,6 +414,8 @@ export default function HeroParcels() {
         if (near.length >= MERGE_MIN) {
           near.slice(0, MERGE_MAX).forEach((p) => { p.held = true })
           crate = { x: ptr.x, y: ptr.y, t0: now, members: near.slice(0, MERGE_MAX) }
+          if (hintRef.current) hintRef.current.style.display = 'none'
+          try { localStorage.setItem('hp-hint', '1') } catch { /* 저장 못 하면 다음에 또 보임 */ }
         }
       }
       if (crate) {
@@ -438,7 +444,7 @@ export default function HeroParcels() {
       // 그리기
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, W, H)
-      for (const p of ps) if (!p.held) drawBox(ctx, p.x, p.y, p.s, p.rot, p.a * (0.3 + p.s / 55), p.tone, 0.07)
+      for (const p of ps) if (!p.held) drawBox(ctx, p.x, p.y, p.s, p.rot, p.a * (0.18 + p.s / 70), p.tone, 0.05)
 
       const fa = fade ? 1 - clamp01((now - fade.t0) / 700) : 1
       if (fade && fa <= 0) reset()
@@ -518,7 +524,7 @@ export default function HeroParcels() {
       if (crate) {
         const age = now - crate.t0
         const k = easeOutBack(clamp01(age / 320))
-        const s = (34 + crate.members.length * 2) * k
+        const s = (24 + crate.members.length * 1.4) * k
         const r = s * 0.85
         ctx.save()
         ctx.lineWidth = 3
@@ -560,10 +566,17 @@ export default function HeroParcels() {
   }, [reduce])
 
   if (reduce) return null
+  // 처음 한 번만 아주 작은 안내 (3.5초 뒤 사라짐, 한 번 모아 보면 다시 안 띄움)
   // 감싸는 칸만 잘라 냄 (섹션 자체에 overflow-hidden 을 주면 요금 검색 펼침 목록이 잘림)
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <canvas ref={ref} className="absolute inset-0 h-full w-full" />
+      {hint && (
+        <span ref={hintRef} className="hp-hint absolute bottom-3 right-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-white/95 px-3 text-[14px] text-slate-600 shadow-[0_4px_14px_rgba(15,23,42,0.08)] ring-1 ring-slate-200">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 3l14 8-6 1.5L10 19z" /></svg>
+          빈 곳에 마우스를 잠깐 올려 두면 상자가 모여요
+        </span>
+      )}
     </div>
   )
 }
