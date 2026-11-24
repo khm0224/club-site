@@ -8,7 +8,7 @@ import { useEffect } from 'react'
  * - 키보드 · 스크롤바 · 앵커처럼 다른 길로 움직이면 그 위치로 맞춰 놓고 끼어들지 않음
  * - scrollToSmooth(y): 섹션 맞춤 · 앵커 이동이 같은 느낌으로 옮길 때 씀 (부드러운 스크롤이 꺼져 있으면 브라우저 smooth)
  */
-const LERP = 0.085
+const LERP = 0.12 // 클수록 휠을 더 빨리 따라감 (계속 굴릴 때 화면이 한 박자 늦는 느낌을 줄임)
 let api = null
 
 export function scrollToSmooth(y) {

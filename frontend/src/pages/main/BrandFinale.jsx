@@ -4,8 +4,8 @@ import { easeIO as ease, mix, seg } from './shared'
 
 // 메인 "이용 방법" 첫머리의 로고 장면 (ProgressPreview 가 씀)
 /*
- * 검은 화면에서 "화물"과 "잇다"가 양 끝에 떠 있다가, 둘 사이로 운송 경로 선이 그어지며 점(화물)이 달려가고 →
- * 선이 당겨지듯 두 단어가 붙어 "화물잇다" → 달려온 점이 왼쪽으로 날아가 로고 심볼이 되고 → 한 줄 소개.
+ * 검은 화면에서 "화물"과 "잇다"가 양 끝에 떠 있다가, 둘 사이로 운송 경로 선이 로딩처럼 천천히 차오르며 점(화물)이 달려가고 →
+ * 끝에서 갑자기 빨라지며 이어지고 → 두 단어가 탁 붙어 "화물잇다" → 트럭 심볼이 튀어나오고 → 달려온 점(화물)이 트럭 짐칸에 쏙 들어가며 트럭이 살짝 출렁 → 한 줄 소개.
  * 이어서(exit) 글은 빠지고 심볼이 아래에서 올라오는 휴대폰 화면 가운데(to)로 줄어들어 들어감 → 휴대폰 켜짐 화면의 로고와 겹침
  * 바탕색 · 자리 계산은 쓰는 쪽(스크롤 비율). 이 파일은 그 비율로 그리기만 함
  */
@@ -14,6 +14,11 @@ import { easeIO as ease, mix, seg } from './shared'
 const FONT = 76 // 글자 크기(px)
 const ICON = 112 // 로고 심볼 크기(px)
 const GAP = 24 // 심볼과 글자 사이
+const CARGO = [0.35, 0.43] // 로고 그림에서 트럭 짐칸 가운데 (폭 · 높이 비율)
+// 로딩 느낌: 70% 까지는 거의 일정하게 천천히, 마지막 18% 구간에서 가속해 끝까지
+const loadEase = (x) => (x < 0.82 ? 0.7 * (1 - (1 - x / 0.82) ** 1.6) : 0.7 + 0.3 * ((x - 0.82) / 0.18) ** 2)
+// 살짝 지나쳤다 돌아오는 끝 (쫀득)
+const backOut = (x) => (x <= 0 ? 0 : 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2)
 export const TAG = '화주와 기사님을 잇다'
 
 /** 로고 장면 한 겹. q = 0~1 (단어 → 선 → 붙음 → 심볼 → 소개), exit = 0~1, to = { x, y, size } (심볼이 들어갈 자리 · 크기) */
@@ -34,11 +39,14 @@ export function BrandLayer({ w, h, q, exit, to }) {
   const D = Math.min(w * 0.34, 560) // 처음 두 단어가 가운데에서 떨어진 거리
 
   const gone = 1 - seg(exit, 0, 0.4) // 휴대폰이 올라오면 글이 먼저 빠짐
-  const wordsIn = ease(seg(q, 0, 0.15))
-  const draw = ease(seg(q, 0.18, 0.55)) // 경로 선 그리기
-  const join = ease(seg(q, 0.6, 0.76)) // 두 단어가 붙음
-  const fly = ease(seg(q, 0.74, 0.88)) // 점이 날아가 심볼이 됨
-  const tagIn = ease(seg(q, 0.86, 1))
+  const wordsIn = ease(seg(q, 0, 0.12))
+  // 경로 선: 로딩처럼 천천히 차오르다가(70%까지) 끝에서 갑자기 빨라지며 이어짐 → 쫀득한 느낌
+  const draw = loadEase(seg(q, 0.14, 0.62))
+  const join = backOut(seg(q, 0.62, 0.72)) // 두 단어가 탁 붙음 (살짝 지나쳤다 돌아옴)
+  const iconIn = backOut(seg(q, 0.7, 0.78)) // 트럭 심볼이 먼저 튀어나옴
+  const fly = ease(seg(q, 0.76, 0.86)) // 달려온 점(화물)이 트럭 짐칸으로 쏙
+  const bump = Math.sin(Math.PI * seg(q, 0.86, 0.92)) // 화물이 들어간 순간 트럭이 살짝 출렁
+  const tagIn = ease(seg(q, 0.88, 1))
 
   // 단어 자리: 처음(양 끝) → 끝(심볼 + 화물잇다 한 덩어리가 가운데)
   const L = cx - (ICON + GAP + w1 + w2) / 2
@@ -47,16 +55,18 @@ export function BrandLayer({ w, h, q, exit, to }) {
   const ax = x1 + w1 + 22
   const bx = x2 - 22
   const runX = mix(ax, bx, draw)
-  // 달려온 점 → 심볼 가운데로 포물선 비행
+  // 달려온 점 → 트럭 짐칸 가운데(로고 그림의 짐칸 자리)로 포물선, 들어가며 작아짐
   const iconCx = L + ICON / 2
-  const dotX = mix(runX, iconCx, fly)
-  const dotY = cy - Math.sin(fly * Math.PI) * 90
-  const dotOn = q > 0.18 && fly < 1
+  const boxX = L + CARGO[0] * ICON
+  const boxY = cy - ICON / 2 + CARGO[1] * ICON
+  const dotX = mix(runX, boxX, fly)
+  const dotY = mix(cy, boxY, fly) - Math.sin(fly * Math.PI) * 110
+  const dotOn = q > 0.14 && fly < 1
   // 심볼: 제자리 → 휴대폰 화면 가운데로 줄어듦
   const e = ease(exit)
   const icx = mix(iconCx, to.x, e)
   const icy = mix(cy, to.y, e)
-  const iscale = mix(mix(0.2, 1, fly), to.size / ICON, e)
+  const iscale = mix(mix(0.5, 1, iconIn) * (1 + 0.07 * bump), to.size / ICON, e)
 
   const word = 'absolute left-0 top-0 whitespace-nowrap font-extrabold leading-none tracking-tight'
   const wordStyle = (x) => ({ fontSize: FONT, transform: `translate(${x}px, ${cy - FONT / 2 + (1 - wordsIn) * 24}px)`, opacity: wordsIn * gone })
@@ -78,14 +88,14 @@ export function BrandLayer({ w, h, q, exit, to }) {
       {dotOn && (
         <span
           className="absolute left-0 top-0 h-4 w-4 rounded-full bg-peach-300 shadow-[0_0_24px_6px_rgba(255,176,142,0.45)]"
-          style={{ transform: `translate(${dotX - 8}px, ${dotY - 8}px) scale(${1 + fly * 1.5})`, opacity: 1 - seg(q, 0.84, 0.88) }}
+          style={{ transform: `translate(${dotX - 8}px, ${dotY - 8}px) scale(${mix(1 + 0.6 * Math.sin(fly * Math.PI), 0.3, seg(fly, 0.8, 1))})`, opacity: 1 - seg(fly, 0.85, 1) }}
         />
       )}
 
       {/* 로고 심볼 */}
       <span
         className="absolute left-0 top-0"
-        style={{ transform: `translate(${icx - ICON / 2}px, ${icy - ICON / 2}px) scale(${iscale})`, opacity: seg(q, 0.82, 0.88) * (1 - seg(exit, 0.92, 1)) }}
+        style={{ transform: `translate(${icx - ICON / 2}px, ${icy - ICON / 2}px) scale(${iscale})`, opacity: seg(q, 0.7, 0.74) * (1 - seg(exit, 0.92, 1)) }}
       >
         <LogoMark style={{ width: ICON, height: ICON, display: 'block' }} />
       </span>
