@@ -11,7 +11,7 @@ import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, won } from '../utils/format'
 import { STATUS_TONE, statusLabel } from '../components/company/office'
-import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, EYEBROW, CTA, calcFee, useCountTo, useInView, FEE, GridLines } from './main/shared'
+import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, EYEBROW, CTA, calcFee, useCountTo, useInView, FEE, GridLines, useDesktop, useScrollStep, stepTop } from './main/shared'
 import Stage from './main/Stage'
 import { scrollToSmooth, useSmoothScroll } from './main/smoothScroll'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
@@ -601,11 +601,18 @@ function PriceHot({ live }) {
   )
 }
 
-/** 왼쪽 글 + 오른쪽 기사 앱 데모. 데모가 요청 찾기면 1번 줄, 요청 상세면 2번 줄, 진행 중이면 3번 줄이 밝아짐 (DriverPreview onBeat) */
+/** 왼쪽 글 + 오른쪽 기사 앱 데모.
+ * PC: 토스식 스크롤 이야기 (네 화면). 스크롤한 만큼 왼쪽 장점 줄이 하나씩 밝아지고, 휴대폰은 그 줄에 맞는 장면을 보여 줌 (DriverPreview chapter). 줄을 누르면 그 자리로
+ * 휴대폰 · 태블릿: 데모는 멈춘 한 장면, 그 장면에 맞는 줄이 밝아짐 (DriverPreview onBeat) */
 function DriverSection() {
   const [beat, setBeat] = useState(null)
+  const secRef = useRef(null)
+  const desk = useDesktop()
+  const step = useScrollStep(secRef, DRIVER_POINTS.length, desk)
+  const active = desk ? step : beat
+  const go = (n) => { if (secRef.current) scrollToSmooth(stepTop(secRef.current, n)) }
   return (
-    <Stage id="driver" className="overflow-x-clip bg-gradient-to-b from-indigo-50 to-peach-50 text-slate-900">
+    <Stage id="driver" steps={DRIVER_POINTS.length} sectionRef={secRef} className="overflow-x-clip bg-gradient-to-b from-indigo-50 to-peach-50 text-slate-900">
       <div className="grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
         <Reveal>
           <p className={EYEBROW}>기사님이신가요?</p>
@@ -616,13 +623,23 @@ function DriverSection() {
           </h2>
           <ul className="mt-6 space-y-1 text-lg">
             {DRIVER_POINTS.map((t, n) => {
-              const on = beat === n
-              return (
-                <li key={t} className={`relative flex gap-3 rounded-lg py-1.5 pl-4 pr-2 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-white font-semibold text-slate-900' : 'text-slate-600'}`}>
+              const on = active === n
+              const body = (
+                <>
                   {/* 지금 데모 장면에 맞는 줄: 왼쪽 막대 (색만으로 구분하지 않게 굵기 · 바탕도 같이) */}
                   <span aria-hidden="true" className={`absolute inset-y-1.5 left-0 w-[3px] origin-top rounded-full bg-indigo-600 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none ${on ? 'scale-y-100 opacity-100' : 'scale-y-0 opacity-0'}`} />
                   <span className={`mt-1 transition-colors duration-300 motion-reduce:transition-none ${on ? 'text-indigo-700' : 'text-slate-400'}`}><IconCheckSmall /></span>
                   {t}
+                </>
+              )
+              const cls = `relative flex w-full gap-3 rounded-lg py-1.5 pl-4 pr-2 text-left transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-white font-semibold text-slate-900' : 'text-slate-600'}`
+              return (
+                <li key={t}>
+                  {desk ? (
+                    <button type="button" onClick={() => go(n)} aria-current={on ? 'step' : undefined} className={`${cls} ${on ? '' : 'hover:text-slate-900'} ${FOCUS} focus-visible:ring-offset-indigo-50`}>{body}</button>
+                  ) : (
+                    <div className={cls}>{body}</div>
+                  )}
                 </li>
               )
             })}
@@ -633,7 +650,7 @@ function DriverSection() {
           <p className="mt-3 text-[15px] text-slate-600">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에는 큰 버튼과 길찾기 · 전화로 처리해요.</p>
         </Reveal>
         {/* 휴대폰은 자체 등장 연출(아래에서 솟아오름)이 있어서 Reveal로 감싸지 않음. 휴대폰은 원래 크기(616px) */}
-        <Suspense fallback={<div className="min-h-[616px]" aria-hidden="true" />}><DriverPreview onBeat={setBeat} /></Suspense>
+        <Suspense fallback={<div className="min-h-[616px]" aria-hidden="true" />}><DriverPreview onBeat={setBeat} chapter={desk ? step : undefined} /></Suspense>
       </div>
     </Stage>
   )
