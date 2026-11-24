@@ -4,7 +4,7 @@ import { changeVehicleStatus, getMyVehicles, verifyVehicle } from '../../api/veh
 import { getMe } from '../../api/userApi'
 import { getMyVerification } from '../../api/verificationApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, Empty, FOCUS, InfoRow, Loading, Tabs, VehicleIcon } from '../../components/common/ui'
+import { Alert, Button, Empty, FOCUS, InfoRow, Loading, Plate, VehicleIcon } from '../../components/common/ui'
 import { Icon } from '../../components/common/consoleIcons'
 import { useConfirm } from '../../components/common/useConfirm'
 import { useSuspension } from '../../components/report/useSuspension'
@@ -17,12 +17,11 @@ import VehicleDetailsRow from '../../components/driver/VehicleDetailsRow'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { VEHICLE_STATUS, VEHICLE_TYPES, VERIFY_STATUS, dateTime, fullDate, num, shortAddr, won } from '../../utils/format'
 import ProfileImageSection from '../../components/driver/ProfileImageSection'
-import { CARD, officeBtn } from '../../components/company/office'
-import { TruckPlate } from '../../components/company/OfficeParts'
+import FilterBar from './trip-row/FilterBar'
 import StatusBox from './trip-row/StatusBox'
 import TripButton from './trip-row/TripButton'
 import TripHead from './trip-row/TripHead'
-import { BTN_PRIMARY } from './trip-row/tripStyle'
+import { BTN_GO, BTN_PRIMARY } from './trip-row/tripStyle'
 
 /*
  * 기사: 차량 · 내 정보 — 한 화면에 다 늘어놓지 않게
@@ -35,100 +34,59 @@ import { BTN_PRIMARY } from './trip-row/tripStyle'
  *   처음 실패 → 오류 + 다시 불러오기. 검증 · 상태 바꾼 뒤엔 차량만 다시 (실패해도 조용히)
  *   검증 · 상태 바꾸기 실패는 그 차량 줄 안에, 맨 위 오류는 불러오기 실패만
  * 차량마다 리프트 · 적재함 크기 한 줄 + [수정] (VehicleDetailsRow, P3-7)
- * 모양 (리뉴얼): 머리(TripHead) 아래 바로 가기는 옅은 알약 링크 · 탭은 밑줄 탭(ui Tabs)
- *   차량 한 대 = 따로 떨어진 카드 (모서리 12 · 옅은 회색 선)
- *   ① 머리: 노란 번호판 · 차종 그림 + 차종 · 톤수 / 명의 · 승인 · [검증하기] / 오른쪽 상태 칩(색 점 + 글자)
- *   ② 몸: 왼쪽 상태 그림 판(태블릿 이상) · 오른쪽 "이번 달 이 차로" 숫자 두 칸 + 마지막 운행 + 리프트 · 적재함 [수정]
- *   ③ 바닥 띠: 운행 상태 바꾸기 = 3칸 눌러 고르는 단추 (고르는 즉시 저장 · 운행 중지와 운행 중인 차는 한 번 묻기)
- *   상태색: 운행 가능 초록 · 정비 중 주황 · 운행 중지 회색 / 승인 초록 · 승인 전 주황 · 거절 · 정지 빨강
+ * 모양: 다른 기사 화면과 같은 말투 (작은모양_통일 규칙) — 머리 TripHead · 탭 FilterBar · 1px 검정 네모 판 · 상태 = StatusBox · 버튼 48px · 글자 14px 이상
+ *   바로 가기(신고 · 제재 · 기사 인증)는 머리 아래 밑줄 글자 단추 한 줄
+ *   차량 한 대 = 검정 판 하나, 위에서부터 세 칸 (칸 사이 검정 선):
+ *   ① 머리: 노란 번호판 · 차종 그림 + 차종 · 톤수(크게) / 명의 · 승인 상태 / 오른쪽 운행 상태 StatusBox
+ *   ② 몸: 왼쪽 상태 그림(태블릿 이상, 움직임 없음) | 오른쪽 "이번 달 이 차로" 2칸 표(완료 · 운송비) + 마지막 운행 + 리프트 · 적재함 [수정]
+ *   ③ 바닥: 운행 상태 바꾸기 = FilterBar 3칸 (고르는 즉시 저장 · 운행 중지와 운행 중인 차는 한 번 묻기)
+ *   승인 전 차는 머리 아래 주황 왼쪽 막대 줄 + [검증하기], 지금 운행 중이면 몸 맨 위 [지금 운행 중 → 진행 중] 단추
  */
 const WORK_TYPE_LABEL = { DIRECT: '직영', JIIP: '지입', INDIVIDUAL: '개인', MIXED: '혼합' }
 const STATUS_OPTIONS = Object.entries(VEHICLE_STATUS).map(([value, s]) => ({ value, label: s.label }))
 // vehicleTypeLabel(카고 · 윙바디 · 냉동탑차) → 아이콘용 코드
 const TYPE_BY_LABEL = Object.fromEntries(VEHICLE_TYPES.map((t) => [t.label, t.value]))
 const toList = (data) => (Array.isArray(data) ? data : [])
-const VEHICLE_TONE = {
-  AVAILABLE: { chip: 'bg-emerald-50 text-emerald-800 ring-emerald-200', dot: 'bg-emerald-600' },
-  MAINTENANCE: { chip: 'bg-amber-50 text-amber-800 ring-amber-200', dot: 'bg-amber-500' },
-  INACTIVE: { chip: 'bg-gray-100 text-gray-700 ring-gray-200', dot: 'bg-gray-400' },
-}
-const VERIFY_TEXT = { APPROVED: 'text-emerald-700', NOT_SUBMITTED: 'text-amber-800', NOT_APPROVED: 'text-amber-800', REJECTED: 'text-red-700', SUSPENDED: 'text-red-700' }
-const VERIFY_TONE = { APPROVED: 'done', NOT_SUBMITTED: 'wait', NOT_APPROVED: 'wait', REJECTED: 'bad', SUSPENDED: 'bad' } // 기사 정보 탭의 인증 상태 (StatusBox)
-const VehicleStatus = ({ status }) => {
-  const t = VEHICLE_TONE[status] ?? VEHICLE_TONE.INACTIVE
-  return (
-    <span className={`inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[15px] font-bold ring-1 ring-inset ${t.chip}`}>
-      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${t.dot}`} /><span className="sr-only">운행 상태 </span>{VEHICLE_STATUS[status]?.label ?? status ?? '-'}
-    </span>
-  )
-}
-// 차량 승인: 아이콘 + 색 글자 (칩 대신 — 상태 칩 하나만 눈에 띄게)
-const VehicleVerify = ({ status }) => (
-  <span className={`inline-flex items-center gap-1 font-bold ${VERIFY_TEXT[status] ?? 'text-gray-700'}`}>
-    <Icon name={status === 'APPROVED' ? 'check' : 'warn'} size={16} />{VERIFY_STATUS[status]?.label ?? status ?? '-'}
-  </span>
-)
-// 바로 가기 알약 링크
-const PILL = `inline-flex h-10 items-center gap-1 rounded-full border border-gray-200 bg-white pl-4 pr-3 text-[15px] font-semibold text-gray-700 transition-colors hover:border-gray-300 hover:text-gray-900 motion-reduce:transition-none ${FOCUS}`
+const VEHICLE_TONE = { AVAILABLE: 'go', MAINTENANCE: 'wait', INACTIVE: 'off' }
+const VERIFY_TONE = { APPROVED: 'done', NOT_SUBMITTED: 'wait', NOT_APPROVED: 'wait', REJECTED: 'bad', SUSPENDED: 'bad' }
+const VehicleStatus = ({ status }) => <StatusBox tone={VEHICLE_TONE[status] ?? 'off'}><span className="sr-only">운행 상태 </span>{VEHICLE_STATUS[status]?.label ?? status ?? '-'}</StatusBox>
 const VerifyStatus = ({ status }) => <StatusBox tone={VERIFY_TONE[status] ?? 'off'}>{VERIFY_STATUS[status]?.label ?? status ?? '-'}</StatusBox>
-// 기사 정보 판
-const PANEL = `overflow-hidden ${CARD}`
+// 바로 가기: 밑줄 글자 단추 (기사 머리줄 [로그아웃]과 같은 모양, 48px)
+const TEXT_LINK = `inline-flex h-12 items-center gap-1 rounded-none text-[16px] font-extrabold text-neutral-900 underline underline-offset-4 transition-colors hover:text-neutral-600 motion-reduce:transition-none ${FOCUS}`
+// 판: 휴대폰은 화면 끝까지 위아래 선만, 640px 이상은 1px 검정 테두리 (TripPanel 과 같음)
+const PANEL = '-mx-4 rounded-none border-y border-neutral-900 bg-white sm:mx-0 sm:border'
 
-/** 운행 상태 바꾸기: 3칸 단추 (누른 칸 = 흰 바탕 + 그림자). 고르는 즉시 저장이라 단추(aria-pressed) */
-function StatusSwitch({ value, onChange, disabled, labelledBy }) {
-  return (
-    <div role="group" aria-labelledby={labelledBy} className={`inline-flex gap-1 rounded-lg bg-gray-100 p-1 ${disabled ? 'opacity-60' : ''}`}>
-      {STATUS_OPTIONS.map((o) => {
-        const on = o.value === value
-        const t = VEHICLE_TONE[o.value] ?? VEHICLE_TONE.INACTIVE
-        return (
-          <button key={o.value} type="button" aria-pressed={on} disabled={disabled} onClick={() => onChange(o.value)}
-            className={`inline-flex h-11 items-center gap-2 rounded-md px-4 text-[15px] transition-[background-color,color,box-shadow] motion-reduce:transition-none disabled:cursor-wait ${FOCUS} ${
-              on ? 'bg-white font-bold text-gray-900 shadow-[0_1px_3px_rgba(16,24,40,0.12)] ring-1 ring-gray-200' : 'font-semibold text-gray-600 hover:bg-white/70 hover:text-gray-900'
-            }`}>
-            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${on ? t.dot : 'bg-gray-300'}`} />{o.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-/** 이 차 운행 기록: 지금 운행 중(있으면) · 이번 달 건수 · 운송비 · 마지막 운행 (움직임 없음) */
+/** 이 차 운행 기록: 지금 운행 중(있으면) · 이번 달 완료 · 운송비 · 마지막 운행 (움직임 없음) */
 function VehicleRuns({ runs, plate }) {
-  if (!runs) return <p className="text-[15px] font-medium text-gray-600">운행 기록 불러오는 중…</p>
-  if (runs.failed) return <p className="text-[15px] font-medium text-gray-600">운행 기록을 불러오지 못했어요</p>
+  if (!runs) return <p className="text-[16px] font-bold text-neutral-600">운행 기록 불러오는 중…</p>
+  if (runs.failed) return <p className="text-[16px] font-bold text-neutral-600">운행 기록을 불러오지 못했어요</p>
   const r = runs.byPlate[plate]
   const month = r?.month ?? { n: 0, fee: 0 }
   return (
     <div>
       {r?.now && (
-        <Link to="/driver/ongoing" className={`mb-3 flex min-h-12 items-center justify-between gap-3 rounded-lg bg-blue-50 px-4 text-[15px] text-blue-900 ring-1 ring-inset ring-blue-200 transition-colors hover:bg-blue-100 motion-reduce:transition-none ${FOCUS}`}>
-          <span className="flex min-w-0 items-center gap-2">
-            <span aria-hidden="true" className="relative flex h-2.5 w-2.5 shrink-0"><span className="absolute inset-0 rounded-full bg-blue-500 motion-safe:animate-ping" /><span className="relative h-2.5 w-2.5 rounded-full bg-blue-600" /></span>
-            <b className="shrink-0 font-bold">지금 운행 중</b>
-            <span className="truncate">{shortAddr(r.now.pickupAddress)} → {shortAddr(r.now.deliveryAddress)}</span>
-          </span>
+        <Link to="/driver/ongoing" className={`${BTN_GO} mb-3 w-full justify-between px-3 text-[15px]`}>
+          <span className="truncate"><b className="font-extrabold text-blue-700">지금 운행 중</b> · {shortAddr(r.now.pickupAddress)} → {shortAddr(r.now.deliveryAddress)}</span>
           <Icon name="right" size={16} />
         </Link>
       )}
-      <p className="text-[14px] font-semibold text-gray-600">{runs.m}월 이 차로 한 운행</p>
-      <dl className="mt-2 grid grid-cols-2 gap-2">
-        <div className="rounded-lg border border-gray-200 px-4 py-3">
-          <dt className="text-[14px] font-medium text-gray-600">완료</dt>
-          <dd className="mt-0.5 text-[24px] font-bold leading-8 tabular-nums text-gray-900">{month.n}<span className="ml-0.5 text-[16px] font-semibold text-gray-600">건</span></dd>
+      <p className="text-[15px] font-bold leading-[22px] text-neutral-600">{runs.m}월 이 차로 한 운행</p>
+      <dl className="mt-1.5 grid grid-cols-2 border-y border-neutral-900">
+        <div className="py-2 pr-3">
+          <dt className="text-[14px] font-bold text-neutral-600">완료</dt>
+          <dd className="text-[24px] font-black leading-8 tabular-nums text-neutral-900">{month.n}<span className="ml-0.5 text-[16px] font-extrabold text-neutral-600">건</span></dd>
         </div>
-        <div className="rounded-lg border border-gray-200 px-4 py-3">
-          <dt className="text-[14px] font-medium text-gray-600">운송비</dt>
-          <dd className="mt-0.5 truncate text-[24px] font-bold leading-8 tabular-nums text-gray-900">{won(month.fee)}</dd>
+        <div className="border-l border-neutral-900 py-2 pl-3">
+          <dt className="text-[14px] font-bold text-neutral-600">운송비</dt>
+          <dd className="truncate text-[24px] font-black leading-8 tabular-nums text-neutral-900">{won(month.fee)}</dd>
         </div>
       </dl>
-      <p className="mt-3 text-[15px] leading-6 text-gray-700">
+      <p className="mt-2 text-[15px] font-semibold leading-[22px] text-neutral-700">
         {r?.last ? (
-          <><span className="font-medium text-gray-600">마지막 운행</span> <b className="font-bold tabular-nums text-gray-900">{dateTime(r.last.deliveredAt).split(' ')[0]}</b> · {shortAddr(r.last.pickupAddress)} → {shortAddr(r.last.deliveryAddress)}</>
+          <>마지막 운행 <b className="font-extrabold tabular-nums text-neutral-900">{dateTime(r.last.deliveredAt).split(' ')[0]}</b> · {shortAddr(r.last.pickupAddress)} → {shortAddr(r.last.deliveryAddress)}</>
         ) : '아직 이 차로 완료한 운행이 없어요'}
       </p>
-      {runs.capped && <p className="mt-1 text-[14px] text-gray-600">최근 완료 50건 기준</p>}
+      {runs.capped && <p className="mt-1 text-[14px] font-semibold text-neutral-600">최근 완료 50건 기준</p>}
     </div>
   )
 }
@@ -317,69 +275,64 @@ function Content({ suspension, me, vehicles, verification, tab, setParams, added
       <TripHead title="차량 · 내 정보" desc="승인된 운행 가능 차량이 있어야 공고에 지원할 수 있어요. 운행 상태는 요청 찾기에서 켜요." right={registerBtn && <span className="hidden sm:block">{registerBtn}</span>} headingRef={headRef} />
 
       {/* 내 정보 아래 화면으로 가는 링크 (D-04 E안: 휴대폰에서도 내 정보 탭에서 두 번 안에) — 모든 폭 */}
-      <nav aria-label="내 정보 바로 가기" className="mt-3 flex flex-wrap gap-2">
-        <Link to="/driver/reports" className={PILL}><Icon name="flag" size={16} className="mr-1 text-gray-500" />신고 · 제재<Icon name="right" size={16} className="text-gray-400" /></Link>
-        <Link to="/driver/verify" className={PILL}><Icon name="shield" size={16} className="mr-1 text-gray-500" />기사 인증<Icon name="right" size={16} className="text-gray-400" /></Link>
+      <nav aria-label="내 정보 바로 가기" className="mt-1 flex flex-wrap gap-x-6">
+        <Link to="/driver/reports" className={TEXT_LINK}>신고 · 제재<Icon name="right" size={16} /></Link>
+        <Link to="/driver/verify" className={TEXT_LINK}>기사 인증<Icon name="right" size={16} /></Link>
       </nav>
 
       {/* 탭: 내 차량 | 기사 정보 (운행 상태 스위치는 요청 찾기 맨 위로 옮김) */}
-      <div className="mt-5">
-        <Tabs
-          label="차량 · 내 정보"
-          idPrefix="vtab"
-          panelId="vtab-panel"
-          items={[{ value: 'vehicles', label: '내 차량', count: vehicles?.length ?? 0 }, { value: 'info', label: '기사 정보' }]}
-          value={tab}
-          onChange={(v) => setParams(v === 'info' ? { tab: 'info' } : {}, { replace: true })}
-        />
-      </div>
+      <FilterBar
+        kind="tab"
+        label="차량 · 내 정보"
+        idPrefix="vtab"
+        panelId="vtab-panel"
+        options={[{ value: 'vehicles', label: '내 차량', count: vehicles?.length ?? 0 }, { value: 'info', label: '기사 정보' }]}
+        value={tab}
+        onChange={(v) => setParams(v === 'info' ? { tab: 'info' } : {}, { replace: true })}
+        className="mt-2"
+      />
 
       {tab === 'vehicles' ? (
-        <div id="vtab-panel" role="tabpanel" aria-labelledby="vtab-vehicles">
+        <div id="vtab-panel" role="tabpanel" aria-labelledby="vtab-vehicles" className="mt-3 sm:mt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[15px] leading-6 text-gray-600">
-              <b className="font-bold text-gray-900">운행 가능 {usable}대</b>
-              <span aria-hidden="true" className="mx-2 text-gray-300">|</span>승인된 운행 가능 차량만 요청 조건에 맞춰 봐요
+            <p className="text-[16px] font-semibold leading-6 text-neutral-700">
+              <b className="font-extrabold text-neutral-900">운행 가능 {usable}대</b> · 승인된 운행 가능 차량만 요청 조건에 맞춰 봐요
             </p>
             {vehicles?.length > 0 && registerBtn && <span className="flex w-full sm:hidden">{registerBtn}</span>}
           </div>
           {vehicles?.length === 0 && (
             <div className="mt-3">
-              <Empty title="등록된 차량이 없어요" desc={approved ? '영업용(노란 번호판) 차량을 등록해 주세요.' : '기사 인증을 마친 뒤 등록할 수 있어요.'} action={registerBtn} />
+              <Empty tone="console" title="등록된 차량이 없어요" desc={approved ? '영업용(노란 번호판) 차량을 등록해 주세요.' : '기사 인증을 마친 뒤 등록할 수 있어요.'} action={registerBtn} />
             </div>
           )}
           {vehicles?.length > 0 && (
-            <ul className="mt-3 grid gap-4">
+            <ul className="mt-3 space-y-4">
               {vehicles.map((v) => {
                 const saving = savingId === v.vehicleId
                 const statusLabelId = `vstatus-${v.vehicleId}`
                 const ok = v.verificationStatus === 'APPROVED'
                 return (
-                  <li key={v.vehicleId} aria-busy={saving || undefined} className={`overflow-hidden ${CARD}`}>
+                  <li key={v.vehicleId} aria-busy={saving || undefined} className={PANEL}>
                     {/* 방금 등록한 차량 (이번 방문에만) */}
-                    {added?.plate === v.plateNumber && (
-                      <p className="flex items-center gap-2 border-b border-emerald-100 bg-emerald-50 px-5 py-2.5 text-[15px] font-bold text-emerald-800"><Icon name="check" size={16} />방금 등록한 차량이에요</p>
-                    )}
+                    {added?.plate === v.plateNumber && <p className="border-b border-neutral-900 border-l-4 bg-neutral-100 px-4 py-2.5 text-[16px] font-extrabold leading-6 text-neutral-900 sm:px-5">방금 등록</p>}
 
-                    {/* ① 머리: 번호판 · 차종 · 톤수 / 명의 · 승인 / 상태 칩 */}
-                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pb-4 pt-5">
+                    {/* ① 머리: 번호판 · 차종 · 톤수 / 명의 · 승인 / 운행 상태 */}
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-4 py-4 sm:px-5">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                          <TruckPlate number={v.plateNumber} />
-                          <span className="inline-flex items-center gap-1.5 text-[18px] font-bold text-gray-900">
-                            <VehicleIcon type={TYPE_BY_LABEL[v.vehicleTypeLabel]} className="h-6 w-6 text-gray-500" />
+                          <Plate tone="console" number={v.plateNumber} />
+                          <span className="inline-flex items-center gap-1.5 text-[20px] font-black leading-7 text-neutral-900">
+                            <VehicleIcon type={TYPE_BY_LABEL[v.vehicleTypeLabel]} className="h-6 w-6" />
                             {v.vehicleTypeLabel}
-                            {num(v.tonnage, '톤') && <span className="text-gray-400" aria-hidden="true">·</span>}
-                            {num(v.tonnage, '톤')}
+                            {num(v.tonnage, '톤') && <> {num(v.tonnage, '톤')}</>}
                           </span>
                         </div>
-                        <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-gray-700">
+                        <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[16px] font-semibold leading-6 text-neutral-700">
                           <span className="inline-flex items-center gap-1.5">
-                            <Icon name={v.ownerType === 'COMPANY' ? 'building' : 'user'} size={16} className="text-gray-500" />
-                            <b className="font-semibold text-gray-900">{v.ownerType === 'COMPANY' ? v.ownerCompanyName ?? '운송사' : '내'}</b> 명의
+                            <Icon name={v.ownerType === 'COMPANY' ? 'building' : 'user'} size={16} className="text-neutral-600" />
+                            <b className="font-extrabold text-neutral-900">{v.ownerType === 'COMPANY' ? v.ownerCompanyName ?? '운송사' : '내'}</b> 명의
                           </span>
-                          <span aria-hidden="true" className="text-gray-300">|</span>
-                          <span className="inline-flex items-center gap-1.5"><span className="text-gray-600">차량 승인</span><VehicleVerify status={v.verificationStatus} /></span>
+                          <span className="inline-flex items-center gap-2">차량 승인 <VerifyStatus status={v.verificationStatus} /></span>
                         </p>
                       </div>
                       <VehicleStatus status={v.status} />
@@ -387,38 +340,38 @@ function Content({ suspension, me, vehicles, verification, tab, setParams, added
 
                     {/* 승인 전: 이유 + [검증하기] */}
                     {!ok && (
-                      <div className="mx-5 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 ring-1 ring-inset ring-amber-200">
-                        <p className="text-[15px] font-semibold leading-6 text-amber-900">승인 전 차량으로는 요청을 수락할 수 없어요.{!approved && ' 기사 인증 후 검증할 수 있어요.'}</p>
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-900 border-l-4 border-l-amber-600 bg-amber-50 px-4 py-3 sm:px-5">
+                        <p className="text-[16px] font-bold leading-6 text-amber-900">승인 전 차량으로는 요청을 수락할 수 없어요.{!approved && ' 기사 인증 후 검증할 수 있어요.'}</p>
                         {approved && (
-                          <button type="button" onClick={() => onVerify(v)} disabled={verifyingId === v.vehicleId} aria-busy={verifyingId === v.vehicleId || undefined} className={officeBtn('outline')}>
+                          <Button tone="console" variant="outline" onClick={() => onVerify(v)} disabled={verifyingId === v.vehicleId}>
                             {verifyingId === v.vehicleId ? '검증 중…' : '검증하기'}
-                          </button>
+                          </Button>
                         )}
                       </div>
                     )}
 
                     {/* ② 몸: 상태 그림(태블릿 이상) | 이번 달 운행 + 리프트 · 적재함 */}
-                    <div className="grid gap-5 border-t border-gray-100 px-5 py-5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-                      <div className="hidden items-center justify-center rounded-lg bg-gradient-to-b from-slate-50 to-gray-100/70 px-4 py-5 md:flex">
-                        <VehicleScene status={v.status} type={v.vehicleType ?? TYPE_BY_LABEL[v.vehicleTypeLabel]} approved={ok} suspendedUntil={suspension?.endsAt} />
+                    <div className="grid border-t border-neutral-900 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+                      <div className="hidden items-center justify-center border-r border-neutral-300 bg-neutral-50 px-4 py-5 md:flex">
+                        <VehicleScene tone="console" status={v.status} type={v.vehicleType ?? TYPE_BY_LABEL[v.vehicleTypeLabel]} approved={ok} suspendedUntil={suspension?.endsAt} />
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 px-4 py-4 sm:px-5">
                         <VehicleRuns runs={runs} plate={v.plateNumber} />
                         {/* 리프트 · 적재함 크기 (P3-7) — 승인 여부와 상관없이 고칠 수 있음 */}
-                        <div className="mt-4 border-t border-gray-100 pt-1">
-                          <VehicleDetailsRow vehicle={v} onSaved={onDetailsSaved} />
+                        <div className="mt-3 border-t border-neutral-300 pt-1">
+                          <VehicleDetailsRow tone="console" vehicle={v} onSaved={onDetailsSaved} />
                         </div>
                       </div>
                     </div>
 
-                    {/* ③ 바닥 띠: 운행 상태 바꾸기 */}
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-gray-200 bg-gray-50 px-5 py-3">
-                      <p id={statusLabelId} className="text-[15px] font-bold text-gray-900">운행 상태 바꾸기</p>
-                      <StatusSwitch disabled={saving} labelledBy={statusLabelId} value={v.status} onChange={(st) => onStatus(v, st)} />
-                      {saving && <span className="text-[14px] font-medium text-gray-600">저장 중…</span>}
+                    {/* ③ 바닥: 운행 상태 바꾸기 */}
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-900 bg-neutral-50 px-4 py-3 sm:px-5">
+                      <p id={statusLabelId} className="text-[16px] font-extrabold leading-6 text-neutral-900">운행 상태 바꾸기</p>
+                      <FilterBar inline manual disabled={saving} labelledBy={statusLabelId} value={v.status} onChange={(st) => onStatus(v, st)} options={STATUS_OPTIONS} />
+                      {saving && <span className="text-[15px] font-bold text-neutral-600">저장 중…</span>}
                     </div>
-                    {/* 검증 · 상태 바꾸기 실패는 이 카드 안에 */}
-                    <div aria-live="polite">{rowError?.id === v.vehicleId && <Alert className="mx-5 mb-4">{rowError.msg}</Alert>}</div>
+                    {/* 검증 · 상태 바꾸기 실패는 이 판 안에 */}
+                    <div aria-live="polite">{rowError?.id === v.vehicleId && <Alert tone="console" className="mx-4 mb-3 sm:mx-5">{rowError.msg}</Alert>}</div>
                   </li>
                 )
               })}
@@ -426,11 +379,11 @@ function Content({ suspension, me, vehicles, verification, tab, setParams, added
           )}
         </div>
       ) : (
-        <div id="vtab-panel" role="tabpanel" aria-labelledby="vtab-info" className={PANEL}>
+        <div id="vtab-panel" role="tabpanel" aria-labelledby="vtab-info" className={`mt-3 sm:mt-4 ${PANEL}`}>
           <div className={`flex flex-wrap items-center justify-between gap-3 border-b border-neutral-300 py-3 ${pad}`}>
             <p className="text-[16px] font-semibold leading-6 text-neutral-700">면허 · 소속 정보를 바꿔야 하면 고객센터로 문의해 주세요.</p>
             {approved && !reverify
-              ? <Link to="/driver/verify" className={officeBtn('outline')}>인증 정보<Icon name="right" size={16} /></Link>
+              ? <Link to="/driver/verify" className={BTN_GO}>인증 정보<Icon name="right" size={16} /></Link>
               : <Link to="/driver/verify" className={BTN_PRIMARY}>{reverify ? '본인인증 다시 하기' : '인증하기'}</Link>}
           </div>
           {/* 프로필 사진 (3차 A1) */}
