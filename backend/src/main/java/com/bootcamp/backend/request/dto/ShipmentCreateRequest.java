@@ -135,6 +135,8 @@ public class ShipmentCreateRequest {
 	@DecimalMin(value = "0.01", message = "화물 무게를 확인해 주세요.")
 	private BigDecimal cargoWeightKg;
 
+	/** 선택 칸. 넣으면 0 보다 커야 함 (보안 14-5: 음수 · 0 부피 막기, DB 칸 소수 3자리) */
+	@DecimalMin(value = "0.001", message = "화물 부피를 확인해 주세요.")
 	private BigDecimal cargoVolumeM3;
 
 	@NotNull(message = "온도를 선택해 주세요.")
