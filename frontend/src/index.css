@@ -38,6 +38,8 @@ body {
 html {
   /* 헤더(64px)에 가리지 않게 앵커 이동 위치 보정 */
   scroll-padding-top: 5rem;
+  /* 스크롤바 자리를 늘 비워 둠 → 긴 메인 · 짧은 로그인/가입 화면에서 로고 · 가운데 정렬 위치가 똑같음 */
+  scrollbar-gutter: stable;
 }
 
 @media (prefers-reduced-motion: reduce) {
