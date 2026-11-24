@@ -297,7 +297,7 @@ function ListScreen({ tap }) {
                 <p className="flex items-center gap-1.5"><Pin kind="down" size="stacked" /><span className="truncate">{j.to}</span></p>
               </div>
               <div className="text-right tabular-nums">
-                <p className="text-[20px] font-black leading-none text-red-700">{won(j.fee)}</p>
+                <p className="text-[20px] font-black leading-none text-neutral-900">{won(j.fee)}</p>
                 <p className="mt-1.5 text-[14px] font-bold text-neutral-900">km당 {num(perKm(j.fee, j.km))}원</p>
               </div>
             </div>
@@ -330,7 +330,7 @@ function DetailScreen({ tap, applied }) {
       </div>
       <div className="mt-3 flex items-baseline justify-between">
         <span className="text-[15px] font-bold text-neutral-600">운송비</span>
-        <span className="text-[26px] font-black tabular-nums text-red-700">{won(JOB.fee)}</span>
+        <span className="text-[26px] font-black tabular-nums text-neutral-900">{won(JOB.fee)}</span>
       </div>
       <p className="mt-2 flex items-center gap-1.5 text-[15px] font-bold text-neutral-900">
         <span className="text-green-700"><IconCheckSmall /></span>내 차
@@ -364,7 +364,7 @@ function OngoingScreen({ scene, step }) {
                 <p className="flex items-center gap-1.5"><Pin kind="down" size="stacked" />{JOB.to}</p>
               </div>
             </div>
-            <p className="text-[20px] font-black tabular-nums text-red-700">{won(JOB.fee)}</p>
+            <p className="text-[20px] font-black tabular-nums text-neutral-900">{won(JOB.fee)}</p>
           </div>
           <p className="mt-1.5 text-[15px] font-extrabold tabular-nums">상차 {dayTime(JOB.pickupAt)}</p>
           <p className="text-[15px] font-bold tabular-nums">{untilText(T(9, 35))}까지 응답</p>

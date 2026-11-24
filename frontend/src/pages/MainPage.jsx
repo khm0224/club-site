@@ -113,7 +113,7 @@ export default function MainPage() {
       </Stage>
 
       {/* ⑤ 차량 안내: 한 줄 설명 + 차종 5개(누르면 아래 예시가 바뀜) + 요청이 퍼지고 맞는 차만 지원 가능 */}
-      <Stage id="vehicle" className="bg-white">
+      <Stage id="vehicle" className="bg-page">
           <Reveal className="grid gap-3 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end lg:gap-16">
             <div>
               <p className={EYEBROW}>02 · 기사와 차량</p>
@@ -375,7 +375,7 @@ function WhyRow({ w, i }) {
 function DriverSection() {
   const [beat, setBeat] = useState(null)
   return (
-    <Stage id="driver" className="overflow-hidden bg-white text-slate-900">
+    <Stage id="driver" className="overflow-hidden bg-indigo-50 text-slate-900">
       <div className="grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
         <Reveal>
           <p className={EYEBROW}>기사님이신가요?</p>
@@ -388,7 +388,7 @@ function DriverSection() {
             {DRIVER_POINTS.map((t, n) => {
               const on = beat === n
               return (
-                <li key={t} className={`relative flex gap-3 rounded-lg py-1.5 pl-4 pr-2 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-slate-50 font-semibold text-slate-900' : 'text-slate-600'}`}>
+                <li key={t} className={`relative flex gap-3 rounded-lg py-1.5 pl-4 pr-2 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-white font-semibold text-slate-900' : 'text-slate-600'}`}>
                   {/* 지금 데모 장면에 맞는 줄: 왼쪽 막대 (색만으로 구분하지 않게 굵기 · 바탕도 같이) */}
                   <span aria-hidden="true" className={`absolute inset-y-1.5 left-0 w-[3px] origin-top rounded-full bg-indigo-600 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none ${on ? 'scale-y-100 opacity-100' : 'scale-y-0 opacity-0'}`} />
                   <span className={`mt-1 transition-colors duration-300 motion-reduce:transition-none ${on ? 'text-indigo-700' : 'text-slate-400'}`}><IconCheckSmall /></span>
@@ -397,7 +397,7 @@ function DriverSection() {
               )
             })}
           </ul>
-          <Link to="/signup?role=DRIVER" className={`${CTA} mt-8`}>
+          <Link to="/signup?role=DRIVER" className={`${CTA} mt-8 focus-visible:ring-offset-indigo-50`}>
             기사로 가입하기
           </Link>
           <p className="mt-3 text-[15px] text-slate-600">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에는 큰 버튼과 길찾기 · 전화로 처리해요.</p>
@@ -727,7 +727,7 @@ function HeroArtScene({ q, qi, st, si, fee, paused }) {
   return (
     <div aria-hidden="true" className={`relative h-[320px] w-full sm:h-[400px] ${paused ? '[&_*]:[animation-play-state:paused]' : ''}`}>
       {/* 배경 판 + 바닥선 */}
-      <div className="absolute inset-x-0 bottom-6 top-8 overflow-hidden rounded-[32px] bg-gradient-to-b from-indigo-50 to-white ring-1 ring-slate-200/70">
+      <div className="absolute inset-x-0 bottom-6 top-8 overflow-hidden rounded-2xl bg-gradient-to-b from-indigo-50 to-white ring-1 ring-slate-200/70">
         <span className="absolute inset-x-0 bottom-[calc(4.5rem-1.5rem)] h-px bg-slate-300 sm:bottom-[calc(5.5rem-1.5rem)]" />
       </div>
 

@@ -86,7 +86,7 @@ export function PhoneAccept({ stage, fee }) {
                 </div>
                 <div className="mt-1.5 flex items-baseline justify-between gap-2">
                   <span className="text-[14px] font-bold text-neutral-600">운송비</span>
-                  <span className="text-[22px] font-black leading-8 tabular-nums text-red-700">{fee.toLocaleString('ko-KR')}원</span>
+                  <span className="text-[22px] font-black leading-8 tabular-nums text-neutral-900">{fee.toLocaleString('ko-KR')}원</span>
                 </div>
 
                 {done ? (
