@@ -10,7 +10,7 @@ import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, won } from '../utils/format'
 import { STATUS_TONE, statusLabel } from '../components/company/office'
-import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, EYEBROW, CTA, calcFee, useCountTo, FEE } from './main/shared'
+import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, EYEBROW, CTA, calcFee, useCountTo, useDesktop, useInView, FEE } from './main/shared'
 import Stage from './main/Stage'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
 import SiteFooter from './main/SiteFooter'
@@ -264,62 +264,110 @@ const DRIVER_POINTS = [
 
 /* ───────────── 왜 화물잇다 (스토리의 시작) ─────────────
  * 첫 화면 바로 아래. "지금까지 이렇게 하던 일 → 화물잇다에서는" 네 줄로 왜 써야 하는지 한눈에.
- * 줄마다 자세히 보기 → 아래 강점 챕터(01 요금 · 02 기사와 차량 · 03 진행 상황)로 이동. 들어올 때 줄이 차례로 나타남(Reveal)
- * PC: [항목 | 지금까지(회색) | → | 화물잇다에서(굵게)] 표 / 휴대폰: 항목마다 판 하나(위 지금까지 · 아래 화물잇다) */
+ * 줄마다 자세히 보기 → 아래 강점 챕터(01 요금 · 02 기사와 차량 · 03 진행 상황)로 이동
+ * 줄 모양: [그림 칸 + 항목 | 지금까지(회색, 그어 지움) | → | 화물잇다에서(옅은 남색 판, 굵게) | 자세히]
+ * 연출 (줄이 화면에 처음 들어올 때 한 번, 줄마다 0.12초 차이): 지금까지 글에 줄이 그어짐 → 화살표가 밀려옴 → 남색 판이 올라오고 체크가 톡
+ *   그어지는 줄만 배경 길이, 나머지는 transform · opacity. 휴대폰 · 움직임 줄이기면 처음부터 끝 모양
+ * 휴대폰: 항목마다 판 하나(위 지금까지 · 아래 화물잇다 판) */
+const WHY_ICON = {
+  fee: 'M12 21a9 9 0 100-18 9 9 0 000 18zM8 9l1.6 6L12 10l2.4 5L16 9M7.5 12h9',
+  driver: 'M2 7h12v9H2zM14 10h4.5l3 3.2V16H14M6 19.5a2 2 0 100-4 2 2 0 000 4zM17.5 19.5a2 2 0 100-4 2 2 0 000 4z',
+  track: 'M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 1113 0c0 5.3-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
+  price: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3',
+}
 const WHY = [
-  { k: '요금', before: '업체마다 전화해서 묻고, 흥정해서 정해요', after: '거리 · 차종 · 톤수를 넣으면 공식대로 바로 나와요', to: '#fee', more: '01 요금' },
-  { k: '기사', before: '아는 기사님께 하나씩 연락해 빈 차를 찾아요', after: '맞는 차를 가진 기사님이 지원하고, 그중에서 골라 맡겨요', to: '#vehicle', more: '02 기사와 차량' },
-  { k: '진행', before: '도착했는지 기사님께 전화해서 확인해요', after: '출발 · 상차 · 하차가 시각과 함께 남아요', to: '#progress', more: '03 진행 상황' },
-  { k: '금액', before: '끝나고 나서 추가 요금이 붙기도 해요', after: '요청할 때 본 금액 그대로예요', to: '#fee', more: '01 요금' },
+  { k: '요금', icon: WHY_ICON.fee, before: '업체마다 전화해서 묻고, 흥정해서 정해요', after: '거리 · 차종 · 톤수를 넣으면 공식대로 바로 나와요', to: '#fee', more: '01 요금' },
+  { k: '기사', icon: WHY_ICON.driver, before: '아는 기사님께 하나씩 연락해 빈 차를 찾아요', after: '맞는 차를 가진 기사님이 지원하고, 그중에서 골라 맡겨요', to: '#vehicle', more: '02 기사와 차량' },
+  { k: '진행', icon: WHY_ICON.track, before: '도착했는지 기사님께 전화해서 확인해요', after: '출발 · 상차 · 하차가 시각과 함께 남아요', to: '#progress', more: '03 진행 상황' },
+  { k: '금액', icon: WHY_ICON.price, before: '끝나고 나서 추가 요금이 붙기도 해요', after: '요청할 때 본 금액 그대로예요', to: '#fee', more: '01 요금' },
 ]
+const WHY_COLS = 'lg:grid-cols-[136px_minmax(0,0.9fr)_32px_minmax(0,1.4fr)_128px]'
 
 function WhySection() {
   return (
     <Stage id="why" className="bg-white">
       <Reveal>
-        <div>
-          <p className={EYEBROW}>왜 화물잇다인가요</p>
-          <h2 className={`${H2} mt-2`}>
-            전화 돌리고 흥정하던 일,
-            <br />
-            화면 하나로 끝내요
-          </h2>
-        </div>
+        <p className={EYEBROW}>왜 화물잇다인가요</p>
+        <h2 className={`${H2} mt-2`}>
+          전화 돌리고 흥정하던 일,
+          <br />
+          화면 하나로 끝내요
+        </h2>
         <p className={`${LEAD} mt-4 max-w-2xl`}>화주는 요금 · 기사 · 진행 상황을 한곳에서 보고, 기사님은 내 차에 맞는 일만 골라요.</p>
       </Reveal>
 
       <div className="mt-10 lg:mt-12">
         {/* PC 머리 줄 */}
-        <div aria-hidden="true" className="hidden grid-cols-[88px_minmax(0,0.85fr)_32px_minmax(0,1.35fr)_136px] items-center gap-x-6 border-b border-slate-200 pb-3 text-[15px] font-semibold text-slate-500 lg:grid">
+        <div aria-hidden="true" className={`hidden items-center gap-x-6 pb-3 text-[15px] font-semibold lg:grid ${WHY_COLS}`}>
           <span />
-          <span>지금까지</span>
+          <span className="flex items-center gap-2 text-slate-500">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z" /></svg>
+            지금까지
+          </span>
           <span />
-          <span className="text-indigo-700">화물잇다에서</span>
+          <span className="flex items-center gap-2 pl-5 text-indigo-700">
+            <span className="grid h-5 w-5 place-items-center rounded-md bg-indigo-700 text-[11px] font-bold text-white">잇</span>
+            화물잇다에서
+          </span>
           <span />
         </div>
-        <ul className="grid gap-3 lg:block lg:gap-0">
-          {WHY.map((w, i) => (
-            <Reveal as="li" key={w.k} delay={i * 80} className="rounded-xl bg-page p-5 lg:grid lg:grid-cols-[88px_minmax(0,0.85fr)_32px_minmax(0,1.35fr)_136px] lg:items-center lg:gap-x-6 lg:rounded-none lg:border-b lg:border-slate-200 lg:bg-transparent lg:px-0 lg:py-6">
-              <p className="text-[15px] font-semibold text-slate-500 lg:text-[17px] lg:text-slate-900">{w.k}</p>
-              <p className="mt-2 text-[16px] leading-relaxed text-slate-500 lg:mt-0 lg:text-[18px]">
-                <span className="sr-only">지금까지: </span>{w.before}
-              </p>
-              <span aria-hidden="true" className="hidden text-slate-300 lg:block">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-              </span>
-              <p className="mt-3 flex gap-2 text-[17px] font-semibold leading-relaxed text-slate-900 lg:mt-0 lg:text-[20px]">
-                <span className="mt-1 shrink-0 text-indigo-700 lg:mt-1.5" aria-hidden="true"><IconCheckSmall /></span>
-                <span><span className="sr-only">화물잇다에서: </span>{w.after}</span>
-              </p>
-              <a href={w.to} className={`mt-3 inline-flex min-h-11 items-center gap-1 rounded-lg text-[15px] font-semibold text-indigo-700 hover:text-indigo-900 lg:mt-0 lg:justify-self-end ${FOCUS}`}>
-                {w.more}
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-              </a>
-            </Reveal>
-          ))}
+        <ul className="grid gap-3 lg:gap-2">
+          {WHY.map((w, i) => <WhyRow key={w.k} w={w} i={i} />)}
         </ul>
       </div>
     </Stage>
+  )
+}
+
+function WhyRow({ w, i }) {
+  const ref = useRef(null)
+  const desk = useDesktop()
+  const still = useReducedMotion() || !desk // 휴대폰 · 움직임 줄이기: 연출 없이 끝 모양
+  const seen = useInView(ref, { threshold: 0.6, once: true })
+  const on = still || seen
+  const d = (ms) => ({ transitionDelay: still ? '0ms' : `${i * 120 + ms}ms` })
+  const T = `transition-[transform,opacity] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${still ? 'transition-none' : ''}`
+  return (
+    <li ref={ref} className={`grid gap-3 rounded-2xl bg-page p-5 lg:items-center lg:gap-x-6 lg:rounded-none lg:border-t lg:border-slate-200 lg:last:border-b lg:bg-transparent lg:px-0 lg:py-4 ${WHY_COLS}`}>
+      {/* 항목 */}
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700 ${T}`} style={{ ...d(0), transform: on ? 'none' : 'scale(.8)', opacity: on ? 1 : 0 }}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={w.icon} /></svg>
+        </span>
+        <p className="text-[17px] font-bold text-slate-900 lg:text-[18px]">{w.k}</p>
+      </div>
+
+      {/* 지금까지: 회색 글 + 그어지는 줄 */}
+      <p className="text-[16px] leading-relaxed text-slate-500 lg:text-[17px]">
+        <span className="sr-only">지금까지: </span>
+        {/* 줄이 여러 줄로 접혀도 줄마다 그어지게: 배경 선(box-decoration-break: clone)의 길이를 0 → 100% */}
+        <span
+          className="transition-[background-size] duration-700 ease-[cubic-bezier(.65,0,.35,1)] [box-decoration-break:clone] motion-reduce:transition-none"
+          style={{ ...d(250), backgroundImage: 'linear-gradient(var(--color-slate-400), var(--color-slate-400))', backgroundRepeat: 'no-repeat', backgroundPosition: '0 58%', backgroundSize: `${on ? 100 : 0}% 1.5px`, WebkitBoxDecorationBreak: 'clone' }}
+        >
+          {w.before}
+        </span>
+      </p>
+
+      {/* 화살표 */}
+      <span aria-hidden="true" className={`hidden text-indigo-400 lg:block ${T}`} style={{ ...d(700), transform: on ? 'none' : 'translateX(-10px)', opacity: on ? 1 : 0 }}>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      </span>
+
+      {/* 화물잇다에서: 옅은 남색 판 */}
+      <p className={`flex items-start gap-3 rounded-xl bg-indigo-50 px-4 py-3.5 text-[17px] font-semibold leading-relaxed text-slate-900 lg:px-5 lg:py-4 lg:text-[18px] ${T}`} style={{ ...d(800), transform: on ? 'none' : 'translateY(10px)', opacity: on ? 1 : 0 }}>
+        <span aria-hidden="true" className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-700 text-white transition-transform duration-300 ease-[cubic-bezier(.3,1.6,.5,1)] motion-reduce:transition-none lg:mt-1`} style={{ ...d(1050), transform: on ? 'none' : 'scale(0)' }}>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        </span>
+        <span><span className="sr-only">화물잇다에서: </span>{w.after}</span>
+      </p>
+
+      {/* 자세히 */}
+      <a href={w.to} className={`inline-flex min-h-11 w-fit items-center gap-1 rounded-lg text-[15px] font-semibold text-indigo-700 hover:text-indigo-900 lg:justify-self-end ${FOCUS}`}>
+        {w.more}
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      </a>
+    </li>
   )
 }
 
