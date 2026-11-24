@@ -153,7 +153,7 @@ export default function FeePlayground() {
       ref={boxRef}
       onPointerDownCapture={stopAuto}
       onKeyDownCapture={(e) => { if (e.key !== 'Tab' && e.key !== 'Shift') stopAuto() }}
-      className="rounded-3xl bg-page p-5 sm:p-6"
+      className="rounded-3xl bg-page p-5 shadow-[0_30px_60px_-34px_rgba(30,41,99,0.28)] ring-1 ring-slate-200/70 sm:p-6"
     >
       {/* 조건 | 결과 판(원 + 영수증) */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">

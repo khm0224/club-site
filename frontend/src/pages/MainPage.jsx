@@ -10,7 +10,7 @@ import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, won } from '../utils/format'
 import { STATUS_TONE, statusLabel } from '../components/company/office'
-import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, calcFee, useCountTo } from './main/shared'
+import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, calcFee, useCountTo, FEE } from './main/shared'
 import Stage from './main/Stage'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
 import SiteFooter from './main/SiteFooter'
@@ -100,18 +100,28 @@ export default function MainPage() {
       {/* ③-2 진행 상황: 로그인 후 화주 요청 상세 윗부분 미리보기 (문구는 detailText nowText · stepsOf 그대로) */}
       <ProgressPreview />
 
-      {/* ④ 요금 안내: 제목 줄(+ 요금 기준 도움말) / 큰 계산기 (예상 요금 + 쌓이는 막대, 조건 | 영수증, 자동 예시). 요금표 · 규칙 전체는 도움말 판에 */}
-      <Stage id="fee" className="bg-white">
+      {/* ④ 요금 안내: 배경(옅은 점 격자 + 두 색 번짐) / 머리표 + 제목 줄(+ 요금 기준 도움말) / 큰 계산기 / 아래 공식 한 줄(원 그래프 색과 같은 점) */}
+      <Stage id="fee" className="relative isolate overflow-hidden bg-white">
+          <FeeBackdrop />
           {/* relative z-20: 도움말 판이 아래 계산기 위로 뜨게 (Reveal 마다 따로 쌓이므로) */}
           <Reveal className="relative z-20 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
-            <h2 className={H2}>요금은 공식 하나로 정해져요</h2>
+            <div>
+              <p className="inline-flex h-8 items-center gap-2 rounded-full bg-indigo-50 pl-2 pr-3 text-[14px] font-semibold text-indigo-800 ring-1 ring-indigo-100">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-indigo-700 text-[12px] font-bold text-white" aria-hidden="true">₩</span>
+                요금 안내 · 공식 공개
+              </p>
+              <h2 className={`${H2} mt-3`}>요금은 공식 하나로 정해져요</h2>
+            </div>
             <div className="flex flex-wrap items-end gap-x-5 gap-y-3 lg:justify-end">
               <p className={`${LEAD} max-w-[30rem]`}>협의나 흥정 없이, 같은 조건이면 누가 요청해도 같은 금액이에요.</p>
               <FeeHelp />
             </div>
           </Reveal>
-          <Reveal delay={120} className="mt-6">
+          <Reveal delay={120} className="relative z-10 mt-6">
             <Suspense fallback={<div className="min-h-[520px]" aria-hidden="true" />}><FeePlayground /></Suspense>
+          </Reveal>
+          <Reveal delay={200} className="relative z-10 mt-5">
+            <FeeFormula />
           </Reveal>
       </Stage>
 
@@ -133,6 +143,49 @@ export default function MainPage() {
       <ClosingWaybill />
 
       <SiteFooter />
+    </div>
+  )
+}
+
+/* ───────────── 요금 안내 꾸밈 ───────────── */
+
+/** 요금 안내 배경: 가운데가 진하고 가장자리로 사라지는 옅은 점 격자 + 왼쪽 위 남색 · 오른쪽 아래 하늘색 번짐 (글자 대비에 영향 없을 만큼 옅게) */
+function FeeBackdrop() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+      <div className="absolute inset-0 bg-[radial-gradient(#c7d2fe_1.1px,transparent_1.1px)] [background-size:24px_24px] opacity-60 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
+      <div className="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(99,102,241,0.16),transparent)]" />
+      <div className="absolute -bottom-48 -right-40 h-[560px] w-[560px] rounded-full bg-[radial-gradient(closest-side,rgba(56,189,248,0.14),transparent)]" />
+    </div>
+  )
+}
+
+/** 계산기 아래 공식 한 줄: 각 항목 점 색 = 원 그래프 조각 색. 휴대폰에서는 줄바꿈 */
+function FeeFormula() {
+  const parts = [
+    { dot: 'bg-indigo-700', name: '기본', v: won(FEE.base) },
+    { dot: 'bg-indigo-400', name: '거리', v: `km × ${won(FEE.perKm)}` },
+    { dot: 'bg-sky-400', name: '톤수', v: `톤 × ${won(FEE.perTon)}` },
+    { dot: 'bg-violet-400', name: '차종 · 화물 · 긴급', v: '해당할 때만 더함' },
+  ]
+  const op = (c) => <span className="text-[18px] font-semibold text-slate-400" aria-hidden="true">{c}</span>
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-2xl bg-white/80 px-4 py-3 ring-1 ring-slate-200 sm:px-5">
+      <span className="mr-1 text-[15px] font-bold text-slate-900">요금 =</span>
+      {parts.map((x, n) => (
+        <span key={x.name} className="contents">
+          {n > 0 && op('+')}
+          <span className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-50 px-3 text-[14px] ring-1 ring-slate-200">
+            <span className={`h-2.5 w-2.5 rounded-full ${x.dot}`} aria-hidden="true" />
+            <b className="font-semibold text-slate-900">{x.name}</b>
+            <span className="tabular-nums text-slate-600">{x.v}</span>
+          </span>
+        </span>
+      ))}
+      {op('→')}
+      <span className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-900 px-3 text-[14px] font-semibold text-white">
+        <span className="h-2.5 w-2.5 rounded-full bg-slate-400" aria-hidden="true" />100원 단위 올림
+      </span>
     </div>
   )
 }
