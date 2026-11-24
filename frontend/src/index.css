@@ -448,7 +448,6 @@ body {
 @keyframes detail-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .detail-in { animation: none; } }
 
-}
 
 /* 메인 요금 영수증: 줄이 왼쪽부터 써지듯 나타남 (FeePlayground, 다시 계산할 때마다 위에서부터 차례로) */
 .rc-write { animation: rc-write 280ms cubic-bezier(.3, .7, .3, 1) both; }
