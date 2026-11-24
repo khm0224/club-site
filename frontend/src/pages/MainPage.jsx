@@ -10,12 +10,13 @@ import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, won } from '../utils/format'
 import { STATUS_TONE, statusLabel } from '../components/company/office'
-import { TONNAGE_OPTIONS, BTN, WRAP, FEE, H2, LEAD, calcFee, useCountTo } from './main/shared'
+import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, calcFee, useCountTo } from './main/shared'
 import Stage from './main/Stage'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
 import SiteFooter from './main/SiteFooter'
 import VehicleMatch from './main/VehicleMatch'
 import ClosingWaybill from './main/ClosingWaybill'
+import FeeHelp from './main/FeeHelp'
 // 이용 방법(#how)은 왼쪽 섹션 내비가 처음부터 지켜봐야 해서 바로 불러옴
 import ScrollFilm from './main/ScrollFilm'
 // 화면 아래쪽 요금 계산 · 기사 폰 데모는 따로 받음 (첫 로딩을 가볍게, 감싸는 #fee · #driver 구간은 이 파일에 있음)
@@ -96,53 +97,19 @@ export default function MainPage() {
       {/* ③-2 진행 상황: 로그인 후 화주 요청 상세 윗부분 미리보기 (문구는 detailText nowText · stepsOf 그대로) */}
       <ProgressPreview />
 
-      {/* ④ 요금 안내: 제목 줄 / 요금표 | 영수증 계산 | 규칙 줄 (한 화면) */}
+      {/* ④ 요금 안내: 제목 줄(+ 요금 기준 도움말) / 큰 계산기 (예상 요금 + 쌓이는 막대, 조건 | 영수증, 자동 예시). 요금표 · 규칙 전체는 도움말 판에 */}
       <Stage id="fee" className="bg-white">
-          <Reveal className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
+          {/* relative z-20: 도움말 판이 아래 계산기 위로 뜨게 (Reveal 마다 따로 쌓이므로) */}
+          <Reveal className="relative z-20 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
             <h2 className={H2}>요금은 공식 하나로 정해져요</h2>
-            <p className={`${LEAD} max-w-[30rem]`}>협의나 흥정 없이, 같은 조건이면 누가 요청해도 같은 금액이에요.</p>
+            <div className="flex flex-wrap items-end gap-x-5 gap-y-3 lg:justify-end">
+              <p className={`${LEAD} max-w-[30rem]`}>협의나 흥정 없이, 같은 조건이면 누가 요청해도 같은 금액이에요.</p>
+              <FeeHelp />
+            </div>
           </Reveal>
-
-          <div className="mt-6 grid gap-10 xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-7">
-            {/* 운송장 요금표: 기본 공식 3줄 + 해당될 때만 더하는 6줄. 단위는 흐리게, 금액은 굵게 오른쪽 정렬 */}
-            <Reveal>
-              <dl className="border-t-2 border-slate-900">
-                {[
-                  ['기본 요금', '', won(FEE.base)],
-                  ['거리', '1km당', won(FEE.perKm)],
-                  ['톤수', '1톤당', won(FEE.perTon)],
-                ].map(([k, unit, v]) => (
-                  <div key={k} className="flex items-baseline justify-between gap-4 border-b border-slate-200 py-2.5">
-                    <dt className="text-[17px] font-medium text-slate-800">{k}</dt>
-                    <dd className="tabular-nums">
-                      {unit && <span className="mr-2 text-[14px] text-slate-500">{unit}</span>}
-                      <span className="text-[17px] font-bold text-slate-900">{v}</span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-4 text-[15px] font-semibold text-slate-700">해당될 때만 더해요</p>
-              <dl className="mt-1.5 border-t border-slate-300">
-                {[
-                  ['윙바디 차량', `+${won(FEE.vehicle.WING_BODY)}`],
-                  ['냉장·냉동탑차', `+${won(FEE.vehicle.REFRIGERATED)}`],
-                  ['냉장·냉동 화물', `+${won(FEE.cargo.COLD)}`],
-                  ['파손 주의 화물', `+${won(FEE.cargo.FRAGILE)}`],
-                  ['경유지 1곳당', `+${won(FEE.stop)}`],
-                  ['긴급 운송', `+${FEE.urgentPercent}%`],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex items-baseline justify-between gap-4 border-b border-slate-200 py-2">
-                    <dt className="text-[16px] text-slate-700">{k}</dt>
-                    <dd className="text-[16px] font-semibold tabular-nums text-slate-900">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Reveal>
-
-            <Reveal delay={120}>
-              <Suspense fallback={<div className="min-h-[480px]" aria-hidden="true" />}><FeePlayground /></Suspense>
-            </Reveal>
-          </div>
+          <Reveal delay={120} className="mt-6">
+            <Suspense fallback={<div className="min-h-[520px]" aria-hidden="true" />}><FeePlayground /></Suspense>
+          </Reveal>
       </Stage>
 
       {/* ⑤ 차량 안내: 한 줄 설명 + 차종 5개(누르면 아래 예시가 바뀜) + 요청이 퍼지고 맞는 차만 지원 가능 */}
