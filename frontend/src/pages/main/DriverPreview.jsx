@@ -7,7 +7,7 @@ import StatusBox from '../driver/trip-row/StatusBox'
 import { Pin } from '../driver/open-list/RouteLabel'
 import { ROLE, headlineOf, isFinal, phaseOf, stepsOf, targetOf } from '../driver/ongoing/trip'
 import { dayTime, whenParts } from '../driver/open-list/requestText'
-import { calcFee } from './shared'
+import { calcFee, useDesktop } from './shared'
 import { IconCheckSmall } from './icons'
 
 // 메인 페이지 구간 (MainPage.jsx 에서 나눔)
@@ -75,7 +75,9 @@ const TABS = [
 
 export default function DriverPreview({ onBeat }) {
   const ref = useRef(null)
-  const reduce = useReducedMotion()
+  // 휴대폰 · 태블릿(1024px 미만)은 연출 없이 정지 화면 (움직임 줄이기와 같게)
+  const desk = useDesktop()
+  const reduce = useReducedMotion() || !desk
   const [inView, setInView] = useState(false)
   const [i, setI] = useState(0)
   const [ready, setReady] = useState(false)

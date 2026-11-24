@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Dropdown, FOCUS, Segment } from '../../components/common/ui'
 import { VEHICLE_TYPES, won } from '../../utils/format'
-import { TONNAGE_OPTIONS, BTN, FEE, calcFee, useInView, useRoll } from './shared'
+import { TONNAGE_OPTIONS, BTN, FEE, calcFee, useInView, useRoll, useDesktop } from './shared'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 
 // 메인 요금 안내 (#fee) 의 계산기. 요금 공식은 shared.js 의 calcFee (FeeCalculator.java 와 같은 공식). 요금표 · 규칙 전체는 FeeHelp
@@ -72,7 +72,9 @@ const R = 58
 const C = 2 * Math.PI * R
 
 export default function FeePlayground() {
-  const reduce = useReducedMotion()
+  // 휴대폰 · 태블릿(1024px 미만)은 연출 없이 정지 화면 (움직임 줄이기와 같게)
+  const desk = useDesktop()
+  const reduce = useReducedMotion() || !desk
   const boxRef = useRef(null)
   const seen = useInView(boxRef, { threshold: 0.4, once: true })
   const inView = useInView(boxRef, { threshold: 0.2 })

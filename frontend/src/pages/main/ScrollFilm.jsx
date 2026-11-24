@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { statusLabel } from '../../components/company/office'
-import { WRAP, ease } from './shared'
+import { WRAP, ease, useDesktop } from './shared'
 
 // 메인 페이지 구간 (MainPage.jsx 에서 나눔)
 // 단계 글자는 화주 화면 상태 이름(office statusLabel) 그대로. 흐름: 요청 등록 → 기사 지원 → 화주 선정 → 기사 수락 → 출발 · 상차 · 하차 → 화주 완료 확인
@@ -61,7 +61,9 @@ const frameUrl = (i) => `/story/frames/f${String(i + 1).padStart(3, '0')}.webp`
  * 움직임 줄이기면 단계별 정지 사진 + 설명으로 보여줌.
  */
 export default function ScrollFilm() {
-  const reduce = useReducedMotion()
+  // 휴대폰 · 태블릿(1024px 미만)은 연출 없이 정지 화면 (움직임 줄이기와 같게)
+  const desk = useDesktop()
+  const reduce = useReducedMotion() || !desk
   const sectionRef = useRef(null)
   const canvasRef = useRef(null)
   const imgs = useRef([])

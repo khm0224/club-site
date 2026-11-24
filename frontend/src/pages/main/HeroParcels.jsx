@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useReducedMotion } from '../../utils/useReducedMotion'
+import { useDesktop } from './shared'
 
 /*
  * 첫 화면 뒤 배경: 작은 택배 상자들이 천천히 떠다님 (글자 뒤, 옅게).
@@ -242,7 +243,9 @@ function drawTruck(ctx, x, y, dir, alpha, bob) {
 }
 
 export default function HeroParcels() {
-  const reduce = useReducedMotion()
+  // 휴대폰 · 태블릿(1024px 미만)은 연출 없이 정지 화면 (움직임 줄이기와 같게)
+  const desk = useDesktop()
+  const reduce = useReducedMotion() || !desk
   const ref = useRef(null)
 
   useEffect(() => {
