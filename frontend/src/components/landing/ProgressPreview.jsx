@@ -113,7 +113,9 @@ function useFit(outer, inner) {
 //   0 ~ 1.5   로고 장면 (화물 · 잇다 → 경로 선 → 화물잇다)
 //   1.55~2.2  휴대폰이 아래에서 올라오고 로고가 휴대폰 화면으로 줄어 들어감 → 화면이 켜짐
 //   2.45~2.95 "지원이 선정되었습니다" 알림 → [배차 수락] → 수락했어요 · 화주에게 바로 알렸어요
-//   3.0 ~ 3.9 휴대폰이 오른쪽 자리로 가며 돌아 사라지고 노트북이 돌아 들어옴, 바탕이 밝아지고 왼쪽 글이 나옴
+//   3.0 ~ 3.7 넘겨주기: 노트북 본체가 나타나고 뚜껑이 경첩을 축으로 열림 · 휴대폰은 작아지며 노트북 앞 왼쪽 아래로 눕듯 기울어짐 →
+//             수락 단추에서 빛 점이 노트북 화면으로 날아가(잇다) 화면이 켜짐(로고 → 화면) · 바탕이 밝아지고 휴대폰은 아래로 빠짐 · 왼쪽 글이 나옴
+//             (뚜껑 · 전원 · 바탕은 자리를 지나면 시간으로 움직임 → 중간에 멈춰도 어정쩡한 모습이 남지 않음)
 //   4 · 5 · 6 · 7  이용 방법 1~4단계
 const T_MAX = 7
 const T_STEP0 = 4
@@ -140,7 +142,7 @@ function HowLive() {
   const innerRef = useRef(null)
   const fit = useFit(outerRef, innerRef)
   const [t, setT] = useState(0)
-  const [geo, setGeo] = useState({ w: 1440, h: 900, sx: 1000, sy: 480 })
+  const [geo, setGeo] = useState({ w: 1440, h: 900, sx: 1000, sy: 480, sw: 900, sh: 500 })
 
   useEffect(() => {
     let raf = 0
@@ -153,7 +155,7 @@ function HowLive() {
     const measure = () => {
       const st = stickyRef.current?.getBoundingClientRect()
       const sl = slotRef.current?.getBoundingClientRect()
-      if (st && sl) setGeo({ w: st.width, h: st.height, sx: sl.left - st.left + sl.width / 2, sy: sl.top - st.top + sl.height / 2 })
+      if (st && sl) setGeo({ w: st.width, h: st.height, sx: sl.left - st.left + sl.width / 2, sy: sl.top - st.top + sl.height / 2, sw: sl.width, sh: sl.height })
       read()
     }
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(read) }
@@ -182,17 +184,22 @@ function HowLive() {
   const { w, h, sx, sy } = geo
   const cx = w / 2
   const cy = h / 2 + 12
-  const dark = seg(t, 0, 0.3) * (1 - seg(t, 3.3, 3.55)) // 밝아지는 건 짧게 (중간 회색이 오래 보이지 않게)
+  const dark = t > 0.12 && t < 3.42 // 바탕: 검정 ↔ 흰색 (시간으로 바뀜)
   const rise = ease(seg(t, 1.55, 2.2))
-  const move = ease(seg(t, 3.0, 3.3))
-  const px = mix(cx, sx, move)
-  const py = mix(mix(h + PHONE_H / 2 + 40, cy, rise), sy, move)
+  const { sw, sh } = geo
+  const hand = ease(seg(t, 3.0, 3.35)) // 휴대폰이 노트북 앞 왼쪽 아래로
+  const drop = ease(seg(t, 3.45, 3.7)) // 휴대폰이 아래로 빠짐
+  const px = mix(cx, sx - sw * 0.36, hand)
+  const py = mix(mix(h + PHONE_H / 2 + 40, cy, rise), sy + sh * 0.2, hand) + drop * 160
+  const pScale = mix(1, 0.6, hand)
+  // 빛 점: 수락 단추 → 노트북 화면 가운데 (포물선)
+  const send = ease(seg(t, 3.12, 3.32))
+  const dotX = mix(px, sx, send)
+  const dotY = mix(py + 150 * pScale, sy - sh * 0.1, send) - Math.sin(send * Math.PI) * 110
   const boot = 1 - seg(t, 2.25, 2.45)
   const stage = t < 2.45 ? 'idle' : t < 2.7 ? 'in' : t < 2.82 ? 'aim' : t < 2.9 ? 'tap' : 'done'
-  const phRot = -90 * ease(seg(t, 3.25, 3.5))
-  const phOp = 1 - seg(t, 3.42, 3.5)
-  const lap = ease(seg(t, 3.45, 3.85))
-  const textIn = ease(seg(t, 3.6, 3.95))
+  const power = t > 3.42 ? 'on' : t > 3.3 ? 'logo' : 'off'
+  const textIn = ease(seg(t, 3.5, 3.85))
 
   const go = (n) => {
     const el = secRef.current
@@ -204,9 +211,9 @@ function HowLive() {
       <p className="sr-only">화물잇다 · {TAG}. 기사님이 휴대폰에서 배차를 수락하면 화주 화면에 바로 알려지고, 화주는 요청 상세에서 단계와 시각을 봐요.</p>
       <div
         ref={stickyRef}
-        data-tone={dark > 0.5 ? 'dark' : undefined}
+        data-tone={dark ? 'dark' : undefined}
         className="sticky top-0 h-svh overflow-hidden"
-        style={{ background: `color-mix(in srgb, ${DARK} ${Math.round(dark * 100)}%, white)` }}
+        style={{ backgroundColor: dark ? DARK : 'white', transition: 'background-color 700ms ease' }}
       >
         {/* 노트북 뒤 옅은 남색 번짐 */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ opacity: textIn, background: 'radial-gradient(55% 60% at 68% 55%, var(--color-indigo-50), transparent 70%)' }} />
@@ -226,24 +233,32 @@ function HowLive() {
             <StepText step={step} go={go} />
           </div>
 
-          <div ref={slotRef} style={{ perspective: '2200px' }}>
-            <div aria-hidden="true" style={{ transform: `rotateY(${90 * (1 - lap)}deg) scale(${mix(0.9, 1, lap)})`, opacity: seg(t, 3.45, 3.55), visibility: lap > 0 ? 'visible' : 'hidden' }}>
-              <div ref={outerRef} style={{ height: fit.h || undefined }}>
-                <div ref={innerRef} style={{ width: BASE_W, transform: `scale(${fit.s})`, transformOrigin: 'top left' }}>
-                  <Laptop shown open power="on"><HowScreen k={k} /></Laptop>
-                </div>
+          {/* 노트북: 본체가 나타나고 뚜껑이 경첩을 축으로 열린 뒤 화면이 켜짐 (DeviceIntro Laptop 의 3D 뚜껑) */}
+          <div ref={slotRef} aria-hidden="true">
+            <div ref={outerRef} style={{ height: fit.h || undefined }}>
+              <div ref={innerRef} style={{ width: BASE_W, transform: `scale(${fit.s})`, transformOrigin: 'top left' }}>
+                <Laptop shown={t > 2.98} open={t > 3.08} power={power}><HowScreen k={k} /></Laptop>
               </div>
             </div>
           </div>
         </div>
 
-        {/* 기사님 휴대폰: 아래에서 올라와 가운데 → 배차 수락 → 오른쪽 자리로 가며 돌아 사라짐 */}
-        {t > 1.5 && t < 3.55 && (
-          <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0" style={{ transform: `translate(${px - PHONE_W / 2}px, ${py - PHONE_H / 2}px)`, perspective: '1400px' }}>
-            <div style={{ transform: `rotateY(${phRot}deg)`, opacity: phOp }}>
+        {/* 기사님 휴대폰: 아래에서 올라와 가운데 → 배차 수락 → 작아지며 노트북 앞 왼쪽 아래로 기울어짐 → 아래로 빠짐 */}
+        {t > 1.5 && t < 3.72 && (
+          <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0" style={{ transform: `translate(${px - PHONE_W / 2}px, ${py - PHONE_H / 2}px)`, perspective: '1200px' }}>
+            <div style={{ transform: `scale(${pScale}) rotateX(${16 * hand}deg) rotateY(${18 * hand}deg) rotateZ(${-7 * hand}deg)`, transformOrigin: '50% 60%', opacity: 1 - drop }}>
               <PhoneBody stage={stage} fee={FEE_1024} boot={boot} bootMark={seg(t, 2.12, 2.2)} />
             </div>
           </div>
+        )}
+
+        {/* 빛 점: 수락이 화주 노트북으로 전해짐 (킥 색) */}
+        {send > 0 && send < 1 && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 h-4 w-4 rounded-full bg-peach-300 shadow-[0_0_28px_8px_rgba(255,176,142,0.5)]"
+            style={{ transform: `translate(${dotX - 8}px, ${dotY - 8}px) scale(${mix(1, 1.6, Math.sin(send * Math.PI))})` }}
+          />
         )}
 
         {/* 로고 장면 (휴대폰 위에 겹침: 심볼이 휴대폰 화면 가운데로 줄어 들어감) */}
