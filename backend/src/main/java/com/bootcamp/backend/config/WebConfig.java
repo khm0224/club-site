@@ -13,9 +13,6 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH");
     }
 
-    @Override
-    public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registry.addResourceHandler("/uploads/**")
-                .addResourceLocations("file:///C:/upload/clubsite/");
-    }
+    // 보안 14-12: 예전 /uploads/** (PC 폴더를 권한 검사 없이 그대로 내려 주던 길)는 없앰.
+    // 올린 사진은 /api/files/** 와 /api/companies/me/vehicles/{id}/image 가 권한 · 파일 이름을 확인한 뒤 내려 줌
 }
