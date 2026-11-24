@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { PauseToggle } from '../../components/common/ui'
+import { FOCUS } from '../../components/common/ui'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { driveTime, num, perKm, untilText, won } from '../../utils/format'
 import { DRIVER_ICON } from '../../utils/driverIcons'
@@ -62,15 +62,18 @@ const STILL = SCENES.findIndex(([n]) => n === 'run1')
 /*
  * 크기: 휴대폰 616px (화면 592px). 1280×720 에서도 1배로 들어가게 화면을 48px 줄임 (가장 긴 장면이 화면 칸 440px 중 420px 사용).
  * 섹션(Stage)은 키우거나 줄이지 않음 (원래 크기 그대로 가운데)
- * 기울기: 마우스(정밀 포인터)만, 포인터 쪽으로 최대 ±6°, 떠나면 제자리. 뒤 빛이 밝아지고 화면 유리에 반사광. 터치 · 움직임 줄이기면 없음
+ * 기울기: 마우스(정밀 포인터)만, 포인터 쪽으로 최대 ±2°, 떠나면 제자리. 뒤 빛이 조금 밝아지고 화면 유리에 옅은 반사광. 터치 · 움직임 줄이기면 없음
+ * 멈춤: 따로 단추를 두지 않고 휴대폰 자체가 단추 (누르거나 Enter · Space). 마우스를 올리거나 키보드로 오면 아래에 "눌러서 멈추기", 멈춰 있으면 "멈춤 · 눌러서 다시 재생"
+ * 장면이 바뀔 때마다 onBeat(0~2) 로 알려 줌 → 왼쪽 장점 줄이 지금 장면에 맞는 줄을 밝힘 (0 운임 먼저 · 1 지원 가능 · 2 큰 버튼 하나)
  */
+const beatOf = (name) => (['list', 'tapRow'].includes(name) ? 0 : ['detail', 'tapApply', 'applied'].includes(name) ? 1 : 2)
 const FINE = '(hover: hover) and (pointer: fine)'
 
 const TABS = [
   ['요청 찾기', DRIVER_ICON.open], ['진행 중', DRIVER_ICON.ongoing], ['내 운송', DRIVER_ICON.history], ['정산', DRIVER_ICON.settlements], ['내 정보', DRIVER_ICON.me],
 ]
 
-export default function DriverPreview() {
+export default function DriverPreview({ onBeat }) {
   const ref = useRef(null)
   const reduce = useReducedMotion()
   const [inView, setInView] = useState(false)
@@ -78,6 +81,7 @@ export default function DriverPreview() {
   const [ready, setReady] = useState(false)
   const [paused, setPaused] = useState(false)
   const [hover, setHover] = useState(false)
+  const [focused, setFocused] = useState(false)
   const tiltRef = useRef(null)
   const glareRef = useRef(null)
   const raf = useRef(0)
@@ -116,6 +120,8 @@ export default function DriverPreview() {
   }, [i, run])
 
   const k = reduce ? STILL : i
+  const beat = beatOf(SCENES[k][0])
+  useEffect(() => { onBeat?.(beat) }, [beat, onBeat])
   const scene = SCENES[k][0]
   const at = (name) => SCENES.findIndex(([n]) => n === name)
   const past = (name) => k >= at(name)
@@ -133,8 +139,8 @@ export default function DriverPreview() {
     const y = Math.max(-0.5, Math.min(0.5, (e.clientY - r.top) / r.height - 0.5))
     cancelAnimationFrame(raf.current)
     raf.current = requestAnimationFrame(() => {
-      if (tiltRef.current) tiltRef.current.style.transform = `rotateX(${(-y * 12).toFixed(2)}deg) rotateY(${(x * 12).toFixed(2)}deg)`
-      if (glareRef.current) glareRef.current.style.transform = `translate(${(-x * 36).toFixed(1)}%, ${(-y * 36).toFixed(1)}%)`
+      if (tiltRef.current) tiltRef.current.style.transform = `rotateX(${(-y * 4).toFixed(2)}deg) rotateY(${(x * 4).toFixed(2)}deg)`
+      if (glareRef.current) glareRef.current.style.transform = `translate(${(-x * 18).toFixed(1)}%, ${(-y * 18).toFixed(1)}%)`
     })
   }
   const onEnter = (e) => { if (tiltOk(e)) setHover(true) }
@@ -153,6 +159,8 @@ export default function DriverPreview() {
       onPointerEnter={onEnter}
       onPointerMove={onMove}
       onPointerLeave={onLeave}
+      onFocus={(e) => setFocused(e.target.matches(':focus-visible'))}
+      onBlur={() => setFocused(false)}
       className="relative mx-auto w-full max-w-[340px]"
     >
       {/* 뒤쪽 빛: 휴대폰이 올라오면 같이 퍼짐 */}
@@ -162,17 +170,43 @@ export default function DriverPreview() {
       />
       {/* 마우스를 올리면 뒤 빛이 조금 더 밝아짐 */}
       <div
-        className={`pointer-events-none absolute left-1/2 top-1/2 h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(129,140,248,0.3),transparent)] transition-opacity duration-500 ease-out motion-reduce:transition-none ${hover ? 'opacity-100' : 'opacity-0'}`}
+        className={`pointer-events-none absolute left-1/2 top-1/2 h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(129,140,248,0.2),transparent)] transition-opacity duration-500 ease-out motion-reduce:transition-none ${hover ? 'opacity-100' : 'opacity-0'}`}
         aria-hidden="true"
       />
 
       {/* 옆에 떠오르는 알림 (1280px 이상): 운송을 마쳤을 때만 (선정 알림은 휴대폰 화면 안에 이미 보임) */}
-      <DemoChip show={!reduce && ready && scene === 'done'} className="-right-24 bottom-[30%]">
+      {/* 옆 알림 조각: 앱에서 실제로 일어나는 일만 (수락하면 화주에게 연락처가 보임 · 상차 완료는 화주 알림 종에 들어감) */}
+      <DemoChip show={!reduce && ready && scene === 'run0'} className="-right-10 top-[18%]">
+        수락하면 화주에게 내 연락처가 보여요
+      </DemoChip>
+      <DemoChip show={!reduce && ready && scene === 'run3'} className="-right-10 top-[46%]">
+        상차 완료가 화주에게 바로 알려져요
+      </DemoChip>
+      <DemoChip show={!reduce && ready && scene === 'done'} className="-right-10 bottom-[26%]">
         운송을 마쳤어요
       </DemoChip>
 
       {/* 휴대폰 틀: 아래에서 기울어진 채 솟아올라 바로 섬. 바깥 두 겹은 마우스 기울기용 (솟아오르기와 따로) */}
-      <div className="[perspective:1000px]">
+      <div className="relative [perspective:1000px]">
+      {/* 휴대폰 = 멈춤 단추 (움직임 줄이기면 이미 멈춰 있어서 없음) */}
+      {!reduce && (
+        <button
+          type="button"
+          onClick={() => setPaused((v) => !v)}
+          aria-pressed={paused}
+          aria-label={paused ? '기사 앱 예시 다시 재생' : '기사 앱 예시 멈추기'}
+          className={`absolute inset-0 z-50 cursor-pointer rounded-[50px] ${FOCUS} focus-visible:ring-white focus-visible:ring-offset-slate-900`}
+        >
+          {/* 멈춤 안내 (단추 대신): 휴대폰 머리줄 가운데 빈자리에 작은 알약. 마우스를 올리거나 키보드로 오면 보이고, 멈춰 있으면 늘 보임 */}
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-1/2 top-[50px] flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900/90 px-3 text-[14px] font-semibold text-white shadow-[0_8px_20px_rgba(2,6,23,0.35)] transition-opacity duration-200 motion-reduce:transition-none ${paused || hover || focused ? 'opacity-100' : 'opacity-0'}`}
+          >
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">{paused ? <path d="M5 3.5v9l7.5-4.5z" /> : <path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" />}</svg>
+            {paused ? '멈춤 · 눌러서 재생' : '눌러서 멈추기'}
+          </span>
+        </button>
+      )}
       <div ref={tiltRef} className="transition-transform duration-300 ease-out motion-reduce:transition-none">
       <div
         className={`relative rounded-[50px] bg-slate-950 p-3 shadow-[0_40px_80px_rgba(2,6,23,0.6),0_0_0_1px_rgba(255,255,255,0.08)] transition-[translate,rotate,scale,opacity] duration-[1100ms] ease-[cubic-bezier(0.2,0.9,0.25,1.15)] motion-reduce:transition-none ${
@@ -186,7 +220,7 @@ export default function DriverPreview() {
           {/* 유리 반사광 (마우스를 올렸을 때만, 기울기 반대쪽으로 흐름) */}
           <span
             ref={glareRef}
-            className={`pointer-events-none absolute -inset-[30%] z-[45] bg-[radial-gradient(closest-side,rgba(255,255,255,0.16),transparent_70%)] transition-[opacity,transform] duration-300 ease-out motion-reduce:hidden ${hover ? 'opacity-100' : 'opacity-0'}`}
+            className={`pointer-events-none absolute -inset-[30%] z-[45] bg-[radial-gradient(closest-side,rgba(255,255,255,0.1),transparent_70%)] transition-[opacity,transform] duration-300 ease-out motion-reduce:hidden ${hover ? 'opacity-100' : 'opacity-0'}`}
           />
           {/* 화면 켜짐: 검은 화면이 걷힘 */}
           <span className={`absolute inset-0 z-40 bg-slate-950 transition-opacity duration-700 motion-reduce:hidden ${shown ? 'opacity-0 delay-[900ms]' : 'opacity-100'}`} />
@@ -233,12 +267,7 @@ export default function DriverPreview() {
         기사 앱 예시: 요청 찾기에서 요청에 지원하고, 화주가 선정하면 진행 중에서 배차를 수락한 뒤, 출발 · 상차지 도착 · 상차 완료 · 하차지 도착 · 하차 완료를 큰 버튼으로 처리하는 모습. 금액은 요금 공식으로 계산한 값입니다.
       </figcaption>
     </figure>
-      {/* 데모가 계속 돌아서 멈춤 버튼 (움직임 줄이기면 이미 멈춰 있어서 숨김) */}
-      {!reduce && (
-        <div className="mt-4 flex justify-end lg:absolute lg:bottom-0 lg:right-0 lg:mt-0">
-          <PauseToggle size="lg" paused={paused} onToggle={() => setPaused((v) => !v)} />
-        </div>
-      )}
+
     </div>
   )
 }

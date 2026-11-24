@@ -156,38 +156,8 @@ export default function MainPage() {
           </Reveal>
       </Stage>
 
-      {/* ⑥ 기사님 (연출은 그대로, 한 화면에 맞게 크기만) */}
-      <Stage id="driver" tone="dark" className="overflow-hidden bg-slate-900 text-white">
-        <div className="grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
-          <Reveal>
-            <p className="text-lg font-semibold text-indigo-300">기사님이신가요?</p>
-            <h2 className={`mt-2 ${H2}`}>
-              내 차에 맞는 일을
-              <br />
-              골라서 지원하세요
-            </h2>
-            <ul className="mt-6 space-y-3 text-lg text-slate-200">
-              {[
-                '운임이 먼저 보여서, 보고 고르면 돼요',
-                '내 차종과 톤수로 지원할 수 있는 일인지 바로 알려줘요',
-                '다음 할 일은 늘 같은 자리 큰 버튼 하나로 처리해요',
-                '쉬는 날은 운행을 꺼 두면 돼요',
-              ].map((t) => (
-                <li key={t} className="flex gap-3">
-                  <span className="mt-1 text-indigo-300"><IconCheckSmall /></span>
-                  {t}
-                </li>
-              ))}
-            </ul>
-            <Link to="/signup?role=DRIVER" className={`${BTN} mt-8 h-14 bg-white px-7 text-lg text-slate-900 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-offset-slate-900`}>
-              기사로 가입하기
-            </Link>
-            <p className="mt-3 text-[15px] text-slate-400">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에는 큰 버튼과 길찾기 · 전화로 처리해요.</p>
-          </Reveal>
-          {/* 휴대폰은 자체 등장 연출(아래에서 솟아오름)이 있어서 Reveal로 감싸지 않음. 휴대폰은 원래 크기(616px) */}
-          <Suspense fallback={<div className="min-h-[616px]" aria-hidden="true" />}><DriverPreview /></Suspense>
-        </div>
-      </Stage>
+      {/* ⑥ 기사님: 왼쪽 장점 줄이 오른쪽 휴대폰 데모 장면에 맞춰 밝아짐 */}
+      <DriverSection />
 
       {/* ⑦ 마무리: 운송장 (#start) */}
       <ClosingWaybill />
@@ -266,6 +236,53 @@ function useSectionSnap() {
       root.removeAttribute('data-main-snap')
     }
   }, [])
+}
+
+/* ───────────── 기사님 (#driver) ───────────── */
+
+const DRIVER_POINTS = [
+  '운임이 먼저 보여서, 보고 고르면 돼요',
+  '내 차종과 톤수로 지원할 수 있는 일인지 바로 알려줘요',
+  '다음 할 일은 늘 같은 자리 큰 버튼 하나로 처리해요',
+  '쉬는 날은 운행을 꺼 두면 돼요',
+]
+
+/** 왼쪽 글 + 오른쪽 기사 앱 데모. 데모가 요청 찾기면 1번 줄, 요청 상세면 2번 줄, 진행 중이면 3번 줄이 밝아짐 (DriverPreview onBeat) */
+function DriverSection() {
+  const [beat, setBeat] = useState(null)
+  return (
+    <Stage id="driver" tone="dark" className="overflow-hidden bg-slate-900 text-white">
+      <div className="grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
+        <Reveal>
+          <p className="text-lg font-semibold text-indigo-300">기사님이신가요?</p>
+          <h2 className={`mt-2 ${H2}`}>
+            내 차에 맞는 일을
+            <br />
+            골라서 지원하세요
+          </h2>
+          <ul className="mt-6 space-y-1 text-lg">
+            {DRIVER_POINTS.map((t, n) => {
+              const on = beat === n
+              return (
+                <li key={t} className={`relative flex gap-3 rounded-lg py-1.5 pl-4 pr-2 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-white/[0.06] font-semibold text-white' : 'text-slate-300'}`}>
+                  {/* 지금 데모 장면에 맞는 줄: 왼쪽 막대 (색만으로 구분하지 않게 굵기 · 바탕도 같이) */}
+                  <span aria-hidden="true" className={`absolute inset-y-1.5 left-0 w-[3px] origin-top rounded-full bg-indigo-400 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none ${on ? 'scale-y-100 opacity-100' : 'scale-y-0 opacity-0'}`} />
+                  <span className={`mt-1 transition-colors duration-300 motion-reduce:transition-none ${on ? 'text-indigo-300' : 'text-slate-500'}`}><IconCheckSmall /></span>
+                  {t}
+                </li>
+              )
+            })}
+          </ul>
+          <Link to="/signup?role=DRIVER" className={`${BTN} mt-8 h-14 bg-white px-7 text-lg text-slate-900 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-offset-slate-900`}>
+            기사로 가입하기
+          </Link>
+          <p className="mt-3 text-[15px] text-slate-400">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에는 큰 버튼과 길찾기 · 전화로 처리해요.</p>
+        </Reveal>
+        {/* 휴대폰은 자체 등장 연출(아래에서 솟아오름)이 있어서 Reveal로 감싸지 않음. 휴대폰은 원래 크기(616px) */}
+        <Suspense fallback={<div className="min-h-[616px]" aria-hidden="true" />}><DriverPreview onBeat={setBeat} /></Suspense>
+      </div>
+    </Stage>
+  )
 }
 
 /** 화면에 들어올 때마다 나타남 (토스식).
