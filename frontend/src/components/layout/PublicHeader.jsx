@@ -5,13 +5,13 @@ import { Logo, FOCUS } from '../common/ui'
 import { homeOf } from '../../utils/routes'
 
 /**
- * 공개 화면 헤더.
+ * 공개 화면 헤더 — 화면 양옆 · 맨 위까지 꽉 찬 줄 (틈 없음).
  * links: 같은 페이지 안 이동 메뉴 [{ href: '#fee', label: '요금 안내' }] (메인에서만 넘김, 768px 이상에서 보임)
- * - 메인 맨 위: 히어로 윗부분과 같은 색(indigo-50)으로 이어지는 평평한 줄.
- *   스크롤하면 위아래 8px 띄운 흰 "떠 있는 판"(16px 모서리 · 1px 테 · 옅은 그림자)으로 바뀜. 판 밖은 그 섹션 바탕이 보임 (반투명 · 블러 없음)
+ * - 메인 맨 위: 히어로 윗부분과 같은 색(indigo-50)으로 이어지는 평평한 줄. 스크롤하면 흰 줄 + 아래 1px 선 · 옅은 그림자 (반투명 · 블러 없음)
  * - 다른 공개 화면(로그인 · 비밀번호 찾기): 흰 줄 + 아래 1px 선
  * - 메뉴는 글자만, 지금 보는 섹션은 진하게 + 아래 잉크색 2px 막대가 섹션을 따라 미끄러짐
- * - 아래로 스크롤하면 숨고 위로 올리면 나타남: 20px 넘게 한쪽으로 굴렸을 때만 바뀌어 잔떨림 없음, 0.5초 감속 곡선(transform 만). 키보드 포커스가 들어오면 항상 보임
+ * - 아래로 스크롤하면 위로 쏙 들어가고(0.3초 가속) 위로 올리면 쏙 나옴(0.45초 감속): 20px 넘게 한쪽으로 굴렸을 때만 바뀌어 잔떨림 없음
+ *   Tailwind v4 의 translate-* 는 transform 이 아니라 translate 속성이라 transition 목록에 translate 를 넣어야 움직임이 보임. 키보드 포커스가 들어오면 항상 보임
  * - 누르는 곳은 모두 44px 이상 (로고 · 섹션 링크 · 메뉴 · 로그인 · 시작하기 · 내 화면으로)
  * 로고가 페이지마다 같은 자리에 오도록 스크롤바 자리는 index.css 의 scrollbar-gutter 로 늘 비워 둠
  */
@@ -22,38 +22,37 @@ export default function PublicHeader({ links = [] }) {
   const scrolled = useScrolled()
   const active = useActiveSection(links)
   const main = links.length > 0
-  const floating = main && scrolled
   return (
     <header
-      className={`sticky top-0 z-40 h-16 transition-[transform,background-color,box-shadow] duration-500 ease-[cubic-bezier(.22,1,.36,1)] focus-within:translate-y-0 motion-reduce:transition-none ${
-        hidden ? '-translate-y-[calc(100%+8px)]' : 'translate-y-0'
-      } ${main ? (scrolled ? 'bg-transparent' : 'bg-indigo-50') : 'bg-white shadow-[0_1px_0_rgba(15,23,42,0.08)]'}`}
+      className={`sticky top-0 z-40 h-16 w-full focus-within:translate-y-0 motion-reduce:transition-none ${
+        hidden
+          ? '-translate-y-full transition-[translate,background-color,box-shadow] duration-300 ease-[cubic-bezier(.4,0,1,1)]'
+          : 'translate-y-0 transition-[translate,background-color,box-shadow] duration-[450ms] ease-[cubic-bezier(.16,1,.3,1)]'
+      } ${
+        main && !scrolled
+          ? 'bg-indigo-50 shadow-[0_1px_0_rgba(15,23,42,0)]'
+          : 'bg-white shadow-[0_1px_0_rgba(15,23,42,0.08),0_8px_24px_-12px_rgba(15,23,42,0.18)]'
+      }`}
     >
-      <div className="mx-auto h-full max-w-7xl px-2 py-2 sm:px-4 lg:px-6">
-        <div
-          className={`flex h-full items-center justify-between gap-6 rounded-2xl px-2 ring-1 transition-[background-color,box-shadow] duration-300 ease-out motion-reduce:transition-none ${
-            floating ? 'bg-white shadow-[0_1px_0_rgba(15,23,42,0.04),0_12px_32px_-14px_rgba(15,23,42,0.28)] ring-slate-200/90' : 'bg-transparent ring-transparent'
-          }`}
-        >
-          <div className="flex items-center gap-10">
-            <Link to="/" className={`inline-flex min-h-11 items-center rounded-md ${FOCUS}`}><Logo /></Link>
-            {main && <SectionNav links={links} active={active} />}
-          </div>
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* 모바일(md 미만): 섹션 메뉴는 버튼으로 펼침 */}
-            {main && <MobileSectionMenu links={links} active={active} />}
-            <nav aria-label="계정" className="flex items-center gap-1 text-[15px] font-semibold sm:gap-2">
-              {/* 로그인 여부를 서버에서 받기 전에는 비워 둠 (로그인 · 시작하기가 잠깐 보였다 바뀌지 않게) */}
-              {!ready ? null : user ? (
-                <Link to={homeOf(user.userType)} className={`${DARK_BTN} ${FOCUS}`}>내 화면으로<Arrow /></Link>
-              ) : (
-                <>
-                  <Link to="/login" className={`inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-3 text-slate-700 transition-colors hover:bg-slate-900/5 hover:text-slate-900 motion-reduce:transition-none ${FOCUS}`}>로그인</Link>
-                  <Link to="/signup" className={`${DARK_BTN} ${FOCUS}`}>시작하기<Arrow /></Link>
-                </>
-              )}
-            </nav>
-          </div>
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-10">
+          <Link to="/" className={`inline-flex min-h-11 items-center rounded-md ${FOCUS}`}><Logo /></Link>
+          {main && <SectionNav links={links} active={active} />}
+        </div>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* 모바일(md 미만): 섹션 메뉴는 버튼으로 펼침 */}
+          {main && <MobileSectionMenu links={links} active={active} />}
+          <nav aria-label="계정" className="flex items-center gap-1 text-[15px] font-semibold sm:gap-2">
+            {/* 로그인 여부를 서버에서 받기 전에는 비워 둠 (로그인 · 시작하기가 잠깐 보였다 바뀌지 않게) */}
+            {!ready ? null : user ? (
+              <Link to={homeOf(user.userType)} className={`${DARK_BTN} ${FOCUS}`}>내 화면으로<Arrow /></Link>
+            ) : (
+              <>
+                <Link to="/login" className={`inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-3 text-slate-700 transition-colors hover:bg-slate-900/5 hover:text-slate-900 motion-reduce:transition-none ${FOCUS}`}>로그인</Link>
+                <Link to="/signup" className={`${DARK_BTN} ${FOCUS}`}>시작하기<Arrow /></Link>
+              </>
+            )}
+          </nav>
         </div>
       </div>
     </header>
@@ -129,7 +128,7 @@ function MobileSectionMenu({ links, active }) {
         메뉴
       </button>
       {open && (
-        <nav id="public-section-menu" aria-label="페이지 안내" className="absolute inset-x-2 top-[60px] rounded-2xl bg-white px-2 py-2 shadow-[0_16px_40px_rgba(15,23,42,0.18)] ring-1 ring-slate-200 sm:inset-x-4">
+        <nav id="public-section-menu" aria-label="페이지 안내" className="absolute inset-x-3 top-[68px] rounded-2xl bg-white px-2 py-2 shadow-[0_16px_40px_rgba(15,23,42,0.18)] ring-1 ring-slate-200 sm:inset-x-4">
           {links.map((l) => (
             <a key={l.href} href={l.href} onClick={() => setOpen(false)} aria-current={active === l.href ? 'location' : undefined}
               className={`block rounded-md px-2 py-3 text-[16px] font-semibold ${FOCUS} ${active === l.href ? 'text-slate-900' : 'text-slate-600'}`}>{l.label}</a>
