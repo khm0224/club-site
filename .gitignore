@@ -35,3 +35,10 @@ frontend/public/story/video/raw/
 
 # 디자인 측정 결과물 (Playwright PNG · 보고서 · 스크립트, 로컬 전용)
 Claude outputs/3차_계획서/측정/
+
+# PDF · PPT 제작 중간 파일 (렌더링 이미지 · 검증 결과 · 임시 사본)
+/tmp/pdfs/
+/tmp/sql-presentation/
+
+# PowerPoint에서 열어 둔 문서의 임시 잠금 파일
+~$*.pptx
