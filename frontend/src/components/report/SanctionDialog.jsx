@@ -3,6 +3,7 @@ import { DialogFrame } from '../common/ConfirmDialog'
 import { Alert, Field, Input, Textarea } from '../common/ui'
 import { errorMessage } from '../../api/axios'
 import { sanctionReport, sanctionUser } from '../../api/reportApi'
+import { INVALID_PLACEHOLDER } from '../company/office'
 import RadioList from './RadioList'
 
 /*
@@ -10,7 +11,9 @@ import RadioList from './RadioList'
  * POST /api/admin/reports/{id}/sanction. 성공하면 갱신된 신고 상세로 닫힘, 실패(영구 정지인데 진행 중 운송 등)는 판 안에 문구
  * direct: 신고 없이 회원에게 바로 제재 (제재 목록에서). 이메일 칸이 생기고 관리자 메모는 없음 → POST /api/admin/sanctions, 성공하면 제재 1건
  * 숫자는 제안값 (일시 정지 1~90일, 사유 500자, 메모 1000자) — 서버가 최종 검사
+ * 겉모양: 사무용 (판 skin="office" · 칸 skin="office" · 글자 수 14px). 관리자 화면에서만 씀
  */
+const COUNT = 'mt-1 text-right text-[14px] tabular-nums'
 const TYPES = [
   { value: 'WARNING', label: '경고', desc: '기록과 알림만 남아요. 이용에는 영향이 없어요.' },
   { value: 'SUSPENSION', label: '일시 정지', desc: '기간 동안 새 일(요청 등록 · 지원 · 수락 등)만 막아요. 하던 운송은 그대로예요.' },
@@ -68,31 +71,31 @@ export default function SanctionDialog({ reportId, targetName, direct = false, o
   const okLabel = type === 'BAN' ? '영구 정지하기' : type === 'SUSPENSION' ? '일시 정지하기' : type === 'WARNING' ? '경고하기' : '제재하기'
   return (
     <DialogFrame title={direct ? '회원에게 바로 제재하기' : `${targetName}님을 제재할까요?`} desc={direct ? '신고 없이 주는 제재예요. 받은 사람에게 알림이 바로 가요. 되돌리려면 제재 목록에서 취소해요.' : '제재는 되돌릴 수는 있지만(취소), 받은 사람에게 알림이 바로 가요.'} okLabel={okLabel} cancelLabel="돌아가기" danger
-      busy={busy} focusRef={direct ? emailRef : firstRef} onOk={submit} onCancel={() => onClose(null)}>
-      <div className="mt-4 space-y-4">
+      skin="office" busy={busy} focusRef={direct ? emailRef : firstRef} onOk={submit} onCancel={() => onClose(null)}>
+      <div className={`mt-4 space-y-4 ${INVALID_PLACEHOLDER}`}>
         {direct && (
-          <Field label="회원 이메일" required error={touched ? emailError : ''}>
+          <Field skin="office" label="회원 이메일" required error={touched ? emailError : ''}>
             <Input ref={emailRef} type="email" autoComplete="off" value={email} readOnly={busy} placeholder="예: driver@example.com"
               onChange={(e) => { setEmail(e.target.value); setServerError('') }} />
           </Field>
         )}
-        <RadioList legend="제재 종류" required options={TYPES} value={type} firstRef={firstRef} disabled={busy}
+        <RadioList skin="office" legend="제재 종류" required options={TYPES} value={type} firstRef={firstRef} disabled={busy}
           error={touched ? typeError : ''} onChange={(v) => { setType(v); setServerError('') }} />
         {type === 'SUSPENSION' && (
-          <Field label="정지 기간 (일)" required error={touched ? daysError : ''} hint={`${DAYS_MIN}~${DAYS_MAX}일`}>
+          <Field skin="office" label="정지 기간 (일)" required error={touched ? daysError : ''} hint={`${DAYS_MIN}~${DAYS_MAX}일`}>
             <Input ref={daysRef} type="number" inputMode="numeric" min={DAYS_MIN} max={DAYS_MAX} value={days} readOnly={busy}
               onChange={(e) => { setDays(e.target.value); setServerError('') }} />
           </Field>
         )}
         <div>
-          <Field label="사유 (당사자에게 보여요)" required error={touched || trimmed.length > REASON_MAX ? reasonError : ''}>
+          <Field skin="office" label="사유 (당사자에게 보여요)" required error={touched || trimmed.length > REASON_MAX ? reasonError : ''}>
             <Textarea ref={reasonRef} value={reason} readOnly={busy} aria-describedby={countId}
               placeholder="예: 약속한 시간에 오지 않고 연락이 되지 않았어요" onChange={(e) => { setReason(e.target.value); setServerError('') }} />
           </Field>
-          <p id={countId} className={`mt-1 text-right text-xs tabular-nums ${trimmed.length > REASON_MAX ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>{trimmed.length} / {REASON_MAX}자</p>
+          <p id={countId} className={`${COUNT} ${trimmed.length > REASON_MAX ? 'font-semibold text-red-700' : 'text-gray-600'}`}>{trimmed.length} / {REASON_MAX}자</p>
         </div>
         {!direct && (
-          <Field label="관리자 메모 (선택, 관리자만 봐요)" error={memoError}>
+          <Field skin="office" label="관리자 메모 (선택, 관리자만 봐요)" error={memoError}>
             <Textarea value={memo} readOnly={busy} onChange={(e) => { setMemo(e.target.value); setServerError('') }} />
           </Field>
         )}

@@ -11,6 +11,7 @@ import { FoldIcon } from '../common/consoleIcons'
  * skin="office": 화주 사무용 (3차 시안 화주틀 1번) — 회색 · 역할 14px · 펼친 판 글자 14px · 단추 40px. 기본값은 기사 화면 그대로
  * skin="console": 기사 사이드바 (D-04, 작은모양_통일 규칙) — neutral · 글자 14px 이상 · 단추 48px 네모 · 그림자 없음
  *   펼침 움직임(account-drop) · 화살표 돌기 없음: 화살표는 바로 ▴ 로 바뀜. 판 모서리는 사이드바 예외(규칙 3)라 둥근 그대로
+ * meTo 없음(관리자 틀): [내 정보] 없이 [로그아웃] 한 칸만 (폭 전체). 화주 · 기사는 늘 meTo 를 넘겨 그대로
  */
 const SKIN = {
   default: {
@@ -122,8 +123,8 @@ export default function AccountCard({ name, suffix = '', role, email, meTo, veri
               인증 전 · 인증하기
             </Link>
           )}
-          <div className={c.two}>
-            <Link to={meTo} className={`${c.me} ${FOCUS}`}>내 정보</Link>
+          <div className={meTo ? c.two : c.two.replace('grid-cols-2', 'grid-cols-1')}>
+            {meTo && <Link to={meTo} className={`${c.me} ${FOCUS}`}>내 정보</Link>}
             <button type="button" onClick={onLogout} className={`${c.out} ${FOCUS}`}>
               <svg viewBox="0 0 24 24" width={c.outIcon} height={c.outIcon} fill="none" stroke="currentColor" strokeWidth={con ? 3 : 2.2} strokeLinecap={con ? 'square' : 'round'} strokeLinejoin={con ? 'miter' : 'round'} aria-hidden="true"><path d="M15 17l5-5-5-5M20 12H9M12 21H5a1 1 0 01-1-1V4a1 1 0 011-1h7" /></svg>
               로그아웃

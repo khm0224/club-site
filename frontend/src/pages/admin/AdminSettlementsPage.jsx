@@ -1,16 +1,28 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { changeSettlement, changeSettlementFare, getAdminSettlements } from '../../api/settlementApi'
 import { errorMessage } from '../../api/axios'
-import { Alert, AppTitle, Button, Empty, FOCUS, Loading, Pagination, SettlementBadge } from '../../components/common/ui'
+import { Empty, Loading } from '../../components/common/ui'
 import { useReason } from '../../components/common/useReason'
-import { asPage, dateTime, SETTLEMENT_STATUS, won } from '../../utils/format'
+import { officeBtn } from '../../components/company/office'
+import { NeutralChip, OfficeHead } from '../../components/company/OfficeParts'
+import { UnderlineTabs } from '../../components/company/OfficeFilters'
+import { LIST_HEAD, ListCard, ListFoot, LoadError } from '../../components/admin/AdminParts'
+import { rowAnchorId, useFocusAfterReload } from '../../components/admin/admin'
+import { asPage, dateTime, num, SETTLEMENT_STATUS, won } from '../../utils/format'
 
 /*
- * P6-1 관리자 정산 목록 (최소 기능, 플랫폼 관리자만)
- * - 상태 필터 → 목록 → 줄마다 지금 할 수 있는 버튼만: 확정 / 지급 / 보류(사유) / 취소(사유) / 운임 고치기(확정 전)
- * - 규칙은 서버가 검사 (확정 전 지급 · 확정 후 금액 수정 · 사유 없는 보류 · 취소는 거절) → 실패 문구를 그대로 보여 줌
+ * P6-1 관리자 정산 목록 (최소 기능, 플랫폼 관리자만) — 사무용 겉모양 (D-18)
+ * - 상태 밑줄 탭(기본 정산 대기) → 목록 → 줄마다 지금 할 수 있는 버튼만: 확정 / 지급 / 보류(사유) / 취소(사유) / 운임 고치기(확정 전)
+ * - 규칙은 서버가 검사 (확정 전 지급 · 확정 후 금액 수정 · 사유 없는 보류 · 취소는 거절) → 실패 문구를 그대로, 그 줄 아래에 보여 줌
+ * - 표는 본문 폭(container query): 1080 이상 5칸 · 720~1079 3칸 + 버튼 줄 · 720 미만 세로로 (옆으로 밀리는 표 없음)
+ * - 상태 칩은 회색 하나. 관리자가 손댈 것(확정 전 = 정산 대기 · 보류)만 주황 글자
  */
 const FILTERS = [['', '전체'], ...Object.entries(SETTLEMENT_STATUS).map(([k, v]) => [k, v.label])]
+const TABS = FILTERS.map(([value, label]) => ({ value, label }))
+const ATTENTION = new Set(['PENDING', 'ON_HOLD'])
+const COLS = 'grid gap-y-2.5 @min-[720px]:gap-x-4 @min-[720px]:grid-cols-[minmax(0,1fr)_208px_136px] @min-[1080px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_208px_136px_232px]'
+const DIS = 'disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-600 disabled:shadow-none'
+const rate = (r) => `${Math.round(Number(r) * 1000) / 10}%`
 
 export default function AdminSettlementsPage() {
   const [status, setStatus] = useState('PENDING')
@@ -18,7 +30,10 @@ export default function AdminSettlementsPage() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState(null)
-  const [ask, reasonDialog] = useReason()
+  const [rowError, setRowError] = useState(null) // { id, text } — 그 줄 아래 한 줄
+  const [ask, reasonDialog] = useReason({ skin: 'office' })
+  const headingRef = useRef(null)
+  const markFocus = useFocusAfterReload(data, 'settlement', headingRef)
 
   const load = useCallback(async (s, p) => {
     try {
@@ -34,26 +49,29 @@ export default function AdminSettlementsPage() {
 
   const run = async (row, fn) => {
     setBusyId(row.settlementId)
-    setError('')
+    setRowError(null)
     try {
       await fn()
+      markFocus(row.settlementId)
       await load(status, page)
     } catch (err) {
-      setError(`정산 ${row.settlementId}: ${errorMessage(err)}`)
+      setRowError({ id: row.settlementId, text: errorMessage(err) })
     } finally {
       setBusyId(null)
     }
   }
   // 보류 · 취소: 사유 필수 판 (다른 화면과 같은 useReason). 서버 거절 문구는 판 안에 뜸
   const withReason = async (row, action, label) => {
+    setRowError(null)
     const res = await ask({
       title: `정산 #${row.settlementId} ${label}`, desc: `${label} 사유를 적어 주세요.`, okLabel: label, danger: action === 'cancel',
       onSubmit: (reason) => changeSettlement(row.settlementId, action, reason),
     })
-    if (res) await load(status, page)
+    if (res) { markFocus(row.settlementId); await load(status, page) }
   }
   // 운임 고치기: 같은 판을 쓰되 칸에는 원 단위 숫자만 받음 (소수 · 글자 거절, 쉼표는 허용)
   const editFare = async (row) => {
+    setRowError(null)
     const res = await ask({
       title: `정산 #${row.settlementId} 운임 고치기`, desc: `지금 운임 ${won(row.fareAmount)}. 확정 전에만 바꿀 수 있어요.`,
       label: '바꿀 운임(원)', numeric: true, placeholder: String(Math.round(Number(row.fareAmount))), okLabel: '운임 바꾸기',
@@ -63,69 +81,100 @@ export default function AdminSettlementsPage() {
         return changeSettlementFare(row.settlementId, Number(digits))
       },
     })
-    if (res) await load(status, page)
+    if (res) { markFocus(row.settlementId); await load(status, page) }
   }
+  const pick = (v) => { setStatus(v); setPage(1); setRowError(null) }
+  const rows = data?.content ?? []
+  const ctx = { busyId, rowError, run, withReason, editFare }
   return (
     <>
       {reasonDialog}
-      <AppTitle title="정산" />
       {/* 머리줄 · 메뉴 · 로그아웃은 AdminLayout 에 있음 */}
-      <div>
-        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="정산 상태">
-          {FILTERS.map(([k, label]) => (
-            <button key={k || 'ALL'} type="button" aria-pressed={status === k} onClick={() => { setStatus(k); setPage(1) }}
-              className={`h-9 rounded-full px-4 text-[14px] font-semibold ${FOCUS} ${status === k ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-300 hover:bg-slate-100'}`}>{label}</button>
-          ))}
-        </div>
-        <Alert live className="mb-4">{error}</Alert>
+      <OfficeHead title="정산" count={data ? `${num(data.totalElements)}건` : null} headingRef={headingRef} className="mb-4" />
+      <UnderlineTabs label="정산 상태" items={TABS} value={status} onChange={pick} idPrefix="settle" panelId="settle-panel" />
+      <div id="settle-panel" role="tabpanel" aria-labelledby={`settle-${status || 'all'}`} className="mt-4">
+        <LoadError error={error} />
         {!data && !error && <Loading />}
-        {data && data.content.length === 0 && <Empty title="해당하는 정산이 없어요" />}
-        {data && data.content.length > 0 && (
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-            <table className="w-full min-w-[880px] text-[14px]">
-              <thead className="bg-slate-50 text-left text-[13px] text-slate-500">
-                <tr><th className="px-3 py-2">번호</th><th className="px-3 py-2">운송</th><th className="px-3 py-2">기사 · 지급처</th><th className="px-3 py-2 text-right">운임</th><th className="px-3 py-2 text-right">수수료</th><th className="px-3 py-2 text-right">지급액</th><th className="px-3 py-2">상태</th><th className="px-3 py-2">처리</th></tr>
-              </thead>
-              <tbody>
-                {data.content.map((r) => {
-                  const busy = busyId === r.settlementId
-                  const s = r.status
-                  return (
-                    <tr key={r.settlementId} className="border-t border-slate-100 align-top">
-                      <td className="px-3 py-2 tabular-nums">{r.settlementId}</td>
-                      <td className="px-3 py-2"><p className="font-semibold text-slate-900">{r.shipmentTitle}</p><p className="text-[12px] text-slate-500">운송번호 {r.shipmentId} · {dateTime(r.createdAt)}</p></td>
-                      <td className="px-3 py-2">{r.driverName}<p className="text-[12px] text-slate-500">{r.payeeName ?? '기사 개인'}</p></td>
-                      <td className="px-3 py-2 text-right tabular-nums">{won(r.fareAmount)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{won(r.commissionAmount)}<p className="text-[12px] text-slate-500">{Math.round(Number(r.commissionRate) * 1000) / 10}%</p></td>
-                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{won(r.driverPayoutAmount)}</td>
-                      <td className="px-3 py-2"><SettlementBadge status={s} />
-                        {r.holdReason && <p className="mt-1 text-[12px] text-rose-700">{r.holdReason}</p>}
-                        {r.cancelReason && <p className="mt-1 text-[12px] text-slate-500">{r.cancelReason}</p>}
-                        {r.paidAt && <p className="mt-1 text-[12px] text-slate-500">지급 {dateTime(r.paidAt)}</p>}
-                      </td>
-                      {/* 버튼이 한 글자씩 다음 줄로 밀리지 않게: 확정 · 지급은 윗줄, 나머지는 아랫줄 (줄마다 줄바꿈 없음) */}
-                      <td className="whitespace-nowrap px-3 py-2">
-                        <div className="flex flex-col items-start gap-1.5">
-                          <div className="flex flex-nowrap gap-1.5 empty:hidden">
-                            {(s === 'PENDING' || s === 'ON_HOLD') && <Button size="sm" busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'confirm'))}>확정</Button>}
-                            {s === 'CONFIRMED' && <Button size="sm" busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'pay'))}>지급</Button>}
-                          </div>
-                          <div className="flex flex-nowrap gap-1.5 empty:hidden">
-                            {(s === 'PENDING' || s === 'ON_HOLD') && <Button size="sm" variant="outline" disabled={busy} onClick={() => editFare(r)}>운임 고치기</Button>}
-                            {(s === 'PENDING' || s === 'CONFIRMED') && <Button size="sm" variant="outline" disabled={busy} onClick={() => withReason(r, 'hold', '보류')}>보류</Button>}
-                            {s !== 'PAID' && s !== 'CANCELLED' && <Button size="sm" variant="ghost" disabled={busy} onClick={() => withReason(r, 'cancel', '취소')}>취소</Button>}
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+        {data && rows.length === 0 && <ListCard label="정산 목록"><Empty bare title="해당하는 정산이 없어요" /></ListCard>}
+        {rows.length > 0 && (
+          <ListCard label="정산 목록">
+            <div aria-hidden="true" className={`${LIST_HEAD} ${COLS}`}>
+              <span><span className="@min-[1080px]:hidden">운송 · 기사</span><span className="hidden @min-[1080px]:inline">운송</span></span>
+              <span className="hidden @min-[1080px]:block">기사 · 지급처</span>
+              <span className="text-right">운임 · 수수료 · 지급액</span>
+              <span>상태</span>
+              <span className="hidden text-right @min-[1080px]:block">처리</span>
+            </div>
+            <ul>{rows.map((r) => <Row key={r.settlementId} r={r} ctx={ctx} />)}</ul>
+          </ListCard>
         )}
-        {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={setPage} />}
+        <ListFoot data={data} onChange={setPage} />
       </div>
     </>
+  )
+}
+
+function Row({ r, ctx }) {
+  const { busyId, rowError, run, withReason, editFare } = ctx
+  const busy = busyId === r.settlementId
+  const s = r.status
+  const err = rowError?.id === r.settlementId ? rowError.text : ''
+  const payee = r.payeeName ?? '기사 개인'
+  const amounts = [['운임', won(r.fareAmount)], ['수수료', `${won(r.commissionAmount)} (${rate(r.commissionRate)})`], ['지급액', won(r.driverPayoutAmount), true]]
+  return (
+    <li className="border-b border-gray-100 px-4 py-3.5 last:border-b-0">
+      <div className={COLS}>
+      <div className="min-w-0">
+        <p id={rowAnchorId('settlement', r.settlementId)} tabIndex={-1} className="w-fit rounded text-[14px] font-semibold tabular-nums text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus:outline-none">
+          정산 #{r.settlementId}
+        </p>
+        <p className="mt-0.5 break-words text-[15px] font-semibold leading-6 text-gray-900">{r.shipmentTitle}</p>
+        <p className="text-[14px] leading-5 tabular-nums text-gray-600">운송번호 {r.shipmentId} · {dateTime(r.createdAt)}</p>
+        <p className="mt-1 text-[14px] leading-5 text-gray-800 @min-[1080px]:hidden">{r.driverName} <span className="text-gray-600">· {payee}</span></p>
+      </div>
+      <div className="hidden min-w-0 @min-[1080px]:block">
+        <p className="break-words text-[15px] font-medium leading-6 text-gray-900">{r.driverName}</p>
+        <p className="break-words text-[14px] leading-5 text-gray-600">{payee}</p>
+      </div>
+      <dl className="grid grid-cols-3 gap-x-3 gap-y-0.5 text-[14px] leading-5 @min-[720px]:grid-cols-1">
+        {amounts.map(([k, v, strong]) => (
+          <div key={k} className="min-w-0 @min-[720px]:flex @min-[720px]:items-baseline @min-[720px]:justify-between @min-[720px]:gap-3">
+            <dt className="text-gray-600">{k}</dt>
+            <dd className={`break-words tabular-nums @min-[720px]:text-right ${strong ? 'text-[15px] font-bold text-gray-900' : 'text-gray-800'}`}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="min-w-0 text-[14px] leading-5 @max-[719px]:order-first">
+        <NeutralChip attention={ATTENTION.has(s)}>{SETTLEMENT_STATUS[s]?.label ?? s}</NeutralChip>
+        {r.holdReason && <p className="mt-1.5 break-words text-gray-800"><span className="text-gray-600">보류 사유 </span>{r.holdReason}</p>}
+        {r.cancelReason && <p className="mt-1.5 break-words text-gray-800"><span className="text-gray-600">취소 사유 </span>{r.cancelReason}</p>}
+        {r.paidAt && <p className="mt-1.5 tabular-nums text-gray-600">지급 {dateTime(r.paidAt)}</p>}
+      </div>
+      <div className="flex flex-wrap gap-2 empty:hidden @min-[720px]:col-span-full @min-[720px]:justify-end @min-[1080px]:col-span-1 @min-[1080px]:self-start">
+        {(s === 'PENDING' || s === 'ON_HOLD') && <PrimaryBtn busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'confirm'))}>확정</PrimaryBtn>}
+        {s === 'CONFIRMED' && <PrimaryBtn busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'pay'))}>지급</PrimaryBtn>}
+        {(s === 'PENDING' || s === 'ON_HOLD') && <button type="button" disabled={busy} onClick={() => editFare(r)} className={`${officeBtn('outline', 'lg')} ${DIS}`}>운임 고치기</button>}
+        {(s === 'PENDING' || s === 'CONFIRMED') && <button type="button" disabled={busy} onClick={() => withReason(r, 'hold', '보류')} className={`${officeBtn('outline', 'lg')} ${DIS}`}>보류</button>}
+        {s !== 'PAID' && s !== 'CANCELLED' && <button type="button" disabled={busy} onClick={() => withReason(r, 'cancel', '취소')} className={`${officeBtn('outline', 'lg')} ${DIS}`}>취소</button>}
+      </div>
+      </div>
+      {/* 확정 · 지급 실패: 그 줄 아래 (서버 문구 그대로). 화면 읽기에는 예전처럼 "정산 n:" 을 앞에 붙여 읽음. 바깥 칸은 늘 그려 둠 (live) */}
+      <div role="alert">
+        {err && (
+          <p className="mt-2.5 flex items-start gap-2 text-[14px] font-medium leading-5 text-red-700 @min-[720px]:justify-end">
+            <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5L2.5 20h19zM12 10v4.5M12 17.3v.2" /></svg>
+            <span className="min-w-0"><span className="sr-only">정산 {r.settlementId}: </span>{err}</span>
+          </p>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function PrimaryBtn({ busy, onClick, children }) {
+  return (
+    <button type="button" aria-busy={busy || undefined} onClick={busy ? undefined : onClick} className={officeBtn('primary', 'lg')}>
+      {busy ? '처리 중…' : children}
+    </button>
   )
 }

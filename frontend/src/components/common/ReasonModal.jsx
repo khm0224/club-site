@@ -11,8 +11,8 @@ const REASON_MAX = 500 // 서버 RejectRequest 와 같은 한도
  * 확인 판(ConfirmDialog)과 같은 틀(DialogFrame) + 사유 칸(필수 · 500자 · 글자 수) + 서버 오류 한 줄
  * onSubmit(reason) 을 판 안에서 부름 → 실패하면 서버 문구를 판 안에 보이고 판은 그대로, 성공하면 onClose(결과)
  * 글자 수는 앞뒤 공백을 뺀 길이 (서버와 같은 기준)
- * numeric: 사유 대신 숫자 한 줄을 받는 판 (기본 모양만 · 정산 운임 고치기). 숫자 자판 · 한 줄 · 글자 수 표시 없음, 값 검사는 onSubmit 이 함
- * skin="office"(화주 요청 상세만): 판 움직임 co-dialog-in + 사무용 칸 (이름표 15px · 오류 · 글자 수 14px). 연결 방식은 기본과 같음. 없으면 기본 그대로
+ * numeric: 사유 대신 숫자 한 줄을 받는 판 (기본 모양 · skin="office" — 관리자 정산 운임 고치기). 숫자 자판 · 한 줄 · 글자 수 표시 없음, 값 검사는 onSubmit 이 함
+ * skin="office"(화주 요청 상세 · 관리자 화면): 판 움직임 co-dialog-in + 사무용 칸 (이름표 15px · 오류 · 글자 수 14px). 연결 방식은 기본과 같음. 없으면 기본 그대로
  */
 export default function ReasonModal({ title, desc, label = '사유', placeholder, okLabel = '보내기', cancelLabel, danger = false, tone, skin, numeric = false, onSubmit, onClose }) {
   const [text, setText] = useState('')
@@ -89,22 +89,43 @@ export default function ReasonModal({ title, desc, label = '사유', placeholder
           <label htmlFor={fieldId} className={`mb-1.5 block text-[15px] font-semibold ${fieldError ? 'text-red-700' : 'text-gray-800'}`}>
             {label} <span className="text-red-700" aria-hidden="true">*</span>
           </label>
-          <textarea
-            id={fieldId}
-            ref={inputRef}
-            value={text}
-            onChange={(e) => { setText(e.target.value); setServerError('') }}
-            readOnly={busy}
-            placeholder={placeholder}
-            aria-required="true"
-            aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? `${errId} ${countId}` : countId}
-            className="block min-h-24 w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-[15px] text-gray-900 outline-none placeholder:text-gray-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 aria-invalid:bg-red-50"
-          />
+          {numeric ? (
+            // 관리자 정산 운임 고치기만: 숫자 한 줄 (44px · 숫자 자판 · 글자 수 없음, 값 검사는 onSubmit). 오류는 서버 오류 줄과 같은 자리
+            <input
+              id={fieldId}
+              ref={inputRef}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={14}
+              value={text}
+              onChange={(e) => { setText(e.target.value); setServerError('') }}
+              readOnly={busy}
+              placeholder={placeholder}
+              aria-required="true"
+              aria-invalid={fieldError ? true : undefined}
+              aria-describedby={fieldError ? errId : undefined}
+              className="block h-11 w-full rounded-lg border border-gray-300 bg-white px-3.5 text-[15px] tabular-nums text-gray-900 outline-none placeholder:text-gray-600 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 aria-invalid:bg-red-50"
+            />
+          ) : (
+            <textarea
+              id={fieldId}
+              ref={inputRef}
+              value={text}
+              onChange={(e) => { setText(e.target.value); setServerError('') }}
+              readOnly={busy}
+              placeholder={placeholder}
+              aria-required="true"
+              aria-invalid={fieldError ? true : undefined}
+              aria-describedby={fieldError ? `${errId} ${countId}` : countId}
+              className="block min-h-24 w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-[15px] text-gray-900 outline-none placeholder:text-gray-500 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600 aria-invalid:bg-red-50"
+            />
+          )}
           {fieldError && <p id={errId} className="mt-1.5 text-[14px] font-semibold text-red-700">{fieldError}</p>}
-          <p id={countId} className={`mt-1 text-right text-[14px] tabular-nums ${over ? 'font-semibold text-red-700' : 'text-gray-600'}`}>
-            {reason.length} / {REASON_MAX}자
-          </p>
+          {!numeric && (
+            <p id={countId} className={`mt-1 text-right text-[14px] tabular-nums ${over ? 'font-semibold text-red-700' : 'text-gray-600'}`}>
+              {reason.length} / {REASON_MAX}자
+            </p>
+          )}
         </div>
         <Alert live className="mt-3">{serverError}</Alert>
       </DialogFrame>

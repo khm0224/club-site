@@ -1,11 +1,7 @@
-// 신고 상태 칩 (관리자 목록 · 상세): 점 색 + 서버 statusLabel (접수 · 검토 중 · 처리함 · 기각)
-const DOT = { RECEIVED: 'bg-amber-500', IN_REVIEW: 'bg-indigo-500', ACTION_TAKEN: 'bg-emerald-500', DISMISSED: 'bg-slate-400' }
+import { NeutralChip } from '../company/OfficeParts'
 
+// 신고 상태 칩 (관리자 목록 · 상세, 사무용): 회색 칩 하나 + 서버 statusLabel (접수 · 검토 중 · 처리함 · 기각)
+// 관리자가 손대야 하는 "접수"(검토 전)만 주황 글자. 색만으로 알리지 않도록 이름은 늘 글자로
 export default function ReportStatusChip({ status, label }) {
-  return (
-    <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 text-[13.5px] font-semibold leading-none text-slate-800">
-      <span className={`h-2 w-2 rounded-full ${DOT[status] ?? 'bg-slate-400'}`} aria-hidden="true" />
-      {label ?? status}
-    </span>
-  )
+  return <NeutralChip attention={status === 'RECEIVED'}>{label ?? status}</NeutralChip>
 }

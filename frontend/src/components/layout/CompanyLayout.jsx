@@ -10,6 +10,7 @@ import { needsReverify } from '../verification/useLayoutMe'
 import { STATUS_TONE, officeBtn } from '../company/office'
 import { Tick } from '../company/OfficeParts'
 import AccountCard from './AccountCard'
+import { ICON_BTN, ITEM, ITEM_OFF, ITEM_ON, LOGOUT_ICON, MenuDrawer } from './officeShell'
 import ErrorBoundary from '../common/ErrorBoundary'
 import NotificationBell from '../notification/NotificationBell'
 import SuspensionBanner from '../report/SuspensionBanner'
@@ -88,13 +89,6 @@ function isActive(to, { pathname, search }) {
   return pathname === path
 }
 
-const EASE = 'transition-colors duration-(--co-d1) ease-(--co-eio) motion-reduce:transition-none'
-const ITEM = `relative flex h-10 items-center gap-2.5 rounded-lg pl-3 pr-2.5 text-[15px] ${EASE} ${FOCUS}`
-// 지금 메뉴 (사이드바 · 서랍 같이): 옅은 회색 바탕 + 굵게(700) + 진한 글자 · 아이콘(gray-900). 옆 색 막대는 두지 않음
-const ITEM_ON = 'bg-gray-100 font-bold text-gray-900'
-const ITEM_OFF = 'font-semibold text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-const ICON_BTN = `grid h-10 w-10 place-items-center rounded-lg ${EASE} ${FOCUS}`
-const LOGOUT_ICON = 'M15 17l5-5-5-5M20 12H9M12 21H5a1 1 0 01-1-1V4a1 1 0 011-1h7'
 
 /** 메뉴 (사이드바 · 서랍 같이). onNavigate = 서랍이면 닫기 */
 function CompanyNav({ location, counts, onNavigate }) {
@@ -155,49 +149,6 @@ function NewRequest({ locked, onNavigate }) {
           인증 후 이용할 수 있어요
         </Link>
       )}
-    </div>
-  )
-}
-
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
-
-/**
- * 휴대폰 · 태블릿 메뉴 서랍 (role=dialog, aria-modal)
- * 열리면 첫 메뉴로 포커스 · Tab 은 서랍 안에서만 돎 · Esc · 바탕 · 닫기 · 메뉴(링크) 누르면 닫힘 → 메뉴 단추로 포커스 · 뒤 화면 스크롤 막음
- */
-function MenuDrawer({ onClose, returnRef, children }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const el = ref.current
-    const back = returnRef.current
-    el.querySelector('nav a')?.focus()
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); return }
-      if (e.key !== 'Tab') return
-      const items = [...el.querySelectorAll(FOCUSABLE)]
-      if (!items.length) return
-      const first = items[0]
-      const last = items[items.length - 1]
-      const inside = el.contains(document.activeElement)
-      if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
-      back?.focus()
-    }
-  }, [onClose, returnRef])
-
-  return (
-    <div className="fixed inset-0 z-40 lg:hidden">
-      <div className="co-drawer-bg-in absolute inset-0 bg-gray-900/40" onClick={onClose} aria-hidden="true" />
-      <div ref={ref} id="company-menu" role="dialog" aria-modal="true" aria-label="메뉴" className="co-drawer-in absolute inset-y-0 left-0 flex w-[300px] max-w-[85%] flex-col overflow-y-auto bg-white px-4 pb-5 pt-3 shadow-[8px_0_24px_rgba(16,24,40,0.12)]">
-        {children}
-      </div>
     </div>
   )
 }
