@@ -1,4 +1,6 @@
 import { Logo } from '../common/ui'
+import TruckPhoto from '../trucks/TruckPhoto'
+import { TRUCK_HERO } from '../trucks/truckImages'
 
 /*
  * 메인 "진행 상황" 첫 연출에 쓰는 기기 두 개 (그림이라 낭독기에는 숨김)
@@ -6,6 +8,8 @@ import { Logo } from '../common/ui'
  *    기사 앱 겉모양(검정 1px 판 · 네모 · 큰 글자)을 따름. 금액은 요금 공식으로 계산한 값
  * ② Laptop: 화주 노트북. 닫힌 뚜껑이 경첩을 축으로 열리고(3D 회전) → 검은 화면에 로고 → 화면이 켜지며 안의 예시 창이 보임
  *    알루미늄 본체(앞에서 본 얇은 판 · 엄지 홈 · 경첩), 검은 테두리 · 카메라, 유리 반사, 바닥 그림자
+ * ③ DriveBy: 휴대폰과 노트북 사이 — 기사님 화물차(실사 사진 · 휠이 굴러감 · 전조등 · 배기 · 접지 그림자 · 노면 반사)가 오른쪽에서 들어와 잠깐 서듯 느려졌다가 왼쪽으로 달려 나감
+ *    밑에 아스팔트 띠(차선 점선이 흐름)가 잠깐 깔렸다가 사라짐. 앞모습이 왼쪽을 보는 사진이라 오른쪽 → 왼쪽으로 달림
  * 움직임은 transform · opacity 만 (Tailwind v4 의 translate 유틸과 섞이지 않게 style 로 transform 지정)
  */
 
@@ -143,7 +147,7 @@ export function PhoneAccept({ stage, fee }) {
 export function Laptop({ shown, open, power, children }) {
   return (
     <div className="mx-auto w-full max-w-[1120px]" style={{ opacity: shown ? 1 : 0, transition: 'opacity 450ms ease' }}>
-      <div style={{ perspective: '2400px', perspectiveOrigin: '50% 100%' }}>
+      <div style={{ perspective: '6000px', perspectiveOrigin: '50% 100%' }}>
         {/* 뚜껑(화면) */}
         <div
           className="relative mx-auto w-[93%] rounded-t-[24px] rounded-b-[6px] bg-[linear-gradient(180deg,#34373f_0%,#1b1d22_60%,#121317_100%)] p-[12px] pb-[16px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),inset_0_1px_0_rgba(255,255,255,0.18),0_40px_70px_-30px_rgba(15,23,42,0.5)]"
@@ -173,6 +177,59 @@ export function Laptop({ shown, open, power, children }) {
       </div>
       {/* 바닥 그림자 */}
       <div className="mx-auto -mt-1 h-5 w-[88%] rounded-[50%] bg-slate-900/20 blur-[10px]" />
+    </div>
+  )
+}
+
+/** ③ 휴대폰과 노트북 사이를 달려가는 화물차. on 이 켜지면 한 번 지나감 (약 1.9초) */
+export function DriveBy({ on }) {
+  const img = TRUCK_HERO
+  if (!on) return null
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-[8%] z-30 h-[240px] overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]" aria-hidden="true">
+      {/* 아스팔트 띠 + 흐르는 차선 */}
+      <div className="intro-road absolute inset-x-0 bottom-[26px] h-[54px] bg-[linear-gradient(180deg,#3a3f48,#2a2e35)] shadow-[inset_0_2px_0_rgba(255,255,255,0.08),inset_0_-2px_0_rgba(0,0,0,0.25)]">
+        <span className="intro-lane absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 bg-[repeating-linear-gradient(90deg,#f8fafc_0_34px,transparent_34px_70px)] opacity-80" />
+      </div>
+      {/* 화물차: 들어옴 → 느려짐 → 달려 나감 */}
+      <div className="intro-drive absolute bottom-[38px] left-[calc(50%-190px)] w-[380px]">
+        {/* 접지 그림자 */}
+        <div className="absolute inset-x-[4%] -bottom-[2%] h-[12%] rounded-[50%] bg-black/45 blur-[8px]" />
+        <div className="absolute inset-x-[12%] bottom-0 h-[5%] rounded-[50%] bg-black/60 blur-[3px]" />
+        {/* 속도선 (뒤 = 오른쪽) */}
+        <span className="intro-speed absolute right-[-28%] top-[38%] h-[2px] w-[30%] rounded-full bg-[linear-gradient(90deg,rgba(148,163,184,0.7),transparent)]" />
+        <span className="intro-speed absolute right-[-34%] top-[56%] h-[2px] w-[36%] rounded-full bg-[linear-gradient(90deg,rgba(148,163,184,0.6),transparent)] [animation-delay:80ms]" />
+        <span className="intro-speed absolute right-[-22%] top-[70%] h-[2px] w-[24%] rounded-full bg-[linear-gradient(90deg,rgba(148,163,184,0.5),transparent)] [animation-delay:160ms]" />
+        <div className="intro-bob relative">
+          <TruckPhoto img={img} eager shadow={false} imgClassName="relative [filter:drop-shadow(0_3px_2px_rgba(0,0,0,0.35))_contrast(1.04)]" />
+          {/* 휠: 사진의 휠 자리에서 굴러감 */}
+          {img.rig.rims.map((r) => (
+            <span key={r.src} className="absolute" style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }}>
+              <span className="absolute left-1/2 top-0 block aspect-square h-full" style={{ transform: `translateX(-50%) scaleX(${r.sx})` }}>
+                <img src={r.src} alt="" draggable="false" className="intro-rim block h-full w-full select-none" />
+              </span>
+            </span>
+          ))}
+          {/* 차체 위 조명 + 지나가는 빛줄기 (사진 모양으로 잘라 차에만) */}
+          <div className="absolute inset-0 overflow-hidden" style={{ WebkitMaskImage: `url(${img.src})`, maskImage: `url(${img.src})`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' }}>
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.1),transparent_45%,rgba(2,6,23,0.18))]" />
+            <div className="intro-sheen absolute -inset-y-4 left-0 w-[24%] bg-[linear-gradient(100deg,transparent,rgba(255,255,255,0.5),transparent)]" />
+          </div>
+          {/* 전조등 */}
+          {img.rig.lights.map((l, i) => (
+            <span key={i} className="absolute h-[11%] w-[7%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,251,235,1),rgba(253,230,138,0.55)_45%,transparent)] mix-blend-screen" style={{ left: `${l.x}%`, top: `${l.y}%` }} />
+          ))}
+          {/* 배기 */}
+          <span className="absolute h-[9%] w-[4%]" style={{ left: `${img.rig.exhaust.x}%`, top: `${img.rig.exhaust.y}%` }}>
+            <span className="intro-smoke absolute inset-0 rounded-full bg-slate-400/60 blur-[3px]" />
+            <span className="intro-smoke absolute inset-0 rounded-full bg-slate-300/60 blur-[2px] [animation-delay:250ms]" />
+          </span>
+        </div>
+        {/* 노면 반사 */}
+        <div className="absolute inset-x-0 top-full h-[30%] scale-y-[-1] overflow-hidden opacity-[0.18] blur-[1.5px] [mask-image:linear-gradient(to_top,#000,transparent_75%)]">
+          <div className="absolute inset-x-0 bottom-0"><TruckPhoto img={img} shadow={false} /></div>
+        </div>
+      </div>
     </div>
   )
 }

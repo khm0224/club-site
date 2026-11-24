@@ -11,7 +11,7 @@ import { H2, LEAD, calcFee, useDesktop, useInView } from '../../pages/main/share
 import Stage from '../../pages/main/Stage'
 import { TimesCard } from '../company/detail/InfoCards'
 import ProgressMap from './ProgressMap'
-import { Laptop, PhoneAccept } from './DeviceIntro'
+import { DriveBy, Laptop, PhoneAccept } from './DeviceIntro'
 
 /*
  * 메인 "진행 상황" 섹션 (#progress): 로그인 후 화주 요청 상세 윗부분(머리 · ① 지금 · 배차 기사)을 미리 보여 주는 예시.
@@ -74,8 +74,8 @@ const RAIL = [
 
 const SR = { done: '끝남', cur: '지금', todo: '아직' }
 
-// 첫 연출 (PC): 기사님 휴대폰 알림 → 손가락이 [배차 수락] → 휴대폰이 사라지고 → 노트북 뚜껑이 열리고 → 로고 → 화면이 켜짐 (ms, 화면에 들어온 뒤 시각)
-const INTRO = [['in', 150], ['aim', 1500], ['tap', 2200], ['done', 2400], ['away', 3500], ['lid', 3900], ['logo', 5150], ['on', 5950]]
+// 첫 연출 (PC): 기사님 휴대폰 알림 → 손가락이 [배차 수락] → 휴대폰이 사라지고 → 화물차가 지나감 → 노트북 뚜껑이 열리고 → 로고 → 화면이 켜짐 (ms, 화면에 들어온 뒤 시각)
+const INTRO = [['in', 150], ['aim', 1500], ['tap', 2200], ['done', 2400], ['away', 3500], ['truck', 3700], ['lid', 5500], ['logo', 6750], ['on', 7550]]
 const introAt = (name) => INTRO.findIndex((x) => x[0] === name)
 const FEE_1024 = calcFee({ km: 35, ton: '1' }).total
 
@@ -205,7 +205,8 @@ export default function ProgressPreview() {
       {/* PC: 기사님 휴대폰(수락) → 화주 노트북(요청 상세). 휴대폰은 노트북 자리 위에 겹쳐 떠 있다가 사라짐 */}
       <div ref={boxRef} className="relative mt-6">
         {phone && <PhoneAccept stage={phone} fee={FEE_1024} />}
-        <Laptop shown={past('away')} open={past('lid')} power={power}>{win}</Laptop>
+        <DriveBy on={animate && step === introAt('truck')} />
+        <Laptop shown={past('truck')} open={past('lid')} power={power}>{win}</Laptop>
       </div>
     </Stage>
   )
