@@ -725,7 +725,8 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, inv
         onKeyDown={onKeyDown}
         className={`flex w-full items-center justify-between gap-2 text-left outline-none ${focusClass} ${buttonClassName}`}
       >
-        <span className="truncate">{selected?.label}</span>
+        {/* 고른 값이 바뀌면 글자가 아래에서 살짝 떠오름 (움직임 줄이기면 바로) */}
+        <span key={selected?.value} className="truncate motion-safe:animate-[co-swap_260ms_ease-out_both]">{selected?.label}</span>
         {con
           ? <Icon name="down" className="text-neutral-900" />
           : <svg viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
@@ -774,10 +775,19 @@ export function Segment({ label, labelledBy, value, onChange, options, manual = 
   const id = useId()
   const pick = disabled ? () => {} : onChange
   const { groupProps, itemProps } = useRadioKeys({ values: options.map((o) => o.value), value, onChange: pick, manual })
+  const sel = options.findIndex((o) => o.value === value)
   return (
     <div className={className}>
       {label && <p id={id} className={labelClassName}>{label}</p>}
-      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} aria-disabled={disabled || undefined} {...groupProps} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-white p-1 ring-1 ring-slate-300 ${disabled ? 'opacity-60' : ''}`}>
+      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} aria-disabled={disabled || undefined} {...groupProps} className={`${label ? 'mt-2 ' : ''}relative grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-white p-1 ring-1 ring-slate-300 ${disabled ? 'opacity-60' : ''}`}>
+        {/* 고른 칸 검정 바탕은 한 장이 미끄러져 옮겨 감 (칸 폭 = (전체 - 안쪽 여백 8 - 틈 4×(n-1)) / n, 한 칸 = 자기 폭 + 틈 4) */}
+        {sel >= 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-1 left-1 rounded-md bg-slate-900 transition-transform duration-300 ease-[cubic-bezier(.3,.7,.2,1)] motion-reduce:transition-none"
+            style={{ width: `calc((100% - 8px - ${4 * (options.length - 1)}px) / ${options.length})`, transform: `translateX(calc(${sel} * (100% + 4px)))` }}
+          />
+        )}
         {options.map((o, i) => {
           const on = o.value === value
           return (
@@ -789,8 +799,8 @@ export function Segment({ label, labelledBy, value, onChange, options, manual = 
               aria-disabled={disabled || undefined}
               {...itemProps(i)}
               onClick={() => pick(o.value)}
-              className={`${size === 'lg' ? 'h-11' : 'h-10'} whitespace-nowrap rounded-md px-1 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
-                on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              className={`relative ${size === 'lg' ? 'h-11' : 'h-10'} whitespace-nowrap rounded-md px-1 text-[14px] font-semibold transition-colors duration-300 motion-reduce:transition-none ${FOCUS} ${
+                on ? 'text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               {o.label}

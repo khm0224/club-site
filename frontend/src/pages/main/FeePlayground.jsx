@@ -124,7 +124,19 @@ export default function FeePlayground() {
       const from = fRef.current
       setFlash({ keys: FIELDS.filter((k) => from[k] !== target[k]) })
       seqTimers.current.push(setTimeout(() => setFlash(null), 1100))
-      setF(target)
+      // 거리는 슬라이더 손잡이가 0.7초 동안 미끄러지듯 (숫자도 같이), 나머지 칸은 각자 부드럽게 옮겨 감 (Segment 미끄럼 바탕 · 글자 떠오름 · 체크 크기)
+      setF({ ...target, km: from.km })
+      if (from.km !== target.km) {
+        const a = from.km
+        const t0 = performance.now()
+        const tick = (now) => {
+          const p = Math.min(1, (now - t0) / 700)
+          const e = p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2
+          setF((x) => ({ ...x, km: p < 1 ? Math.round(a + (target.km - a) * e) : target.km }))
+          if (p < 1) seqRaf.current = requestAnimationFrame(tick)
+        }
+        seqRaf.current = requestAnimationFrame(tick)
+      }
       setPreset(next)
       setStep(0)
     }, HOLD_MS)
@@ -304,10 +316,10 @@ function Toggle({ on, flash, onClick, children }) {
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`flex h-11 items-center justify-center gap-1.5 rounded-lg text-[15px] font-semibold ring-1 transition-colors motion-reduce:transition-none ${FOCUS} ${flash ? 'fee-flash' : ''} ${on ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-100'}`}
+      className={`flex h-11 items-center justify-center gap-1.5 rounded-lg text-[15px] font-semibold ring-1 transition-colors duration-300 motion-reduce:transition-none ${FOCUS} ${flash ? 'fee-flash' : ''} ${on ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-100'}`}
     >
-      <span className={`grid h-4 w-4 place-items-center rounded ${on ? 'bg-white text-slate-900' : 'ring-1 ring-slate-400'}`} aria-hidden="true">
-        {on && <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>}
+      <span className={`grid h-4 w-4 place-items-center rounded transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-white text-slate-900' : 'ring-1 ring-slate-400'}`} aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={`transition-[opacity,scale] duration-300 ease-[cubic-bezier(.3,1.4,.5,1)] motion-reduce:transition-none ${on ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`}><path d="M3.5 8.5l3 3 6-7" /></svg>
       </span>
       {children}
     </button>
