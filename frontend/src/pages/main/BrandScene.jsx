@@ -24,6 +24,7 @@ export const TAG = '화주와 기사님을 잇다'
  * load = 0~1 (스크롤: 단어가 나타나고 선이 70%까지 차오름), tl = 0~1 (자동 재생: 이어짐 → 붙음 → 심볼 → 화물 쏙 → 소개),
  * exit = 0~1 (자동 재생: 글이 빠지고 심볼이 휴대폰 화면으로), to = { x, y, size } (심볼이 들어갈 자리 · 크기)
  * into = true: 글은 남기고 "심볼 + 화물잇다" 덩어리째 to 자리(노트북 화면 가운데 로고)로 작아져 들어감 (size = 그 자리 심볼 크기)
+ *   살짝 커지며 떠오름(준비) → 위로 둥글게 날며 기울었다 펴짐 + 잔상 세 겹 → 착. 한 줄 소개는 흐려지며 아래로 빠짐
  * fade = 0~1: 들어간 뒤 사라짐 (그 자리 로고와 겹쳐 바뀜)
  */
 export function BrandLayer({ w, h, load, tl, exit, to, into = false, fade = 0 }) {
@@ -77,8 +78,19 @@ export function BrandLayer({ w, h, load, tl, exit, to, into = false, fade = 0 })
   const icx = mix(iconCx, to.x, ie)
   const icy = mix(cy, to.y, ie)
   const iscale = mix(mix(0.5, 1, iconIn) * (1 + 0.07 * bump), to.size / ICON, ie)
-  // 덩어리째: 가운데(cx, cy)를 기준으로 줄이며 to 자리로
-  const group = into ? { transform: `translate(${(to.x - cx) * e}px, ${(to.y - cy) * e}px) scale(${mix(1, to.size / ICON, e)})`, transformOrigin: `${cx}px ${cy}px` } : undefined
+  // 덩어리째(into): 숨 고르듯 살짝 커지며 떠오름(준비) → 위로 둥글게 날아가며 기울었다 펴지고 작아져 to 자리로 착 (뒤에 잔상 세 겹)
+  const windUp = ease(seg(exit, 0, 0.2))
+  const go = ease(seg(exit, 0.14, 1))
+  const k = to.size / ICON
+  const flight = (q) => {
+    const x = (to.x - cx) * q
+    const y = (to.y - cy) * q - Math.sin(Math.PI * q) * 130 - 12 * windUp * (1 - q)
+    const sc = mix(1 + 0.07 * windUp, k, q ** 0.85)
+    const rot = 7 * Math.sin(Math.PI * q) * (1 - q * 0.4)
+    return { transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(${sc})`, transformOrigin: `${cx}px ${cy}px` }
+  }
+  const group = into ? flight(go) : undefined
+  const trail = into && go > 0.02 && go < 0.97
 
   const word = 'absolute left-0 top-0 whitespace-nowrap font-extrabold leading-none tracking-tight'
   const wordStyle = (x) => ({ fontSize: FONT, transform: `translate(${x}px, ${cy - FONT / 2 + (1 - wordsIn) * 24}px)`, opacity: wordsIn * (into ? 1 : gone) })
@@ -93,6 +105,13 @@ export function BrandLayer({ w, h, load, tl, exit, to, into = false, fade = 0 })
         <circle cx={bx} cy={cy} r="7" fill={draw >= 1 ? 'white' : 'none'} stroke="white" strokeWidth="2.5" />
       </svg>
 
+      {/* 잔상: 조금 전 자리의 같은 로고가 옅고 흐리게 따라옴 */}
+      {trail && [1, 2, 3].map((i) => (
+        <div key={i} className="absolute inset-0" style={{ ...flight(Math.max(0, go - 0.055 * i)), opacity: (0.3 - 0.08 * i) * Math.sin(Math.PI * go), filter: `blur(${i}px)` }}>
+          <span className="absolute left-0 top-0" style={{ transform: `translate(${L}px, ${cy - ICON / 2}px)` }}><LogoMark style={{ width: ICON, height: ICON, display: 'block' }} /></span>
+          <span className={word} style={{ fontSize: FONT, transform: `translate(${L + ICON + GAP}px, ${cy - FONT / 2}px)` }}>화물잇다</span>
+        </div>
+      ))}
       <div className="absolute inset-0" style={group}>
       <span ref={w1Ref} className={word} style={wordStyle(x1)}>화물</span>
       <span ref={w2Ref} className={word} style={wordStyle(x2)}>잇다</span>
@@ -117,7 +136,7 @@ export function BrandLayer({ w, h, load, tl, exit, to, into = false, fade = 0 })
       {/* 한 줄 소개 */}
       <p
         className="absolute left-0 top-0 w-full text-center text-[24px] font-semibold text-white/70"
-        style={{ transform: `translateY(${cy + ICON / 2 + 28 + (1 - tagIn) * 16}px)`, opacity: tagIn * gone }}
+        style={{ transform: `translateY(${cy + ICON / 2 + 28 + (1 - tagIn) * 16 + (into ? 18 * (1 - gone) : 0)}px)`, opacity: tagIn * gone, filter: into && gone < 1 ? `blur(${3 * (1 - gone)}px)` : undefined }}
       >
         {TAG}
       </p>

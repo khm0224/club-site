@@ -159,8 +159,8 @@ const AUTO = {
 const AUTO_B = {
   snap: [0, 1700],
   shown: 1800, lid: 1900, // 노트북 본체 → 뚜껑 열림 (1.2초)
-  exit: [2300, 3300], // 한 줄 소개는 빠지고 로고가 노트북 화면 가운데로
-  logo: 3300, // 노트북 화면 로고로 바뀜 + 주변이 흰색으로
+  exit: [2200, 3300], // 한 줄 소개는 흐려지며 빠지고, 로고가 살짝 떠올랐다가 둥글게 날아 노트북 화면 가운데로
+  logo: 3300, // 노트북 화면 로고로 바뀜(닿는 순간 빛이 퍼짐) + 주변이 흰색으로
   on: 4100,
   text: [4200, 4600],
   end: 4700,
@@ -434,6 +434,18 @@ function HowLive() {
             style={{ transform: `translate(${dotX - 8}px, ${dotY - 8}px) scale(${mix(1, 1.6, Math.sin(send * Math.PI))})` }}
           />
         )}
+
+        {/* 짧은 재생: 로고가 노트북 화면에 닿는 순간 빛 고리가 퍼지고 화면 가운데가 잠깐 밝아짐 */}
+        {brief && ms > AUTO_B.logo - 60 && ms < AUTO_B.logo + 700 && (() => {
+          const r = seg(ms, AUTO_B.logo - 60, AUTO_B.logo + 700)
+          const out = 1 - (1 - r) ** 3
+          return (
+            <>
+              <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-24 w-24 rounded-full border-2 border-peach-300" style={{ transform: `translate(${sx - 48}px, ${sy - 48}px) scale(${mix(0.4, 4.2, out)})`, opacity: 0.8 * (1 - r) }} />
+              <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-64 w-64 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.35),rgba(255,176,142,0.15)_55%,transparent)]" style={{ transform: `translate(${sx - 128}px, ${sy - 128}px) scale(${mix(0.6, 1.6, out)})`, opacity: Math.sin(Math.PI * r) }} />
+            </>
+          )
+        })()}
 
         {/* 건너뛰기 (재생 중에만, 아래 가운데) */}
         {phase === 'playing' && (
