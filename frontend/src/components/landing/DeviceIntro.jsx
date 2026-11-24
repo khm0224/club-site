@@ -149,10 +149,10 @@ export function Laptop({ shown, open, power, closed = false, children }) {
   const up = open && !closed
   return (
     <div className="mx-auto w-full max-w-[1120px]" style={{ opacity: shown ? 1 : 0.001, transition: 'opacity 450ms ease' }}>
-      <div className="relative z-20" style={{ perspective: '6000px', perspectiveOrigin: '50% 40%' }}>
+      <div className="relative z-20" style={{ perspective: '12000px', perspectiveOrigin: '50% 21%' }}>
         {/* 뚜껑(화면) */}
         <div
-          className="relative mx-auto w-[93%] rounded-t-[24px] rounded-b-[6px] bg-[linear-gradient(180deg,#34373f_0%,#1b1d22_60%,#121317_100%)] p-[12px] pb-[16px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),inset_0_1px_0_rgba(255,255,255,0.18),0_40px_70px_-30px_rgba(15,23,42,0.5)]"
+          className="relative mx-auto w-[96%] rounded-t-[24px] rounded-b-[6px] bg-[linear-gradient(180deg,#34373f_0%,#1b1d22_60%,#121317_100%)] p-[12px] pb-[16px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),inset_0_1px_0_rgba(255,255,255,0.18),0_40px_70px_-30px_rgba(15,23,42,0.5)]"
           style={{
             transformOrigin: '50% 100%',
             transformStyle: 'preserve-3d',
@@ -170,7 +170,7 @@ export function Laptop({ shown, open, power, closed = false, children }) {
           <span aria-hidden="true" className="absolute inset-0 rounded-t-[24px] rounded-b-[6px] bg-[linear-gradient(180deg,#e9ebef_0%,#d5d9df_55%,#c3c8cf_100%)] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]" style={{ transform: `translateZ(-${LID_T}px)` }} />
           {/* 카메라 */}
           <span className="absolute left-1/2 top-[4px] h-[5px] w-[5px] -translate-x-1/2 rounded-full bg-[#06070a] shadow-[0_0_0_1px_rgba(255,255,255,0.08),inset_0_0_1px_1px_rgba(80,100,160,0.6)]" />
-          <div className="relative overflow-hidden rounded-[8px] bg-black">
+          <div data-screen className="relative overflow-hidden rounded-[8px] bg-black">
             {children}
             {/* 전원: 꺼진 화면 → 가운데 로고 → 켜짐 */}
             <div className="absolute inset-0 z-[60] grid place-items-center bg-[#05060a]" style={{ opacity: power === 'on' ? 0 : 1, transition: 'opacity 600ms ease', pointerEvents: power === 'on' ? 'none' : 'auto' }}>
@@ -185,15 +185,15 @@ export function Laptop({ shown, open, power, closed = false, children }) {
           <span className="absolute bottom-[4px] left-1/2 h-[6px] w-16 -translate-x-1/2 rounded-full bg-white/[0.04]" />
         </div>
       </div>
-      {/* 본체 윗면(키보드 판): 살짝 위에서 내려다본 사다리꼴 (안쪽 폭 = 뚜껑 폭) → 본체 깊이 · 두께가 보임. 경첩 그림자 · 키보드 자리 · 트랙패드 */}
-      <div className="relative z-10 mx-auto h-[34px] w-full" style={{ clipPath: 'polygon(3.5% 0, 96.5% 0, 100% 100%, 0 100%)', background: 'linear-gradient(180deg,#c3c7ce 0%,#e2e4e8 28%,#eef0f3 100%)' }}>
-        <span className="absolute inset-x-[3.5%] top-0 h-[4px] bg-[linear-gradient(180deg,#24272d,#7d828c)]" />
-        <span className="absolute left-[11%] right-[11%] top-[7px] h-[13px] opacity-60" style={{ clipPath: 'polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%)', background: 'repeating-linear-gradient(90deg,#aeb3bc 0 18px,#c4c8cf 18px 20px)' }} />
-        <span className="absolute left-1/2 top-[23px] h-[9px] w-[20%] -translate-x-1/2 rounded-[3px] bg-[#dfe2e6] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.06)]" />
+      {/* 본체 윗면(키보드 판): 얇게 (주인공은 화면). 살짝 위에서 내려다본 사다리꼴 (안쪽 폭 = 뚜껑 폭) · 경첩 그림자 · 키보드 자리 · 트랙패드 */}
+      <div className="relative z-10 mx-auto h-[24px] w-full" style={{ clipPath: 'polygon(2% 0, 98% 0, 100% 100%, 0 100%)', background: 'linear-gradient(180deg,#c3c7ce 0%,#e2e4e8 28%,#eef0f3 100%)' }}>
+        <span className="absolute inset-x-[2%] top-0 h-[3px] bg-[linear-gradient(180deg,#24272d,#7d828c)]" />
+        <span className="absolute left-[9%] right-[9%] top-[5px] h-[9px] opacity-60" style={{ clipPath: 'polygon(1% 0, 99% 0, 100% 100%, 0 100%)', background: 'repeating-linear-gradient(90deg,#aeb3bc 0 18px,#c4c8cf 18px 20px)' }} />
+        <span className="absolute left-1/2 top-[16px] h-[6px] w-[20%] -translate-x-1/2 rounded-[3px] bg-[#dfe2e6] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.06)]" />
       </div>
       {/* 본체 앞면: 얇은 알루미늄 판 + 엄지 홈 */}
-      <div className="relative z-10 mx-auto h-[16px] w-full rounded-b-[20px] rounded-t-[2px] bg-[linear-gradient(180deg,#f3f4f7_0%,#dcdfe5_35%,#b8bdc7_75%,#9aa0ab_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(0,0,0,0.12)]">
-        <span className="absolute left-1/2 top-0 h-[6px] w-[14%] -translate-x-1/2 rounded-b-[12px] bg-[linear-gradient(180deg,#a9aeb8,#d4d7dd)] shadow-[inset_0_1px_3px_rgba(0,0,0,0.3)]" />
+      <div className="relative z-10 mx-auto h-[12px] w-full rounded-b-[16px] rounded-t-[2px] bg-[linear-gradient(180deg,#f3f4f7_0%,#dcdfe5_35%,#b8bdc7_75%,#9aa0ab_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(0,0,0,0.12)]">
+        <span className="absolute left-1/2 top-0 h-[4px] w-[14%] -translate-x-1/2 rounded-b-[10px] bg-[linear-gradient(180deg,#a9aeb8,#d4d7dd)] shadow-[inset_0_1px_3px_rgba(0,0,0,0.3)]" />
       </div>
       {/* 바닥 그림자 */}
       <div className="mx-auto -mt-1 h-5 w-[88%] rounded-[50%] bg-slate-900/20 blur-[10px]" />

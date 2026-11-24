@@ -23,8 +23,10 @@ export const TAG = '화주와 기사님을 잇다'
  * 로고 장면 한 겹.
  * load = 0~1 (스크롤: 단어가 나타나고 선이 70%까지 차오름), tl = 0~1 (자동 재생: 이어짐 → 붙음 → 심볼 → 화물 쏙 → 소개),
  * exit = 0~1 (자동 재생: 글이 빠지고 심볼이 휴대폰 화면으로), to = { x, y, size } (심볼이 들어갈 자리 · 크기)
+ * into = true: 글은 남기고 "심볼 + 화물잇다" 덩어리째 to 자리(노트북 화면 가운데 로고)로 작아져 들어감 (size = 그 자리 심볼 크기)
+ * fade = 0~1: 들어간 뒤 사라짐 (그 자리 로고와 겹쳐 바뀜)
  */
-export function BrandLayer({ w, h, load, tl, exit, to }) {
+export function BrandLayer({ w, h, load, tl, exit, to, into = false, fade = 0 }) {
   const w1Ref = useRef(null)
   const w2Ref = useRef(null)
   const [ws, setWs] = useState([150, 150])
@@ -71,15 +73,18 @@ export function BrandLayer({ w, h, load, tl, exit, to }) {
   const breathe = tl > 0 ? 0 : 0.25 * Math.sin(load * 40)
   // 심볼: 제자리 → 휴대폰 화면 가운데로 줄어듦
   const e = ease(exit)
-  const icx = mix(iconCx, to.x, e)
-  const icy = mix(cy, to.y, e)
-  const iscale = mix(mix(0.5, 1, iconIn) * (1 + 0.07 * bump), to.size / ICON, e)
+  const ie = into ? 0 : e // 덩어리째 들어갈 때는 아래 묶음(group)이 움직임
+  const icx = mix(iconCx, to.x, ie)
+  const icy = mix(cy, to.y, ie)
+  const iscale = mix(mix(0.5, 1, iconIn) * (1 + 0.07 * bump), to.size / ICON, ie)
+  // 덩어리째: 가운데(cx, cy)를 기준으로 줄이며 to 자리로
+  const group = into ? { transform: `translate(${(to.x - cx) * e}px, ${(to.y - cy) * e}px) scale(${mix(1, to.size / ICON, e)})`, transformOrigin: `${cx}px ${cy}px` } : undefined
 
   const word = 'absolute left-0 top-0 whitespace-nowrap font-extrabold leading-none tracking-tight'
-  const wordStyle = (x) => ({ fontSize: FONT, transform: `translate(${x}px, ${cy - FONT / 2 + (1 - wordsIn) * 24}px)`, opacity: wordsIn * gone })
+  const wordStyle = (x) => ({ fontSize: FONT, transform: `translate(${x}px, ${cy - FONT / 2 + (1 - wordsIn) * 24}px)`, opacity: wordsIn * (into ? 1 : gone) })
 
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 text-white">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 text-white" style={fade > 0 ? { opacity: 1 - fade } : undefined}>
       {/* 경로 선: 옅은 바탕 선 + 그려지는 선(킥 색) */}
       <svg className="absolute inset-0" width={w} height={h} style={{ opacity: wordsIn * (1 - join) * gone }}>
         <line x1={ax} y1={cy} x2={bx} y2={cy} stroke="rgba(255,255,255,0.18)" strokeWidth="2" strokeDasharray="2 10" strokeLinecap="round" />
@@ -88,6 +93,7 @@ export function BrandLayer({ w, h, load, tl, exit, to }) {
         <circle cx={bx} cy={cy} r="7" fill={draw >= 1 ? 'white' : 'none'} stroke="white" strokeWidth="2.5" />
       </svg>
 
+      <div className="absolute inset-0" style={group}>
       <span ref={w1Ref} className={word} style={wordStyle(x1)}>화물</span>
       <span ref={w2Ref} className={word} style={wordStyle(x2)}>잇다</span>
 
@@ -102,10 +108,11 @@ export function BrandLayer({ w, h, load, tl, exit, to }) {
       {/* 로고 심볼 */}
       <span
         className="absolute left-0 top-0"
-        style={{ transform: `translate(${icx - ICON / 2}px, ${icy - ICON / 2}px) scale(${iscale})`, opacity: seg(tl, 0.3, 0.38) * (1 - seg(exit, 0.92, 1)) }}
+        style={{ transform: `translate(${icx - ICON / 2}px, ${icy - ICON / 2}px) scale(${iscale})`, opacity: seg(tl, 0.3, 0.38) * (into ? 1 : 1 - seg(exit, 0.92, 1)) }}
       >
         <LogoMark style={{ width: ICON, height: ICON, display: 'block' }} />
       </span>
+      </div>
 
       {/* 한 줄 소개 */}
       <p
