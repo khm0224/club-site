@@ -471,3 +471,6 @@ body {
 .bed-drop { opacity: 0; animation: bed-drop 420ms cubic-bezier(.2,.9,.3,1.15) both; }
 @keyframes bed-drop { 0% { opacity: 0; transform: translateY(-10px) scale(1.18); box-shadow: 0 14px 18px rgba(15,23,42,0.12); } 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .bed-drop { animation: none; opacity: 1; } }
+
+/* 진행 상황 예시: 완료 뒤 처음부터 다시까지 남은 시간 막대 (ProgressPreview) */
+@keyframes loop-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }

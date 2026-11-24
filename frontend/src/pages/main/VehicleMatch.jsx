@@ -3,15 +3,13 @@ import TruckPhoto from '../../components/trucks/TruckPhoto'
 import { TRUCK_IMG } from '../../components/trucks/truckImages'
 import { FOCUS } from '../../components/common/ui'
 import { VEHICLE_TYPES } from '../../utils/format'
-import { useReducedMotion } from '../../utils/useReducedMotion'
-import { useInView } from './shared'
 
 /*
  * 차량 안내 (#vehicle): 가운데 한 대에 집중하는 차종 넘기기 + "요청은 모든 기사님에게 보이고, 맞는 차만 지원" 예시
  * - 위: 가운데 카드 하나가 크게, 양옆 두 대씩은 작게(85% · 64%) 보임 → 무엇이 있는지는 보이되 눈은 가운데로.
  *   아래 차종 이름 줄(누르면 바로 그 차) · 그 양옆 좌우 화살표(44px, 가운데 카드를 가리지 않게) · 이름 줄에서 ← → · 옆 카드 누르기로 넘김. 끝에서 처음으로 돌아감(5대 원형).
  *   옆 카드는 사진만 살짝 옅게, 이름 글자는 흐리게 하지 않음.
- * - 아래: 톤수별 적재함(1 · 2.5 · 5톤)을 위에서 본 그림 — 같은 비율이라 크기 차이가 보이고, 팔레트가 차례로 실림 → "팔레트 약 n개". 가운데 차가 바뀌면 다시
+ * - 차량에 집중: 가운데 카드를 크게(사진 크게 · 차종 이름 · 어떤 차인지 · 이 차종 요청에 지원하는 차 · 톤수), 아래 예시 판은 두지 않음
  *   판정은 백엔드 Vehicle.canCarry 의 차종 · 톤수 부분과 같음: 같은 차종이거나 대신 가능한 차종(탑차 ← 윙바디, 냉장탑차 ← 냉동탑차),
  *   그리고 톤수가 요청 톤수 이상. (리프트 · 차량 상태 같은 다른 조건은 이 예시에서 다루지 않는다고 밝힘)
  * - 넘기는 움직임은 transform · opacity 만(450ms). 움직임 줄이기면 바로 바뀌고 예시는 결과만.
@@ -32,39 +30,25 @@ const label = (t) => VEHICLE_TYPES.find((v) => v.value === t)?.label ?? t
 // 대신 가능한 차종 (Vehicle.substitutes 와 같음)
 const SUBSTITUTES = { BOX: ['WING_BODY'], REFRIGERATED: ['FREEZER'] }
 const canTake = (t) => [t, ...(SUBSTITUTES[t] ?? [])].map(label).join(' · ')
-// 톤수별 적재함 (안쪽 길이 × 폭, m) — 국내 카고 흔한 크기의 대략값. 팔레트 = 1.1m × 1.1m 표준
-// 탑차 · 냉장 · 냉동탑차는 벽 두께만큼 조금 작음 (화면에 밝힘)
-const BEDS = [
-  { ton: 1, len: 2.85, wid: 1.63 },
-  { ton: 2.5, len: 4.3, wid: 1.85 },
-  { ton: 5, len: 6.2, wid: 2.35 },
-]
-const PALLET = 1.1
-const PX = 46 // 1m = 46px
-
 // 가운데에서 몇 칸 떨어졌는지 (-2 ~ 2, 원형)
 const offsetOf = (i, cur) => ((((i - cur) % N) + N + 2) % N) - 2
 // 칸별 위치 (카드 폭 기준 %) · 크기 · 겹침 순서 · 사진 진하기
 const SLOT = {
   0: { x: 0, s: 1, z: 30, img: 1 },
-  1: { x: 88, s: 0.85, z: 20, img: 0.8 },
-  2: { x: 150, s: 0.64, z: 10, img: 0.6 },
+  1: { x: 80, s: 0.8, z: 20, img: 0.75 },
+  2: { x: 138, s: 0.6, z: 10, img: 0.55 },
 }
 
 export default function VehicleMatch() {
-  const reduce = useReducedMotion()
   const ref = useRef(null)
   const stripRef = useRef(null)
-  const seen = useInView(ref, { threshold: 0.45, once: true })
   const [nav, setNav] = useState({ cur: 3, prev: 3 }) // 처음은 냉장탑차
-  const [run, setRun] = useState(0)
   const req = TYPES[nav.cur].value
 
   const goTo = (i, focus = false) => {
     const next = ((i % N) + N) % N
     if (next === nav.cur) return
     setNav((n) => ({ cur: next, prev: n.cur }))
-    setRun((r) => r + 1)
     if (focus) requestAnimationFrame(() => stripRef.current?.querySelectorAll('button')[next]?.focus())
   }
   const onStripKey = (e) => {
@@ -79,7 +63,7 @@ export default function VehicleMatch() {
     <div ref={ref}>
       {/* 넘기기 (그림 · 넘기는 단추). 화면 읽기는 아래 이름 줄 + 알림 한 줄로. 맨 끝 카드가 화면 끝에서 잘리는 곳은 옅게 사라지게 */}
       <div className="relative [mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]">
-        <div className="relative mx-auto h-[284px] w-[min(380px,74vw)] sm:h-[262px]">
+        <div className="relative mx-auto h-[408px] w-[min(540px,78vw)]">
           {TYPES.map((v, i) => {
             const off = offsetOf(i, nav.cur)
             const was = offsetOf(i, nav.prev)
@@ -96,20 +80,25 @@ export default function VehicleMatch() {
                 style={{ transform: `translateX(${Math.sign(off) * slot.x}%) scale(${slot.s})`, zIndex: slot.z }}
                 className={`absolute inset-0 flex flex-col overflow-hidden rounded-2xl bg-white text-left ring-1 ease-out motion-reduce:transition-none ${wrapped ? 'transition-none motion-safe:animate-[co-fade_300ms_ease-out_both]' : 'transition-[transform,box-shadow] duration-[450ms]'} ${center ? 'cursor-default shadow-[0_16px_40px_rgba(15,23,42,0.10)] ring-2 ring-indigo-700' : 'cursor-pointer ring-slate-200 hover:ring-slate-300'}`}
               >
-                <span className="flex h-[168px] shrink-0 items-end justify-center bg-gradient-to-b from-sky-50 to-indigo-50 px-5 pb-2.5">
-                  <span className="block w-full max-w-[260px] transition-opacity duration-[450ms] motion-reduce:transition-none" style={{ opacity: slot.img }}>
-                    {v.value === 'BOX' ? <BoxVanPhoto imgClassName="max-h-[146px] !w-auto mx-auto" /> : <TruckPhoto type={v.value} imgClassName="max-h-[146px] !w-auto mx-auto" />}
+                <span className="relative flex h-[270px] shrink-0 items-end justify-center overflow-hidden bg-[radial-gradient(120%_90%_at_50%_100%,#e0e7ff_0%,#f0f9ff_55%,#f8fafc_100%)] px-6 pb-4">
+                  {/* 바닥 선 · 옅은 그림자 자리 */}
+                  <span aria-hidden="true" className="absolute inset-x-8 bottom-4 h-px bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
+                  <span className="relative block w-full max-w-[430px] transition-opacity duration-[450ms] motion-reduce:transition-none" style={{ opacity: slot.img }}>
+                    {v.value === 'BOX' ? <BoxVanPhoto imgClassName="max-h-[236px] !w-auto mx-auto" /> : <TruckPhoto type={v.value} imgClassName="max-h-[236px] !w-auto mx-auto" />}
                   </span>
                 </span>
-                <span className="flex flex-1 flex-col px-5 pb-3.5 pt-3">
-                  <span className="flex items-center gap-2 text-[22px] font-bold leading-7 text-slate-900">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={center ? 'text-indigo-700' : 'text-slate-500'} aria-hidden="true"><path d={v.mark} /></svg>
+                <span className="flex flex-1 flex-col px-6 pb-5 pt-4">
+                  <span className="flex items-center gap-2.5 text-[26px] font-bold leading-8 text-slate-900">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={center ? 'text-indigo-700' : 'text-slate-500'} aria-hidden="true"><path d={v.mark} /></svg>
                     {v.label}
-                    <span className="ml-auto text-[15px] font-medium text-slate-600">{v.hint}</span>
+                    <span className="ml-auto text-[16px] font-medium text-slate-600">{v.hint}</span>
                   </span>
-                  {/* 이 차종 요청에 지원할 수 있는 차 (가운데 카드에서만 진하게) */}
-                  <span className={`mt-1.5 text-[15px] leading-snug transition-opacity duration-300 motion-reduce:transition-none ${center ? 'text-slate-700 opacity-100' : 'opacity-0'}`}>
-                    이 차종 요청엔 <b className="font-semibold text-slate-900">{canTake(v.value)}</b> 기사님이 지원해요
+                  {/* 가운데 카드에서만: 이 차종 요청에 지원하는 차 · 고를 수 있는 톤수 */}
+                  <span className={`mt-3 grid gap-2 text-[15px] leading-6 transition-opacity duration-300 motion-reduce:transition-none ${center ? 'opacity-100' : 'opacity-0'}`}>
+                    <span className="flex items-baseline gap-3"><span className="w-[72px] shrink-0 text-slate-600">지원하는 차</span><b className="font-semibold text-slate-900">{canTake(v.value)}</b></span>
+                    <span className="flex items-center gap-3"><span className="w-[72px] shrink-0 text-slate-600">톤수</span>
+                      <span className="flex gap-1.5">{['1톤', '2.5톤', '5톤'].map((t) => <span key={t} className="inline-flex h-7 items-center rounded-md bg-slate-100 px-2.5 text-[14px] font-semibold text-slate-800">{t}</span>)}</span>
+                    </span>
                   </span>
                 </span>
               </button>
@@ -143,70 +132,6 @@ export default function VehicleMatch() {
       </div>
       <p className="sr-only" aria-live="polite">{TYPES[nav.cur].label}, {N}개 중 {nav.cur + 1}번째. 이 차종 요청엔 {canTake(req)} 기사님이 지원해요.</p>
 
-      {/* 톤수별 적재함: 위에서 본 적재함에 팔레트가 차례로 실림 (차종을 바꾸면 다시) */}
-      <LoadBeds key={`beds-${run}`} req={req} play={seen && !reduce} />
-    </div>
-  )
-}
-
-/**
- * 톤수별 적재함 비교 (1톤 · 2.5톤 · 5톤): 위에서 본 적재함 (앞 = 왼쪽 운전석), 길이 · 폭은 같은 비율(1m = 46px)이라 크기 차이가 그대로 보임
- * 화면에 들어오면 팔레트(상자 실린 1.1m 판)가 앞쪽부터 한 칸씩 내려앉음 → 오른쪽에 "팔레트 약 n개". 움직임 줄이기 · 휴대폰은 다 실린 모습
- */
-function LoadBeds({ req, play }) {
-  // 팔레트 순서 (1톤 → 2.5톤 → 5톤, 앞쪽부터) — 앞 판들의 개수 합
-  const starts = BEDS.map((_, i) => BEDS.slice(0, i).reduce((a, b) => a + Math.floor(b.len / PALLET) * Math.floor(b.wid / PALLET), 0))
-  return (
-    <div className="mt-4 rounded-3xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[14px] font-semibold text-indigo-700">톤수별 적재함</p>
-          <p className="mt-0.5 text-[20px] font-bold leading-7 text-slate-900">{label(req)}, 몇 톤이면 다 실릴까요?</p>
-        </div>
-        <p className="flex items-center gap-2 text-[14px] text-slate-600">
-          <span aria-hidden="true" className="inline-block h-4 w-4 rounded-[3px] bg-[#d9a86a] ring-1 ring-[#b9874b]" />팔레트 1.1m × 1.1m
-        </p>
-      </div>
-      <ul className="mt-5 grid gap-4">
-        {BEDS.map((b, bi) => {
-          const cols = Math.floor(b.len / PALLET)
-          const rows = Math.floor(b.wid / PALLET)
-          const n = cols * rows
-          return (
-            <li key={b.ton} className="grid items-center gap-x-5 gap-y-2 sm:grid-cols-[88px_minmax(0,1fr)_150px]">
-              <p className="text-[18px] font-bold tabular-nums text-slate-900">{b.ton}톤</p>
-              {/* 위에서 본 차: 운전석(왼쪽) + 적재함 */}
-              <div className="flex min-w-0 items-center overflow-x-auto" aria-hidden="true">
-                <span className="relative mr-1 shrink-0 rounded-l-[14px] rounded-r-[4px] bg-[linear-gradient(90deg,#4338ca,#6366f1)]" style={{ width: 34, height: b.wid * PX * 0.82 }}>
-                  <span className="absolute inset-y-[18%] left-[18%] w-[30%] rounded-[3px] bg-indigo-200/80" />
-                </span>
-                <span className="relative shrink-0 rounded-[4px] border-2 border-slate-300 bg-[repeating-linear-gradient(90deg,#f1f5f9_0_10px,#e8edf3_10px_11px)]" style={{ width: b.len * PX, height: b.wid * PX }}>
-                  <span className="absolute inset-[3px] grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${cols}, ${PALLET * PX - 4}px)`, gridTemplateRows: `repeat(${rows}, ${PALLET * PX - 4}px)` }}>
-                    {Array.from({ length: n }, (_, k) => {
-                      const d = (starts[bi] + k) * 110
-                      return (
-                        // 팔레트 하나 = 나무 판(테두리) 위 상자 4개 (2 × 2, 상자마다 가운데 테이프 한 줄)
-                        <span key={k} className={`grid grid-cols-2 grid-rows-2 gap-[2px] rounded-[3px] bg-[#b07a3f] p-[3px] shadow-[0_2px_3px_rgba(15,23,42,0.2)] ${play ? 'bed-drop' : ''}`} style={play ? { animationDelay: `${300 + d}ms` } : undefined}>
-                          {[0, 1, 2, 3].map((c) => (
-                            <span key={c} className="relative rounded-[2px] bg-[linear-gradient(135deg,#efc68c,#d9a463)] shadow-[inset_0_0_0_1px_rgba(120,80,30,0.25)]">
-                              <span className="absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-[rgba(250,236,205,0.9)]" />
-                            </span>
-                          ))}
-                        </span>
-                      )
-                    })}
-                  </span>
-                </span>
-                <span className="ml-3 shrink-0 text-[14px] tabular-nums text-slate-600">{b.len}m × {b.wid}m</span>
-              </div>
-              <p className="text-[15px] text-slate-700 sm:text-right">팔레트 <b className="text-[20px] font-bold tabular-nums text-slate-900">약 {n}</b>개</p>
-            </li>
-          )
-        })}
-      </ul>
-      <p className="mt-4 text-[14px] text-slate-600">
-        대략값이에요. 같은 톤수도 차마다 조금씩 달라요{req !== 'CARGO' ? ' (탑차 · 냉장 · 냉동탑차는 벽 두께만큼 조금 작아요)' : ''}. 요청할 때 화물 크기 · 무게를 적으면 맞는 차만 지원해요.
-      </p>
     </div>
   )
 }
