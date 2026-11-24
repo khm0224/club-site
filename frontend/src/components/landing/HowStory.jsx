@@ -493,9 +493,18 @@ const StepText = memo(function StepText({ step, go }) {
   )
 })
 
+// 장면마다 화면에서 볼 곳 하나만 또렷하게, 나머지는 옅게 (왼쪽 단계 글이 말하는 곳으로 눈이 가게)
+//   1단계 요청 제목 · 상태 / 2단계 운송 경로 · 기사님 카드 / 3 · 4단계 진행 단계 줄 / 완료 = 완료 카드(나머지는 뒤로 흐림)
+const SPOT = ['top', 'map', 'map', 'now', 'now', 'now', null]
+const dim = (f, area) => {
+  const off = f != null && f !== area
+  return { opacity: off ? 0.32 : 1, filter: off ? 'saturate(0.35)' : 'none', transition: 'opacity 500ms ease, filter 500ms ease' }
+}
+
 /** 노트북 안 화주 요청 상세 화면 (장면 k). 스크롤마다 다시 그리지 않게 memo */
 const HowScreen = memo(function HowScreen({ k }) {
   const { data, now, note } = PHASES[k]
+  const f = SPOT[k]
   return (
     <div className="overflow-hidden bg-white" style={{ height: SCREEN_H }}>
     {/* 16:10 화면을 채우도록 안의 앱 화면을 SCREEN_ZOOM 배로 (CSS zoom: 글자가 흐려지지 않게 다시 배치) */}
@@ -508,17 +517,24 @@ const HowScreen = memo(function HowScreen({ k }) {
         <span className="ml-auto rounded-md bg-slate-100 px-2 py-0.5 text-[14px] font-semibold text-slate-600">로그인 후 화면</span>
       </div>
       <div className="relative flex min-h-0 flex-1 bg-page">
-        <OfficeRail count={notesUpTo(k)} note={note ? { k, title: note } : null} />
+        <div className="flex" style={dim(f, 'rail')}><OfficeRail count={notesUpTo(k)} /></div>
         <div className="min-w-0 flex-1 p-4">
-          <DetailTop data={data} now={now} />
+          <div style={dim(f, 'top')}><DetailTop data={data} now={now} /></div>
           <div className="mt-3 grid grid-cols-[minmax(0,1fr)_288px] items-stretch gap-4">
             <div className="grid content-start gap-3">
-              <NowBox data={data} now={now} />
-              <TimesCard data={data} now={now} arriveMs={arriveOf(data)} late={false} delay={0} />
+              <div style={dim(f, 'now')}><NowBox data={data} now={now} /></div>
+              <div style={dim(f, 'times')}><TimesCard data={data} now={now} arriveMs={arriveOf(data)} late={false} delay={0} /></div>
             </div>
-            <ProgressMap data={data} reduce={false} driver={DRIVER} />
+            <div className="grid" style={dim(f, 'map')}><ProgressMap data={data} reduce={false} driver={DRIVER} /></div>
           </div>
         </div>
+        {/* 화주 알림 (종에 들어오는 알림 제목): 제목을 가리지 않게 화면 오른쪽 아래에 잠깐 떴다 사라짐 */}
+        {note && (
+          <div key={k} className="ln-peek absolute bottom-4 right-4 z-20 w-[260px] rounded-xl bg-white px-4 py-3 text-left shadow-[0_12px_32px_rgba(15,23,42,0.16)] ring-1 ring-slate-200">
+            <p className="flex items-center gap-1.5 text-[14px] text-slate-600"><span className="h-2 w-2 rounded-full bg-indigo-600" />운송 상태 변경 · 방금</p>
+            <p className="mt-0.5 text-[15px] font-bold leading-5 text-slate-900">{note}</p>
+          </div>
+        )}
         {k === LAST && <DoneCard data={data} now={now} />}
       </div>
     </div>
@@ -613,7 +629,7 @@ function MobileSteps({ data, now }) {
 }
 
 /** 화주 사이드바 윗부분 (그림, lg 이상): 운송 요청하기 · 알림 종(안 읽은 수) · 메뉴 아이콘. 알림이 들어오면 종 옆에 목록 한 줄이 잠깐 보임 */
-function OfficeRail({ count, note }) {
+function OfficeRail({ count }) {
   return (
     <div className="relative hidden w-16 shrink-0 flex-col items-center gap-1.5 border-r border-gray-200 bg-white py-3 lg:flex">
       <span className="grid h-10 w-10 place-items-center rounded-lg bg-indigo-700 text-white">
@@ -635,13 +651,6 @@ function OfficeRail({ count, note }) {
         </span>
       ))}
 
-      {/* 종 목록의 한 줄 (알림 종류 · 방금 / 제목). 장면마다 한 번 나타났다 사라짐 */}
-      {note && (
-        <div key={note.k} className="ln-peek absolute left-[60px] top-[52px] z-20 w-[248px] rounded-lg bg-white px-3.5 py-2.5 text-left shadow-[0_12px_32px_rgba(15,23,42,0.14)] ring-1 ring-slate-200">
-          <p className="flex items-center gap-1.5 text-[14px] text-slate-600"><span className="h-2 w-2 rounded-full bg-indigo-600" />운송 상태 변경 · 방금</p>
-          <p className="mt-0.5 text-[15px] font-bold leading-5 text-slate-900">{note.title}</p>
-        </div>
-      )}
     </div>
   )
 }
