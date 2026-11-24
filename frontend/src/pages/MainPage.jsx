@@ -730,7 +730,7 @@ function useQuickAnchorJump() {
 /* ───────────── 왼쪽 섹션 내비 (토스식) ─────────────
  * 선들이 기준 선(지금 섹션, 마우스를 올리면 마우스 높이) 근처에서 살짝 길어져 굴곡이 생김 — 멀수록 짧고 흐림
  * 마우스를 움직이면 굴곡이 부드럽게 따라옴 (선 하나하나가 아니라 높이를 소수로 계산). 마우스가 나가면 지금 섹션으로 돌아감
- * 기준 선 옆에만 아이콘 + 이름. 누르면 이동. 어두운 섹션 위에서는 흰색. 1440px 이상 화면에서만 보임
+ * 아이콘 + 이름은 마우스 · 키보드로 올렸을 때 가장 가까운 줄에만 (평소에는 선만). 누르면 이동. 어두운 섹션 위에서는 흰색. 1440px 이상 화면에서만 보임
  * 움직임은 transform(scaleX) · opacity 만. 움직임 줄이기면 바로 바뀜 */
 const SECTIONS = [
   { id: 'top', label: '처음으로' },
@@ -806,7 +806,7 @@ function SideNav() {
           const on = i === activeIdx
           const g = bend(i - focus)
           const width = BAR_MIN + (BAR - BAR_MIN) * g
-          const shown = i === labelIdx
+          const shown = hover != null && i === labelIdx // 이름은 마우스 · 키보드로 올렸을 때만
           return (
             <li key={s.id}>
               <a
