@@ -93,6 +93,23 @@ class P1PasswordTests extends Ver18SpringTest {
 		assertEquals(200, loginWith(email, "password123").status(), "비밀번호는 그대로");
 	}
 
+	@Test
+	void 현재_비밀번호를_다섯번_틀리면_429_잠긴_동안은_맞아도_거절() throws Exception {
+		String email = signup("p1-pw-lock");
+		String token = login(email);
+		for (int i = 1; i <= 4; i++) {
+			assertEquals(400, changePassword(token, "wrong-password", "newpass456").status(), i + "번째");
+		}
+		Res fifth = changePassword(token, "wrong-password", "newpass456");
+		assertEquals(429, fifth.status(), fifth.body());
+		assertEquals("비밀번호를 여러 번 틀렸습니다. 15분 후 다시 시도해 주세요.", field(fifth.body(), "message"));
+		assertEquals(429, changePassword(token, "password123", "newpass456").status(), "잠긴 동안은 맞는 비밀번호도 거절");
+		assertEquals(429, post("/api/users/me/withdraw", "{\"password\":\"password123\"}", token).status(),
+				"탈퇴의 비밀번호 확인도 같은 횟수로 셈");
+		assertEquals(200, get("/api/users/me", token).status(), "로그인은 그대로");
+		assertEquals(200, loginWith(email, "password123").status(), "로그인 실패 횟수와는 따로 셈");
+	}
+
 	private Res changePassword(String token, String current, String next) throws Exception {
 		return patch("/api/users/me/password",
 				"{\"currentPassword\":\"" + current + "\",\"newPassword\":\"" + next + "\"}", token);

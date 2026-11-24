@@ -33,6 +33,7 @@ public class UserServiceImpl implements UserService {
 	private final MyVerificationService myVerificationService;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
+	private final PasswordCheck passwordCheck;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -58,6 +59,7 @@ public class UserServiceImpl implements UserService {
 	 * 내 정보 수정 (4-3): 이름 · 이메일(로그인 아이디) · 연락처.
 	 * 이메일은 다른 회원과 겹치면 409. 번호나 이름이 바뀌면 본인인증 초기화 (User#changeProfile).
 	 * 인증이 끝난 기사는 이름을 못 바꿈: 면허 · 화물운송 자격을 그 이름으로 확인했으므로 (바꾸려면 고객센터)
+	 * 이메일(로그인 아이디)을 바꿀 때만 현재 비밀번호 확인 (보안 14-9): 로그인된 화면만으로 계정을 가져가지 못하게
 	 */
 	@Override
 	public UserResponse updateMe(Long userId, MyInfoUpdateRequest req) {
@@ -72,6 +74,10 @@ public class UserServiceImpl implements UserService {
 			if (userRepository.existsByEmailIgnoreCase(email)) {
 				throw BusinessException.conflict("이미 사용 중인 이메일입니다.");
 			}
+			if (req.getCurrentPassword() == null || req.getCurrentPassword().isEmpty()) {
+				throw BusinessException.badRequest("이메일을 바꾸려면 현재 비밀번호를 입력해 주세요.");
+			}
+			passwordCheck.confirm(user, req.getCurrentPassword(), "현재 비밀번호가 올바르지 않습니다.");
 		}
 
 		String name = req.getName() == null ? user.getName() : req.getName().trim();
@@ -107,9 +113,7 @@ public class UserServiceImpl implements UserService {
 	public LoginResult changePassword(Long userId, PasswordChangeRequest req) {
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
-		if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
-			throw BusinessException.badRequest("현재 비밀번호가 올바르지 않습니다.");
-		}
+		passwordCheck.confirm(user, req.currentPassword(), "현재 비밀번호가 올바르지 않습니다.");
 		if (passwordEncoder.matches(req.newPassword(), user.getPasswordHash())) {
 			throw BusinessException.badRequest("새 비밀번호는 현재 비밀번호와 달라야 합니다.");
 		}
