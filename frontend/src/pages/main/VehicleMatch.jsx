@@ -218,7 +218,7 @@ function MiniLaptop({ req, sent, pressing }) {
 
 /**
  * 기사님 휴대폰 (작은 그림). stage: -1 꺼짐 · 0 꺼짐(신호 오는 중) · 1 받아 봄(새 요청) · 2 판정
- * 맞는 차: 밝은 화면 + "지원 가능" + [지원하기], 살짝 떠오름 / 안 맞는 차: 화면이 어두워짐, 아래 이유
+ * 맞는 차: 밝은 화면 + "지원 가능" + [지원하기], 살짝 떠오름 / 안 맞는 차: 화면이 완전히 꺼짐(검정), 아래 이유
  */
 function MiniPhone({ car, req, n, stage, reduce }) {
   const v = verdict(req, car)
@@ -247,10 +247,10 @@ function MiniPhone({ car, req, n, stage, reduce }) {
               <span className={`col-start-1 row-start-1 flex h-8 items-center justify-center rounded-md bg-indigo-700 text-[14px] font-black text-white transition-[opacity,transform] duration-300 motion-reduce:transition-none ${ok ? 'opacity-100' : 'opacity-0'}`} style={{ transform: ok ? 'none' : 'translateY(4px)', transitionDelay: `${delay + 120}ms` }}>지원하기</span>
             </div>
           </div>
-          {/* 안 맞는 차: 화면이 어두워짐 */}
-          <div className="absolute inset-0 z-10 bg-slate-950 transition-opacity duration-500 motion-reduce:transition-none" style={{ opacity: no ? 0.78 : 0, transitionDelay: `${delay}ms` }} />
-          {/* 유리 반사 */}
-          <span className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(125deg,rgba(255,255,255,0.16),rgba(255,255,255,0)_40%)]" />
+          {/* 안 맞는 차: 화면이 완전히 꺼짐 (검정) */}
+          <div className="absolute inset-0 z-10 bg-black transition-opacity duration-500 motion-reduce:transition-none" style={{ opacity: no ? 1 : 0, transitionDelay: `${delay}ms` }} />
+          {/* 유리 반사: 켜진 화면에만 (꺼진 화면은 검정 그대로) */}
+          <span className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(125deg,rgba(255,255,255,0.16),rgba(255,255,255,0)_40%)] transition-opacity duration-500 motion-reduce:transition-none" style={{ opacity: on && !no ? 1 : 0, transitionDelay: `${delay}ms` }} />
         </div>
       </div>
       <p className="mt-2.5 text-[14px] leading-5 text-slate-600">{car.name}</p>
