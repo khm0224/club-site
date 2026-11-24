@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { createElement, useEffect, useRef, useState } from 'react'
 import { FOCUS } from '../../components/common/ui'
 
 // 메인 여러 구간이 같이 쓰는 값 · 훅 (MainPage 에서 나눠 옴)
@@ -38,7 +38,9 @@ export const TONNAGE_OPTIONS = ['1', '2.5', '5'].map((t) => ({ value: t, label: 
 
 export const BTN = `inline-flex items-center justify-center rounded-xl font-semibold transition-colors motion-reduce:transition-none ${FOCUS}`
 
-export const WRAP = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'
+// 메인 화면 폭 (토스식으로 넓게): 1440px 판 + 안쪽 여백. 섹션 · 히어로 · 머리줄이 같은 폭을 씀
+export const WIDE = 'max-w-[1440px]'
+export const WRAP = `mx-auto w-full ${WIDE} px-4 sm:px-6 lg:px-10`
 
 export const ease = (t) => 1 - (1 - t) ** 3
 
@@ -46,7 +48,7 @@ export const ease = (t) => 1 - (1 - t) ** 3
 // 섹션 머리 한 벌 (모든 섹션 같은 모양): 작은 남색 글(EYEBROW) → 큰 제목(H2) → 회색 설명(LEAD). 어두운 섹션은 EYEBROW_DARK
 export const EYEBROW = 'text-[17px] font-semibold text-indigo-700'
 export const EYEBROW_DARK = 'text-[17px] font-semibold text-indigo-300'
-export const H2 = 'text-[32px] font-bold leading-[1.3] tracking-[-0.025em] text-balance lg:text-[42px]'
+export const H2 = 'text-[32px] font-bold leading-[1.3] tracking-[-0.025em] text-balance lg:text-[42px] xl:text-[48px]'
 export const LEAD = 'text-[17px] leading-relaxed text-slate-600 lg:text-[19px]'
 // 섹션 안 행동 단추 한 벌: 주(남색) · 보조(옅은 회색). 높이 48 · 둥글기 12
 export const CTA = `inline-flex h-12 shrink-0 items-center justify-center rounded-lg bg-indigo-700 px-6 text-[16px] font-semibold text-white transition-colors hover:bg-indigo-800 active:bg-indigo-900 motion-reduce:transition-none ${FOCUS}`
@@ -134,4 +136,12 @@ export function useDesktop() {
     return () => mq.removeEventListener('change', f)
   }, [])
   return on
+}
+
+/** 토스식 바탕 세로선: 화면 폭 판(1440px)의 양쪽 끝에 옅은 선 두 줄 (PC만, 장식). 부모는 relative */
+export function GridLines() {
+  return createElement('span', {
+    'aria-hidden': 'true',
+    className: `pointer-events-none absolute inset-y-0 left-1/2 hidden w-full ${WIDE} -translate-x-1/2 border-x border-slate-900/[0.06] lg:block`,
+  })
 }

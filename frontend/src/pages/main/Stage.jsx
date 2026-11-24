@@ -9,10 +9,13 @@
  * - tight: 위아래 여백을 줄임 (진행 상황: 도로 띠 자리를 넓히려고)
  * - after: 가운데 내용 아래, 섹션 바닥에 붙는 전체 폭 띠 (진행 상황의 도로). 내용은 그 위 남은 높이에서 가운데
  */
+import { GridLines, WIDE } from './shared'
+
 export default function Stage({ id, className = '', tone, after, tight = false, children }) {
   return (
-    <section id={id} data-stage data-tone={tone} className={`${className} lg:flex lg:min-h-svh lg:flex-col lg:pt-16 lg:-scroll-mt-20`}>
-      <div className={`mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 py-16 sm:px-6 lg:px-8 ${tight ? 'lg:py-2' : 'lg:py-4'}`}>
+    <section id={id} data-stage data-tone={tone} className={`relative ${className} lg:flex lg:min-h-svh lg:flex-col lg:pt-16 lg:-scroll-mt-20`}>
+      <GridLines />
+      <div className={`relative mx-auto flex w-full ${WIDE} flex-1 flex-col justify-center px-4 py-16 sm:px-6 lg:px-10 ${tight ? 'lg:py-2' : 'lg:py-4'}`}>
         <div data-stage-inner>{children}</div>
       </div>
       {after}

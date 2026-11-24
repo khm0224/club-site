@@ -34,7 +34,7 @@ export default function PublicHeader({ links = [] }) {
           : 'bg-white/85 shadow-[0_1px_0_rgba(15,23,42,0.08),0_8px_24px_-12px_rgba(15,23,42,0.18)]'
       }`}
     >
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-6 px-4 sm:px-6 lg:px-10">
         <div className="flex items-center gap-10">
           <Link to="/" className={`inline-flex min-h-11 items-center rounded-md ${FOCUS}`}><Logo /></Link>
           {main && <SectionNav links={links} active={active} />}

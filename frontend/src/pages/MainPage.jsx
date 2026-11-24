@@ -10,7 +10,7 @@ import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, won } from '../utils/format'
 import { STATUS_TONE, statusLabel } from '../components/company/office'
-import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, EYEBROW, CTA, calcFee, useCountTo, useDesktop, useInView, FEE } from './main/shared'
+import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, EYEBROW, CTA, calcFee, useCountTo, useInView, FEE, GridLines } from './main/shared'
 import Stage from './main/Stage'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
 import SiteFooter from './main/SiteFooter'
@@ -55,6 +55,7 @@ export default function MainPage() {
       {/* ① 히어로 + 요금 검색 */}
       {/* 배경: 떠다니는 작은 택배 상자 (마우스를 올려 두면 모여서 상차 · 하차 핀 → 배달, HeroParcels) */}
       <section className="relative isolate flex flex-1 items-center bg-gradient-to-b from-indigo-50 to-page">
+        <GridLines />
         {SHOW_DECOR && <HeroParcels />}
         <div className={`${WRAP} relative grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
           {/* 휴대폰: 문구 → 요금 검색 → 그림 / PC: 문구 | 그림, 아래 요금 검색
@@ -262,111 +263,154 @@ const DRIVER_POINTS = [
 ]
 
 /* ───────────── 왜 화물잇다 (스토리의 시작) ─────────────
- * 첫 화면 바로 아래. "지금까지 이렇게 하던 일 → 화물잇다에서는" 네 줄로 왜 써야 하는지 한눈에.
- * 줄마다 자세히 보기 → 아래 강점 챕터(01 요금 · 02 기사와 차량 · 03 진행 상황)로 이동
- * 줄 모양: [그림 칸 + 항목 | 지금까지(회색, 그어 지움) | → | 화물잇다에서(옅은 남색 판, 굵게) | 자세히]
- * 연출 (줄이 화면에 처음 들어올 때 한 번, 줄마다 0.12초 차이): 지금까지 글에 줄이 그어짐 → 화살표가 밀려옴 → 남색 판이 올라오고 체크가 톡
- *   그어지는 줄만 배경 길이, 나머지는 transform · opacity. 휴대폰 · 움직임 줄이기면 처음부터 끝 모양
- * 휴대폰: 항목마다 판 하나(위 지금까지 · 아래 화물잇다 판) */
-const WHY_ICON = {
-  fee: 'M12 21a9 9 0 100-18 9 9 0 000 18zM8 9l1.6 6L12 10l2.4 5L16 9M7.5 12h9',
-  driver: 'M2 7h12v9H2zM14 10h4.5l3 3.2V16H14M6 19.5a2 2 0 100-4 2 2 0 000 4zM17.5 19.5a2 2 0 100-4 2 2 0 000 4z',
-  track: 'M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 1113 0c0 5.3-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
-  price: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3',
-}
+ * 첫 화면 바로 아래. 토스식 큰 카드 네 장: 카드 위 = 화물잇다 화면 예시(그림 칸), 아래 = 지금까지(회색, 그어 지움) → 화물잇다에서(굵은 제목)
+ * 카드를 누르면 아래 강점 챕터(01 요금 · 02 기사와 차량 · 03 진행 상황)로 이동
+ * PC(1280px~): 네 장이 한 줄로 화면 폭을 채움 / 그보다 좁으면 옆으로 넘기는 카드 줄(스크롤 · 스냅)
+ * 연출: 카드가 처음 보일 때 한 번, 카드마다 0.12초 차이로 지금까지 글에 줄이 그어짐 (배경 길이만). 움직임 줄이기면 처음부터 끝 모양
+ * 그림 칸 금액은 히어로 예시와 같은 조건(35km · 카고 1톤)을 calcFee 로 계산한 값 */
 const WHY = [
-  { k: '요금', icon: WHY_ICON.fee, before: '업체마다 전화해서 묻고, 흥정해서 정해요', after: '거리 · 차종 · 톤수를 넣으면 공식대로 바로 나와요', to: '#fee', more: '01 요금' },
-  { k: '기사', icon: WHY_ICON.driver, before: '아는 기사님께 하나씩 연락해 빈 차를 찾아요', after: '맞는 차를 가진 기사님이 지원하고, 그중에서 골라 맡겨요', to: '#vehicle', more: '02 기사와 차량' },
-  { k: '진행', icon: WHY_ICON.track, before: '도착했는지 기사님께 전화해서 확인해요', after: '출발 · 상차 · 하차가 시각과 함께 남아요', to: '#progress', more: '03 진행 상황' },
-  { k: '금액', icon: WHY_ICON.price, before: '끝나고 나서 추가 요금이 붙기도 해요', after: '요청할 때 본 금액 그대로예요', to: '#fee', more: '01 요금' },
+  { k: 'fee', before: '업체마다 전화해서 묻고, 흥정해서 정해요', after: '거리 · 차종 · 톤수를 넣으면 공식대로 바로 나와요', to: '#fee', more: '01 요금', tint: 'from-indigo-50 to-white' },
+  { k: 'driver', before: '아는 기사님께 하나씩 연락해 빈 차를 찾아요', after: '맞는 차를 가진 기사님이 지원하고, 그중에서 골라 맡겨요', to: '#vehicle', more: '02 기사와 차량', tint: 'from-sky-50 to-white' },
+  { k: 'track', before: '도착했는지 기사님께 전화해서 확인해요', after: '출발 · 상차 · 하차가 시각과 함께 남아요', to: '#progress', more: '03 진행 상황', tint: 'from-indigo-50 to-white' },
+  { k: 'price', before: '끝나고 나서 추가 요금이 붙기도 해요', after: '요청할 때 본 금액 그대로예요', to: '#fee', more: '01 요금', tint: 'from-slate-100 to-white' },
 ]
-const WHY_COLS = 'lg:grid-cols-[136px_minmax(0,0.9fr)_32px_minmax(0,1.4fr)_128px]'
+const WHY_FEE = calcFee({ km: 35, ton: 1 })
 
 function WhySection() {
   return (
-    <Stage id="why" className="bg-white">
-      <Reveal>
-        <p className={EYEBROW}>왜 화물잇다인가요</p>
-        <h2 className={`${H2} mt-2`}>
-          전화 돌리고 흥정하던 일,
-          <br />
-          화면 하나로 끝내요
-        </h2>
-        <p className={`${LEAD} mt-4 max-w-2xl`}>화주는 요금 · 기사 · 진행 상황을 한곳에서 보고, 기사님은 내 차에 맞는 일만 골라요.</p>
+    <Stage id="why" className="bg-page">
+      <Reveal className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
+        <div>
+          <p className={EYEBROW}>왜 화물잇다인가요</p>
+          <h2 className={`${H2} mt-2`}>
+            전화 돌리고 흥정하던 일,
+            <br />
+            화면 하나로 끝내요
+          </h2>
+        </div>
+        <p className={`${LEAD} max-w-[30rem] break-keep text-balance lg:text-right`}>화주는 요금 · 기사 · 진행 상황을 한곳에서 보고, 기사님은 내 차에 맞는 일만 골라요.</p>
       </Reveal>
 
-      <div className="mt-10 lg:mt-12">
-        {/* PC 머리 줄 */}
-        <div aria-hidden="true" className={`hidden items-center gap-x-6 pb-3 text-[15px] font-semibold lg:grid ${WHY_COLS}`}>
-          <span />
-          <span className="flex items-center gap-2 text-slate-500">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z" /></svg>
-            지금까지
-          </span>
-          <span />
-          <span className="flex items-center gap-2 pl-5 text-indigo-700">
-            <span className="grid h-5 w-5 place-items-center rounded-md bg-indigo-700 text-[11px] font-bold text-white">잇</span>
-            화물잇다에서
-          </span>
-          <span />
-        </div>
-        <ul className="grid gap-3 lg:gap-2">
-          {WHY.map((w, i) => <WhyRow key={w.k} w={w} i={i} />)}
-        </ul>
-      </div>
+      <ul className="-mx-4 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:-mx-10 lg:mt-12 lg:px-10 xl:mx-0 xl:grid xl:grid-cols-4 xl:gap-6 xl:overflow-visible xl:px-0 xl:pb-0 [&::-webkit-scrollbar]:hidden">
+        {WHY.map((w, i) => <WhyCard key={w.k} w={w} i={i} />)}
+      </ul>
+      <p className="mt-4 text-[14px] text-slate-600">카드 속 화면은 예시예요. 금액은 실제 요금 공식으로 계산했어요.</p>
     </Stage>
   )
 }
 
-function WhyRow({ w, i }) {
+function WhyCard({ w, i }) {
   const ref = useRef(null)
-  const desk = useDesktop()
-  const still = useReducedMotion() || !desk // 휴대폰 · 움직임 줄이기: 연출 없이 끝 모양
-  const seen = useInView(ref, { threshold: 0.6, once: true })
+  const still = useReducedMotion()
+  const seen = useInView(ref, { threshold: 0.4, once: true })
   const on = still || seen
-  const d = (ms) => ({ transitionDelay: still ? '0ms' : `${i * 120 + ms}ms` })
-  const T = `transition-[transform,opacity] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${still ? 'transition-none' : ''}`
   return (
-    <li ref={ref} className={`grid gap-3 rounded-2xl bg-page p-5 lg:items-center lg:gap-x-6 lg:rounded-none lg:border-t lg:border-slate-200 lg:last:border-b lg:bg-transparent lg:px-0 lg:py-4 ${WHY_COLS}`}>
-      {/* 항목 */}
-      <div className="flex items-center gap-3">
-        <span aria-hidden="true" className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700 ${T}`} style={{ ...d(0), transform: on ? 'none' : 'scale(.8)', opacity: on ? 1 : 0 }}>
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={w.icon} /></svg>
-        </span>
-        <p className="text-[17px] font-bold text-slate-900 lg:text-[18px]">{w.k}</p>
-      </div>
-
-      {/* 지금까지: 회색 글 + 그어지는 줄 */}
-      <p className="text-[16px] leading-relaxed text-slate-500 lg:text-[17px]">
-        <span className="sr-only">지금까지: </span>
-        {/* 줄이 여러 줄로 접혀도 줄마다 그어지게: 배경 선(box-decoration-break: clone)의 길이를 0 → 100% */}
-        <span
-          className="transition-[background-size] duration-700 ease-[cubic-bezier(.65,0,.35,1)] [box-decoration-break:clone] motion-reduce:transition-none"
-          style={{ ...d(250), backgroundImage: 'linear-gradient(var(--color-slate-400), var(--color-slate-400))', backgroundRepeat: 'no-repeat', backgroundPosition: '0 58%', backgroundSize: `${on ? 100 : 0}% 1.5px`, WebkitBoxDecorationBreak: 'clone' }}
-        >
-          {w.before}
-        </span>
-      </p>
-
-      {/* 화살표 */}
-      <span aria-hidden="true" className={`hidden text-indigo-400 lg:block ${T}`} style={{ ...d(700), transform: on ? 'none' : 'translateX(-10px)', opacity: on ? 1 : 0 }}>
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-      </span>
-
-      {/* 화물잇다에서: 옅은 남색 판 */}
-      <p className={`flex items-start gap-3 rounded-xl bg-indigo-50 px-4 py-3.5 text-[17px] font-semibold leading-relaxed text-slate-900 lg:px-5 lg:py-4 lg:text-[18px] ${T}`} style={{ ...d(800), transform: on ? 'none' : 'translateY(10px)', opacity: on ? 1 : 0 }}>
-        <span aria-hidden="true" className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-700 text-white transition-transform duration-300 ease-[cubic-bezier(.3,1.6,.5,1)] motion-reduce:transition-none lg:mt-1`} style={{ ...d(1050), transform: on ? 'none' : 'scale(0)' }}>
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-        </span>
-        <span><span className="sr-only">화물잇다에서: </span>{w.after}</span>
-      </p>
-
-      {/* 자세히 */}
-      <a href={w.to} className={`inline-flex min-h-11 w-fit items-center gap-1 rounded-lg text-[15px] font-semibold text-indigo-700 hover:text-indigo-900 lg:justify-self-end ${FOCUS}`}>
-        {w.more}
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+    <li ref={ref} className="w-[78vw] max-w-[320px] shrink-0 snap-start xl:w-auto xl:max-w-none">
+      <a
+        href={w.to}
+        className={`group flex h-full flex-col rounded-2xl bg-white p-3 shadow-card ring-1 ring-slate-200/70 transition-[translate,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-float motion-reduce:transition-none ${FOCUS}`}
+      >
+        {/* 그림 칸: 화물잇다 화면 예시 (장식) */}
+        <div aria-hidden="true" className={`relative grid aspect-[10/9] place-items-center overflow-hidden rounded-xl bg-gradient-to-b ${w.tint}`}>
+          <WhyArt k={w.k} />
+        </div>
+        <div className="flex flex-1 flex-col px-3 pb-2 pt-5">
+          <p className="text-[15px] leading-relaxed text-slate-500">
+            <span className="sr-only">지금까지: </span>
+            {/* 여러 줄로 접혀도 줄마다 그어지게: 배경 선(box-decoration-break: clone)의 길이 0 → 100% */}
+            <span
+              className="transition-[background-size] duration-700 ease-[cubic-bezier(.65,0,.35,1)] [box-decoration-break:clone] motion-reduce:transition-none"
+              style={{ transitionDelay: still ? '0ms' : `${i * 120 + 200}ms`, backgroundImage: 'linear-gradient(var(--color-slate-400), var(--color-slate-400))', backgroundRepeat: 'no-repeat', backgroundPosition: '0 58%', backgroundSize: `${on ? 100 : 0}% 1.5px`, WebkitBoxDecorationBreak: 'clone' }}
+            >
+              {w.before}
+            </span>
+          </p>
+          <p className="mt-1.5 text-[19px] font-bold leading-snug text-balance text-slate-900 2xl:text-[20px]">
+            <span className="sr-only">화물잇다에서: </span>
+            {w.after}
+          </p>
+          <span className="mt-auto inline-flex items-center gap-1 pt-5 text-[15px] font-semibold text-indigo-700 group-hover:text-indigo-900">
+            {w.more}
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none"><path d="M9 6l6 6-6 6" /></svg>
+          </span>
+        </div>
       </a>
     </li>
+  )
+}
+
+/** 카드 그림 칸 안의 작은 화면 예시 (흰 판 + 고정폭 숫자). 모두 장식이라 부모가 aria-hidden */
+function WhyArt({ k }) {
+  const panel = 'w-[82%] rounded-xl bg-white p-4 text-left shadow-[0_8px_24px_rgb(25_31_40/0.10)] ring-1 ring-slate-200/70'
+  if (k === 'fee') {
+    const rows = [['기본 요금', WHY_FEE.base], ['거리 35km', WHY_FEE.distance], ['톤수 1톤', WHY_FEE.tonnage]]
+    return (
+      <div className={panel}>
+        <p className="text-[13px] font-semibold text-slate-600">예상 요금 · 카고 1톤</p>
+        <p className="mt-1 text-[26px] font-bold leading-none tabular-nums text-slate-900">{won(WHY_FEE.total)}</p>
+        <dl className="mt-3 border-t-2 border-slate-900 pt-1.5 text-[13px]">
+          {rows.map(([n, v]) => (
+            <div key={n} className="flex justify-between border-b border-slate-200 py-1.5 last:border-b-0">
+              <dt className="text-slate-600">{n}</dt>
+              <dd className="font-semibold tabular-nums text-slate-900">{won(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    )
+  }
+  if (k === 'driver') {
+    const list = [['A', '카고 1톤', true], ['B', '카고 2.5톤', true], ['C', '윙바디 5톤', false]]
+    return (
+      <div className={`${panel} space-y-2`}>
+        <p className="text-[13px] font-semibold text-slate-600">지원한 기사님 3명</p>
+        {list.map(([n, car, ok], idx) => (
+          <div key={n} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 ${idx === 0 ? 'bg-indigo-50 ring-1 ring-indigo-200' : 'bg-slate-50'}`}>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-[12px] font-bold text-slate-700 ring-1 ring-slate-200">{n}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold text-slate-900">기사 {n}</span>
+              <span className="block text-[12px] text-slate-600">{car}</span>
+            </span>
+            <span className={`rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{ok ? '조건 맞음' : '톤수 다름'}</span>
+          </div>
+        ))}
+      </div>
+    )
+  }
+  if (k === 'track') {
+    const steps = [['출발', '09:10', true], ['상차 완료', '09:40', true], ['하차 완료', '11:20', false]]
+    return (
+      <div className={panel}>
+        <p className="text-[13px] font-semibold text-slate-600">진행 상황</p>
+        <ol className="mt-3">
+          {steps.map(([n, t, done], idx) => (
+            <li key={n} className="relative flex items-center gap-3 pb-3.5 last:pb-0">
+              {idx < steps.length - 1 && <span className="absolute left-[7px] top-4 h-full w-0.5 bg-indigo-700" />}
+              <span className={`relative h-4 w-4 shrink-0 rounded-full border-2 ${done ? 'border-indigo-700 bg-indigo-700' : 'border-indigo-700 bg-white'}`} />
+              <span className={`flex-1 text-[14px] ${done ? 'font-semibold text-slate-900' : 'font-bold text-indigo-700'}`}>{n}</span>
+              <span className="text-[13px] tabular-nums text-slate-600">{done ? t : '도착 예정 ' + t}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    )
+  }
+  return (
+    <div className={panel}>
+      <div className="flex items-baseline justify-between text-[13px] text-slate-600">
+        <span>요청할 때</span>
+        <span className="text-[18px] font-bold tabular-nums text-slate-900">{won(WHY_FEE.total)}</span>
+      </div>
+      <div className="my-2.5 flex items-center gap-2 text-[12px] font-semibold text-emerald-700">
+        <span className="h-px flex-1 bg-slate-200" />
+        추가 요금 0원
+        <span className="h-px flex-1 bg-slate-200" />
+      </div>
+      <div className="flex items-baseline justify-between text-[13px] text-slate-600">
+        <span>운송 끝난 뒤</span>
+        <span className="text-[18px] font-bold tabular-nums text-slate-900">{won(WHY_FEE.total)}</span>
+      </div>
+    </div>
   )
 }
 
