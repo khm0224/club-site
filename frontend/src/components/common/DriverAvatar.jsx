@@ -9,7 +9,7 @@ import { profileImageSrc } from '../../api/profileImageApi'
  * tone="console"(기사 화면): 동그라미는 그대로(규칙 3 예외), 이름 글자 칸 neutral-100 · neutral-900 · 테두리 1px neutral-900. 기본은 그대로
  */
 const SIZE = {
-  sm: 'h-7 w-7 text-[13px]',
+  sm: 'h-7 w-7 text-[14px]',
   md: 'h-11 w-11 text-[17px]',
   lg: 'h-20 w-20 text-[28px]',
   office: 'h-12 w-12 text-[18px]',

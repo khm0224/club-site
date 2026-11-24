@@ -28,7 +28,7 @@ export default class ErrorBoundary extends Component {
     return (
       <div role="alert" className="mx-auto flex max-w-[560px] flex-col items-center px-4 py-10 text-center sm:py-14">
         <RestStop />
-        <p className="mt-6 text-[13px] font-semibold tracking-wide text-amber-700">잠깐 휴게소에 들렀어요</p>
+        <p className="mt-6 text-[14px] font-semibold tracking-wide text-amber-700">잠깐 휴게소에 들렀어요</p>
         <h1 className="mt-1.5 text-[24px] font-bold tracking-[-0.02em] text-slate-900 sm:text-[26px]">화면을 불러오다 문제가 생겼어요</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
           입력하던 내용이나 진행 중인 운송은 그대로예요.
@@ -50,9 +50,9 @@ export default class ErrorBoundary extends Component {
             처음 화면으로
           </a>
         </div>
-        <p className="mt-5 text-[13px] text-slate-500">계속 같은 화면이 나오면 새로고침하거나 고객센터로 알려 주세요.</p>
+        <p className="mt-5 text-[14px] text-slate-500">계속 같은 화면이 나오면 새로고침하거나 고객센터로 알려 주세요.</p>
         {import.meta.env.DEV && (
-          <pre className="mt-6 max-w-full overflow-x-auto rounded-md bg-slate-100 px-3 py-2 text-left text-[12px] text-slate-600">{String(error?.message ?? error)}</pre>
+          <pre className="mt-6 max-w-full overflow-x-auto rounded-md bg-slate-100 px-3 py-2 text-left text-[14px] text-slate-600">{String(error?.message ?? error)}</pre>
         )}
       </div>
     )

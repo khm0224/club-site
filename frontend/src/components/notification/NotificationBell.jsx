@@ -68,7 +68,7 @@ const PANEL = {
     list: 'divide-y divide-slate-100',
     item: (read) => `flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 motion-reduce:transition-none ${read ? '' : 'bg-indigo-50/60'}`,
     dot: (read) => `mt-2 h-2 w-2 shrink-0 rounded-full ${read ? 'bg-transparent' : 'bg-indigo-600'}`,
-    meta: 'flex items-center justify-between gap-2 text-[13px]',
+    meta: 'flex items-center justify-between gap-2 text-[14px]',
     type: 'font-semibold text-slate-500',
     time: 'shrink-0 tabular-nums text-slate-500',
     name: (read) => `mt-0.5 block text-[15px] ${read ? 'font-medium text-slate-700' : 'font-bold text-slate-900'}`,

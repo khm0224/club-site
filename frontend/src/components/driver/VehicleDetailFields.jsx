@@ -44,7 +44,7 @@ export default function VehicleDetailFields({ value, onChange, tone }) {
         <input type="checkbox" name="hasLift" checked={value.hasLift} onChange={(e) => set({ hasLift: e.target.checked })} className="mt-0.5 h-[18px] w-[18px] rounded border-slate-300 accent-indigo-700" />
         <span>
           <span className="block text-[15px] font-semibold text-slate-800">리프트(파워게이트)가 있어요</span>
-          <span className="mt-0.5 block text-[13px] text-slate-500">도착지에 지게차가 없어 리프트가 필요한 요청은 리프트가 있는 차만 지원할 수 있어요.</span>
+          <span className="mt-0.5 block text-[14px] text-slate-500">도착지에 지게차가 없어 리프트가 필요한 요청은 리프트가 있는 차만 지원할 수 있어요.</span>
         </span>
       </label>
 
