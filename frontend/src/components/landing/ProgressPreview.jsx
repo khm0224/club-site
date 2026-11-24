@@ -75,9 +75,9 @@ const RAIL = [
 const SR = { done: '끝남', cur: '지금', todo: '아직' }
 
 // 첫 연출 (PC): 기사님 휴대폰 알림 → 손가락이 [배차 수락] → 휴대폰이 사라지고 → 노트북 뚜껑이 열리고 (약 5초, 누르면 바로 노트북 화면)
-// 완료까지 재생한 뒤 5초 쉬고 처음부터 저절로 다시 (화면 밖이거나 멈춤이면 쉼) → 로고 → 화면이 켜짐 (ms, 화면에 들어온 뒤 시각)
+// 완료까지 재생한 뒤 3.5초 쉬고 처음부터 저절로 다시 (화면 밖이거나 멈춤이면 쉼). 쉬는 동안 머리줄에 "곧 처음부터 다시" + 줄어드는 막대 → 로고 → 화면이 켜짐 (ms, 화면에 들어온 뒤 시각)
 const INTRO = [['in', 150], ['aim', 1300], ['tap', 1900], ['done', 2100], ['away', 3000], ['lid', 3350], ['logo', 4450], ['on', 5050]]
-const LOOP_MS = 5000 // 완료 장면에서 쉬었다가 처음(휴대폰)부터 다시
+const LOOP_MS = 3500 // 완료 장면에서 쉬었다가 처음(휴대폰)부터 다시 (머리줄에 "곧 처음부터 다시" 표시)
 const introAt = (name) => INTRO.findIndex((x) => x[0] === name)
 const FEE_1024 = calcFee({ km: 35, ton: '1' }).total
 
@@ -168,6 +168,11 @@ export default function ProgressPreview() {
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5" /></svg>
             처음부터 다시 보기
           </button>
+        )}
+        {animate && k === LAST && !paused && (
+          <span key={`loop-${step}-${i}`} aria-hidden="true" className="relative ml-1 hidden h-6 w-16 overflow-hidden rounded-full bg-slate-100 sm:inline-block" title="곧 처음부터 다시">
+            <span className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-indigo-200 motion-safe:animate-[loop-bar_3.5s_linear_both]" />
+          </span>
         )}
       </div>
       <p className="sr-only">

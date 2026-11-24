@@ -193,14 +193,14 @@ function FeeFormula() {
 /* ───────────── 공통 훅 ───────────── */
 
 /** 한 화면 섹션 맞춤 (진행 상황 ~ 운송장 · 바닥글).
- * 약하게: 스크롤을 멈춘 자리가 섹션 맨 위에서 화면 높이의 18% 안쪽일 때만 그 섹션 맨 위로 부드럽게 맞춤 (가까운 쪽, 방향 무관).
+ * 약하게: 스크롤을 멈춘 자리가 섹션 맨 위(또는 화면보다 긴 섹션의 맨 아래)에서 화면 높이의 35% 안쪽일 때만 그 섹션 맨 위로 부드럽게 맞춤 (가까운 쪽, 방향 무관).
  *   그보다 멀면 멈춘 자리 그대로 둠 → 중간에 멈춰도 끌려가지 않고, 거의 맞춰 멈췄을 때만 살짝 정돈됨.
  *   멈춘 뒤 0.25초 더 기다렸다가 맞춤 (트랙패드 관성 끝에서 바로 당기지 않게).
  * 히어로 · 이용 방법(긴 스크롤 영상)은 맞추지 않고 자유롭게. 영상 끝 ~ 바닥글 사이에서만 동작.
  * CSS scroll-snap(mandatory)을 쓰지 않는 까닭: 화면보다 긴 구간(첫 화면 · 영상)과 섞이면 휠 한 칸으로는 다음 칸으로 못 넘어가고 제자리에 붙잡힘.
- * 휠 이벤트를 막지 않음(passive). 1024px 미만이거나, 내용이 화면보다 길어 섹션이 늘어난 창(아주 낮은 창)에서는 끔.
+ * 휠 이벤트를 막지 않음(passive). 1024px 미만에서는 끔. 화면보다 긴 섹션은 맨 위 · 맨 아래 두 자리에 맞춤.
  * 움직임 줄이기면 바로 이동 */
-const SNAP_RANGE = 0.18 // 이 거리(화면 높이 비율) 안에서 멈췄을 때만 맞춤
+const SNAP_RANGE = 0.35 // 이 거리(화면 높이 비율) 안에서 멈췄을 때만 맞춤
 function useSectionSnap() {
   useEffect(() => {
     const root = document.documentElement
@@ -212,7 +212,8 @@ function useSectionSnap() {
     const check = () => {
       raf = 0
       const st = stages()
-      on = window.innerWidth >= 1024 && st.length > 0 && st.every((s) => s.offsetHeight <= window.innerHeight + 1)
+      // 화면보다 긴 섹션이 있어도 끄지 않음 (그 섹션은 맨 위 · 맨 아래 두 자리에 맞춤)
+      on = window.innerWidth >= 1024 && st.length > 0
       root.toggleAttribute('data-main-snap', on)
     }
     // 멈출 수 있는 자리: 영상 마지막 화면, 섹션마다 맨 위, 바닥글 끝
@@ -220,7 +221,8 @@ function useSectionSnap() {
       const st = stages()
       const top = (el) => Math.round(el.getBoundingClientRect().top + window.scrollY)
       const first = top(st[0])
-      return [first - window.innerHeight, ...st.map(top), root.scrollHeight - window.innerHeight]
+      const tall = st.filter((el) => el.offsetHeight > window.innerHeight + 1).map((el) => top(el) + el.offsetHeight - window.innerHeight)
+      return [first - window.innerHeight, ...st.map(top), ...tall, root.scrollHeight - window.innerHeight].sort((a, b) => a - b)
     }
     const settle = () => {
       timer = 0
