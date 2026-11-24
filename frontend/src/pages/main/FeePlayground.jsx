@@ -9,13 +9,12 @@ import { useReducedMotion } from '../../utils/useReducedMotion'
 
 /*
  * 공식으로 계산해 보기
- * - 위: 예상 요금(크게, 굴러가는 숫자) + 쌓이는 요금 막대 (기본 · 거리 · 톤수 · 차종 · 화물 · 긴급 · 올림이 색 칸으로 쌓임. 칸 길이 = 금액,
- *   막대 전체 길이 = 합계라서 비싼 조건일수록 막대가 길어짐. 왕복 할인은 막대 끝 뒤 빗금 칸 = "할인 전이었다면 여기까지")
- * - 아래: 조건 | 영수증 (한 줄씩 찍힘. 소계 줄 대신 올림 줄에 항목 합을 같이 적음)
- * - 자동 예시: 화면에 처음 들어오면 영수증이 한 줄씩 찍히고, 이어서 이름 붙은 예시 6개를 차례로 보여 줌.
- *   예시마다 조건 칸이 하나씩 바뀌며 잠깐 빛남(누르는 것처럼) → 막대 · 영수증 · 합계가 따라 바뀜 → 3.4초 쉼 → 다음 예시.
- *   계산기를 누르거나(마우스 · 터치) 키보드로 만지는 순간 멈추고 그 값에서 이어감. "자동 예시" 알약을 눌러도 멈춤 · 다시 보기.
- *   화면 밖이면 쉼. 움직임 줄이기면 자동 예시 없이 첫 예시 그대로.
+ * - 위: 예상 요금(크게, 굴러가는 숫자) + 쌓이는 요금 막대. 막대는 늘 꽉 찬 한 줄(= 할인 전 금액)이고 기본 · 거리 · 톤수 · 차종 · 화물 · 긴급 · 올림
+ *   칸이 비율로만 바뀜 → 끝이 늘었다 줄었다 하지 않음. 왕복 할인은 오른쪽 끝 빗금 칸.
+ * - 아래: 조건 | 영수증. 조건이 바뀌면(사람이든 자동 예시든) 0.35초 기다렸다가 영수증을 위에서부터 한 줄씩 다시 씀(한 줄 0.14초, 글자가 왼쪽부터 써짐).
+ *   다 쓰면 그 값으로 합계가 굴러가고 막대 칸이 한 번에 바뀜.
+ * - 자동 예시: 이름 붙은 예시 6개를 차례로. 칸이 하나씩 바뀌며 잠깐 빛남 → 영수증 다시 씀 → 합계 · 막대 → 3초 쉼 → 다음.
+ *   계산기를 누르거나(마우스 · 터치) 키보드로 만지면 그 값에서 멈춤(멈춤 단추는 따로 두지 않음). 화면 밖이면 쉼. 움직임 줄이기면 자동 예시 없이 바로 값.
  * 거리 슬라이더는 1km 단위. 첫 예시만 주소로 계산한 도로 거리처럼 소수(35.37km)라서 100원 올림이 실제로 생김.
  */
 
@@ -35,9 +34,10 @@ const PRESETS = [
 ]
 const START = PRESETS[0].f
 const FIELDS = ['km', 'ton', 'vehicle', 'cargo', 'roundTrip', 'urgent'] // 자동 예시가 바꾸는 순서 (화면 순서)
-const STEP_MS = 230 // 영수증 한 줄
+const STEP_MS = 140 // 영수증 한 줄 쓰는 간격
+const REWRITE_WAIT = 350 // 조건이 바뀐 뒤 다시 쓰기 시작할 때까지 (슬라이더를 끄는 동안은 기다림)
 const PRESS_MS = 300 // 자동 예시: 칸 하나 바꾸는 간격
-const HOLD_MS = 3400 // 자동 예시: 다 바뀐 뒤 쉬는 시간
+const HOLD_MS = 3000 // 자동 예시: 영수증 · 합계 · 막대가 다 바뀐 뒤 쉬는 시간
 
 const kmText = (km) => `${Number.isInteger(km) ? km : km.toFixed(2)}km`
 
@@ -66,52 +66,77 @@ const SEGS = [
   { k: 'urgent', name: '긴급', cls: 'bg-rose-400', v: (r) => r.urgentFee },
   { k: 'round', name: '올림', cls: 'bg-slate-400', v: null }, // 100원 올림 (영수증과 같은 값)
 ]
-const SCALE = 700000 // 막대 전체 폭 = 70만 원 (더 비싸면 그 금액에 맞춤)
 
 export default function FeePlayground() {
   const reduce = useReducedMotion()
   const boxRef = useRef(null)
   const seen = useInView(boxRef, { threshold: 0.4, once: true })
   const inView = useInView(boxRef, { threshold: 0.2 })
-  const [f, setF] = useState(START)
-  const [step, setStep] = useState(0) // 찍힌 줄 수 (영수증 한 번 찍기)
+  const [f, setF] = useState(START) // 조건 칸 (지금 고른 값)
+  const [pf, setPf] = useState(START) // 영수증이 쓰고 있는 값
+  const [print, setPrint] = useState(0) // 다시 쓸 때마다 +1 → 줄을 새로 그림
+  const [step, setStep] = useState(0) // 이번에 쓴 줄 수
+  const [settled, setSettled] = useState(null) // 다 쓴 값 → 합계 · 막대가 이 값으로 바뀜 (처음엔 없음)
   const [auto, setAuto] = useState(true) // 자동 예시 켜짐
   const [preset, setPreset] = useState(0)
-  const [flash, setFlash] = useState(null) // 자동 예시가 방금 바꾼 칸 { k, n }
+  const [flash, setFlash] = useState(null) // 자동 예시가 방금 바꾼 칸 { k }
+  const [applying, setApplying] = useState(false) // 자동 예시가 칸을 바꾸는 중
   const fRef = useRef(f)
+  const seqTimers = useRef([]) // 칸 바꾸기 순서 (영수증을 다시 쓰기 시작해도 끊기지 않게 따로 둠)
+  const seqRaf = useRef(0)
   const uid = useId()
 
-  const r = calcFee(f)
-  const lines = receiptLines(f, r)
+  // 영수증: 쓰고 있는 값(pf)으로. 움직임 줄이기면 지금 값 그대로
+  const rf = reduce ? f : pf
+  const pr = calcFee(rf)
+  const lines = receiptLines(rf, pr)
   const sub = lines.reduce((a, l) => a + l.v, 0)
-  const roundUp = r.total - sub
-  const seq = lines.length + 1 // 줄들 + 올림
-  const done = reduce || step >= seq
-  const running = auto && !reduce && done && inView
+  const roundUp = pr.total - sub
+  const seq = lines.length + 2 // 줄들 + 올림 + 합계
+  const written = reduce || step >= seq
+  // 합계 · 막대: 다 쓴 값
+  const sf = reduce ? f : settled
+  const running = auto && !reduce && settled != null && written && inView && !applying
 
   useEffect(() => { fRef.current = f }, [f])
 
-  // 처음 한 번: 영수증 한 줄씩
+  // 영수증을 위에서부터 한 줄씩 씀. 다 쓰면 그 값으로 합계 · 막대가 바뀜
   useEffect(() => {
     if (reduce || !seen || step >= seq) return undefined
-    const t = setTimeout(() => setStep((s) => s + 1), step === 0 ? 250 : STEP_MS)
+    const t = setTimeout(() => {
+      setStep((x) => x + 1)
+      if (step + 1 >= seq) setSettled(pf)
+    }, step === 0 ? 260 : STEP_MS)
     return () => clearTimeout(t)
-  }, [reduce, seen, step, seq])
+  }, [reduce, seen, step, seq, pf])
 
-  // 자동 예시: 쉬었다가 → 다음 예시의 칸을 하나씩 바꿈 (거리는 슬라이더가 미끄러지듯)
+  // 조건이 바뀌면(사람이든 자동 예시든) 멈춘 뒤 0.35초에 영수증을 처음부터 다시 씀 (슬라이더를 끄는 동안은 기다림)
+  useEffect(() => {
+    if (reduce || same(f, pf)) return undefined
+    const t = setTimeout(() => { setPf(f); setPrint((p) => p + 1); setStep(0) }, REWRITE_WAIT)
+    return () => clearTimeout(t)
+  }, [f, pf, reduce])
+
+  // 자동 예시: 다 쓴 뒤 3초 쉬었다가 → 다음 예시의 칸을 하나씩 바꿈 (거리는 슬라이더가 미끄러지듯). 바꾸는 순서는 끝까지 감
+  const clearSeq = () => {
+    seqTimers.current.forEach(clearTimeout)
+    seqTimers.current = []
+    cancelAnimationFrame(seqRaf.current)
+  }
+  useEffect(() => () => clearSeq(), [])
   useEffect(() => {
     if (!running) return undefined
-    const timers = []
-    let raf = 0
-    const next = (preset + 1) % PRESETS.length
-    const target = PRESETS[next].f
-    timers.push(setTimeout(() => {
+    const t = setTimeout(() => {
+      const next = (preset + 1) % PRESETS.length
+      const target = PRESETS[next].f
       const from = fRef.current
       const changed = FIELDS.filter((k) => from[k] !== target[k])
+      const later = (fn, ms) => seqTimers.current.push(setTimeout(fn, ms))
+      setApplying(true)
       changed.forEach((k, n) => {
-        timers.push(setTimeout(() => {
+        later(() => {
           setFlash({ k })
-          timers.push(setTimeout(() => setFlash(null), 1100))
+          later(() => setFlash(null), 1100)
           if (k === 'km') {
             const a = from.km
             const t0 = performance.now()
@@ -119,39 +144,39 @@ export default function FeePlayground() {
               const p = Math.min(1, (now - t0) / 420)
               const e = 1 - (1 - p) ** 3
               setF((x) => ({ ...x, km: p < 1 ? Math.round(a + (target.km - a) * e) : target.km }))
-              if (p < 1) raf = requestAnimationFrame(tick)
+              if (p < 1) seqRaf.current = requestAnimationFrame(tick)
             }
-            raf = requestAnimationFrame(tick)
+            seqRaf.current = requestAnimationFrame(tick)
           } else {
             setF((x) => ({ ...x, [k]: target[k] }))
           }
-        }, n * PRESS_MS))
+        }, n * PRESS_MS)
       })
-      timers.push(setTimeout(() => setPreset(next), changed.length * PRESS_MS + 50))
-    }, HOLD_MS))
-    return () => { timers.forEach(clearTimeout); cancelAnimationFrame(raf) }
+      const end = Math.max((changed.length - 1) * PRESS_MS + 20, changed[0] === 'km' ? 440 : 0)
+      later(() => { setPreset(next); setApplying(false) }, end)
+    }, HOLD_MS)
+    return () => clearTimeout(t)
   }, [running, preset])
 
-  // 사용자가 만지면 자동 예시를 멈춤 (그 값에서 이어감)
-  const stopAuto = () => { if (auto) { setAuto(false); setFlash(null) } }
+  // 사용자가 계산기를 만지면(마우스 · 터치 · 키보드) 자동 예시를 멈춤 → 그 값에서 이어감
+  const stopAuto = () => { if (auto) { clearSeq(); setAuto(false); setApplying(false); setFlash(null) } }
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
   const fl = (k) => (flash?.k === k ? 'fee-flash rounded-lg' : '')
 
-  // 막대
-  const scale = Math.max(SCALE, r.total + r.roundTripDiscount)
-  const vals = SEGS.map((s) => Math.max(0, s.v ? s.v(r) : roundUp))
-  const bars = SEGS.map((s, i) => {
-    const before = vals.slice(0, i).reduce((a, v) => a + v, 0)
-    return { ...s, val: vals[i], x: before / scale, w: vals[i] / scale }
-  })
-  const totalShown = useRoll(r.total, { start: seen || reduce, instant: reduce, ms: 650 })
-  const barOn = done
+  // 막대: 늘 꽉 찬 한 줄 = 할인 전 금액. 칸은 비율로만 바뀌고(끝이 늘었다 줄었다 하지 않음), 왕복 할인은 오른쪽 끝 빗금 칸
+  const sr = sf ? calcFee(sf) : null
+  const sRound = sr ? sr.total - receiptLines(sf, sr).reduce((a, l) => a + l.v, 0) : 0
+  const whole = sr ? sr.total + sr.roundTripDiscount : 1
+  const vals = SEGS.map((s) => (sr ? Math.max(0, s.v ? s.v(sr) : sRound) : 0))
+  const bars = SEGS.map((s, i) => ({ ...s, val: vals[i], x: vals.slice(0, i).reduce((a, v) => a + v, 0) / whole, w: vals[i] / whole }))
+  const disc = sr ? sr.roundTripDiscount / whole : 0
+  const totalShown = useRoll(sr ? sr.total : 0, { start: !!sr, instant: reduce, ms: 650 })
 
   return (
     <div
       ref={boxRef}
-      onPointerDownCapture={(e) => { if (!e.target.closest('[data-autochip]')) stopAuto() }}
-      onKeyDownCapture={(e) => { if (e.key !== 'Tab' && e.key !== 'Shift' && !e.target.closest('[data-autochip]')) stopAuto() }}
+      onPointerDownCapture={stopAuto}
+      onKeyDownCapture={(e) => { if (e.key !== 'Tab' && e.key !== 'Shift') stopAuto() }}
       className="rounded-3xl bg-page p-5"
     >
       {/* 위: 예상 요금 + 쌓이는 막대 */}
@@ -160,39 +185,33 @@ export default function FeePlayground() {
           <p className="text-[15px] font-semibold text-slate-700">공식으로 계산한 예상 요금</p>
           <p className="mt-0.5 whitespace-nowrap text-[48px] font-bold leading-none tracking-tight tabular-nums text-slate-900" aria-live={auto ? 'off' : 'polite'}>{won(totalShown)}</p>
         </div>
-        <div>
-          {!reduce && (
-            <div className="mb-2.5 flex justify-end">
-              <AutoChip auto={auto} name={PRESETS[preset].name} n={preset + 1} onToggle={() => setAuto((v) => !v)} />
-            </div>
-          )}
-          <div aria-hidden="true" className="relative h-12 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+        <div aria-hidden="true">
+          <div className="relative h-12 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
             {bars.map((b) => (
               <span
                 key={b.k}
-                className={`absolute inset-y-0 left-0 w-full origin-left ${b.cls} transition-transform duration-[600ms] ease-out motion-reduce:transition-none`}
-                style={{ transform: `translateX(${(barOn ? b.x : 0) * 100}%) scaleX(${barOn ? b.w : 0})` }}
+                className={`absolute inset-y-0 left-0 w-full origin-left ${b.cls} transition-transform duration-700 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none`}
+                style={{ transform: `translateX(${b.x * 100}%) scaleX(${b.w})` }}
               />
             ))}
-            {/* 왕복 할인: 막대 끝 뒤 빗금 (할인 전이었다면 여기까지) */}
+            {/* 왕복 할인: 오른쪽 끝 빗금 (할인 전이었다면 여기까지) */}
             <span
-              className="absolute inset-y-0 left-0 w-full origin-left bg-[repeating-linear-gradient(135deg,var(--color-slate-300)_0_4px,transparent_4px_9px)] transition-transform duration-[600ms] ease-out motion-reduce:transition-none"
-              style={{ transform: `translateX(${(r.total / scale) * 100}%) scaleX(${barOn ? r.roundTripDiscount / scale : 0})` }}
+              className="absolute inset-y-0 left-0 w-full origin-left bg-[repeating-linear-gradient(135deg,var(--color-slate-300)_0_4px,transparent_4px_9px)] transition-transform duration-700 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none"
+              style={{ transform: `translateX(${(1 - disc) * 100}%) scaleX(${disc})` }}
             />
-            {/* 칸 사이 흰 틈 (칸 경계가 보이게): 막대 폭 판을 칸 시작점만큼 옮기고 왼쪽 2px 만 흰색 */}
-            {bars.slice(1).map((b) => (
-              <span key={`g-${b.k}`} className="absolute inset-y-0 left-0 w-full bg-[linear-gradient(90deg,#fff_0_2px,transparent_2px)] transition-[transform,opacity] duration-[600ms] ease-out motion-reduce:transition-none" style={{ transform: `translateX(${(barOn ? b.x : 0) * 100}%)`, opacity: b.w > 0 && barOn ? 1 : 0 }} />
+            {/* 칸 사이 흰 틈: 막대 폭 판을 칸 시작점만큼 옮기고 왼쪽 2px 만 흰색 */}
+            {[...bars.slice(1).map((b) => [b.k, b.x, b.w > 0]), ['disc', 1 - disc, disc > 0]].map(([k, x, on]) => (
+              <span key={`g-${k}`} className="absolute inset-y-0 left-0 w-full bg-[linear-gradient(90deg,#fff_0_2px,transparent_2px)] transition-[transform,opacity] duration-700 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none" style={{ transform: `translateX(${x * 100}%)`, opacity: on ? 1 : 0 }} />
             ))}
           </div>
           {/* 범례: 지금 들어간 항목만 */}
-          <ul aria-hidden="true" className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-slate-700">
+          <ul className="mt-2.5 flex min-h-5 flex-wrap gap-x-4 gap-y-1 text-[14px] text-slate-700">
             {bars.filter((b) => b.val > 0 && b.k !== 'round').map((b) => (
               <li key={b.k} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${b.cls}`} />{b.name}</li>
             ))}
-            {r.roundTripDiscount > 0 && (
-              <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,var(--color-slate-400)_0_2px,transparent_2px_4px)] ring-1 ring-slate-300" />왕복 할인 −{won(r.roundTripDiscount)}</li>
+            {sr?.roundTripDiscount > 0 && (
+              <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,var(--color-slate-400)_0_2px,transparent_2px_4px)] ring-1 ring-slate-300" />왕복 할인 −{won(sr.roundTripDiscount)}</li>
             )}
-            <li className="ml-auto text-slate-600">막대 끝 = {won(scale)}</li>
           </ul>
         </div>
       </div>
@@ -241,28 +260,31 @@ export default function FeePlayground() {
             </div>
           </div>
           {/* 요청 화면(restoreRequest)이 받는 칸만: 차종 · 톤수. 거리는 주소로 다시 계산, 화물 온도 · 파손 · 왕복 · 긴급은 요청 화면에서 고름 */}
-          <Link to="/company/requests/new" state={{ copy: { requiredVehicleType: f.vehicle, requiredTonnage: f.ton } }} className={`${BTN} mt-4 h-12 w-full bg-indigo-700 px-6 text-[16px] text-white hover:bg-indigo-800 active:bg-indigo-900 `}>
+          <Link to="/company/requests/new" state={{ copy: { requiredVehicleType: f.vehicle, requiredTonnage: f.ton } }} className={`${BTN} mt-4 h-12 w-full bg-indigo-700 px-6 text-[16px] text-white hover:bg-indigo-800 active:bg-indigo-900`}>
             이 차종 · 톤수로 요청하기
           </Link>
         </div>
 
-        {/* 영수증 */}
+        {/* 영수증: 바뀔 때마다 위에서부터 다시 씀 */}
         <div className="flex flex-col rounded-2xl bg-white px-5 pb-4 pt-4 ring-1 ring-slate-200">
           <p className="flex items-baseline justify-between border-b border-dashed border-slate-300 pb-2.5 text-[14px] text-slate-600">
             <span className="font-semibold text-slate-800">영수증</span>
-            <span>예시 계산</span>
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full bg-indigo-600 transition-opacity duration-200 motion-reduce:transition-none ${written ? 'opacity-0' : 'opacity-100'}`} />
+              {written ? '예시 계산' : '계산 중…'}
+            </span>
           </p>
           <dl className="mt-1.5 text-[15px]">
             {lines.map((l, n) => (
-              <Line key={l.k} show={done || step > n} instant={reduce} label={l.label} unit={l.unit} v={l.v} plus={l.plus} />
+              <Line key={`${print}-${l.k}`} show={reduce || step > n} instant={reduce} label={l.label} unit={l.unit} v={l.v} plus={l.plus} />
             ))}
           </dl>
           <dl className="mt-auto border-t border-dashed border-slate-300 pt-1.5 text-[15px]">
-            <Line show={done || step > lines.length} instant={reduce} label={`100원 단위 올림 (항목 합 ${won(sub)})`} v={roundUp} plus accent={roundUp > 0} />
+            <Line key={`${print}-round`} show={reduce || step > lines.length} instant={reduce} label={`100원 단위 올림 (항목 합 ${won(sub)})`} v={roundUp} plus accent={roundUp > 0} />
           </dl>
-          <div className="mt-2 flex items-baseline justify-between border-t-2 border-slate-900 pt-2">
+          <div key={`${print}-total`} className={`mt-2 flex items-baseline justify-between border-t-2 border-slate-900 pt-2 ${reduce || step > lines.length + 1 ? (reduce ? '' : 'rc-write') : 'invisible'}`}>
             <span className="text-[15px] font-semibold text-slate-700">합계</span>
-            <span className="text-[20px] font-bold tabular-nums text-slate-900">{won(r.total)}</span>
+            <span className="text-[20px] font-bold tabular-nums text-slate-900">{won(pr.total)}</span>
           </div>
         </div>
       </div>
@@ -270,38 +292,14 @@ export default function FeePlayground() {
   )
 }
 
-/** 자동 예시 알약: 지금 몇 번째 예시인지 + 눌러서 멈추기 / 다시 보기 */
-function AutoChip({ auto, name, n, onToggle }) {
-  return (
-    <button
-      type="button"
-      data-autochip
-      onClick={onToggle}
-      aria-pressed={!auto}
-      className={`inline-flex h-11 max-w-full items-center gap-2 rounded-full bg-white px-3.5 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 transition-colors hover:bg-slate-50 motion-reduce:transition-none ${FOCUS}`}
-    >
-      {auto ? (
-        <>
-          <span className="relative grid h-2 w-2 place-items-center" aria-hidden="true"><span className="h-2 w-2 rounded-full bg-indigo-600" /></span>
-          <span className="truncate">자동 예시 {n}/{PRESETS.length} · {name}</span>
-          <span className="hidden shrink-0 text-slate-600 sm:inline">· 눌러서 멈추기</span>
-        </>
-      ) : (
-        <>
-          <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z" /></svg>
-          직접 계산 중 · 예시 다시 보기
-        </>
-      )}
-    </button>
-  )
-}
+const same = (a, b) => FIELDS.every((k) => a[k] === b[k])
 
-/** 영수증 한 줄: 나타날 때 올라오며 금액이 0에서 올라감 */
+/** 영수증 한 줄: 나타날 때 왼쪽부터 써지며 금액이 0에서 올라감 */
 function Line({ show, instant, label, unit, v, plus, strong, accent }) {
   const shown = useRoll(v, { start: show, instant })
   const sign = v < 0 ? '−' : plus ? '+' : ''
   return (
-    <div className={`flex h-[26px] items-baseline justify-between gap-3 transition-[opacity,translate] duration-300 ease-out motion-reduce:transition-none ${show ? 'translate-y-0 opacity-100' : 'translate-y-1.5 opacity-0'}`}>
+    <div className={`flex h-[26px] items-baseline justify-between gap-3 ${show ? (instant ? '' : 'rc-write') : 'invisible'}`}>
       <dt className={`min-w-0 truncate ${strong ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
         {label}
         {unit && <span className="ml-1.5 text-[14px] text-slate-600">{unit}</span>}
