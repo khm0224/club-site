@@ -15,7 +15,8 @@ import { useReducedMotion } from '../../utils/useReducedMotion'
  *   왕복 할인은 거리 조각에서 빠진 만큼으로 그리고(조각 없음), 영수증에는 − 줄로
  *   처음 화면에 들어오면 영수증을 위에서부터 한 줄씩 씀(원 · 합계도 함께 시작).
  *   그 뒤 조건이 바뀌면(사람이든 자동 예시든) 영수증 줄 금액 · 합계 · 원이 같은 순간에 바뀜 (금액은 굴러가고, 새로 생긴 줄은 왼쪽부터 써짐).
- * - 자동 예시: 이름 붙은 예시 6개를 차례로. 칸이 하나씩 바뀌며 잠깐 빛남(영수증 · 합계 · 막대가 같이 따라 바뀜) → 3.4초 쉼 → 다음.
+ * - 자동 예시: 이름 붙은 예시 6개를 차례로. 조건이 한 번에 바뀌고(바뀐 칸만 잠깐 빛남) 원 · 예상 요금이 같이 바뀌며, 영수증은 위에서부터 한 줄씩 다시 써짐 → 3.4초 쉼 → 다음.
+ *   사람이 조건을 바꿀 때는 영수증을 다시 쓰지 않고 줄 금액만 굴러서 바뀜 (슬라이더를 끌 때 깜빡이지 않게).
  *   계산기를 누르거나(마우스 · 터치) 키보드로 만지면 그 값에서 멈춤(멈춤 단추는 따로 두지 않음). 화면 밖이면 쉼. 움직임 줄이기면 자동 예시 없이 바로 값.
  * 거리 슬라이더는 1km 단위. 첫 예시만 주소로 계산한 도로 거리처럼 소수(35.37km)라서 100원 올림이 실제로 생김.
  */
@@ -37,7 +38,6 @@ const PRESETS = [
 const START = PRESETS[0].f
 const FIELDS = ['km', 'ton', 'vehicle', 'cargo', 'roundTrip', 'urgent'] // 자동 예시가 바꾸는 순서 (화면 순서)
 const STEP_MS = 140 // 처음 영수증 한 줄 쓰는 간격
-const PRESS_MS = 300 // 자동 예시: 칸 하나 바꾸는 간격
 const HOLD_MS = 3400 // 자동 예시: 다 바뀐 뒤 쉬는 시간
 
 const kmText = (km) => `${Number.isInteger(km) ? km : km.toFixed(2)}km`
@@ -81,7 +81,6 @@ export default function FeePlayground() {
   const [auto, setAuto] = useState(true) // 자동 예시 켜짐
   const [preset, setPreset] = useState(0)
   const [flash, setFlash] = useState(null) // 자동 예시가 방금 바꾼 칸 { k }
-  const [applying, setApplying] = useState(false) // 자동 예시가 칸을 바꾸는 중
   const fRef = useRef(f)
   const seqTimers = useRef([]) // 칸 바꾸기 순서 (영수증을 다시 쓰기 시작해도 끊기지 않게 따로 둠)
   const seqRaf = useRef(0)
@@ -96,7 +95,7 @@ export default function FeePlayground() {
   const written = reduce || step >= seq
   // 합계 · 막대: 화면에 들어온 뒤로는 지금 값 (영수증과 같은 순간에 바뀜)
   const sf = reduce || seen ? f : null
-  const running = auto && !reduce && written && inView && !applying
+  const running = auto && !reduce && written && inView
 
   useEffect(() => { fRef.current = f }, [f])
 
@@ -107,7 +106,8 @@ export default function FeePlayground() {
     return () => clearTimeout(t)
   }, [reduce, seen, step, seq])
 
-  // 자동 예시: 다 쓴 뒤 3초 쉬었다가 → 다음 예시의 칸을 하나씩 바꿈 (거리는 슬라이더가 미끄러지듯). 바꾸는 순서는 끝까지 감
+  // 자동 예시: 다 쓴 뒤 3.4초 쉬었다가 → 다음 예시로 조건을 한 번에 바꿈 (바뀐 칸만 잠깐 빛남)
+  //   그 순간 원 · 예상 요금이 같이 바뀌고, 영수증은 위에서부터 한 줄씩 다시 씀 (영수증 칸 높이는 고정이라 판이 출렁이지 않음)
   const clearSeq = () => {
     seqTimers.current.forEach(clearTimeout)
     seqTimers.current = []
@@ -120,38 +120,20 @@ export default function FeePlayground() {
       const next = (preset + 1) % PRESETS.length
       const target = PRESETS[next].f
       const from = fRef.current
-      const changed = FIELDS.filter((k) => from[k] !== target[k])
-      const later = (fn, ms) => seqTimers.current.push(setTimeout(fn, ms))
-      setApplying(true)
-      changed.forEach((k, n) => {
-        later(() => {
-          setFlash({ k })
-          later(() => setFlash(null), 1100)
-          if (k === 'km') {
-            const a = from.km
-            const t0 = performance.now()
-            const tick = (now) => {
-              const p = Math.min(1, (now - t0) / 420)
-              const e = 1 - (1 - p) ** 3
-              setF((x) => ({ ...x, km: p < 1 ? Math.round(a + (target.km - a) * e) : target.km }))
-              if (p < 1) seqRaf.current = requestAnimationFrame(tick)
-            }
-            seqRaf.current = requestAnimationFrame(tick)
-          } else {
-            setF((x) => ({ ...x, [k]: target[k] }))
-          }
-        }, n * PRESS_MS)
-      })
-      const end = Math.max((changed.length - 1) * PRESS_MS + 20, changed[0] === 'km' ? 440 : 0)
-      later(() => { setPreset(next); setApplying(false) }, end)
+      setFlash({ keys: FIELDS.filter((k) => from[k] !== target[k]) })
+      seqTimers.current.push(setTimeout(() => setFlash(null), 1100))
+      setF(target)
+      setPreset(next)
+      setStep(0)
     }, HOLD_MS)
     return () => clearTimeout(t)
   }, [running, preset])
 
   // 사용자가 계산기를 만지면(마우스 · 터치 · 키보드) 자동 예시를 멈춤 → 그 값에서 이어감
-  const stopAuto = () => { if (auto) { clearSeq(); setAuto(false); setApplying(false); setFlash(null) } }
+  const stopAuto = () => { if (auto) { clearSeq(); setAuto(false); setFlash(null) } }
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
-  const fl = (k) => (flash?.k === k ? 'fee-flash rounded-lg' : '')
+  const isFlash = (k) => !!flash?.keys?.includes(k)
+  const fl = (k) => (isFlash(k) ? 'fee-flash rounded-lg' : '')
 
   // 원: 늘 한 바퀴 = 합계. 조각은 비율로만 바뀜 (처음 화면에 들어오기 전엔 0 → 들어오면 채워짐)
   const sr = sf ? calcFee(sf) : null
@@ -209,8 +191,8 @@ export default function FeePlayground() {
             <div>
               <p className="text-[15px] font-semibold text-slate-700">더하기 · 빼기</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <Toggle on={f.roundTrip} flash={flash?.k === 'roundTrip'} onClick={() => set('roundTrip')(!f.roundTrip)}>왕복</Toggle>
-                <Toggle on={f.urgent} flash={flash?.k === 'urgent'} onClick={() => set('urgent')(!f.urgent)}>긴급</Toggle>
+                <Toggle on={f.roundTrip} flash={isFlash('roundTrip')} onClick={() => set('roundTrip')(!f.roundTrip)}>왕복</Toggle>
+                <Toggle on={f.urgent} flash={isFlash('urgent')} onClick={() => set('urgent')(!f.urgent)}>긴급</Toggle>
               </div>
             </div>
           </div>
@@ -272,14 +254,15 @@ export default function FeePlayground() {
                   {written ? '예시 계산' : '계산 중…'}
                 </span>
               </p>
-              <dl className="mt-1.5 min-h-[182px] text-[15px]">
+              <dl className="mt-1.5 min-h-[210px] text-[15px]">
+                {/* 자동 예시가 바뀌면(preset) 줄을 새로 그려 0부터 다시 씀. 사람이 바꿀 때는 그대로 두고 금액만 굴러감 */}
                 {lines.map((l, n) => (
-                  <Line key={l.k} show={reduce || step > n} instant={reduce} label={l.label} unit={l.unit} v={l.v} plus={l.plus}
+                  <Line key={`${l.k}-${preset}`} show={reduce || step > n} instant={reduce} label={l.label} unit={l.unit} v={l.v} plus={l.plus}
                     dot={DOT[l.k]} hot={hot === l.k} dim={!!hot && hot !== l.k} onHover={(on) => setHot(on && DOT[l.k] ? l.k : null)} />
                 ))}
               </dl>
               <dl className="border-t border-dashed border-slate-300 pt-1.5 text-[15px]">
-                <Line show={reduce || step > lines.length} instant={reduce} label={`100원 단위 올림 (항목 합 ${won(sub)})`} v={roundUp} plus accent={roundUp > 0}
+                <Line key={`round-${preset}`} show={reduce || step > lines.length} instant={reduce} label={`100원 단위 올림 (항목 합 ${won(sub)})`} v={roundUp} plus accent={roundUp > 0}
                   dot={DOT.round} hot={hot === 'round'} dim={!!hot && hot !== 'round'} onHover={(on) => setHot(on && roundUp > 0 ? 'round' : null)} />
               </dl>
               <div className={`mt-2 flex items-baseline justify-between border-t-2 border-slate-900 pt-2.5 ${reduce || step > lines.length + 1 ? (reduce ? '' : 'rc-write') : 'invisible'}`} aria-live={auto ? 'off' : 'polite'}>
