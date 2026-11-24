@@ -4,7 +4,7 @@ import { SIGNED_KEY } from './shared'
 
 /*
  * 마무리 운송장의 "인수 서명" 칸
- * - 칸 전체가 버튼(운송장에 서명하기). 누르면(마우스 · Enter/Space · 터치) "화물잇다" 서명이 펜이 지나가듯 왼쪽부터 드러나고(약 1.3초),
+ * - 칸 전체가 버튼(운송장에 서명하기). 누르면(마우스 · Enter/Space · 터치) "화물잇다" 서명이 한 자씩, 획 순서대로 써지고(약 2.8초),
  *   이어서 짧은 밑줄 획, 작은 "확인" 도장. 서명한 시각(HH:MM)은 운송장 머리 줄에 찍힘(onSign 으로 알려 줌).
  * - 서명은 이 탭(sessionStorage)에 남아서, 운송장이 다시 인쇄되어도 서명된 채로 나옴.
  * - 서명 뒤에도 버튼은 그 자리에 남김(aria-disabled, "서명했어요") → 키보드 포커스가 사라지지 않음. 낭독기에는 "운송장에 서명했어요"를 한 번 알림.
@@ -12,7 +12,8 @@ import { SIGNED_KEY } from './shared'
  *
  * 서명 글자 모양: 나눔손글씨 붓 글꼴(NHN, SIL Open Font License 1.1)의 "화물잇다" 윤곽을 개발할 때 SVG path 로 바꿔 넣은 것.
  * 화면에서는 글꼴을 불러오지 않음. (펜 글꼴 안은 비교 뒤 뺌) 다시 만들려면 측정/공개/scripts/sig-font.mjs 를 돌려 아래 SIGNS 에 붙여 넣음 (path 는 이 파일에만 있음).
- * 드러나는 방식: 마스크 안의 흰 띠(앞 끝이 부드러운 그라데이션)가 왼쪽에서 오른쪽으로 지나감 (transform 만).
+ * 써지는 방식: 글자 윤곽(SIGN.d)을 마스크로 가리고, 마스크 안의 굵은 흰 붓 획(STROKES, 글자 중심선을 따라 그린 것)을
+ *   획 순서대로 그려 나감 (stroke-dashoffset). 획 사이엔 펜 드는 틈, 글자 사이엔 조금 더 긴 틈. 다 쓰면 마스크를 열어 윤곽 전체가 그대로 보임.
  */
 const SIGNS = {
   brush: { // 나눔손글씨 붓
@@ -21,6 +22,44 @@ const SIGNS = {
   },
 }
 const SIGN = SIGNS.brush
+
+/* 붓 획 (SIGN 좌표, 쓰는 순서). 굵기 12 로 글자 윤곽을 덮음. 글자마다 묶음 → 글자 사이 틈 */
+const STROKES = [
+  // 화
+  ['M7 6 L21.5 25', 'M1.5 35 L21 28.5', 'M21 31 Q14 45 12 61.5', 'M25.5 39 Q24 56 19.5 79.5', 'M19 80.5 L41 67.5', 'M47 24.5 L49 65', 'M50 41.5 L64.5 40.5'],
+  // 물
+  ['M73 3.5 L72 29', 'M73 4.5 L94 5.5 L81 26 L103 19.5', 'M72 39 L104.5 33', 'M91 39 L92 51.5', 'M79 59.5 L101.5 54.5 L85 75 L103.5 62.5 L90.5 97.5 L115.5 81.5'],
+  // 잇
+  ['M131.5 22.5 Q119 33 117.5 53 Q128 51 134 34 Q135 25 131.5 22.5', 'M153.7 6.6 L154.4 47', 'M152 51.5 L139.5 80', 'M149 59.5 L165 78.5'],
+  // 다
+  ['M164.5 29.5 L191 32', 'M168 31 L169.5 62.5 Q188 60 200.5 43.5', 'M207.5 13.5 L209 64', 'M209 37.5 L226.5 36.5'],
+]
+const MS_PER_UNIT = 2.1 // 획 길이 1 당 시간 (ms). 전체 약 2.8초
+const LIFT = 30 // 획 사이 펜 드는 틈
+const GAP = 110 // 글자 사이 틈
+/** 꼭짓점 사이 거리로 대강 잰 획 길이 (Q 는 조절점을 거쳐 가는 거리의 0.9배) */
+const lengthOf = (d) => {
+  const n = d.match(/-?\d+(?:\.\d+)?/g).map(Number)
+  let len = 0
+  for (let i = 2; i + 1 < n.length; i += 2) len += Math.hypot(n[i] - n[i - 2], n[i + 1] - n[i - 1])
+  return /Q/.test(d) ? len * 0.9 : len
+}
+// 획마다 [d, 시작 ms, 걸리는 ms]
+const TIMED = (() => {
+  const out = []
+  let t = 0
+  STROKES.forEach((glyph, g) => {
+    if (g > 0) t += GAP
+    glyph.forEach((d, n) => {
+      if (n > 0) t += LIFT
+      const ms = Math.max(90, Math.round(lengthOf(d) * MS_PER_UNIT))
+      out.push([d, t, ms])
+      t += ms
+    })
+  })
+  return out
+})()
+const WRITE_MS = TIMED.at(-1)[1] + TIMED.at(-1)[2] // 다 쓰는 시각
 const SLANT = -8 // 살짝 오른쪽으로 기울임 (deg)
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -58,25 +97,25 @@ export default function WaybillSignature({ signedAt, onSign }) {
         >
           {draw && (
             <defs>
-              <linearGradient id={`${uid}-g`} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stopColor="#fff" />
-                <stop offset="0.82" stopColor="#fff" />
-                <stop offset="1" stopColor="#fff" stopOpacity="0" />
-              </linearGradient>
               <mask id={`${uid}-m`} maskUnits="userSpaceOnUse" x="-20" y="-20" width={w + 60} height={h + 60}>
-                <rect className="sig-wipe" x="-10" y="-10" width={(w + 20) * 1.22} height={h + 40} fill={`url(#${uid}-g)`} />
+                {TIMED.map(([d, t, ms]) => (
+                  <path key={d} d={d} pathLength="1" className="sig-stroke" style={{ animationDelay: `${t}ms`, animationDuration: `${ms}ms` }} fill="none" stroke="#fff" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
+                ))}
+                {/* 다 쓰면 마스크 전체를 열어 윤곽이 빠짐없이 보이게 */}
+                <rect x="-20" y="-20" width={w + 60} height={h + 60} fill="#fff" className="sig-open" style={{ animationDelay: `${WRITE_MS}ms` }} />
               </mask>
             </defs>
           )}
           <g transform={`skewX(${SLANT}) translate(${h * 0.14} 0)`}>
             <path d={SIGN.d} fill="currentColor" mask={draw ? `url(#${uid}-m)` : undefined} />
-            <path d={`M${w * 0.34} ${lineY} C ${w * 0.55} ${lineY - 5}, ${w * 0.8} ${lineY - 7}, ${w + 2} ${lineY - 13}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" pathLength="1" className={draw ? 'sig-flourish' : undefined} />
+            <path d={`M${w * 0.34} ${lineY} C ${w * 0.55} ${lineY - 5}, ${w * 0.8} ${lineY - 7}, ${w + 2} ${lineY - 13}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" pathLength="1" className={draw ? 'sig-flourish' : undefined} style={draw ? { animationDelay: `${WRITE_MS + 60}ms` } : undefined} />
           </g>
         </svg>
       )}
       {signed && (
         <span
           className={`absolute -top-1 right-1 grid h-14 w-14 -rotate-12 place-items-center rounded-full border-2 border-indigo-100/85 text-[15px] font-bold tracking-[0.08em] text-indigo-50 ${draw ? 'stamp-land' : ''}`}
+          style={draw ? { animationDelay: `${WRITE_MS + 520}ms` } : undefined}
           aria-hidden="true"
         >
           <span className="absolute inset-[3px] rounded-full border border-indigo-100/50" />
