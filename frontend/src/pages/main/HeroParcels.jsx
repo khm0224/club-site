@@ -17,9 +17,10 @@ const MERGE_MAX = 10
 const LAND_MS = 1000
 const PIN_GAP = 130
 const INTERACTIVE = 'a,button,input,select,textarea,label,[role="combobox"],[role="listbox"],[role="option"],[role="button"]'
+// 상자 색: 0 = 골판지 택배 상자, 1 = 화물잇다 흰 상자(남색 테이프). 면마다 밝기를 달리해 입체감
 const BOX = [
-  { fill: '#ecd2a0', edge: '#c9a266', tape: '#f7e7c4' },
-  { fill: '#d5dbfb', edge: '#a5b4fc', tape: '#eef0ff' },
+  { top: '#f3d8a6', left: '#d6a965', right: '#e7c085', edge: 'rgba(120,78,28,0.28)', tape: 'rgba(250,236,205,0.9)', label: true },
+  { top: '#ffffff', left: '#dde2f4', right: '#eef1fb', edge: 'rgba(55,65,120,0.22)', tape: 'rgba(79,70,229,0.88)', label: false },
 ]
 
 const rand = (a, b) => a + Math.random() * (b - a)
@@ -39,102 +40,202 @@ function rr(ctx, x, y, w, h, r) {
   if (ctx.roundRect) ctx.roundRect(x, y, w, h, r)
   else ctx.rect(x, y, w, h)
 }
+const poly = (ctx, pts) => {
+  ctx.beginPath()
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+  ctx.closePath()
+}
 
-/** 택배 상자 하나 (가운데 기준). lid = 뚜껑 선 */
-function drawBox(ctx, x, y, s, rot, alpha, tone, lid = false) {
+/**
+ * 비스듬히 위에서 본 택배 상자 (윗면 · 왼쪽 면 · 오른쪽 면). s = 폭, 가운데 기준
+ * 윗면에 테이프 띠가 오른쪽 면까지 내려오고, 골판지 상자는 왼쪽 면에 송장 스티커
+ * shadow = 바닥 그림자 진하기 (떠다니는 작은 상자는 옅게)
+ */
+function drawBox(ctx, x, y, s, rot, alpha, tone, shadow = 0.1) {
   const c = BOX[tone]
+  const h = s * 0.5 // 윗면 마름모 반높이
+  const d = s * 0.62 // 옆면 높이
+  const T = [0, -h - d / 2], R = [s / 2, -d / 2], C = [0, h - d / 2], L = [-s / 2, -d / 2]
+  const RB = [s / 2, d / 2], CB = [0, h + d / 2], LB = [-s / 2, d / 2]
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(rot)
   ctx.globalAlpha = alpha
-  rr(ctx, -s / 2, -s / 2, s, s, Math.max(2, s * 0.14))
-  ctx.fillStyle = c.fill
-  ctx.fill()
-  ctx.lineWidth = Math.max(1, s * 0.06)
-  ctx.strokeStyle = c.edge
-  ctx.stroke()
-  ctx.fillStyle = c.tape
-  ctx.fillRect(-s * 0.09, -s / 2 + 1, s * 0.18, s - 2)
-  if (lid) {
-    ctx.strokeStyle = c.edge
-    ctx.lineWidth = Math.max(1, s * 0.04)
+  if (shadow > 0) {
+    const g = ctx.createRadialGradient(0, CB[1] + 2, 0, 0, CB[1] + 2, s * 0.75)
+    g.addColorStop(0, `rgba(15,23,42,${shadow})`)
+    g.addColorStop(1, 'rgba(15,23,42,0)')
+    ctx.fillStyle = g
     ctx.beginPath()
-    ctx.moveTo(-s / 2 + 2, -s / 2 + s * 0.3)
-    ctx.lineTo(s / 2 - 2, -s / 2 + s * 0.3)
-    ctx.stroke()
+    ctx.ellipse(0, CB[1] + 2, s * 0.75, s * 0.22, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = Math.max(0.8, s * 0.035)
+  ctx.strokeStyle = c.edge
+  // 왼쪽 면 (가장 어두움)
+  poly(ctx, [L, C, CB, LB]); ctx.fillStyle = c.left; ctx.fill(); ctx.stroke()
+  // 오른쪽 면
+  poly(ctx, [C, R, RB, CB]); ctx.fillStyle = c.right; ctx.fill(); ctx.stroke()
+  // 윗면 (가장 밝음, 살짝 그러데이션)
+  const tg = ctx.createLinearGradient(0, T[1], 0, C[1])
+  tg.addColorStop(0, c.top)
+  tg.addColorStop(1, c.right)
+  poly(ctx, [T, R, C, L]); ctx.fillStyle = tg; ctx.fill(); ctx.stroke()
+  // 테이프: 윗면 가운데 띠(왼쪽 위 변 가운데 → 오른쪽 아래 변 가운데) + 오른쪽 면으로 조금 내려옴
+  const v = [(T[0] - L[0]) * 0.11, (T[1] - L[1]) * 0.11]
+  const m1 = [(T[0] + L[0]) / 2, (T[1] + L[1]) / 2]
+  const m2 = [(R[0] + C[0]) / 2, (R[1] + C[1]) / 2]
+  ctx.fillStyle = c.tape
+  poly(ctx, [[m1[0] - v[0], m1[1] - v[1]], [m1[0] + v[0], m1[1] + v[1]], [m2[0] + v[0], m2[1] + v[1]], [m2[0] - v[0], m2[1] - v[1]]]); ctx.fill()
+  poly(ctx, [[m2[0] - v[0], m2[1] - v[1]], [m2[0] + v[0], m2[1] + v[1]], [m2[0] + v[0], m2[1] + v[1] + d * 0.45], [m2[0] - v[0], m2[1] - v[1] + d * 0.45]]); ctx.fill()
+  // 송장 스티커 (골판지 왼쪽 면)
+  if (c.label && s > 11) {
+    const ax = L[0] + (C[0] - L[0]) * 0.22, ay = L[1] + (C[1] - L[1]) * 0.22 + d * 0.22
+    const ux = (C[0] - L[0]) * 0.5, uy = (C[1] - L[1]) * 0.5, vh = d * 0.42
+    poly(ctx, [[ax, ay], [ax + ux, ay + uy], [ax + ux, ay + uy + vh], [ax, ay + vh]])
+    ctx.fillStyle = 'rgba(255,255,255,0.92)'
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(71,85,105,0.55)'
+    ctx.lineWidth = Math.max(0.6, s * 0.022)
+    for (let i = 1; i <= 3; i += 1) {
+      const f = i / 4.2
+      ctx.beginPath()
+      ctx.moveTo(ax + ux * 0.15, ay + uy * 0.15 + vh * f)
+      ctx.lineTo(ax + ux * (i === 3 ? 0.55 : 0.85), ay + uy * (i === 3 ? 0.55 : 0.85) + vh * f)
+      ctx.stroke()
+    }
   }
   ctx.restore()
 }
 
-/** 상차 · 하차 핀 (물방울 + 글자) + 옆 이름표 */
+/** 상차 · 하차 핀: 색 그러데이션 물방울 + 흰 속 원 + 글자, 옆에 흰 이름표 */
 function drawPin(ctx, x, y, label, color, alpha, drop) {
-  const yy = y - 16 * (1 - drop)
+  const yy = y - 18 * (1 - drop)
   ctx.save()
-  ctx.globalAlpha = alpha * 0.25
-  ctx.fillStyle = '#0f172a'
+  // 바닥 그림자 + 땅에 닿는 점
+  const sg = ctx.createRadialGradient(x, y + 1, 0, x, y + 1, 12)
+  sg.addColorStop(0, `rgba(15,23,42,${0.28 * alpha * drop})`)
+  sg.addColorStop(1, 'rgba(15,23,42,0)')
+  ctx.fillStyle = sg
   ctx.beginPath()
-  ctx.ellipse(x, y + 2, 7 * drop, 2.5 * drop, 0, 0, Math.PI * 2)
+  ctx.ellipse(x, y + 1, 12, 4, 0, 0, Math.PI * 2)
   ctx.fill()
   ctx.globalAlpha = alpha
-  ctx.fillStyle = color
-  ctx.strokeStyle = '#fff'
-  ctx.lineWidth = 2.5
+  const g = ctx.createLinearGradient(x, yy - 40, x, yy)
+  g.addColorStop(0, color[0])
+  g.addColorStop(1, color[1])
+  ctx.shadowColor = 'rgba(15,23,42,0.22)'
+  ctx.shadowBlur = 8
+  ctx.shadowOffsetY = 3
+  ctx.fillStyle = g
   ctx.beginPath()
   ctx.moveTo(x, yy)
-  ctx.bezierCurveTo(x - 4, yy - 8, x - 14, yy - 13, x - 14, yy - 24)
-  ctx.arc(x, yy - 24, 14, Math.PI, 0)
-  ctx.bezierCurveTo(x + 14, yy - 13, x + 4, yy - 8, x, yy)
+  ctx.bezierCurveTo(x - 3, yy - 7, x - 15, yy - 14, x - 15, yy - 26)
+  ctx.arc(x, yy - 26, 15, Math.PI, 0)
+  ctx.bezierCurveTo(x + 15, yy - 14, x + 3, yy - 7, x, yy)
   ctx.closePath()
   ctx.fill()
-  ctx.stroke()
+  ctx.shadowColor = 'transparent'
   ctx.fillStyle = '#fff'
-  ctx.font = '800 14px Pretendard, system-ui, sans-serif'
+  ctx.beginPath()
+  ctx.arc(x, yy - 26, 9.5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = color[1]
+  ctx.font = '800 12px Pretendard, system-ui, sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(label[0], x, yy - 24)
+  ctx.fillText(label[0], x, yy - 25.5)
   // 이름표
   ctx.font = '700 14px Pretendard, system-ui, sans-serif'
-  const w = ctx.measureText(label).width + 16
-  ctx.shadowColor = 'rgba(15,23,42,0.14)'
-  ctx.shadowBlur = 10
-  ctx.shadowOffsetY = 3
-  rr(ctx, x + 20, yy - 36, w, 24, 12)
+  const w = ctx.measureText(label).width + 30
+  ctx.shadowColor = 'rgba(15,23,42,0.12)'
+  ctx.shadowBlur = 12
+  ctx.shadowOffsetY = 4
+  rr(ctx, x + 21, yy - 39, w, 26, 13)
   ctx.fillStyle = '#fff'
   ctx.fill()
   ctx.shadowColor = 'transparent'
+  ctx.strokeStyle = 'rgba(15,23,42,0.08)'
+  ctx.lineWidth = 1
+  ctx.stroke()
+  ctx.fillStyle = color[1]
+  ctx.beginPath()
+  ctx.arc(x + 32, yy - 26, 3.5, 0, Math.PI * 2)
+  ctx.fill()
   ctx.fillStyle = '#0f172a'
   ctx.textAlign = 'left'
-  ctx.fillText(label, x + 28, yy - 24)
+  ctx.fillText(label, x + 41, yy - 25.5)
   ctx.restore()
 }
 
-/** 길 위 작은 트럭 (옆모습, dir = 1 오른쪽 · -1 왼쪽) */
-function drawTruck(ctx, x, y, dir, alpha) {
+/** 길 위 화물차 (옆모습, 흰 짐칸 + 남색 줄 · 남색 운전석). dir = 1 오른쪽 · -1 왼쪽, 가운데 아래 기준 */
+function drawTruck(ctx, x, y, dir, alpha, bob) {
   ctx.save()
   ctx.translate(x, y)
-  ctx.scale(dir, 1)
   ctx.globalAlpha = alpha
-  ctx.fillStyle = 'rgba(15,23,42,0.16)'
+  const sg = ctx.createRadialGradient(0, 2, 0, 0, 2, 26)
+  sg.addColorStop(0, 'rgba(15,23,42,0.22)')
+  sg.addColorStop(1, 'rgba(15,23,42,0)')
+  ctx.fillStyle = sg
   ctx.beginPath()
-  ctx.ellipse(0, 9, 17, 3, 0, 0, Math.PI * 2)
+  ctx.ellipse(0, 2, 26, 4.5, 0, 0, Math.PI * 2)
   ctx.fill()
-  rr(ctx, -16, -12, 20, 15, 2.5)
-  ctx.fillStyle = '#ffffff'
+  ctx.scale(dir, 1)
+  ctx.translate(0, bob)
+  // 짐칸
+  const bg = ctx.createLinearGradient(0, -26, 0, -6)
+  bg.addColorStop(0, '#ffffff')
+  bg.addColorStop(1, '#e6e9f3')
+  rr(ctx, -24, -27, 30, 21, 2.5)
+  ctx.fillStyle = bg
   ctx.fill()
-  ctx.strokeStyle = '#4338ca'
-  ctx.lineWidth = 1.6
+  ctx.strokeStyle = 'rgba(30,41,59,0.28)'
+  ctx.lineWidth = 1
   ctx.stroke()
   ctx.fillStyle = '#4338ca'
-  ctx.fillRect(-16, -1, 20, 2.5)
-  rr(ctx, 5, -7, 11, 10, 2.5)
-  ctx.fillStyle = '#4338ca'
-  ctx.fill()
+  ctx.fillRect(-24, -13, 30, 2.6)
   ctx.fillStyle = '#c7d2fe'
-  ctx.fillRect(9, -5, 5, 3.5)
-  ctx.fillStyle = '#0f172a'
-  for (const wx of [-10, 9]) {
+  ctx.fillRect(-24, -10.4, 30, 1.2)
+  // 운전석
+  const cg = ctx.createLinearGradient(0, -22, 0, -6)
+  cg.addColorStop(0, '#4f46e5')
+  cg.addColorStop(1, '#3730a3')
+  ctx.fillStyle = cg
+  ctx.beginPath()
+  ctx.moveTo(7, -6)
+  ctx.lineTo(7, -20)
+  ctx.quadraticCurveTo(7, -22, 9, -22)
+  ctx.lineTo(16, -22)
+  ctx.quadraticCurveTo(18.5, -22, 19.5, -19)
+  ctx.lineTo(22.5, -12)
+  ctx.lineTo(22.5, -6)
+  ctx.closePath()
+  ctx.fill()
+  const wg = ctx.createLinearGradient(10, -20, 20, -13)
+  wg.addColorStop(0, '#e0e7ff')
+  wg.addColorStop(1, '#a5b4fc')
+  ctx.fillStyle = wg
+  ctx.beginPath()
+  ctx.moveTo(10, -14)
+  ctx.lineTo(10, -19.5)
+  ctx.lineTo(16.5, -19.5)
+  ctx.lineTo(19.5, -14)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = '#fde68a'
+  ctx.fillRect(21, -9, 1.6, 2)
+  // 차대 · 바퀴
+  ctx.fillStyle = '#1e293b'
+  ctx.fillRect(-24, -6.5, 47, 2.2)
+  for (const wx of [-15, -8, 15]) {
+    ctx.fillStyle = '#0f172a'
     ctx.beginPath()
-    ctx.arc(wx, 5, 3.6, 0, Math.PI * 2)
+    ctx.arc(wx, -3.2, 4.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#cbd5e1'
+    ctx.beginPath()
+    ctx.arc(wx, -3.2, 1.7, 0, Math.PI * 2)
     ctx.fill()
   }
   ctx.restore()
@@ -169,8 +270,8 @@ export default function HeroParcels() {
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches
     const spawn = (p, edge) => {
       p.s = rand(9, 15)
-      p.rot = rand(0, Math.PI * 2)
-      p.vr = rand(-0.35, 0.35)
+      p.rot = rand(-0.18, 0.18)
+      p.vr = rand(-0.06, 0.06)
       const a = rand(0, Math.PI * 2)
       const sp = rand(7, 15)
       p.bx = Math.cos(a) * sp
@@ -282,6 +383,7 @@ export default function HeroParcels() {
         p.x += p.vx * dt
         p.y += p.vy * dt
         p.rot += p.vr * dt
+        if (Math.abs(p.rot) > 0.22) p.vr = -p.vr // 살짝만 기울었다 돌아옴 (위에서 본 상자가 뒤집혀 보이지 않게)
         if (p.x < -24) p.x = W + 20
         else if (p.x > W + 24) p.x = -20
         if (p.y < -24) p.y = H + 20
@@ -310,7 +412,7 @@ export default function HeroParcels() {
           }
           if (now - crate.t0 >= LAND_MS) {
             const first = pins.length === 0
-            pins.push({ x: crate.x, y: crate.y + 14, t0: now, label: first ? '상차' : '하차', color: first ? '#2563eb' : '#7c3aed' })
+            pins.push({ x: crate.x, y: crate.y + 14, t0: now, label: first ? '상차' : '하차', color: first ? ['#3b82f6', '#1d4ed8'] : ['#8b5cf6', '#6d28d9'] })
             crate = null
             lastPin = now
             if (pins.length === 2) trip = { t0: now + 350 }
@@ -322,7 +424,7 @@ export default function HeroParcels() {
       // 그리기
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, W, H)
-      for (const p of ps) if (!p.held) drawBox(ctx, p.x, p.y, p.s, p.rot, p.a * 0.5, p.tone)
+      for (const p of ps) if (!p.held) drawBox(ctx, p.x, p.y, p.s, p.rot, p.a * (0.35 + p.s / 40), p.tone, 0.06)
 
       const fa = fade ? 1 - clamp01((now - fade.t0) / 700) : 1
       if (fade && fa <= 0) reset()
@@ -338,16 +440,22 @@ export default function HeroParcels() {
         ctx.globalAlpha = 0.9 * fa
         ctx.lineCap = 'round'
         ctx.lineJoin = 'round'
-        ctx.setLineDash([2, 8])
+        // 길 바탕(흰 테두리) → 남은 길 점선 → 지나온 길 남색
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)'
+        ctx.lineWidth = 9
+        ctx.beginPath()
+        for (let i = 0; i <= 48 * draw; i += 1) { const q = at(i / 48); if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y) }
+        ctx.stroke()
+        ctx.setLineDash([1, 7])
         ctx.strokeStyle = '#94a3b8'
-        ctx.lineWidth = 3
+        ctx.lineWidth = 3.5
         ctx.beginPath()
         for (let i = 0; i <= 48 * draw; i += 1) { const q = at(i / 48); if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y) }
         ctx.stroke()
         ctx.setLineDash([])
         if (drive > 0) {
           ctx.strokeStyle = '#4338ca'
-          ctx.lineWidth = 4
+          ctx.lineWidth = 5
           ctx.beginPath()
           for (let i = 0; i <= Math.ceil(48 * drive); i += 1) { const q = at(Math.min(drive, i / 48)); if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y) }
           ctx.stroke()
@@ -356,7 +464,7 @@ export default function HeroParcels() {
         if (tt > 700 && drive < 1) {
           const q = at(drive)
           const q2 = at(Math.min(1, drive + 0.02))
-          drawTruck(ctx, q.x, q.y - 8, q2.x >= q.x ? 1 : -1, fa)
+          drawTruck(ctx, q.x, q.y + 2, q2.x >= q.x ? 1 : -1, fa, Math.sin(now / 70) * 0.5)
         }
         if (drive >= 1) {
           doneAt = tt - 3100
@@ -372,46 +480,45 @@ export default function HeroParcels() {
         const { x, y } = pins[1]
         ctx.save()
         ctx.globalAlpha = fa
-        ctx.translate(x, y - 24 - 16)
+        ctx.translate(x + 13, y - 42)
         ctx.scale(k, k)
         ctx.fillStyle = '#16a34a'
         ctx.strokeStyle = '#fff'
         ctx.lineWidth = 2.5
         ctx.beginPath()
-        ctx.arc(0, 0, 15, 0, Math.PI * 2)
+        ctx.arc(0, 0, 11, 0, Math.PI * 2)
         ctx.fill()
         ctx.stroke()
-        ctx.lineWidth = 3
+        ctx.lineWidth = 2.6
         ctx.lineCap = 'round'
         ctx.lineJoin = 'round'
         ctx.beginPath()
-        ctx.moveTo(-6, 0.5)
-        ctx.lineTo(-1.5, 5)
-        ctx.lineTo(6.5, -4)
+        ctx.moveTo(-4.5, 0.3)
+        ctx.lineTo(-1.2, 3.6)
+        ctx.lineTo(4.8, -3)
         ctx.stroke()
         ctx.restore()
       }
 
-      // 모인 큰 상자 + 내려앉기까지 남은 시간 고리
+      // 모인 큰 상자 + 내려앉기까지 남은 시간 고리 (옅은 바탕 고리 위로 남색이 채워짐)
       if (crate) {
         const age = now - crate.t0
         const k = easeOutBack(clamp01(age / 320))
-        const s = (24 + crate.members.length * 1.6) * k
+        const s = (26 + crate.members.length * 1.8) * k
+        const r = s * 0.95
         ctx.save()
-        ctx.globalAlpha = 0.22
-        ctx.fillStyle = '#0f172a'
-        ctx.beginPath()
-        ctx.ellipse(crate.x, crate.y + s / 2 + 5, s * 0.45, 3.5, 0, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.globalAlpha = 0.9
-        ctx.strokeStyle = '#4338ca'
-        ctx.lineWidth = 2.5
+        ctx.lineWidth = 3
         ctx.lineCap = 'round'
+        ctx.strokeStyle = 'rgba(199,210,254,0.7)'
         ctx.beginPath()
-        ctx.arc(crate.x, crate.y, s * 0.82, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp01(age / LAND_MS))
+        ctx.arc(crate.x, crate.y, r, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.strokeStyle = '#4f46e5'
+        ctx.beginPath()
+        ctx.arc(crate.x, crate.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp01(age / LAND_MS))
         ctx.stroke()
         ctx.restore()
-        drawBox(ctx, crate.x, crate.y, s, Math.sin(age / 90) * 0.04, 1, 0, true)
+        drawBox(ctx, crate.x, crate.y + Math.sin(age / 160) * 1.2, s, 0, 1, 0, 0.18)
       }
 
       if (visible && !document.hidden) raf = requestAnimationFrame(frame)
