@@ -14,7 +14,7 @@ import WaybillSignature from './WaybillSignature'
 export default function ClosingWaybill() {
   const [signedAt, setSignedAt] = useState(readSigned)
   return (
-    <Stage id="start" className="bg-white bg-[radial-gradient(45%_55%_at_50%_70%,var(--color-peach-100),transparent_70%),radial-gradient(35%_40%_at_90%_10%,var(--color-indigo-100),transparent_70%)]">
+    <Stage id="start" className="bg-gradient-to-b from-peach-50 to-page">
         <ReceiptPrint className="relative overflow-hidden bg-indigo-800 text-white lg:grid lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="p-7 pb-10 sm:p-10 sm:pb-12 lg:px-12 lg:pb-12 lg:pt-8">
             {/* 출력 정보 줄 (영수증 머리). 서명하면 서명 시각이 찍힘 */}

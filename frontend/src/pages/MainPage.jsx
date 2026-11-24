@@ -56,9 +56,7 @@ export default function MainPage() {
       <div id="top" className="flex min-h-[calc(100svh-4rem)] flex-col">
       {/* ① 히어로 + 요금 검색 */}
       {/* 배경: 떠다니는 작은 택배 상자 (마우스를 올려 두면 모여서 상차 · 하차 핀 → 배달, HeroParcels) */}
-      <section className="relative isolate flex flex-1 items-center bg-gradient-to-b from-indigo-50 to-page">
-        {/* 포인트 색 번짐: 오른쪽 그림 뒤에 복숭아 · 하늘 (장식) */}
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(40%_45%_at_80%_55%,var(--color-peach-100),transparent_70%),radial-gradient(35%_40%_at_95%_20%,var(--color-sky-100),transparent_70%)]" />
+      <section className="relative isolate flex flex-1 items-center bg-gradient-to-b from-indigo-50 to-white">
         <GridLines />
         {SHOW_DECOR && <HeroParcels />}
         <div className={`${WRAP} relative grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
@@ -95,7 +93,7 @@ export default function MainPage() {
 
 
       {/* ④ 요금 안내: 배경(옅은 점 격자 + 두 색 번짐) / 머리표 + 제목 줄(+ 요금 기준 도움말) / 큰 계산기 / 아래 공식 한 줄(원 그래프 색과 같은 점) */}
-      <Stage id="fee" className="relative isolate overflow-x-clip bg-page bg-[radial-gradient(40%_45%_at_5%_15%,var(--color-peach-100),transparent_70%),radial-gradient(40%_45%_at_100%_90%,var(--color-indigo-100),transparent_70%)]">
+      <Stage id="fee" className="relative isolate overflow-x-clip bg-gradient-to-b from-white to-slate-50">
           {SHOW_DECOR && <FeeBackdrop />}
           {/* relative z-20: 도움말 판이 아래 계산기 위로 뜨게 (Reveal 마다 따로 쌓이므로) */}
           <Reveal className="relative z-20 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
@@ -117,7 +115,7 @@ export default function MainPage() {
       </Stage>
 
       {/* ⑤ 차량 안내: 한 줄 설명 + 차종 5개(누르면 아래 예시가 바뀜) + 요청이 퍼지고 맞는 차만 지원 가능 */}
-      <Stage id="vehicle" className="bg-page bg-[radial-gradient(45%_50%_at_95%_20%,var(--color-peach-100),transparent_70%),radial-gradient(40%_45%_at_0%_85%,var(--color-sky-100),transparent_70%)]">
+      <Stage id="vehicle" className="bg-gradient-to-b from-slate-50 to-white">
           <Reveal className="grid gap-3 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end lg:gap-16">
             <div>
               <p className={EYEBROW}>02 · 기사와 차량</p>
@@ -281,7 +279,7 @@ const WHY_FEE = calcFee({ km: 35, ton: 1 })
 
 function WhySection() {
   return (
-    <Stage id="why" className="bg-white bg-[radial-gradient(35%_40%_at_100%_0%,var(--color-peach-50),transparent_70%)]">
+    <Stage id="why" className="bg-gradient-to-b from-white via-peach-50 to-white">
       {/* 토스식: 가운데 제목 → 화면 폭을 채우는 그림 판 네 장(이어 붙임) → 판 아래 글 */}
       <Reveal className="mx-auto max-w-3xl text-center">
         <p className={EYEBROW}>왜 화물잇다인가요</p>
@@ -610,7 +608,7 @@ function PriceHot({ live }) {
 function DriverSection() {
   const [beat, setBeat] = useState(null)
   return (
-    <Stage id="driver" className="overflow-x-clip bg-indigo-50 bg-[radial-gradient(45%_55%_at_85%_60%,var(--color-peach-100),transparent_70%),radial-gradient(40%_45%_at_10%_10%,var(--color-sky-100),transparent_70%)] text-slate-900">
+    <Stage id="driver" className="overflow-x-clip bg-gradient-to-b from-indigo-50 to-peach-50 text-slate-900">
       <div className="grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
         <Reveal>
           <p className={EYEBROW}>기사님이신가요?</p>

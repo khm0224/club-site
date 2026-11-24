@@ -177,8 +177,8 @@ export default function ScrollFilm() {
   // 움직임 줄이기: 정지 사진 + 설명
   if (reduce || failed) {
     return (
-      <section id="how" data-tone="dark" className="bg-slate-950 text-white">
-        <div className={`${WRAP} py-20`}>
+      <section id="how" data-tone="dark" className="bg-[linear-gradient(var(--color-white),var(--color-slate-950)_12%,var(--color-slate-950)_88%,var(--color-white))] text-white">
+        <div className={`${WRAP} py-32`}>
           {head}
           <ol className="mt-10 grid gap-10 md:grid-cols-2">
             {STORY.map((s, i) => (
@@ -249,6 +249,9 @@ export default function ScrollFilm() {
           </ol>
         </div>
       </div>
+      {/* 앞뒤 섹션(흰색)과 끊기지 않게: 위는 흰색에서 어둡게, 아래는 어둡게에서 흰색으로 (섹션과 함께 스크롤되어 지나감) */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[55svh] bg-gradient-to-b from-white via-white/70 to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[55svh] bg-gradient-to-t from-white via-white/70 to-transparent" />
       <p className="sr-only">영상: Pexels 무료 영상. 실제 서비스 이용 장면이 아니에요.</p>
     </section>
   )

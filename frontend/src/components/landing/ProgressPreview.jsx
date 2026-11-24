@@ -143,7 +143,7 @@ export default function ProgressPreview() {
   // 휴대폰 · 태블릿: 연출 없이 완료 장면을 담백하게 (단계는 세로 줄, 그 아래 운송 경로)
   if (!desk) {
     return (
-      <Stage id="progress" className="bg-page bg-[radial-gradient(40%_45%_at_0%_30%,var(--color-peach-100),transparent_70%),radial-gradient(45%_50%_at_100%_100%,var(--color-violet-100),transparent_70%)]">
+      <Stage id="progress" className="bg-gradient-to-b from-white to-indigo-50">
         {head}
         <p className="sr-only">화주 요청 상세 예시: 요청 등록부터 완료 확인까지 단계마다 시각이 남는 모습. 이름과 번호는 예시예요.</p>
         <div className="mt-6 grid gap-3" aria-hidden="true">
@@ -218,7 +218,7 @@ export default function ProgressPreview() {
   )
 
   return (
-    <Stage id="progress" className="bg-page bg-[radial-gradient(40%_45%_at_0%_30%,var(--color-peach-100),transparent_70%),radial-gradient(45%_50%_at_100%_100%,var(--color-violet-100),transparent_70%)]">
+    <Stage id="progress" className="bg-gradient-to-b from-white to-indigo-50">
       {head}
       {/* PC: 기사님 휴대폰(수락) → 화주 노트북(요청 상세). 휴대폰은 노트북 자리 위에 겹쳐 떠 있다가 사라짐 */}
       <div ref={boxRef} className="relative mt-6">
