@@ -11,9 +11,9 @@ import { useReducedMotion } from '../../utils/useReducedMotion'
  * 공식으로 계산해 보기
  * - 위: 예상 요금(크게, 굴러가는 숫자) + 쌓이는 요금 막대. 막대는 늘 꽉 찬 한 줄(= 할인 전 금액)이고 기본 · 거리 · 톤수 · 차종 · 화물 · 긴급 · 올림
  *   칸이 비율로만 바뀜 → 끝이 늘었다 줄었다 하지 않음. 왕복 할인은 오른쪽 끝 빗금 칸.
- * - 아래: 조건 | 영수증. 조건이 바뀌면(사람이든 자동 예시든) 0.35초 기다렸다가 영수증을 위에서부터 한 줄씩 다시 씀(한 줄 0.14초, 글자가 왼쪽부터 써짐).
- *   다 쓰면 그 값으로 합계가 굴러가고 막대 칸이 한 번에 바뀜.
- * - 자동 예시: 이름 붙은 예시 6개를 차례로. 칸이 하나씩 바뀌며 잠깐 빛남 → 영수증 다시 씀 → 합계 · 막대 → 3초 쉼 → 다음.
+ * - 아래: 조건 | 영수증. 처음 화면에 들어오면 영수증을 위에서부터 한 줄씩 씀(합계 · 막대도 함께 시작).
+ *   그 뒤 조건이 바뀌면(사람이든 자동 예시든) 영수증 줄 금액 · 합계 · 막대가 같은 순간에 바뀜 (금액은 굴러가고, 새로 생긴 줄은 왼쪽부터 써짐).
+ * - 자동 예시: 이름 붙은 예시 6개를 차례로. 칸이 하나씩 바뀌며 잠깐 빛남(영수증 · 합계 · 막대가 같이 따라 바뀜) → 3.4초 쉼 → 다음.
  *   계산기를 누르거나(마우스 · 터치) 키보드로 만지면 그 값에서 멈춤(멈춤 단추는 따로 두지 않음). 화면 밖이면 쉼. 움직임 줄이기면 자동 예시 없이 바로 값.
  * 거리 슬라이더는 1km 단위. 첫 예시만 주소로 계산한 도로 거리처럼 소수(35.37km)라서 100원 올림이 실제로 생김.
  */
@@ -34,10 +34,9 @@ const PRESETS = [
 ]
 const START = PRESETS[0].f
 const FIELDS = ['km', 'ton', 'vehicle', 'cargo', 'roundTrip', 'urgent'] // 자동 예시가 바꾸는 순서 (화면 순서)
-const STEP_MS = 140 // 영수증 한 줄 쓰는 간격
-const REWRITE_WAIT = 350 // 조건이 바뀐 뒤 다시 쓰기 시작할 때까지 (슬라이더를 끄는 동안은 기다림)
+const STEP_MS = 140 // 처음 영수증 한 줄 쓰는 간격
 const PRESS_MS = 300 // 자동 예시: 칸 하나 바꾸는 간격
-const HOLD_MS = 3000 // 자동 예시: 영수증 · 합계 · 막대가 다 바뀐 뒤 쉬는 시간
+const HOLD_MS = 3400 // 자동 예시: 다 바뀐 뒤 쉬는 시간
 
 const kmText = (km) => `${Number.isInteger(km) ? km : km.toFixed(2)}km`
 
@@ -72,11 +71,8 @@ export default function FeePlayground() {
   const boxRef = useRef(null)
   const seen = useInView(boxRef, { threshold: 0.4, once: true })
   const inView = useInView(boxRef, { threshold: 0.2 })
-  const [f, setF] = useState(START) // 조건 칸 (지금 고른 값)
-  const [pf, setPf] = useState(START) // 영수증이 쓰고 있는 값
-  const [print, setPrint] = useState(0) // 다시 쓸 때마다 +1 → 줄을 새로 그림
-  const [step, setStep] = useState(0) // 이번에 쓴 줄 수
-  const [settled, setSettled] = useState(null) // 다 쓴 값 → 합계 · 막대가 이 값으로 바뀜 (처음엔 없음)
+  const [f, setF] = useState(START) // 조건 칸 (지금 고른 값) → 영수증 · 합계 · 막대가 같이 바뀜
+  const [step, setStep] = useState(0) // 처음 한 번 영수증을 쓸 때 쓴 줄 수
   const [auto, setAuto] = useState(true) // 자동 예시 켜짐
   const [preset, setPreset] = useState(0)
   const [flash, setFlash] = useState(null) // 자동 예시가 방금 바꾼 칸 { k }
@@ -86,36 +82,24 @@ export default function FeePlayground() {
   const seqRaf = useRef(0)
   const uid = useId()
 
-  // 영수증: 쓰고 있는 값(pf)으로. 움직임 줄이기면 지금 값 그대로
-  const rf = reduce ? f : pf
-  const pr = calcFee(rf)
-  const lines = receiptLines(rf, pr)
+  const pr = calcFee(f)
+  const lines = receiptLines(f, pr)
   const sub = lines.reduce((a, l) => a + l.v, 0)
   const roundUp = pr.total - sub
   const seq = lines.length + 2 // 줄들 + 올림 + 합계
   const written = reduce || step >= seq
-  // 합계 · 막대: 다 쓴 값
-  const sf = reduce ? f : settled
-  const running = auto && !reduce && settled != null && written && inView && !applying
+  // 합계 · 막대: 화면에 들어온 뒤로는 지금 값 (영수증과 같은 순간에 바뀜)
+  const sf = reduce || seen ? f : null
+  const running = auto && !reduce && written && inView && !applying
 
   useEffect(() => { fRef.current = f }, [f])
 
-  // 영수증을 위에서부터 한 줄씩 씀. 다 쓰면 그 값으로 합계 · 막대가 바뀜
+  // 처음 화면에 들어올 때 한 번: 영수증을 위에서부터 한 줄씩 씀 (합계 · 막대는 그와 함께 시작)
   useEffect(() => {
     if (reduce || !seen || step >= seq) return undefined
-    const t = setTimeout(() => {
-      setStep((x) => x + 1)
-      if (step + 1 >= seq) setSettled(pf)
-    }, step === 0 ? 260 : STEP_MS)
+    const t = setTimeout(() => setStep((x) => x + 1), step === 0 ? 260 : STEP_MS)
     return () => clearTimeout(t)
-  }, [reduce, seen, step, seq, pf])
-
-  // 조건이 바뀌면(사람이든 자동 예시든) 멈춘 뒤 0.35초에 영수증을 처음부터 다시 씀 (슬라이더를 끄는 동안은 기다림)
-  useEffect(() => {
-    if (reduce || same(f, pf)) return undefined
-    const t = setTimeout(() => { setPf(f); setPrint((p) => p + 1); setStep(0) }, REWRITE_WAIT)
-    return () => clearTimeout(t)
-  }, [f, pf, reduce])
+  }, [reduce, seen, step, seq])
 
   // 자동 예시: 다 쓴 뒤 3초 쉬었다가 → 다음 예시의 칸을 하나씩 바꿈 (거리는 슬라이더가 미끄러지듯). 바꾸는 순서는 끝까지 감
   const clearSeq = () => {
@@ -179,7 +163,7 @@ export default function FeePlayground() {
       onKeyDownCapture={(e) => { if (e.key !== 'Tab' && e.key !== 'Shift') stopAuto() }}
       className="rounded-3xl bg-page p-5"
     >
-      {/* 위: 예상 요금 + 쌓이는 막대 */}
+      {/* 위: 예상 요금 + 쌓이는 막대 (조건이 바뀌면 영수증 줄 금액과 같은 순간에 바뀜) */}
       <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-end lg:gap-8">
         <div>
           <p className="text-[15px] font-semibold text-slate-700">공식으로 계산한 예상 요금</p>
@@ -265,7 +249,7 @@ export default function FeePlayground() {
           </Link>
         </div>
 
-        {/* 영수증: 바뀔 때마다 위에서부터 다시 씀 */}
+        {/* 영수증: 처음엔 위에서부터 한 줄씩, 그 뒤로는 줄 금액이 막대 · 합계와 같이 굴러서 바뀜. 새로 생긴 줄은 왼쪽부터 써짐 */}
         <div className="flex flex-col rounded-2xl bg-white px-5 pb-4 pt-4 ring-1 ring-slate-200">
           <p className="flex items-baseline justify-between border-b border-dashed border-slate-300 pb-2.5 text-[14px] text-slate-600">
             <span className="font-semibold text-slate-800">영수증</span>
@@ -276,13 +260,13 @@ export default function FeePlayground() {
           </p>
           <dl className="mt-1.5 text-[15px]">
             {lines.map((l, n) => (
-              <Line key={`${print}-${l.k}`} show={reduce || step > n} instant={reduce} label={l.label} unit={l.unit} v={l.v} plus={l.plus} />
+              <Line key={l.k} show={reduce || step > n} instant={reduce} label={l.label} unit={l.unit} v={l.v} plus={l.plus} />
             ))}
           </dl>
           <dl className="mt-auto border-t border-dashed border-slate-300 pt-1.5 text-[15px]">
-            <Line key={`${print}-round`} show={reduce || step > lines.length} instant={reduce} label={`100원 단위 올림 (항목 합 ${won(sub)})`} v={roundUp} plus accent={roundUp > 0} />
+            <Line show={reduce || step > lines.length} instant={reduce} label={`100원 단위 올림 (항목 합 ${won(sub)})`} v={roundUp} plus accent={roundUp > 0} />
           </dl>
-          <div key={`${print}-total`} className={`mt-2 flex items-baseline justify-between border-t-2 border-slate-900 pt-2 ${reduce || step > lines.length + 1 ? (reduce ? '' : 'rc-write') : 'invisible'}`}>
+          <div className={`mt-2 flex items-baseline justify-between border-t-2 border-slate-900 pt-2 ${reduce || step > lines.length + 1 ? (reduce ? '' : 'rc-write') : 'invisible'}`}>
             <span className="text-[15px] font-semibold text-slate-700">합계</span>
             <span className="text-[20px] font-bold tabular-nums text-slate-900">{won(pr.total)}</span>
           </div>
@@ -291,8 +275,6 @@ export default function FeePlayground() {
     </div>
   )
 }
-
-const same = (a, b) => FIELDS.every((k) => a[k] === b[k])
 
 /** 영수증 한 줄: 나타날 때 왼쪽부터 써지며 금액이 0에서 올라감 */
 function Line({ show, instant, label, unit, v, plus, strong, accent }) {
