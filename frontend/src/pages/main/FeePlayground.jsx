@@ -9,10 +9,12 @@ import { useReducedMotion } from '../../utils/useReducedMotion'
 
 /*
  * 공식으로 계산해 보기
- * - 위: 예상 요금(크게, 굴러가는 숫자) + 쌓이는 요금 막대. 막대는 늘 꽉 찬 한 줄(= 할인 전 금액)이고 기본 · 거리 · 톤수 · 차종 · 화물 · 긴급 · 올림
- *   칸이 비율로만 바뀜 → 끝이 늘었다 줄었다 하지 않음. 왕복 할인은 오른쪽 끝 빗금 칸.
- * - 아래: 조건 | 영수증. 처음 화면에 들어오면 영수증을 위에서부터 한 줄씩 씀(합계 · 막대도 함께 시작).
- *   그 뒤 조건이 바뀌면(사람이든 자동 예시든) 영수증 줄 금액 · 합계 · 막대가 같은 순간에 바뀜 (금액은 굴러가고, 새로 생긴 줄은 왼쪽부터 써짐).
+ * - 왼쪽: 조건 (거리 · 톤수 · 차종 · 화물 · 왕복 · 긴급) + [요청하기]
+ * - 오른쪽 흰 판: 요금 구성 원형 차트 | 영수증. 원 가운데 = 예상 요금(굴러가는 숫자), 원은 늘 한 바퀴 = 합계라
+ *   조건이 바뀌면 조각의 비율만 바뀜. 영수증 줄 앞 색 점 = 원 조각 색. 줄 · 조각에 마우스를 올리면 서로 강조 + 가운데에 그 항목 비율 · 금액
+ *   왕복 할인은 거리 조각에서 빠진 만큼으로 그리고(조각 없음), 영수증에는 − 줄로
+ *   처음 화면에 들어오면 영수증을 위에서부터 한 줄씩 씀(원 · 합계도 함께 시작).
+ *   그 뒤 조건이 바뀌면(사람이든 자동 예시든) 영수증 줄 금액 · 합계 · 원이 같은 순간에 바뀜 (금액은 굴러가고, 새로 생긴 줄은 왼쪽부터 써짐).
  * - 자동 예시: 이름 붙은 예시 6개를 차례로. 칸이 하나씩 바뀌며 잠깐 빛남(영수증 · 합계 · 막대가 같이 따라 바뀜) → 3.4초 쉼 → 다음.
  *   계산기를 누르거나(마우스 · 터치) 키보드로 만지면 그 값에서 멈춤(멈춤 단추는 따로 두지 않음). 화면 밖이면 쉼. 움직임 줄이기면 자동 예시 없이 바로 값.
  * 거리 슬라이더는 1km 단위. 첫 예시만 주소로 계산한 도로 거리처럼 소수(35.37km)라서 100원 올림이 실제로 생김.
@@ -55,16 +57,19 @@ function receiptLines(f, r) {
   return lines
 }
 
-/* 쌓이는 막대 칸 (design.md 직접 계산 판 색: 기본 indigo-700 · 거리 indigo-400 · 톤수 sky-400 · 차종 violet-400 · 화물 amber-400) */
+/* 원 조각 (design.md 직접 계산 판 색: 기본 indigo-700 · 거리 indigo-400 · 톤수 sky-400 · 차종 violet-400 · 화물 amber-400). k 는 영수증 줄 k 와 같음 */
 const SEGS = [
-  { k: 'base', name: '기본', cls: 'bg-indigo-700', v: (r) => r.base },
-  { k: 'distance', name: '거리', cls: 'bg-indigo-400', v: (r) => r.distance - r.roundTripDiscount },
-  { k: 'tonnage', name: '톤수', cls: 'bg-sky-400', v: (r) => r.tonnage },
-  { k: 'vehicle', name: '차종', cls: 'bg-violet-400', v: (r) => r.vehicleFee },
-  { k: 'cargo', name: '화물', cls: 'bg-amber-400', v: (r) => r.cargoFee },
-  { k: 'urgent', name: '긴급', cls: 'bg-rose-400', v: (r) => r.urgentFee },
-  { k: 'round', name: '올림', cls: 'bg-slate-400', v: null }, // 100원 올림 (영수증과 같은 값)
+  { k: 'base', name: '기본 요금', stroke: 'stroke-indigo-700', dot: 'bg-indigo-700', v: (r) => r.base },
+  { k: 'distance', name: '거리', stroke: 'stroke-indigo-400', dot: 'bg-indigo-400', v: (r) => r.distance - r.roundTripDiscount },
+  { k: 'tonnage', name: '톤수', stroke: 'stroke-sky-400', dot: 'bg-sky-400', v: (r) => r.tonnage },
+  { k: 'vehicle', name: '차종', stroke: 'stroke-violet-400', dot: 'bg-violet-400', v: (r) => r.vehicleFee },
+  { k: 'cargo', name: '화물', stroke: 'stroke-amber-400', dot: 'bg-amber-400', v: (r) => r.cargoFee },
+  { k: 'urgent', name: '긴급', stroke: 'stroke-rose-400', dot: 'bg-rose-400', v: (r) => r.urgentFee },
+  { k: 'round', name: '100원 올림', stroke: 'stroke-slate-400', dot: 'bg-slate-400', v: null }, // 영수증과 같은 값
 ]
+const DOT = Object.fromEntries(SEGS.map((x) => [x.k, x.dot]))
+const R = 58
+const C = 2 * Math.PI * R
 
 export default function FeePlayground() {
   const reduce = useReducedMotion()
@@ -81,6 +86,7 @@ export default function FeePlayground() {
   const seqTimers = useRef([]) // 칸 바꾸기 순서 (영수증을 다시 쓰기 시작해도 끊기지 않게 따로 둠)
   const seqRaf = useRef(0)
   const uid = useId()
+  const [hot, setHot] = useState(null) // 마우스를 올린 항목 k (원 조각 ↔ 영수증 줄)
 
   const pr = calcFee(f)
   const lines = receiptLines(f, pr)
@@ -147,62 +153,27 @@ export default function FeePlayground() {
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
   const fl = (k) => (flash?.k === k ? 'fee-flash rounded-lg' : '')
 
-  // 막대: 늘 꽉 찬 한 줄 = 할인 전 금액. 칸은 비율로만 바뀌고(끝이 늘었다 줄었다 하지 않음), 왕복 할인은 오른쪽 끝 빗금 칸
+  // 원: 늘 한 바퀴 = 합계. 조각은 비율로만 바뀜 (처음 화면에 들어오기 전엔 0 → 들어오면 채워짐)
   const sr = sf ? calcFee(sf) : null
   const sRound = sr ? sr.total - receiptLines(sf, sr).reduce((a, l) => a + l.v, 0) : 0
-  const whole = sr ? sr.total + sr.roundTripDiscount : 1
-  const vals = SEGS.map((s) => (sr ? Math.max(0, s.v ? s.v(sr) : sRound) : 0))
-  const bars = SEGS.map((s, i) => ({ ...s, val: vals[i], x: vals.slice(0, i).reduce((a, v) => a + v, 0) / whole, w: vals[i] / whole }))
-  const disc = sr ? sr.roundTripDiscount / whole : 0
+  const whole = sr ? sr.total : 1
+  const vals = SEGS.map((x) => (sr ? Math.max(0, x.v ? x.v(sr) : sRound) : 0))
+  const segs = SEGS.map((x, i) => ({ ...x, val: vals[i], off: (vals.slice(0, i).reduce((a, v) => a + v, 0) / whole) * C, len: (vals[i] / whole) * C }))
+  const shownCount = segs.filter((x) => x.len > 0.5).length
+  const GAP = shownCount > 1 ? 1.6 : 0
   const totalShown = useRoll(sr ? sr.total : 0, { start: !!sr, instant: reduce, ms: 650 })
+  const hotSeg = hot && segs.find((x) => x.k === hot && x.val > 0)
 
   return (
     <div
       ref={boxRef}
       onPointerDownCapture={stopAuto}
       onKeyDownCapture={(e) => { if (e.key !== 'Tab' && e.key !== 'Shift') stopAuto() }}
-      className="rounded-3xl bg-page p-5"
+      className="rounded-3xl bg-page p-5 sm:p-6"
     >
-      {/* 위: 예상 요금 + 쌓이는 막대 (조건이 바뀌면 영수증 줄 금액과 같은 순간에 바뀜) */}
-      <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-end lg:gap-8">
-        <div>
-          <p className="text-[15px] font-semibold text-slate-700">공식으로 계산한 예상 요금</p>
-          <p className="mt-0.5 whitespace-nowrap text-[48px] font-bold leading-none tracking-tight tabular-nums text-slate-900" aria-live={auto ? 'off' : 'polite'}>{won(totalShown)}</p>
-        </div>
-        <div aria-hidden="true">
-          <div className="relative h-12 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
-            {bars.map((b) => (
-              <span
-                key={b.k}
-                className={`absolute inset-y-0 left-0 w-full origin-left ${b.cls} transition-transform duration-700 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none`}
-                style={{ transform: `translateX(${b.x * 100}%) scaleX(${b.w})` }}
-              />
-            ))}
-            {/* 왕복 할인: 오른쪽 끝 빗금 (할인 전이었다면 여기까지) */}
-            <span
-              className="absolute inset-y-0 left-0 w-full origin-left bg-[repeating-linear-gradient(135deg,var(--color-slate-300)_0_4px,transparent_4px_9px)] transition-transform duration-700 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none"
-              style={{ transform: `translateX(${(1 - disc) * 100}%) scaleX(${disc})` }}
-            />
-            {/* 칸 사이 흰 틈: 막대 폭 판을 칸 시작점만큼 옮기고 왼쪽 2px 만 흰색 */}
-            {[...bars.slice(1).map((b) => [b.k, b.x, b.w > 0]), ['disc', 1 - disc, disc > 0]].map(([k, x, on]) => (
-              <span key={`g-${k}`} className="absolute inset-y-0 left-0 w-full bg-[linear-gradient(90deg,#fff_0_2px,transparent_2px)] transition-[transform,opacity] duration-700 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none" style={{ transform: `translateX(${x * 100}%)`, opacity: on ? 1 : 0 }} />
-            ))}
-          </div>
-          {/* 범례: 지금 들어간 항목만 */}
-          <ul className="mt-2.5 flex min-h-5 flex-wrap gap-x-4 gap-y-1 text-[14px] text-slate-700">
-            {bars.filter((b) => b.val > 0 && b.k !== 'round').map((b) => (
-              <li key={b.k} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${b.cls}`} />{b.name}</li>
-            ))}
-            {sr?.roundTripDiscount > 0 && (
-              <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,var(--color-slate-400)_0_2px,transparent_2px_4px)] ring-1 ring-slate-300" />왕복 할인 −{won(sr.roundTripDiscount)}</li>
-            )}
-          </ul>
-        </div>
-      </div>
-
-      {/* 아래: 조건 | 영수증 */}
-      <div className="mt-5 grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-7">
-        <div className="flex flex-col">
+      {/* 조건 | 결과 판(원 + 영수증) */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
+        <div className="flex flex-col gap-5">
           <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
             <div className={`sm:col-span-2 ${fl('km')}`}>
               <div className="flex items-baseline justify-between gap-2">
@@ -244,31 +215,78 @@ export default function FeePlayground() {
             </div>
           </div>
           {/* 요청 화면(restoreRequest)이 받는 칸만: 차종 · 톤수. 거리는 주소로 다시 계산, 화물 온도 · 파손 · 왕복 · 긴급은 요청 화면에서 고름 */}
-          <Link to="/company/requests/new" state={{ copy: { requiredVehicleType: f.vehicle, requiredTonnage: f.ton } }} className={`${BTN} mt-4 h-12 w-full bg-indigo-700 px-6 text-[16px] text-white hover:bg-indigo-800 active:bg-indigo-900`}>
+          <Link to="/company/requests/new" state={{ copy: { requiredVehicleType: f.vehicle, requiredTonnage: f.ton } }} className={`${BTN} h-12 w-full bg-indigo-700 lg:mt-auto px-6 text-[16px] text-white hover:bg-indigo-800 active:bg-indigo-900`}>
             이 차종 · 톤수로 요청하기
           </Link>
         </div>
 
-        {/* 영수증: 처음엔 위에서부터 한 줄씩, 그 뒤로는 줄 금액이 막대 · 합계와 같이 굴러서 바뀜. 새로 생긴 줄은 왼쪽부터 써짐 */}
-        <div className="flex flex-col rounded-2xl bg-white px-5 pb-4 pt-4 ring-1 ring-slate-200">
-          <p className="flex items-baseline justify-between border-b border-dashed border-slate-300 pb-2.5 text-[14px] text-slate-600">
-            <span className="font-semibold text-slate-800">영수증</span>
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full bg-indigo-600 transition-opacity duration-200 motion-reduce:transition-none ${written ? 'opacity-0' : 'opacity-100'}`} />
-              {written ? '예시 계산' : '계산 중…'}
-            </span>
-          </p>
-          <dl className="mt-1.5 text-[15px]">
-            {lines.map((l, n) => (
-              <Line key={l.k} show={reduce || step > n} instant={reduce} label={l.label} unit={l.unit} v={l.v} plus={l.plus} />
-            ))}
-          </dl>
-          <dl className="mt-auto border-t border-dashed border-slate-300 pt-1.5 text-[15px]">
-            <Line show={reduce || step > lines.length} instant={reduce} label={`100원 단위 올림 (항목 합 ${won(sub)})`} v={roundUp} plus accent={roundUp > 0} />
-          </dl>
-          <div className={`mt-2 flex items-baseline justify-between border-t-2 border-slate-900 pt-2 ${reduce || step > lines.length + 1 ? (reduce ? '' : 'rc-write') : 'invisible'}`}>
-            <span className="text-[15px] font-semibold text-slate-700">합계</span>
-            <span className="text-[20px] font-bold tabular-nums text-slate-900">{won(pr.total)}</span>
+        {/* 결과 판: 원(가운데 예상 요금) | 영수증. 처음엔 영수증을 위에서부터 한 줄씩, 그 뒤로는 줄 금액 · 원 · 합계가 같이 바뀜 */}
+        <div className="@container rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-18px_rgba(15,23,42,0.22)] ring-1 ring-slate-200 sm:p-6">
+          <div className="grid items-center gap-6 @min-[560px]:grid-cols-[208px_minmax(0,1fr)] @min-[560px]:gap-8">
+            {/* 원 */}
+            <div className="relative mx-auto h-52 w-52" aria-hidden="true">
+              <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
+                <circle cx="70" cy="70" r={R} fill="none" strokeWidth="14" className="stroke-slate-100" />
+                {segs.map((x) => {
+                  const dim = hot && hot !== x.k
+                  return (
+                    <circle
+                      key={x.k}
+                      cx="70"
+                      cy="70"
+                      r={R}
+                      fill="none"
+                      strokeWidth={hot === x.k ? 18 : 14}
+                      className={`${x.stroke} cursor-default transition-[stroke-dasharray,stroke-dashoffset,stroke-width,opacity] duration-700 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none`}
+                      style={{ strokeDasharray: `${Math.max(x.len - GAP, 0)} ${C}`, strokeDashoffset: -x.off, opacity: dim ? 0.3 : 1 }}
+                      onMouseEnter={() => setHot(x.k)}
+                      onMouseLeave={() => setHot(null)}
+                    />
+                  )
+                })}
+              </svg>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                {hotSeg ? (
+                  <>
+                    <span className="flex items-center gap-1.5 text-[14px] font-semibold text-slate-600"><span className={`h-2 w-2 rounded-full ${hotSeg.dot}`} />{hotSeg.name}</span>
+                    <span className="mt-0.5 text-[30px] font-bold leading-none tabular-nums text-slate-900">{Math.round((hotSeg.val / whole) * 100)}%</span>
+                    <span className="mt-1 text-[14px] font-semibold tabular-nums text-slate-600">{won(hotSeg.val)}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[14px] font-semibold text-slate-600">예상 요금</span>
+                    <span className="mt-1 whitespace-nowrap text-[26px] font-bold leading-none tracking-tight tabular-nums text-slate-900">{won(totalShown)}</span>
+                    <span className="mt-1.5 text-[14px] text-slate-600">공식으로 계산</span>
+                  </>
+                )}
+              </div>
+            </div>
+            {/* 화면 낭독기: 합계는 영수증 맨 아래 줄이 읽어 줌 */}
+
+            {/* 영수증 */}
+            <div className="flex min-w-0 flex-col">
+              <p className="flex items-baseline justify-between border-b border-dashed border-slate-300 pb-2.5 text-[14px] text-slate-600">
+                <span className="text-[15px] font-bold text-slate-900">영수증</span>
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full bg-indigo-600 transition-opacity duration-200 motion-reduce:transition-none ${written ? 'opacity-0' : 'opacity-100'}`} />
+                  {written ? '예시 계산' : '계산 중…'}
+                </span>
+              </p>
+              <dl className="mt-1.5 min-h-[182px] text-[15px]">
+                {lines.map((l, n) => (
+                  <Line key={l.k} show={reduce || step > n} instant={reduce} label={l.label} unit={l.unit} v={l.v} plus={l.plus}
+                    dot={DOT[l.k]} hot={hot === l.k} dim={!!hot && hot !== l.k} onHover={(on) => setHot(on && DOT[l.k] ? l.k : null)} />
+                ))}
+              </dl>
+              <dl className="border-t border-dashed border-slate-300 pt-1.5 text-[15px]">
+                <Line show={reduce || step > lines.length} instant={reduce} label={`100원 단위 올림 (항목 합 ${won(sub)})`} v={roundUp} plus accent={roundUp > 0}
+                  dot={DOT.round} hot={hot === 'round'} dim={!!hot && hot !== 'round'} onHover={(on) => setHot(on && roundUp > 0 ? 'round' : null)} />
+              </dl>
+              <div className={`mt-2 flex items-baseline justify-between border-t-2 border-slate-900 pt-2.5 ${reduce || step > lines.length + 1 ? (reduce ? '' : 'rc-write') : 'invisible'}`} aria-live={auto ? 'off' : 'polite'}>
+                <span className="text-[15px] font-bold text-slate-900">합계</span>
+                <span className="text-[22px] font-bold tabular-nums text-slate-900">{won(pr.total)}</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -277,14 +295,16 @@ export default function FeePlayground() {
 }
 
 /** 영수증 한 줄: 나타날 때 왼쪽부터 써지며 금액이 0에서 올라감 */
-function Line({ show, instant, label, unit, v, plus, strong, accent }) {
+function Line({ show, instant, label, unit, v, plus, strong, accent, dot, hot, dim, onHover }) {
   const shown = useRoll(v, { start: show, instant })
   const sign = v < 0 ? '−' : plus ? '+' : ''
   return (
-    <div className={`flex h-[26px] items-baseline justify-between gap-3 ${show ? (instant ? '' : 'rc-write') : 'invisible'}`}>
-      <dt className={`min-w-0 truncate ${strong ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
-        {label}
-        {unit && <span className="ml-1.5 text-[14px] text-slate-600">{unit}</span>}
+    <div onMouseEnter={() => onHover?.(true)} onMouseLeave={() => onHover?.(false)}
+      className={`-mx-2 flex h-[30px] items-center justify-between gap-3 rounded-md px-2 transition-[background-color,opacity] duration-200 motion-reduce:transition-none ${hot ? 'bg-slate-100' : ''} ${dim ? 'opacity-50' : ''} ${show ? (instant ? '' : 'rc-write') : 'invisible'}`}>
+      <dt className={`flex min-w-0 items-center gap-2 ${strong ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
+        <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot ?? 'bg-[repeating-linear-gradient(135deg,var(--color-slate-400)_0_2px,transparent_2px_4px)] ring-1 ring-slate-300'}`} />
+        <span className="truncate">{label}</span>
+        {unit && <span className="shrink-0 text-[14px] text-slate-600">{unit}</span>}
       </dt>
       <dd className={`shrink-0 tabular-nums ${accent ? 'font-bold text-indigo-700' : strong ? 'font-bold text-slate-900' : 'font-semibold text-slate-900'}`}>
         {sign}{won(Math.abs(shown))}
