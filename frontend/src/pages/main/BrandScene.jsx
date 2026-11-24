@@ -25,9 +25,10 @@ export const TAG = '화주와 기사님을 잇다'
  * exit = 0~1 (자동 재생: 글이 빠지고 심볼이 휴대폰 화면으로), to = { x, y, size } (심볼이 들어갈 자리 · 크기)
  * into = true: 글은 남기고 "심볼 + 화물잇다" 덩어리째 to 자리(노트북 화면 가운데 로고)로 작아져 들어감 (size = 그 자리 심볼 크기)
  *   살짝 커지며 떠오름(준비) → 위로 둥글게 날며 기울었다 펴짐 + 잔상 세 겹 → 착. 한 줄 소개는 흐려지며 아래로 빠짐
- * fade = 0~1: 들어간 뒤 사라짐 (그 자리 로고와 겹쳐 바뀜)
+ * land = 0~1: 내려앉은 뒤 로고 박스(심볼)만 트럭이 턱을 넘듯 살짝 덜컹 (두 번 통통, 점점 잦아듦)
+ * fade = 0~1: 사라짐
  */
-export function BrandLayer({ w, h, load, tl, exit, to, into = false, fade = 0 }) {
+export function BrandLayer({ w, h, load, tl, exit, to, into = false, land = 0, fade = 0 }) {
   const w1Ref = useRef(null)
   const w2Ref = useRef(null)
   const [ws, setWs] = useState([150, 150])
@@ -90,6 +91,7 @@ export function BrandLayer({ w, h, load, tl, exit, to, into = false, fade = 0 })
     return { transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(${sc})`, transformOrigin: `${cx}px ${cy}px` }
   }
   const group = into ? flight(go) : undefined
+  const jolt = land > 0 && land < 1 ? Math.sin(2 * Math.PI * land) * (1 - land) : 0 // 덜컹 (+ 위로 · 뒤로 기욺)
   const trail = into && go > 0.02 && go < 0.97
 
   const word = 'absolute left-0 top-0 whitespace-nowrap font-extrabold leading-none tracking-tight'
@@ -127,7 +129,7 @@ export function BrandLayer({ w, h, load, tl, exit, to, into = false, fade = 0 })
       {/* 로고 심볼 */}
       <span
         className="absolute left-0 top-0"
-        style={{ transform: `translate(${icx - ICON / 2}px, ${icy - ICON / 2}px) scale(${iscale})`, opacity: seg(tl, 0.3, 0.38) * (into ? 1 : 1 - seg(exit, 0.92, 1)) }}
+        style={{ transform: `translate(${icx - ICON / 2}px, ${icy - ICON / 2 - (4 / k) * Math.abs(jolt)}px) rotate(${-6 * jolt}deg) scale(${iscale})`, opacity: seg(tl, 0.3, 0.38) * (into ? 1 : 1 - seg(exit, 0.92, 1)) }}
       >
         <LogoMark style={{ width: ICON, height: ICON, display: 'block' }} />
       </span>

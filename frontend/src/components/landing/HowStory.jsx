@@ -160,8 +160,9 @@ const AUTO_B = {
   snap: [0, 1700],
   shown: 1800, lid: 1900, // 노트북 본체 → 뚜껑 열림 (1.2초)
   exit: [2200, 3300], // 한 줄 소개는 흐려지며 빠지고, 로고가 살짝 떠올랐다가 둥글게 날아 노트북 화면 가운데로
-  logo: 3300, // 노트북 화면 로고로 바뀜(닿는 순간 빛이 퍼짐) + 주변이 흰색으로
-  on: 4100,
+  logo: 3300, // 로고가 노트북 화면에 내려앉음 + 주변이 흰색으로
+  land: [3300, 3720], // 내려앉으며 로고 박스(심볼)가 트럭처럼 살짝 덜컹
+  on: 4100, // 화면 켜짐 (날아온 로고가 그대로 있다가 화면이 켜지며 사라짐)
   text: [4200, 4600],
   end: 4700,
 }
@@ -321,7 +322,8 @@ function HowLive() {
   const dotOn = !brief && ms > AUTO.slot[1] - 60 && ms < AUTO.send[1]
   const dotX = mix(cx, sx, send)
   const dotY = mix(slotY, sy, send) - Math.sin(send * Math.PI) * 140
-  const power = ms >= P.on ? 'on' : ms >= P.logo ? 'logo' : 'off'
+  // 짧은 재생은 날아온 로고가 화면 로고 역할 → 노트북 자체 로고는 안 띄움 (겹쳐 두 개로 보이지 않게)
+  const power = ms >= P.on ? 'on' : !brief && ms >= P.logo ? 'logo' : 'off'
   const textIn = ease(A(P.text))
   const intro = t < T_INTRO_END // 제목은 노트북이 켜진 직후 한 번만, 그 뒤 같은 자리에 단계 글
   // 노트북(주인공은 화면)을 화면 오른쪽 끝 가까이까지 (16px 남김: 닫힌 뚜껑이 원근으로 본체보다 아주 살짝 넓어 보이는 몫)
@@ -435,18 +437,6 @@ function HowLive() {
           />
         )}
 
-        {/* 짧은 재생: 로고가 노트북 화면에 닿는 순간 빛 고리가 퍼지고 화면 가운데가 잠깐 밝아짐 */}
-        {brief && ms > AUTO_B.logo - 60 && ms < AUTO_B.logo + 700 && (() => {
-          const r = seg(ms, AUTO_B.logo - 60, AUTO_B.logo + 700)
-          const out = 1 - (1 - r) ** 3
-          return (
-            <>
-              <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-24 w-24 rounded-full border-2 border-peach-300" style={{ transform: `translate(${sx - 48}px, ${sy - 48}px) scale(${mix(0.4, 4.2, out)})`, opacity: 0.8 * (1 - r) }} />
-              <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-64 w-64 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.35),rgba(255,176,142,0.15)_55%,transparent)]" style={{ transform: `translate(${sx - 128}px, ${sy - 128}px) scale(${mix(0.6, 1.6, out)})`, opacity: Math.sin(Math.PI * r) }} />
-            </>
-          )
-        })()}
-
         {/* 건너뛰기 (재생 중에만, 아래 가운데) */}
         {phase === 'playing' && (
           <button
@@ -459,9 +449,9 @@ function HowLive() {
           </button>
         )}
 
-        {/* 로고 장면 (휴대폰 위에 겹침: 심볼이 휴대폰 화면 가운데로 줄어 들어감. 짧은 재생은 로고가 덩어리째 노트북 화면 로고 자리로) */}
+        {/* 로고 장면 (휴대폰 위에 겹침: 심볼이 휴대폰 화면 가운데로 줄어 들어감. 짧은 재생은 로고가 덩어리째 노트북 화면 가운데로 → 덜컹 → 화면이 켜질 때까지 그 자리) */}
         {brief
-          ? ms < AUTO_B.logo + 450 && <BrandLayer w={w} h={h} load={seg(t, 0.1, T_AUTO)} tl={A(AUTO_B.snap)} exit={A(AUTO_B.exit)} to={{ x: sx, y: sy, size: SCREEN_MARK * fit.s }} into fade={seg(ms, AUTO_B.logo, AUTO_B.logo + 450)} />
+          ? ms < AUTO_B.on + 520 && <BrandLayer w={w} h={h} load={seg(t, 0.1, T_AUTO)} tl={A(AUTO_B.snap)} exit={A(AUTO_B.exit)} to={{ x: sx, y: sy, size: SCREEN_MARK * fit.s }} into land={A(AUTO_B.land)} fade={seg(ms, AUTO_B.on, AUTO_B.on + 500)} />
           : ms < AUTO.exit[1] + 100 && <BrandLayer w={w} h={h} load={seg(t, 0.1, T_AUTO)} tl={A(AUTO.snap)} exit={A(AUTO.exit)} to={{ x: px, y: py, size: BOOT }} />}
       </div>
     </section>
