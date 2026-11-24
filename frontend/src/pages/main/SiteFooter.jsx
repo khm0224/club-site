@@ -7,7 +7,7 @@ import { WRAP } from './shared'
  * 실제 서비스 푸터 구성(로고·소개 / 메뉴 열 / 아래 줄 저작권·고지)을 따르되,
  * 없는 회사 정보(대표, 사업자번호, 주소, 고객센터 번호)와 없는 페이지(약관 등)는 만들지 않는다. */
 const FOOTER_COLS = [
-  { t: '서비스', links: [['이용 방법', '#how'], ['진행 상황', '#progress'], ['요금 안내', '#fee'], ['차량 안내', '#vehicle']] },
+  { t: '서비스', links: [['이용 방법', '#how'], ['요금 안내', '#fee'], ['차량 안내', '#vehicle']] },
   { t: '화주', links: [['가입하기', '/signup?role=COMPANY'], ['운송 요청', '/company/requests/new']] },
   { t: '기사님', links: [['가입하기', '/signup?role=DRIVER'], ['요청 찾기', '/driver/open']] },
 ]

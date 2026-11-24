@@ -5,6 +5,7 @@ import { estimateFee } from '../api/requestApi'
 import TruckPhoto from '../components/trucks/TruckPhoto'
 import { TRUCK_IMG } from '../components/trucks/truckImages'
 import { useReducedMotion } from '../utils/useReducedMotion'
+// 이용 방법(#how): 화주 요청 상세 화면으로 보여 주는 스크롤 이야기 (왼쪽 섹션 내비가 처음부터 지켜봐야 해서 바로 불러옴)
 import ProgressPreview from '../components/landing/ProgressPreview'
 import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
@@ -19,8 +20,6 @@ import HeroParcels from './main/HeroParcels'
 import VehicleMatch from './main/VehicleMatch'
 import ClosingWaybill from './main/ClosingWaybill'
 import FeeHelp from './main/FeeHelp'
-// 이용 방법(#how)은 왼쪽 섹션 내비가 처음부터 지켜봐야 해서 바로 불러옴
-import ScrollFilm from './main/ScrollFilm'
 // 화면 아래쪽 요금 계산 · 기사 폰 데모는 따로 받음 (첫 로딩을 가볍게, 감싸는 #fee · #driver 구간은 이 파일에 있음)
 const FeePlayground = lazy(() => import('./main/FeePlayground'))
 const DriverPreview = lazy(() => import('./main/DriverPreview'))
@@ -38,7 +37,6 @@ const NAV = [
   { href: '#how', label: '이용 방법' },
   { href: '#fee', label: '요금 안내' },
   { href: '#vehicle', label: '차량 안내' },
-  { href: '#progress', label: '진행 상황' },
   { href: '#driver', label: '기사님' },
 ]
 
@@ -88,8 +86,8 @@ export default function MainPage() {
       {/* ② 왜 화물잇다: 지금까지 vs 화물잇다에서 (강점 네 가지 → 아래 챕터로) */}
       <WhySection />
 
-      {/* ③ 이용 방법: 스크롤하는 만큼 재생되는 영상 (이미지 시퀀스) */}
-      <ScrollFilm />
+      {/* ③ 이용 방법: 왼쪽 단계 + 오른쪽 실제 화주 화면(노트북), 스크롤하는 만큼 단계가 바뀜 */}
+      <ProgressPreview />
 
 
       {/* ④ 요금 안내: 배경(옅은 점 격자 + 두 색 번짐) / 머리표 + 제목 줄(+ 요금 기준 도움말) / 큰 계산기 / 아래 공식 한 줄(원 그래프 색과 같은 점) */}
@@ -129,9 +127,6 @@ export default function MainPage() {
       </Stage>
 
       {/* ⑥ 기사님: 왼쪽 장점 줄이 오른쪽 휴대폰 데모 장면에 맞춰 밝아짐 */}
-      {/* ⑤-2 진행 상황 (강점 03): 로그인 후 화주 요청 상세 윗부분 미리보기 (문구는 detailText nowText · stepsOf 그대로) */}
-      <ProgressPreview />
-
       <DriverSection />
 
       {/* ⑦ 마무리: 운송장 (#start) */}
@@ -217,7 +212,9 @@ function useSectionSnap() {
       const top = (el) => Math.round(el.getBoundingClientRect().top + window.scrollY)
       const first = top(st[0])
       const tall = st.filter((el) => el.offsetHeight > window.innerHeight + 1).map((el) => top(el) + el.offsetHeight - window.innerHeight)
-      return [first - window.innerHeight, ...st.map(top), ...tall, root.scrollHeight - window.innerHeight].sort((a, b) => a - b)
+      // 스크롤 이야기(data-steps): 단계마다 한 화면씩 멈출 자리
+      const steps = st.flatMap((el) => Array.from({ length: Math.max(0, Number(el.dataset.steps || 0) - 1) }, (_, k) => top(el) + (k + 1) * window.innerHeight))
+      return [first - window.innerHeight, ...st.map(top), ...tall, ...steps, root.scrollHeight - window.innerHeight].sort((a, b) => a - b)
     }
     const settle = () => {
       timer = 0
@@ -265,14 +262,14 @@ const DRIVER_POINTS = [
 
 /* ───────────── 왜 화물잇다 (스토리의 시작) ─────────────
  * 첫 화면 바로 아래. 토스식 큰 카드 네 장: 카드 위 = 화물잇다 화면 예시(그림 칸), 아래 = 지금까지(회색, 그어 지움) → 화물잇다에서(굵은 제목)
- * 카드를 누르면 아래 강점 챕터(01 요금 · 02 기사와 차량 · 03 진행 상황)로 이동
+ * 카드를 누르면 아래 챕터(이용 방법 · 01 요금 · 02 기사와 차량)로 이동
  * PC(1280px~): 네 장이 한 줄로 화면 폭을 채움 / 그보다 좁으면 옆으로 넘기는 카드 줄(스크롤 · 스냅)
  * 연출: 카드가 처음 보일 때 한 번, 카드마다 0.12초 차이로 지금까지 글에 줄이 그어짐 (배경 길이만). 움직임 줄이기면 처음부터 끝 모양
  * 그림 칸 금액은 히어로 예시와 같은 조건(35km · 카고 1톤)을 calcFee 로 계산한 값 */
 const WHY = [
   { k: 'fee', before: '업체마다 전화해서 묻고, 흥정해서 정해요', after: '거리 · 차종 · 톤수를 넣으면 공식대로 바로 나와요', to: '#fee', more: '01 요금', tint: 'from-indigo-50 to-white' },
   { k: 'driver', before: '아는 기사님께 하나씩 연락해 빈 차를 찾아요', after: '맞는 차를 가진 기사님이 지원하고, 그중에서 골라 맡겨요', to: '#vehicle', more: '02 기사와 차량', tint: 'from-sky-50 to-white' },
-  { k: 'track', before: '도착했는지 기사님께 전화해서 확인해요', after: '출발 · 상차 · 하차가 시각과 함께 남아요', to: '#progress', more: '03 진행 상황', tint: 'from-indigo-50 to-white' },
+  { k: 'track', before: '도착했는지 기사님께 전화해서 확인해요', after: '출발 · 상차 · 하차가 시각과 함께 남아요', to: '#how', more: '이용 방법', tint: 'from-indigo-50 to-white' },
   { k: 'price', before: '끝나고 나서 추가 요금이 붙기도 해요', after: '요청할 때 본 금액 그대로예요', to: '#fee', more: '01 요금', tint: 'from-slate-100 to-white' },
 ]
 const WHY_FEE = calcFee({ km: 35, ton: 1 })
@@ -1074,7 +1071,6 @@ const SECTIONS = [
   { id: 'how', label: '이용 방법' },
   { id: 'fee', label: '요금 안내' },
   { id: 'vehicle', label: '차량 안내' },
-  { id: 'progress', label: '진행 상황' },
   { id: 'driver', label: '기사님' },
   { id: 'start', label: '시작하기' },
 ]
