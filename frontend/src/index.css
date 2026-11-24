@@ -446,22 +446,35 @@ body {
 @keyframes detail-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .detail-in { animation: none; } }
 
-/* 메인 진행 상황 도로 (ProgressRoad): 차가 정류장 사이를 달릴 때 한 번 덜컹 · 출발 배기 연기 · 완료 도장. 끝없는 반복 없음 */
-.road-bob { animation: road-bob 1.6s ease-in-out 1; }
-@keyframes road-bob { /* Tailwind 의 translate 속성(-translate-x-1/2)과 따로 노는 transform 만 */
+/* 메인 진행 상황 거리 (ProgressRoad): 달릴 때 덜컹 한 번 · 상차 때 차체가 내려앉음 · 속도선 · 배기 연기 · 전조등 · 완료 도장. 끝없는 반복 없음 */
+.road-bob { animation: road-bob 1.7s ease-in-out 1; }
+@keyframes road-bob { /* Tailwind 의 translate 속성과 따로 노는 transform 만 */
   0%, 100% { transform: translateY(0); }
-  20%, 60% { transform: translateY(-1.5px); }
-  40%, 80% { transform: translateY(0.5px); }
+  18%, 54% { transform: translateY(-1.2px); }
+  36%, 72% { transform: translateY(0.4px); }
 }
-.road-puff { opacity: 0; animation: road-puff 900ms ease-out 1 both; }
+.road-load { animation: road-load 2.6s ease-out 1; }
+@keyframes road-load { /* 도착(1.7초)한 뒤 상자가 실릴 때 1.5px 내려앉음 */
+  0%, 66% { transform: translateY(0); }
+  76%, 100% { transform: translateY(1.5px); }
+}
+.road-speed { opacity: 0; animation: road-speed 1.7s ease-in-out 1; }
+@keyframes road-speed {
+  0% { opacity: 0; transform: translateX(10px); }
+  25%, 70% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(-6px); }
+}
+.road-puff { opacity: 0; animation: road-puff 1s ease-out 1 both; }
 @keyframes road-puff {
-  0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); }
-  100% { opacity: 0; transform: translate(-22px, -10px) scale(2.2); }
+  0% { opacity: 0.85; transform: translate(0, 0) scale(0.5); }
+  100% { opacity: 0; transform: translate(-150%, -60%) scale(2.4); }
 }
+.road-blink { opacity: 0; animation: road-blink 900ms steps(1) 1.75s 1 both; }
+@keyframes road-blink { 0%, 50% { opacity: 1; } 25%, 75%, 100% { opacity: 0; } }
 @keyframes road-stamp { /* 기울기는 rotate 속성(-rotate-12), 여기는 크기 · 투명도만 */
-  from { opacity: 0; transform: scale(1.4); }
+  from { opacity: 0; transform: scale(1.5); }
   to { opacity: 1; transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .road-bob, .road-puff { animation: none; }
+  .road-bob, .road-load, .road-speed, .road-puff, .road-blink { animation: none; }
 }
