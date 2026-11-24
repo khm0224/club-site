@@ -494,8 +494,8 @@ const StepText = memo(function StepText({ step, go }) {
 })
 
 // 장면마다 화면에서 볼 곳 하나만 또렷하게, 나머지는 옅게 (왼쪽 단계 글이 말하는 곳으로 눈이 가게)
-//   1단계 요청 제목 · 상태 / 2단계 운송 경로 · 기사님 카드 / 3 · 4단계 진행 단계 줄 / 완료 = 완료 카드(나머지는 뒤로 흐림)
-const SPOT = ['top', 'map', 'map', 'now', 'now', 'now', null]
+//   1단계(화물 등록)는 화면 전체를 그대로 보여 줌 / 2단계 운송 경로 · 기사님 카드 / 3 · 4단계 진행 단계 줄 / 완료 = 완료 카드(나머지는 뒤로 흐림)
+const SPOT = [null, 'map', 'map', 'now', 'now', 'now', null]
 const dim = (f, area) => {
   const off = f != null && f !== area
   return { opacity: off ? 0.32 : 1, filter: off ? 'saturate(0.35)' : 'none', transition: 'opacity 500ms ease, filter 500ms ease' }
