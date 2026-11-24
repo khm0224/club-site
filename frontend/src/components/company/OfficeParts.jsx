@@ -97,6 +97,20 @@ export function PlateChip({ number }) {
   return <span className="inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded border border-gray-300 bg-white px-1.5 text-[14px] font-semibold tabular-nums text-gray-800">{number}</span>
 }
 
+/**
+ * 영업용 화물차 노란 번호판 (회사 차량 목록 · 선택 옵션). 노란 바탕 + 검은 글자(대비 12:1) + 양 끝 고정 나사
+ * PlateChip(흰 칩)은 다른 화면에서 그대로 씀
+ */
+export function TruckPlate({ number }) {
+  return (
+    <span className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-yellow-400 px-2 text-[16px] font-extrabold tracking-[0.02em] text-gray-950 tabular-nums shadow-[inset_0_-2px_0_rgba(0,0,0,0.10)] ring-1 ring-inset ring-yellow-700/50">
+      <span aria-hidden="true" className="h-1 w-1 rounded-full bg-yellow-800/50" />
+      {number}
+      <span aria-hidden="true" className="h-1 w-1 rounded-full bg-yellow-800/50" />
+    </span>
+  )
+}
+
 /** 판 머리: 제목(16px) + 오른쪽 */
 export function CardHead({ id, title, right, headRef }) {
   return (

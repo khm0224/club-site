@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
-import { Alert, Empty, Pagination } from '../../components/common/ui'
+import { Alert, Empty, Pagination, VehicleIcon } from '../../components/common/ui'
 import { approveCompanyVehicle } from '../../api/companyVehicleApi'
 import { errorMessage } from '../../api/axios'
 import { vehicleLabel } from '../../utils/format'
 import { CARD, EASE_COLOR, ENTER, enterDelay, officeBtn } from '../../components/company/office'
-import { Key, NeutralChip, Notice, OfficeHead, OfficeIcon, PlateChip } from '../../components/company/OfficeParts'
+import { Key, Notice, OfficeHead, OfficeIcon, TruckPlate } from '../../components/company/OfficeParts'
 import { PeriodSegment } from '../../components/company/OfficeFilters'
 import OfficeToast from '../../components/company/OfficeToast'
 import { SELECT } from '../../components/company/request-form/formStyles'
@@ -19,7 +19,26 @@ import { VEHICLE_PATH, VEHICLE_STATE, approvalLabel, approved, plateKey } from '
  *   칸은 판 폭(container)으로: 1080 이상 7칸, 720~1080 승인은 차번 아래 · 차종과 적재량은 한 칸, 720 미만은 세로로
  * [수정]: 배차 진행 중(busy)이면 잠김. [차량 승인 (임시)]: 플랫폼 심사가 생길 때까지 회사 관리자가 직접 승인 → 끝나면 오른쪽 아래 알림
  * 10대씩 쪽 나눔 (공통 Pagination, 한 쪽뿐이면 숨음)
+ * 읽기 쉽게: 차번은 영업용 노란 번호판(TruckPlate), 차종은 아이콘 + 이름 · 적재량은 굵게 "11톤",
+ *   차량 상태는 색 칩(점 + 글자: 운행 가능 초록 · 예약/배차 예정 파랑 · 운송 중 청록 · 정비 중 주황 · 운행 중지 회색),
+ *   승인은 아이콘 + 글자(승인 완료 초록 · 미승인 주황), 담당 기사는 이니셜 원 + 이름. 줄 높이를 넉넉히
  */
+const STATE_TONE = {
+  AVAILABLE: { chip: 'bg-emerald-50 text-emerald-800', dot: 'bg-emerald-600' },
+  RESERVED: { chip: 'bg-blue-50 text-blue-700', dot: 'bg-blue-600' },
+  BOOKED: { chip: 'bg-indigo-50 text-indigo-700', dot: 'bg-indigo-600' },
+  IN_USE: { chip: 'bg-cyan-50 text-cyan-800', dot: 'bg-cyan-600' },
+  MAINTENANCE: { chip: 'bg-amber-50 text-amber-800', dot: 'bg-amber-600' },
+  INACTIVE: { chip: 'bg-gray-100 text-gray-700', dot: 'bg-gray-400' },
+}
+function StateChip({ status }) {
+  const t = STATE_TONE[status] ?? STATE_TONE.INACTIVE
+  return (
+    <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[14px] font-semibold ${t.chip}`}>
+      <span className={`h-2 w-2 rounded-full ${t.dot}`} aria-hidden="true" />{VEHICLE_STATE[status] ?? status}
+    </span>
+  )
+}
 const PER_PAGE = 10
 const STATUS_OPTIONS = [{ value: '', label: '전체' }, ...Object.entries(VEHICLE_STATE).map(([value, label]) => ({ value, label }))]
 const COLS = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 @min-[720px]:items-center @min-[720px]:gap-x-4 @min-[720px]:gap-y-0 @min-[720px]:grid-cols-[minmax(132px,1fr)_minmax(120px,1fr)_112px_minmax(96px,1fr)_minmax(232px,auto)] @min-[1080px]:grid-cols-[minmax(140px,1fr)_minmax(96px,1fr)_88px_112px_88px_minmax(96px,1fr)_minmax(232px,auto)]'
@@ -121,24 +140,26 @@ export default function CompanyVehiclesPage() {
             </div>
             <ul>
               {shown.map(v => (
-                <li key={v.id} className={`relative border-b border-gray-100 px-5 py-3 last:border-b-0 hover:bg-gray-50 ${EASE_COLOR} ${COLS}`}>
+                <li key={v.id} className={`relative border-b border-gray-200 px-5 py-4 last:border-b-0 hover:bg-indigo-50/40 ${EASE_COLOR} ${COLS}`}>
                   {/* DOM 순서 = 넓은 칸 순서. 720 미만만 order 로 [차번 | 상태] 다음 줄에 차종 · 담당 기사 · 버튼 */}
                   {/* 차번: 실제 링크 + after 로 줄 전체 */}
                   <div className="order-1 min-w-0 @min-[720px]:order-none">
-                    <Link to={`${VEHICLE_PATH}/${v.id}`} aria-label={`${v.plate} 상세 정보 보기`} className={ROW_LINK}><PlateChip number={v.plate} /></Link>
+                    <Link to={`${VEHICLE_PATH}/${v.id}`} aria-label={`${v.plate} 상세 정보 보기`} className={ROW_LINK}><TruckPlate number={v.plate} /></Link>
                     <p className="text-[14px] font-semibold leading-5 @min-[1080px]:hidden"><span className="sr-only">승인 </span><Approval v={v} /></p>
                   </div>
                   <p className="order-3 col-span-2 text-[15px] leading-6 text-gray-800 @min-[720px]:order-none @min-[720px]:col-span-1 @min-[1080px]:hidden">
-                    <Lbl>차종</Lbl>{vehicleLabel(v.type)} · <span className="tabular-nums">{v.tonnage} t</span>
+                    <Lbl>차종</Lbl><TypeName type={v.type} /> · <b className="font-bold tabular-nums text-gray-900">{v.tonnage}톤</b>
                   </p>
-                  <p className="hidden text-[15px] leading-6 text-gray-800 @min-[1080px]:block"><span className="sr-only">차종 </span>{vehicleLabel(v.type)}</p>
-                  <p className="hidden text-[15px] leading-6 tabular-nums text-gray-800 @min-[1080px]:block"><span className="sr-only">최대 적재량 </span>{v.tonnage} t</p>
+                  <p className="hidden text-[15px] leading-6 text-gray-800 @min-[1080px]:block"><span className="sr-only">차종 </span><TypeName type={v.type} /></p>
+                  <p className="hidden text-[16px] font-bold leading-6 tabular-nums text-gray-900 @min-[1080px]:block"><span className="sr-only">최대 적재량 </span>{v.tonnage}톤</p>
                   <p className="order-2 justify-self-end @min-[720px]:order-none @min-[720px]:justify-self-start">
-                    <span className="sr-only">차량 상태 </span><NeutralChip>{VEHICLE_STATE[v.status] ?? v.status}</NeutralChip>
+                    <span className="sr-only">차량 상태 </span><StateChip status={v.status} />
                   </p>
                   <p className="hidden text-[14px] font-semibold leading-5 @min-[1080px]:block"><span className="sr-only">승인 </span><Approval v={v} /></p>
                   <p className="order-4 col-span-2 text-[15px] leading-6 text-gray-800 @min-[720px]:order-none @min-[720px]:col-span-1">
-                    <Lbl>담당 기사</Lbl>{v.driver || <span className="text-gray-600">없음</span>}
+                    <Lbl>담당 기사</Lbl>{v.driver ? (
+                      <span className="inline-flex items-center gap-2 align-middle"><span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-indigo-100 text-[14px] font-bold text-indigo-800">{v.driver.slice(0, 1)}</span><span className="font-semibold text-gray-900">{v.driver}</span></span>
+                    ) : <span className="text-gray-600">없음</span>}
                   </p>
                   {/* 줄 링크 위로 올라와 따로 눌림 (relative z-1) */}
                   <div className="relative z-[1] order-5 col-span-2 flex flex-wrap gap-2 @min-[720px]:order-none @min-[720px]:col-span-1 @min-[720px]:justify-end">
@@ -172,7 +193,14 @@ export default function CompanyVehiclesPage() {
   )
 }
 
-// 승인 상태: 미승인만 주황 글자 (화주가 할 일). 승인 완료는 회색
+// 승인 상태: 승인 완료 = 초록 체크, 미승인 = 주황 느낌표 (화주가 할 일). 글자도 같이
 function Approval({ v }) {
-  return approved(v) ? <span className="text-gray-700">{approvalLabel(v)}</span> : <span className="text-amber-800">{approvalLabel(v)}</span>
+  return approved(v)
+    ? <span className="inline-flex items-center gap-1 text-emerald-700"><OfficeIcon name="check" size={16} />{approvalLabel(v)}</span>
+    : <span className="inline-flex items-center gap-1 text-amber-800"><OfficeIcon name="warn" size={16} />{approvalLabel(v)}</span>
+}
+
+// 차종: 작은 차 아이콘 + 이름
+function TypeName({ type }) {
+  return <span className="inline-flex items-center gap-1.5 align-middle"><span className="text-gray-500" aria-hidden="true"><VehicleIcon type={type} className="h-5 w-5" /></span><span className="font-semibold text-gray-900">{vehicleLabel(type)}</span></span>
 }
