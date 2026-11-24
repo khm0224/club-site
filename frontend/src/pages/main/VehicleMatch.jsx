@@ -9,7 +9,7 @@ import { useInView } from './shared'
 /*
  * 차량 안내 (#vehicle): 가운데 한 대에 집중하는 차종 넘기기 + "요청은 모든 기사님에게 보이고, 맞는 차만 지원" 예시
  * - 위: 가운데 카드 하나가 크게, 양옆 두 대씩은 작게(85% · 64%) 보임 → 무엇이 있는지는 보이되 눈은 가운데로.
- *   좌우 화살표(44px) · 아래 차종 이름 줄(누르면 바로 그 차) · 이름 줄에서 ← → · 옆 카드 누르기로 넘김. 끝에서 처음으로 돌아감(5대 원형).
+ *   아래 차종 이름 줄(누르면 바로 그 차) · 그 양옆 좌우 화살표(44px, 가운데 카드를 가리지 않게) · 이름 줄에서 ← → · 옆 카드 누르기로 넘김. 끝에서 처음으로 돌아감(5대 원형).
  *   옆 카드는 사진만 살짝 옅게, 이름 글자는 흐리게 하지 않음.
  * - 가운데 차가 바뀌면 아래 예시 요청도 그 차종으로 바뀌고 다시 재생: 요청 카드가 기사님 6명에게 퍼짐 → 모두 "봤어요" → 차종 · 톤수가 맞는 기사님만 "지원 가능"
  *   판정은 백엔드 Vehicle.canCarry 의 차종 · 톤수 부분과 같음: 같은 차종이거나 대신 가능한 차종(탑차 ← 윙바디, 냉장탑차 ← 냉동탑차),
@@ -131,15 +131,12 @@ export default function VehicleMatch() {
             )
           })}
         </div>
-        {/* 좌우 넘기기 단추: 가운데 카드 바로 바깥 */}
-        <div className="pointer-events-none absolute inset-y-0 left-1/2 z-40 flex w-[min(380px,74vw)] -translate-x-1/2 items-center justify-between">
-          <ArrowBtn dir={-1} onClick={() => goTo(nav.cur - 1)} label={`이전 차종: ${TYPES[(nav.cur + N - 1) % N].label}`} />
-          <ArrowBtn dir={1} onClick={() => goTo(nav.cur + 1)} label={`다음 차종: ${TYPES[(nav.cur + 1) % N].label}`} />
-        </div>
       </div>
 
-      {/* 차종 이름 줄: 무엇이 있는지 한눈에 + 바로 고르기 (← → · Home · End) */}
-      <div ref={stripRef} role="group" aria-label="차종 고르기 (고르면 아래 예시가 바뀌어요)" onKeyDown={onStripKey} className="mt-3 flex flex-wrap justify-center gap-x-1 gap-y-1">
+      {/* 이름 줄 양옆에 좌우 넘기기 단추 (가운데 카드를 가리지 않게) + 차종 이름 줄: 무엇이 있는지 한눈에 + 바로 고르기 (← → · Home · End) */}
+      <div className="mt-3 flex items-center justify-center gap-2 sm:gap-4">
+      <ArrowBtn dir={-1} onClick={() => goTo(nav.cur - 1)} label={`이전 차종: ${TYPES[(nav.cur + N - 1) % N].label}`} />
+      <div ref={stripRef} role="group" aria-label="차종 고르기 (고르면 아래 예시가 바뀌어요)" onKeyDown={onStripKey} className="flex flex-wrap justify-center gap-x-1 gap-y-1">
         {TYPES.map((v, i) => {
           const on = i === nav.cur
           return (
@@ -156,6 +153,8 @@ export default function VehicleMatch() {
             </button>
           )
         })}
+      </div>
+      <ArrowBtn dir={1} onClick={() => goTo(nav.cur + 1)} label={`다음 차종: ${TYPES[(nav.cur + 1) % N].label}`} />
       </div>
       <p className="sr-only" aria-live="polite">{TYPES[nav.cur].label}, {N}개 중 {nav.cur + 1}번째. 이 차종 요청엔 {canTake(req)} 기사님이 지원해요.</p>
 
@@ -213,16 +212,16 @@ export default function VehicleMatch() {
   )
 }
 
-/** 좌우 넘기기 단추 (48px 원, 가운데 카드 가장자리에 반쯤 걸침) */
+/** 좌우 넘기기 단추 (44px 원, 차종 이름 줄 양옆) */
 function ArrowBtn({ dir, onClick, label: name }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={name}
-      className={`pointer-events-auto relative grid h-12 w-12 place-items-center rounded-full bg-white text-slate-900 shadow-[0_12px_32px_rgba(15,23,42,0.14)] ring-1 ring-slate-200 transition-colors hover:bg-slate-50 active:bg-slate-100 motion-reduce:transition-none ${dir < 0 ? '-ml-6' : '-mr-6'} ${FOCUS}`}
+      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-slate-900 ring-1 ring-slate-300 transition-colors hover:bg-slate-50 active:bg-slate-100 motion-reduce:transition-none ${FOCUS}`}
     >
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></svg>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></svg>
     </button>
   )
 }
