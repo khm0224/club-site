@@ -5,8 +5,8 @@ import { estimateFee } from '../api/requestApi'
 import TruckPhoto from '../components/trucks/TruckPhoto'
 import { TRUCK_IMG } from '../components/trucks/truckImages'
 import { useReducedMotion } from '../utils/useReducedMotion'
-// 이용 방법(#how): 화주 요청 상세 화면으로 보여 주는 스크롤 이야기 (왼쪽 섹션 내비가 처음부터 지켜봐야 해서 바로 불러옴)
-import ProgressPreview from '../components/landing/ProgressPreview'
+// 이용 방법(#how): 로고 → 기사님 휴대폰 → 화주 노트북으로 이어지는 스크롤 이야기 (왼쪽 섹션 내비가 처음부터 지켜봐야 해서 바로 불러옴)
+import HowStory from '../components/landing/HowStory'
 import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, won } from '../utils/format'
@@ -16,7 +16,6 @@ import Stage from './main/Stage'
 import { scrollToSmooth, useSmoothScroll } from './main/smoothScroll'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
 import SiteFooter from './main/SiteFooter'
-import HeroParcels from './main/HeroParcels'
 import VehicleMatch from './main/VehicleMatch'
 import ClosingWaybill from './main/ClosingWaybill'
 import FeeHelp from './main/FeeHelp'
@@ -29,9 +28,6 @@ const DriverPreview = lazy(() => import('./main/DriverPreview'))
  * 주 사용자: 사무실 PC로 들어오는 화주 담당자 → "얼마야? → 믿을 만해? → 어떻게 진행돼?" 순서로 답한다.
  * 보조 사용자: 휴대폰으로 들어오는 기사 → 아래쪽 기사 섹션에서 큰 글씨로.
  */
-
-// 꾸밈 연출 (떠다니는 상자 · 요금 배경 점 격자): 디자인 기준 v2 에서 끔. 코드는 남겨 둠 → true 로 바꾸면 다시 켜짐
-const SHOW_DECOR = false
 
 const NAV = [
   { href: '#how', label: '이용 방법' },
@@ -53,10 +49,8 @@ export default function MainPage() {
       {/* 바탕: 맨 위 헤더(indigo-50)에서 이어지는 옅은 남색 → 회색(page) 그라데이션, 화면 가득 (둥근 판 없음) */}
       <div id="top" className="flex min-h-[calc(100svh-4rem)] flex-col">
       {/* ① 히어로 + 요금 검색 */}
-      {/* 배경: 떠다니는 작은 택배 상자 (마우스를 올려 두면 모여서 상차 · 하차 핀 → 배달, HeroParcels) */}
       <section className="relative isolate flex flex-1 items-center bg-gradient-to-b from-indigo-50 to-white">
         <GridLines />
-        {SHOW_DECOR && <HeroParcels />}
         <div className={`${WRAP} relative grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
           {/* 휴대폰: 문구 → 요금 검색 → 그림 / PC: 문구 | 그림, 아래 요금 검색
               첫 화면은 Reveal 없이 처음부터 보이게 (첫 그림 · LCP가 JS를 기다리지 않게). 등장 연출은 아래 섹션부터 */}
@@ -87,12 +81,11 @@ export default function MainPage() {
       <WhySection />
 
       {/* ③ 이용 방법: 로고 장면 → 기사님 휴대폰(배차 수락) → 화주 노트북으로 돌아 들어가 단계별 화면. 스크롤하는 만큼 진행 */}
-      <ProgressPreview />
+      <HowStory />
 
 
       {/* ④ 요금 안내: 이용 방법과 같은 짜임 — 왼쪽 머리말 + 조건 칸, 오른쪽 떠 있는 결과 화면(원 + 영수증 + 공식 한 줄). 바탕은 흰색 */}
       <Stage id="fee" className="relative isolate overflow-x-clip bg-white">
-          {SHOW_DECOR && <FeeBackdrop />}
           <Reveal>
             <Suspense fallback={<div className="min-h-[640px]" aria-hidden="true" />}>
               <FeePlayground
@@ -136,18 +129,7 @@ export default function MainPage() {
   )
 }
 
-/* ───────────── 요금 안내 꾸밈 ───────────── */
-
-/** 요금 안내 배경: 가운데가 진하고 가장자리로 사라지는 옅은 점 격자 + 왼쪽 위 남색 · 오른쪽 아래 하늘색 번짐 (글자 대비에 영향 없을 만큼 옅게) */
-function FeeBackdrop() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-      <div className="absolute inset-0 bg-[radial-gradient(#c7d2fe_1.1px,transparent_1.1px)] [background-size:24px_24px] opacity-60 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
-      <div className="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(99,102,241,0.16),transparent)]" />
-      <div className="absolute -bottom-48 -right-40 h-[560px] w-[560px] rounded-full bg-[radial-gradient(closest-side,rgba(56,189,248,0.14),transparent)]" />
-    </div>
-  )
-}
+/* ───────────── 요금 안내 ───────────── */
 
 /** 계산기 아래 공식 한 줄: 각 항목 점 색 = 원 그래프 조각 색. 휴대폰에서는 줄바꿈 */
 function FeeFormula() {
@@ -185,7 +167,7 @@ function FeeFormula() {
  *   그보다 멀면 멈춘 자리 그대로 둠 → 중간에 멈춰도 끌려가지 않고, 거의 맞춰 멈췄을 때만 살짝 정돈됨.
  *   멈춘 뒤 0.25초 더 기다렸다가 맞춤 (트랙패드 관성 끝에서 바로 당기지 않게).
  * 히어로는 맞추지 않고 자유롭게. 이용 방법(긴 스크롤 이야기)은 정해 둔 장면 자리(data-snap-at)에만 맞춤.
- * CSS scroll-snap(mandatory)을 쓰지 않는 까닭: 화면보다 긴 구간(첫 화면 · 영상)과 섞이면 휠 한 칸으로는 다음 칸으로 못 넘어가고 제자리에 붙잡힘.
+ * CSS scroll-snap(mandatory)을 쓰지 않는 까닭: 화면보다 긴 구간(첫 화면 · 이용 방법)과 섞이면 휠 한 칸으로는 다음 칸으로 못 넘어가고 제자리에 붙잡힘.
  * 휠 이벤트를 막지 않음(passive). 1024px 미만에서는 끔. 화면보다 긴 섹션은 맨 위 · 맨 아래 두 자리에 맞춤.
  * 움직임 줄이기면 바로 이동 */
 const SNAP_RANGE = 0.35 // 이 거리(화면 높이 비율) 안에서 멈췄을 때만 맞춤
@@ -204,7 +186,7 @@ function useSectionSnap() {
       on = window.innerWidth >= 1024 && st.length > 0
       root.toggleAttribute('data-main-snap', on)
     }
-    // 멈출 수 있는 자리: 영상 마지막 화면, 섹션마다 맨 위, 바닥글 끝
+    // 멈출 수 있는 자리: 섹션마다 맨 위(긴 섹션은 맨 아래도), 이용 방법 장면 자리, 바닥글 끝
     const stops = () => {
       const st = stages()
       const top = (el) => Math.round(el.getBoundingClientRect().top + window.scrollY)
@@ -603,7 +585,7 @@ function PriceHot({ live }) {
 function DriverSection() {
   const [beat, setBeat] = useState(null)
   return (
-    <Stage id="driver" className="overflow-x-clip bg-gradient-to-b from-indigo-50 to-peach-50 text-slate-900">
+    <Stage id="driver" className="overflow-x-clip bg-gradient-to-b from-white via-indigo-50 to-peach-50 text-slate-900">
       <div className="grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
         <Reveal>
           <p className={EYEBROW}>기사님이신가요?</p>
@@ -888,7 +870,7 @@ function useCycle(length, ms, paused = false) {
   return i
 }
 
-/** 히어로 오른쪽: 3D 트럭 + 택배 상자(Fluent Emoji) + 떠 있는 카드들. 요금 예시와 진행 상태가 계속 바뀜 */
+/** 히어로 오른쪽: 3D 트럭 + 택배 상자 + 떠 있는 카드들. 요금 예시와 진행 상태가 계속 바뀜 */
 /** 팔레트 위에 쌓인 상자 */
 function PalletBoxes() {
   const box = (x, y, w, h, k) => (
@@ -1014,7 +996,7 @@ function HeroArtScene({ q, qi, st, si, fee, paused }) {
 }
 
 /** 같은 페이지 안 이동(#fee 등): 멀리 떨어진 곳은 목적지 바로 앞까지 순간 이동한 뒤 짧게만 부드럽게 스크롤.
- * 그래야 중간의 긴 스크롤 영상(이용 방법)을 끝까지 다 지나가며 기다리지 않음 (토스 방식). */
+ * 그래야 중간의 긴 스크롤 이야기(이용 방법)를 끝까지 다 지나가며 기다리지 않음 (토스 방식). */
 function useQuickAnchorJump() {
   useEffect(() => {
     // 목적지 구간 맨 위가 화면 맨 위에 오도록 (아래로 가면 머리줄이 숨으니 0, 위로 가면 머리줄 높이만큼 비움)

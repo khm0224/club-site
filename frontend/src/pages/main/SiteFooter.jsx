@@ -42,7 +42,7 @@ export default function SiteFooter() {
       <div className="border-t border-slate-200">
         <div className={`${WRAP} flex flex-col gap-1 py-3 text-[14px] leading-relaxed text-pretty text-slate-600 xl:flex-row xl:justify-between xl:gap-10`}>
           <p><span className="font-semibold text-slate-700">© 2026 화물잇다</span> · 한림대학교 KDT Java 풀스택 부트캠프 팀 프로젝트 · 실제 운송 서비스가 아닌 포트폴리오 사이트</p>
-          <p className="xl:shrink-0 xl:text-right">금액 · 번호 · 이름은 예시 · 영상 Pexels · 그림 일부 Fluent Emoji (MIT)</p>
+          <p className="xl:shrink-0 xl:text-right">금액 · 번호 · 이름은 예시</p>
         </div>
       </div>
     </footer>

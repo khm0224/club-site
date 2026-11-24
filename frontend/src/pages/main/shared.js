@@ -42,21 +42,19 @@ export const BTN = `inline-flex items-center justify-center rounded-xl font-semi
 export const WIDE = 'max-w-[1440px]'
 export const WRAP = `mx-auto w-full ${WIDE} px-4 sm:px-6 lg:px-10`
 
-export const ease = (t) => 1 - (1 - t) ** 3
+const ease = (t) => 1 - (1 - t) ** 3
 // 스크롤 연출용: 구간 비율(p 가 a~b 사이 어디쯤인지 0~1) · 부드러운 시작과 끝 · 사이 값
 export const seg = (p, a, b) => Math.min(1, Math.max(0, (p - a) / (b - a)))
 export const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 export const mix = (a, b, t) => a + (b - a) * t
 
-// 섹션 제목 · 설명 (진행 상황 ~ 운송장). 한 화면 맞춤은 Stage.jsx
-// 섹션 머리 한 벌 (모든 섹션 같은 모양): 작은 남색 글(EYEBROW) → 큰 제목(H2) → 회색 설명(LEAD). 어두운 섹션은 EYEBROW_DARK
+// 섹션 제목 · 설명. 한 화면 맞춤은 Stage.jsx
+// 섹션 머리 한 벌 (모든 섹션 같은 모양): 작은 남색 글(EYEBROW) → 큰 제목(H2) → 회색 설명(LEAD)
 export const EYEBROW = 'text-[17px] font-semibold text-indigo-700'
-export const EYEBROW_DARK = 'text-[17px] font-semibold text-indigo-300'
 export const H2 = 'text-[32px] font-bold leading-[1.3] tracking-[-0.025em] text-balance lg:text-[42px] xl:text-[48px]'
 export const LEAD = 'text-[17px] leading-relaxed text-slate-600 lg:text-[19px]'
-// 섹션 안 행동 단추 한 벌: 주(남색) · 보조(옅은 회색). 높이 48 · 둥글기 12
+// 섹션 안 행동 단추 (남색). 높이 48 · 둥글기 12
 export const CTA = `inline-flex h-12 shrink-0 items-center justify-center rounded-lg bg-indigo-700 px-6 text-[16px] font-semibold text-white transition-colors hover:bg-indigo-800 active:bg-indigo-900 motion-reduce:transition-none ${FOCUS}`
-export const CTA_SUB = `inline-flex h-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 px-6 text-[16px] font-semibold text-slate-900 transition-colors hover:bg-slate-200 motion-reduce:transition-none ${FOCUS}`
 
 /** 화면에 보이는지. once 면 처음 보인 뒤로는 계속 true */
 export function useInView(ref, { threshold = 0.35, once = false } = {}) {
@@ -129,7 +127,7 @@ export function readSigned() {
   try { return sessionStorage.getItem(SIGNED_KEY) } catch { return null }
 }
 
-/** PC 폭(1024px 이상)인지. 메인 연출(첫 화면 상자 · 진행 상황 기기 · 자동 예시)은 PC 에서만, 휴대폰 · 태블릿은 정지 화면으로 */
+/** PC 폭(1024px 이상)인지. 메인 연출(이용 방법 스크롤 이야기 · 자동 예시)은 PC 에서만, 휴대폰 · 태블릿은 정지 화면으로 */
 export function useDesktop() {
   const q = '(min-width: 1024px)'
   const [on, setOn] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)

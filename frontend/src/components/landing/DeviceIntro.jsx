@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Logo, LogoMark } from '../common/ui'
 
 /*
@@ -15,7 +16,8 @@ const EASE = 'cubic-bezier(.2,.8,.2,1)'
  * 기사님 휴대폰 (몸체만, 자리 · 등장은 쓰는 쪽에서). stage: idle(수락 대기 카드만) · in(알림이 내려옴) · aim(손가락이 옴) · tap(누름) · done(수락했어요)
  * boot: 0~1, 켜지는 화면(검정 + 로고)의 진하기. bootMark: 그 위 로고의 진하기 (밖에서 날아온 로고와 겹치는 동안 0)
  */
-export function PhoneBody({ stage, fee, boot = 0, bootMark = 1 }) {
+// 메인 이용 방법은 스크롤마다 다시 그려서, 값이 바뀔 때만 그리게 memo
+export const PhoneBody = memo(function PhoneBody({ stage, fee, boot = 0, bootMark = 1 }) {
   const done = stage === 'done'
   const tap = stage === 'tap'
   // 몸체: 티타늄 테두리 + 옆 단추
@@ -132,7 +134,7 @@ export function PhoneBody({ stage, fee, boot = 0, bootMark = 1 }) {
       </div>
     </div>
   )
-}
+})
 
 /**
  * 화주 노트북. shown = 보임, open = 뚜껑 열림, power = off · logo · on

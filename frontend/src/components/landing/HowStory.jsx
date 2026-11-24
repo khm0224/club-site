@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FOCUS } from '../common/ui'
 import { useReducedMotion } from '../../utils/useReducedMotion'
@@ -8,7 +8,7 @@ import { StatusChip } from '../company/OfficeParts'
 import { hhmm } from '../company/shipmentRow'
 import { arriveOf, nowText, shortMs, stepsOf } from '../company/detail/detailText'
 import { CTA, EYEBROW, H2, WIDE, calcFee, easeIO as ease, mix, seg, useDesktop } from '../../pages/main/shared'
-import { BrandLayer, BrandStatic, TAG } from '../../pages/main/BrandFinale'
+import { BrandLayer, BrandStatic, TAG } from '../../pages/main/BrandScene'
 import { scrollToSmooth } from '../../pages/main/smoothScroll'
 import Stage from '../../pages/main/Stage'
 import { TimesCard } from '../company/detail/InfoCards'
@@ -17,7 +17,7 @@ import { Laptop, PhoneBody } from './DeviceIntro'
 
 /*
  * 메인 "이용 방법" 섹션 (#how): 한 섹션 안에서 이어지는 토스식 스크롤 이야기 (PC)
- *   검은 화면 로고 장면(BrandFinale BrandLayer) → 로고가 아래에서 올라온 기사님 휴대폰 화면이 됨 →
+ *   검은 화면 로고 장면(BrandScene BrandLayer) → 로고가 아래에서 올라온 기사님 휴대폰 화면이 됨 →
  *   "지원이 선정되었습니다" 알림 → [배차 수락] → 휴대폰이 돌아 사라지고 화주 노트북이 돌아 들어옴 →
  *   왼쪽 아래 단계 글이 아래에서 올라오며 바뀌고, 노트북은 그 단계 장면들을 차례로 보여 줌
  *   섹션이 아홉 화면 남짓, 안쪽 한 화면이 붙어 있는 동안 스크롤한 만큼 진행 (되감기도 됨). 자리 표는 AT 위 주석
@@ -77,7 +77,7 @@ const RAIL = [
 
 const SR = { done: '끝남', cur: '지금', todo: '아직' }
 
-// 왼쪽 단계 (글은 이전 이용 방법 영상과 같은 문구) · 그 단계 동안 오른쪽 화면이 차례로 보여 줄 장면(PHASES 번호)
+// 왼쪽 단계 글 · 그 단계 동안 오른쪽 화면이 차례로 보여 줄 장면(PHASES 번호)
 const STORY = [
   { short: '화물 등록', t: '화물을 등록하면', d: '주소 · 화물 · 일정을 넣으면 요금이 바로 나오고, 요청은 모든 기사님의 요청 찾기에 올라가요.', phases: [0] },
   { short: '기사 선정과 수락', t: '지원한 기사님 중에서\n골라 맡겨요', d: '차종과 톤수에 맞는 차가 있는 기사님만 지원할 수 있어요. 고른 기사님이 수락하면 배차가 확정되고, 우리 회사 기사님에게 바로 맡길 수도 있어요.', phases: [1, 2] },
@@ -134,7 +134,7 @@ const BOOT = 72 // 휴대폰 켜짐 화면의 로고 크기 (DeviceIntro PhoneBo
 const FEE_1024 = calcFee({ km: 35, ton: '1' }).total
 const DARK = 'var(--color-slate-950)'
 
-export default function ProgressPreview() {
+export default function HowStory() {
   const reduce = useReducedMotion()
   const desk = useDesktop()
   // 휴대폰 · 태블릿 · 움직임 줄이기: 연출 없이 로고 띠 + 단계 글 + 완료 장면
@@ -217,10 +217,10 @@ function HowLive() {
   // 노트북을 오른쪽 여백까지 넓혀 조금 더 크게 (토스처럼 화면 오른쪽 가까이까지)
   const bleed = Math.max(0, (w - 1440) / 2) + 40 - 16
 
-  const go = (n) => {
+  const go = useCallback((n) => {
     const el = secRef.current
     if (el) scrollToSmooth(Math.round(el.getBoundingClientRect().top + window.scrollY + (T_STEP0 + n) * window.innerHeight))
-  }
+  }, [])
 
   return (
     <section ref={secRef} id="how" data-anchor-at={AT.text[1]} data-snap-at={SNAP_T.map((v) => (v / T_MAX).toFixed(4)).join(',')} className="relative" style={{ height: `${(T_MAX + 1) * 100}svh` }}>
@@ -292,7 +292,8 @@ function HowLive() {
 /** 단계 글: 지금 단계만 보이고, 바뀔 때 아래에서 올라옴 (지난 단계는 위로 빠짐). 아래 막대 네 칸을 누르면 그 단계로 */
 const SWAP = 'transition-[translate,opacity] duration-700 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none'
 
-function StepText({ step, go }) {
+// 스크롤마다 다시 그리지 않게 memo (step 이 바뀔 때만)
+const StepText = memo(function StepText({ step, go }) {
   return (
     <div>
       <div className="relative h-[232px]" aria-live="polite">
@@ -323,7 +324,7 @@ function StepText({ step, go }) {
       </ol>
     </div>
   )
-}
+})
 
 /** 노트북 안 화주 요청 상세 화면 (장면 k). 스크롤마다 다시 그리지 않게 memo */
 const HowScreen = memo(function HowScreen({ k }) {

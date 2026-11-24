@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LogoMark } from '../../components/common/ui'
 import { easeIO as ease, mix, seg } from './shared'
 
-// 메인 "이용 방법" 첫머리의 로고 장면 (ProgressPreview 가 씀)
+// 메인 "이용 방법" 첫머리의 로고 장면 (HowStory 가 씀)
 /*
  * 검은 화면에서 "화물"과 "잇다"가 양 끝에 떠 있다가, 둘 사이로 운송 경로 선이 로딩처럼 천천히 차오르며 점(화물)이 달려가고 →
  * 끝에서 갑자기 빨라지며 이어지고 → 두 단어가 탁 붙어 "화물잇다" → 트럭 심볼이 튀어나오고 → 달려온 점(화물)이 트럭 짐칸에 쏙 들어가며 트럭이 살짝 출렁 → 한 줄 소개.
