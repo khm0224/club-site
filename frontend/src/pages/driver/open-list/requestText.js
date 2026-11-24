@@ -93,4 +93,3 @@ export const cargoText = (r) => [
   r.cargoQuantity ? `${num(r.cargoQuantity)} ${packagingCountUnit(r.cargoPackagingType)}` : null,
   r.cargoWeightKg ? num(r.cargoWeightKg, 'kg') : null,
 ].filter(Boolean).join(' · ') || '-'
-export const cargoKeys = (r) => [...(r.urgent ? ['긴급'] : []), ...(coldLabel(r) ? [coldLabel(r)] : []), ...handlingLabels(r)]

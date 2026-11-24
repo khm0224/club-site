@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from 'r
 import EmptyArt from './EmptyArt'
 import { Icon } from './consoleIcons'
 import { useRadioKeys } from './useRadioKeys'
-import { SHIPMENT_STATUS, ASSIGNMENT_STATUS, APPLICATION_STATUS, SETTLEMENT_STATUS, STATUS_COLOR, VEHICLE_STATUS, VERIFY_STATUS, cargoTypeLabel, isCommercialPlate, pickupPassed } from '../../utils/format'
+import { cargoTypeLabel, isCommercialPlate } from '../../utils/format'
 
 // 로고: 둥근 사각형 안에 화물차를 비워 낸 심볼(화물잇다 트럭 링크) + 글자. 색은 브랜드 잉크(indigo-700)
 export function Logo({ light = false }) {
@@ -53,12 +53,6 @@ export function InfoRow({ label, children, w = 140, tone }) {
     </div>
   )
 }
-
-export function Card({ className = '', children }) {
-  return <div className={`rounded-lg border border-slate-200 bg-white p-5 ${className}`}>{children}</div>
-}
-
-
 
 /*
  * 비활성(진짜 누를 수 없음, design.md 2.1 · 3.5): slate-200 바탕 + slate-600 글자, 링 없음, 마우스를 올려도 그대로
@@ -351,86 +345,6 @@ export function VehicleIcon({ type, className = 'h-4 w-4' }) {
   return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={VEHICLE_ICON[type] ?? VEHICLE_ANY} /></svg>
 }
 
-export function VehicleTag({ type, label, ton, align = false }) {
-  return (
-    <span className={`inline-flex items-center text-[14px] text-slate-600 ${align ? 'gap-2' : 'gap-1.5'}`}>
-      {/* align: 위 CargoTag 타일(28px)과 같은 칸에 아이콘을 세워 위아래 줄을 맞춤 */}
-      <span className={align ? 'grid w-7 shrink-0 place-items-center' : 'shrink-0'} aria-hidden="true">
-        <VehicleIcon type={type} />
-      </span>
-      <span>{label}</span>
-      {ton && <b className="font-semibold text-slate-900">{ton}</b>}
-    </span>
-  )
-}
-
-/** 배차 대기인데 상차가 가까울 때(또는 이미 지났을 때) 상태 배지 옆에 붙는 작은 경고 */
-export function SoonTag({ at }) {
-  const late = pickupPassed(at)
-  return (
-    <span
-      className={`ml-2 inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold ${late ? 'text-slate-600' : 'text-rose-600'}`}
-      title={late ? '상차 시각이 지났는데 아직 배차 전이에요' : '상차 시각이 3시간 안으로 다가왔는데 아직 배차 전이에요'}
-    >
-      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 1.5M9 2h6" /></svg>
-      {late ? '상차 시각 지남' : '상차 임박'}
-    </span>
-  )
-}
-
-/** 긴급 요청 표시 (design.md 3.1: 흰 칩 + 색 점 + 글자) */
-export function UrgentTag() {
-  return <span className="inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[14px] font-semibold text-slate-800"><span className="size-1.5 rounded-full bg-rose-500" aria-hidden="true" />긴급</span>
-}
-
-/*
- * 경로 두 줄: 출발(채운 점) → 도착(빈 점), 시 · 구는 진하게 나머지 주소는 옅게
- * sub: 각 줄 위에 붙는 작은 글 (예: "상차 11.05 09:00"), action: 각 줄 오른쪽 (예: 길찾기 버튼)
- */
-export function RouteLines({ from, to, fromSub, toSub, fromAction, toAction, size = 'md' }) {
-  const text = size === 'lg' ? 'text-[17px] leading-6' : 'text-[16px] leading-5'
-  const top = size === 'lg' ? (fromSub ? 'top-[25px]' : 'top-[7px]') : (fromSub ? 'top-[23px]' : 'top-[5px]')
-  return (
-    <ol className="relative space-y-3 pl-5">
-      <span className={`absolute bottom-3 left-[4.5px] w-px bg-slate-300 ${fromSub ? 'top-7' : 'top-3'}`} aria-hidden="true" />
-      {[[from, fromSub, fromAction, '출발', 'bg-indigo-600'], [to, toSub, toAction, '도착', 'border-2 border-indigo-600 bg-white']].map(([addr, sub, action, label, dot]) => {
-        const words = (addr ?? '-').split(' ')
-        return (
-          <li key={label} className="relative flex items-start justify-between gap-3">
-            <span className={`absolute -left-5 z-10 h-2.5 w-2.5 rounded-full ${top} ${dot}`} aria-hidden="true" />
-            <div className="min-w-0">
-              {sub && <p className="mb-0.5 text-[14px] font-semibold text-slate-600">{sub}</p>}
-              <p className={text}>
-                <span className="sr-only">{label} </span>
-                <span className="font-semibold text-slate-900">{words.slice(0, 2).join(' ')}</span>
-                {words.length > 2 && <span className="text-slate-600"> {words.slice(2).join(' ')}</span>}
-              </p>
-            </div>
-            {action}
-          </li>
-        )
-      })}
-    </ol>
-  )
-}
-
-/** 길찾기 (카카오맵 검색으로 열기 — 서버 없이 주소만 넘김) */
-export function MapLink({ addr }) {
-  if (!addr) return null
-  return (
-    <a
-      href={`https://map.kakao.com/link/search/${encodeURIComponent(addr)}`}
-      target="_blank"
-      rel="noreferrer"
-      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[14px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 ${FOCUS}`}
-      aria-label={`${addr} 길찾기 (카카오맵, 새 창)`}
-    >
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z" /></svg>
-      길찾기
-    </a>
-  )
-}
-
 /** 페이지 머리: 아이콘 타일 + 작은 위치 글 + 제목(건수 알약) + 한 줄 설명 (화주 · 기사 공통) */
 // headingRef: 제목으로 포커스를 옮겨야 할 때만 넘김 (그때만 tabIndex=-1 + 포커스 표시)
 export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title, count, desc, right, headingRef }) {
@@ -455,39 +369,6 @@ export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title,
     </div>
   )
 }
-
-/** 줄 아이콘 하나 (24px 선 아이콘 path 문자열) */
-export function LineIcon({ d, className = 'h-6 w-6 sm:h-7 sm:w-7' }) {
-  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-}
-
-/*
- * 상태 배지: 흰 바탕 + 옅은 테두리 + 앞의 작은 점(또는 상태 아이콘), 글자는 진한 회색
- * 색은 점 하나에만 써서 표 안에서 시끄럽지 않게. 점 · 아이콘은 가만히 (상태가 바뀐 순간에만 아이콘이 한 번, design.md 2.6 · 3.1)
- */
-function Badge({ map, value, icon = false }) {
-  const s = map[value] ?? { label: value ?? '-', dot: 'bg-slate-400' }
-  const iconKey = s.icon ?? value
-  return (
-    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 text-[13.5px] font-semibold leading-none text-slate-800 shadow-[0_1px_0_rgba(15,23,42,0.03)]">
-      {icon ? (
-        <StatusIcon status={iconKey} className={`h-4 w-4 ${STATUS_COLOR[iconKey] ?? 'text-slate-400'}`} animate />
-      ) : (
-        <span className="relative flex h-2 w-2" aria-hidden="true">
-          <span className={`relative h-2 w-2 rounded-full ${s.dot}`} />
-        </span>
-      )}
-      {s.label}
-    </span>
-  )
-}
-// 상태 배지 4종 (2차_내용 1-4): 요청 · 배차 · 지원서 · 정산. 라벨 · 색은 format.js 상태 표
-export const ShipmentBadge = ({ status }) => <Badge map={SHIPMENT_STATUS} value={status} icon />
-export const AssignmentBadge = ({ status }) => <Badge map={ASSIGNMENT_STATUS} value={status} icon />
-export const ApplicationBadge = ({ status }) => <Badge map={APPLICATION_STATUS} value={status} icon />
-export const SettlementBadge = ({ status }) => <Badge map={SETTLEMENT_STATUS} value={status} />
-export const VehicleBadge = ({ status }) => <Badge map={VEHICLE_STATUS} value={status} />
-export const VerifyBadge = ({ status }) => <Badge map={VERIFY_STATUS} value={status} />
 
 // 번호판 모양. 영업용(바·사·아·자·배)은 노란 바탕, 그 외는 흰 바탕
 // tone="console"(기사 화면): 모서리 4px (작은모양_통일 규칙 3 예외 = 실제 번호판 모양). 기본은 그대로
@@ -644,18 +525,6 @@ export function Pagination({ page, totalPages, onChange }) {
   )
 }
 
-// 상차지 → 하차지 표시
-export function Route({ from, to, compact = false }) {
-  return (
-    <div className={`flex ${compact ? 'items-center gap-2' : 'flex-col gap-2'} min-w-0 text-sm`}>
-      <span className="flex min-w-0 items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full bg-indigo-600" /><span className="truncate">{from}</span></span>
-      {compact && <span className="text-slate-300">→</span>}
-      <span className="flex min-w-0 items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full border-2 border-indigo-600 bg-white" /><span className="truncate">{to}</span></span>
-    </div>
-  )
-}
-
-
 // ===== 드롭다운 (브라우저 기본 select 대신 — 목록 모양까지 디자인 통일) =====
 // options: [{ value, label }]. 키보드: ↑↓ 이동, Enter/Space 선택, Esc 닫기
 // Field 밖에서 쓸 때 오류 표시: invalid(aria-invalid) · describedBy(오류 줄 id). Field 안이면 Field 값을 씀
@@ -765,16 +634,6 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, inv
       )}
     </div>
   )
-}
-
-// ===== 선택 버튼 묶음 (라디오) — 차종·톤수·화물처럼 2~4개 중 하나 (design.md 3.3) =====
-// options: [{ value, label }]. label을 주면 위에 보이는 이름, 아니면 labelledBy로 바깥 이름과 연결
-// manual: 방향키는 포커스만, Space · Enter 로 고름 (고르는 즉시 저장 요청이 가는 곳)
-// disabled: 저장 중처럼 잠깐 못 고를 때. 기본 disabled 를 쓰면 포커스가 빠지므로 aria-disabled + 고르기만 막음 (방향키 이동은 됨)
-// labelClassName: 위 이름 글자 모양 (기본은 폼 칸 이름 15px). 목록 줄 안 작은 이름처럼 다를 때만 넘김
-/** 선정만 되고 기사님이 아직 수락 전인 요청 배지 (목록 · 상세 공통). 수락하면 일반 "배차 완료" 배지로 */
-export function PendingAcceptBadge() {
-  return <span className="inline-flex h-7 items-center rounded-md bg-amber-50 px-2.5 text-[14px] font-semibold text-amber-700 ring-1 ring-amber-200">수락 대기</span>
 }
 
 // size="lg": 칸 높이 44px (메인 공개 화면 요금 계산기). 기본(없음)은 그대로 40px

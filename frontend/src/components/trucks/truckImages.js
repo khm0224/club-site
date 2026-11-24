@@ -32,10 +32,6 @@ export const TRUCK_HERO = {
     exhaust: { x: 90, y: 81 },
   },
 }
-// 옆모습은 지도 위 화물차(TrackPreview)에서 윙바디만 씀
-export const TRUCK_SIDE = {
-  WING_BODY: { src: '/trucks/side-wing.webp', w: 187, h: 94 },
-}
 // ver18 차종 5개: 탑차는 윙바디 그림(닫힌 상자), 냉동탑차는 냉장탑차 그림을 같이 씀 (전용 그림은 나중에)
 TRUCK_IMG.BOX = TRUCK_IMG.WING_BODY
 TRUCK_IMG.FREEZER = TRUCK_IMG.REFRIGERATED

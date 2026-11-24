@@ -13,7 +13,6 @@ export const getMyApplications = (params) => api.get('/api/applications/me', { p
 
 export const getMyAssignments = (params) => api.get('/api/assignments', { params })
 export const getCurrentAssignments = () => api.get('/api/assignments/current')
-export const getAssignment = (id) => api.get(`/api/assignments/${id}`)
 // step: depart(출발) / pickup(상차) / complete(하차). 취소는 사유가 필요해서 cancelAssignment 로
 export const changeAssignment = (id, step) => api.post(`/api/assignments/${id}/${step}`)
 // P3-6b 기사 출발 전 취소 (ACCEPTED 만): reason 필수 (500자까지) → AssignmentResponse. 요청은 다시 REQUESTED

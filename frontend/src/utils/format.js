@@ -46,13 +46,10 @@ export const STATUS_COLOR = {
   REQUESTED: 'text-amber-600', ASSIGNED: 'text-indigo-600', DEPARTED: 'text-sky-600', PICKED_UP: 'text-violet-600',
   IN_TRANSIT: 'text-sky-600', DELIVERED: 'text-teal-600', COMPLETED: 'text-emerald-600', CANCELLED: 'text-slate-500',
 }
-/** 요청 상태 코드 → 아이콘 키 (PICKED_UP 은 트럭 그림) */
-export const shipmentIcon = (status) => SHIPMENT_STATUS[status]?.icon ?? status
 
 const labelOf = (list) => (v, empty = '-') => list.find((t) => t.value === v)?.label ?? (v == null ? empty : v)
 const toList = (table) => Object.entries(table).map(([value, t]) => ({ value, label: t.label }))
 export const shipmentStatusLabel = labelOf(toList(SHIPMENT_STATUS))
-export const assignmentStatusLabel = labelOf(toList(ASSIGNMENT_STATUS))
 
 // 차종 5개. 요청은 null = 무관. hint = 고를 때 보조 설명
 export const VEHICLE_TYPES = [
@@ -64,8 +61,6 @@ export const VEHICLE_TYPES = [
 ]
 // 요청의 차종은 null = 무관
 export const vehicleLabel = (v) => (v == null ? '무관' : labelOf(VEHICLE_TYPES)(v))
-// 온도 관리 차 (냉장 · 냉동) - 아이콘 색 구분용
-export const isColdVehicle = (v) => v === 'REFRIGERATED' || v === 'FREEZER'
 
 export const VEHICLE_STATUS = {
   AVAILABLE: { label: '운행 가능', dot: 'bg-emerald-500' },
@@ -153,7 +148,6 @@ export const VEHICLE_PROVISION_TYPES = [
   { value: 'DRIVER_PROVIDED', label: '기사 차량' },
   { value: 'COMPANY_PROVIDED', label: '회사 차량' },
 ]
-export const vehicleProvisionLabel = (v) => (v == null ? '무관' : labelOf(VEHICLE_PROVISION_TYPES)(v))
 
 export const TRIP_TYPES = [
   { value: 'ONE_WAY', label: '편도' },
@@ -166,7 +160,6 @@ export const STOP_TYPES = [
   { value: 'DROPOFF', label: '하차' },
   { value: 'BOTH', label: '하차 + 상차' },
 ]
-export const stopTypeLabel = labelOf(STOP_TYPES)
 
 export const NOTIFICATION_TYPES = [
   { value: 'APPLICATION_RECEIVED', label: '지원 도착' },
@@ -188,7 +181,6 @@ export const COMPANY_ROLES = [
   { value: 'REQUESTER', label: '요청 담당' },
   { value: 'DRIVER', label: '기사' },
 ]
-export const companyRoleLabel = labelOf(COMPANY_ROLES)
 
 // 회사 소속 기사 형태 (AffiliationType)
 export const AFFILIATION_TYPES = [
