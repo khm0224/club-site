@@ -20,7 +20,7 @@ import { Laptop, PhoneBody } from './DeviceIntro'
  *   검은 화면 로고 장면(BrandFinale BrandLayer) → 로고가 아래에서 올라온 기사님 휴대폰 화면이 됨 →
  *   "지원이 선정되었습니다" 알림 → [배차 수락] → 휴대폰이 돌아 사라지고 화주 노트북이 돌아 들어옴 →
  *   왼쪽 아래 단계 글이 아래에서 올라오며 바뀌고, 노트북은 그 단계 장면들을 차례로 보여 줌
- *   섹션이 열한 화면 남짓, 안쪽 한 화면이 붙어 있는 동안 스크롤한 만큼 진행 (되감기도 됨). 자리 표는 AT 위 주석
+ *   섹션이 아홉 화면 남짓, 안쪽 한 화면이 붙어 있는 동안 스크롤한 만큼 진행 (되감기도 됨). 자리 표는 AT 위 주석
  * 휴대폰 · 태블릿 · 움직임 줄이기: 연출 없이 로고 띠 + 단계 글 + 완료 장면
  * 화면 글자는 실제 화면이 쓰는 detailText 의 nowText · stepsOf 로 만든다 → 앱 문구와 어긋나지 않음.
  * 휴대폰 알림 · 단추 글은 기사 앱과 같음 (지원 선정 알림 → 진행 중 수락 대기 카드)
@@ -109,24 +109,25 @@ function useFit(outer, inner) {
   return fit
 }
 
-// 한 섹션 안 장면 자리 (t = 섹션 맨 위가 화면 맨 위에 닿은 뒤 스크롤한 화면 수). 장면마다 스크롤 거리를 넉넉히 → 급하게 바뀌지 않게
-//   0.2 ~ 2.4  로고 장면 (화물 · 잇다 → 경로 선 → 화물잇다 → 소개), 2.6 에서 잠깐 멈춤
-//   2.9 ~ 3.8  휴대폰이 천천히 올라오고 로고가 휴대폰 화면으로 줄어 들어감 → 3.85~4.15 화면이 켜짐
-//   4.15~      휴대폰 장면은 스크롤이 아니라 시간으로 재생: 알림 → 손가락 → [배차 수락] → 수락했어요 (약 2.5초, 4.4 에서 멈춤)
-//   4.9 ~ 6.5  넘겨주기: 노트북 본체가 나타나고 뚜껑이 경첩을 축으로 열림 · 휴대폰은 작아지며 노트북 앞 왼쪽 아래로 기울어짐 →
-//              수락 단추에서 빛 점이 노트북 화면으로 날아가(잇다) 화면이 켜짐(로고 → 화면) · 바탕이 밝아지고 휴대폰은 아래로 빠짐 · 왼쪽 제목
+// 한 섹션 안 장면 자리 (t = 섹션 맨 위가 화면 맨 위에 닿은 뒤 스크롤한 화면 수). 모두 스크롤 따라 진행 (되감기 가능)
+// 선택과 집중: 로고 · 휴대폰 올라오기 · 넘겨주기는 짧게, 기사님 수락 장면과 이용 방법 단계는 넉넉히
+//   0.1 ~ 1.3  로고 장면 (화물 · 잇다 → 경로 선 → 화물잇다 → 소개), 1.4 에서 잠깐 멈춤
+//   1.5 ~ 2.1  휴대폰이 올라오고 로고가 휴대폰 화면으로 줄어 들어감 → 2.1~2.3 화면이 켜짐
+//   2.35~3.05  알림 → 손가락 → [배차 수락] → 수락했어요 (스크롤 자리마다 한 동작), 3.2 에서 멈춤
+//   3.35~4.35  넘겨주기: 노트북 본체 · 뚜껑이 경첩을 축으로 열림 · 휴대폰은 노트북 앞 왼쪽 아래로 →
+//              수락 단추에서 빛 점이 노트북 화면으로(잇다) → 화면 켜짐 · 바탕이 밝아지고 휴대폰은 아래로 빠짐 · 왼쪽 제목
 //              (뚜껑 · 전원 · 바탕은 자리를 지나면 시간으로 움직임 → 중간에 멈춰도 어정쩡한 모습이 남지 않음)
-//   7.4 · 8.4 · 9.4 · 10.4  이용 방법 1~4단계 (제목은 6.9 까지, 그 뒤 같은 자리에 단계 글)
+//   4.9 · 5.9 · 6.9 · 7.9  이용 방법 1~4단계 (제목은 4.6 까지, 그 뒤 같은 자리에 단계 글)
 const AT = {
-  brand: [0.2, 2.4], exit: [2.9, 3.8], rise: [2.85, 3.8], boot: [3.85, 4.15], phoneOn: 4.15,
-  hand: [4.9, 5.7], shown: 4.9, lid: 5.05, send: [5.3, 5.75], logo: 5.7, on: 5.95,
-  drop: [6.0, 6.5], text: [6.0, 6.4], introEnd: 6.9,
+  brand: [0.1, 1.3], exit: [1.5, 2.1], rise: [1.45, 2.1], boot: [2.1, 2.3],
+  accept: { in: 2.35, aim: 2.7, tap: 2.95, done: 3.05 },
+  hand: [3.35, 3.9], shown: 3.35, lid: 3.45, send: [3.6, 3.9], logo: 3.85, on: 4.0,
+  drop: [4.05, 4.35], text: [4.0, 4.3], introEnd: 4.6,
 }
-const T_STEP0 = 7.4
+const T_STEP0 = 4.9
 const T_MAX = T_STEP0 + 3
-const SNAP_T = [2.6, 4.4, 6.5, T_STEP0, T_STEP0 + 1, T_STEP0 + 2, T_STEP0 + 3] // 섹션 맞춤이 멈출 자리 (로고 · 수락 · 제목 · 단계마다)
-// 휴대폰 수락 장면 (ms, 휴대폰 화면이 켜진 뒤): 알림 → 손가락 → 누름 → 수락했어요
-const ACCEPT = [['in', 300], ['aim', 1700], ['tap', 2400], ['done', 2650]]
+const SNAP_T = [1.4, 3.2, 4.3, T_STEP0, T_STEP0 + 1, T_STEP0 + 2, T_STEP0 + 3] // 섹션 맞춤이 멈출 자리 (로고 · 수락 · 제목 · 단계마다)
+const CATCH_MS = 650 // 스크롤이 단계를 앞질렀을 때 노트북 화면이 장면을 하나씩 따라가는 간격 (건너뛰지 않음)
 const PHONE_W = 268
 const PHONE_H = 560
 const BOOT = 72 // 휴대폰 켜짐 화면의 로고 크기 (DeviceIntro PhoneBody 와 같게)
@@ -174,27 +175,22 @@ function HowLive() {
     return () => { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure) }
   }, [])
 
-  // 휴대폰 수락 장면: 화면이 켜진 자리를 지나면 시간으로 재생 (위로 되돌아가면 처음 상태로)
-  const phoneOn = t >= AT.phoneOn
-  const [acc, setAcc] = useState('idle')
-  useEffect(() => {
-    if (!phoneOn) return undefined
-    const timers = ACCEPT.map(([name, ms]) => setTimeout(() => setAcc(name), ms))
-    return () => { timers.forEach(clearTimeout); setAcc('idle') }
-  }, [phoneOn])
-
-  // 단계 (스크롤 자리) · 단계 안 장면 (HOLD_MS 마다 다음, 마지막에서 멈춤)
+  // 단계 (스크롤 자리) · 노트북 화면 장면 k
+  //   장면은 늘 한 칸씩만 앞으로 감: 스크롤이 단계를 앞질렀으면 CATCH_MS 마다 하나씩 따라가고(빨리 내려도 상차 → 하차 → 완료를 건너뛰지 않음),
+  //   단계 안에서는 HOLD_MS 마다 다음 장면, 단계의 마지막 장면에서 멈춤. 위로 되돌아가면 그 단계 첫 장면으로 바로
   const step = Math.max(0, Math.min(STORY.length - 1, Math.round(t - T_STEP0)))
-  const [at, setAt] = useState({ step: 0, sub: 0 })
-  const sub = at.step === step ? at.sub : 0
   const phases = STORY[step].phases
+  const first = phases[0]
+  const last = phases[phases.length - 1]
   const showing = t > AT.on
+  const [k, setK] = useState(0)
   useEffect(() => {
-    if (!showing || sub >= phases.length - 1) return undefined
-    const tm = setTimeout(() => setAt({ step, sub: sub + 1 }), HOLD_MS)
+    if (!showing) return undefined
+    const next = k > last ? first : k < last ? k + 1 : null
+    if (next == null) return undefined
+    const tm = setTimeout(() => setK(next), k > last ? 0 : k < first ? CATCH_MS : HOLD_MS)
     return () => clearTimeout(tm)
-  }, [showing, step, sub, phases.length])
-  const k = phases[sub]
+  }, [showing, k, first, last])
 
   // ── 스크롤 자리 t 로 모든 값 계산 ──
   const { w, h, sx, sy } = geo
@@ -213,7 +209,8 @@ function HowLive() {
   const dotX = mix(px, sx, send)
   const dotY = mix(py + 150 * pScale, sy - sh * 0.1, send) - Math.sin(send * Math.PI) * 110
   const boot = 1 - seg(t, ...AT.boot)
-  const stage = phoneOn ? acc : 'idle'
+  const A = AT.accept
+  const stage = t < A.in ? 'idle' : t < A.aim ? 'in' : t < A.tap ? 'aim' : t < A.done ? 'tap' : 'done'
   const power = t > AT.on ? 'on' : t > AT.logo ? 'logo' : 'off'
   const textIn = ease(seg(t, ...AT.text))
   const intro = t < AT.introEnd // 제목은 노트북이 켜진 직후 한 번만, 그 뒤 같은 자리에 단계 글
