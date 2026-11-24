@@ -784,7 +784,7 @@ const SECTIONS = [
 ]
 
 const WIDE_MQ = '(min-width: 1440px)'
-const ROW = 28 // 줄 높이(px)
+const ROW = 18 // 줄 높이(px) = 선 사이 간격
 const BAR = 32 // 선 최대 길이(px). 실제 길이는 scaleX
 const BAR_MIN = 12
 const SIGMA = 1.1 // 굴곡 폭 (줄 단위). 클수록 완만
