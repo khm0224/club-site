@@ -122,7 +122,7 @@ const AT = {
   brand: [0.1, 1.6], exit: [1.8, 2.4], rise: [1.75, 2.4], boot: [2.4, 2.6],
   accept: { in: 2.65, aim: 3.25, tap: 3.5, done: 3.6 },
   hand: [3.9, 4.45], shown: 3.9, lid: 4.0, send: [4.15, 4.45], logo: 4.4, on: 4.55,
-  drop: [4.6, 4.9], text: [4.55, 4.85], introEnd: 5.15,
+  drop: [4.55, 4.8], text: [4.55, 4.85], introEnd: 5.15,
 }
 const T_STEP0 = 5.45
 const T_MAX = T_STEP0 + 3.6 // 마지막 단계도 다른 단계처럼 한 화면 남짓 머묾 (전에는 반 화면만 보이고 섹션이 끝나 4단계가 거의 안 보였음)
@@ -223,7 +223,7 @@ function HowLive() {
   }
 
   return (
-    <section ref={secRef} id="how" data-snap-at={SNAP_T.map((v) => (v / T_MAX).toFixed(4)).join(',')} className="relative" style={{ height: `${(T_MAX + 1) * 100}svh` }}>
+    <section ref={secRef} id="how" data-anchor-at={AT.text[1]} data-snap-at={SNAP_T.map((v) => (v / T_MAX).toFixed(4)).join(',')} className="relative" style={{ height: `${(T_MAX + 1) * 100}svh` }}>
       <p className="sr-only">화물잇다 · {TAG}. 기사님이 휴대폰에서 배차를 수락하면 화주 화면에 바로 알려지고, 화주는 요청 상세에서 단계와 시각을 봐요.</p>
       <div
         ref={stickyRef}

@@ -15,8 +15,28 @@ const FONT = 76 // 글자 크기(px)
 const ICON = 112 // 로고 심볼 크기(px)
 const GAP = 24 // 심볼과 글자 사이
 const CARGO = [0.35, 0.43] // 로고 그림에서 트럭 짐칸 가운데 (폭 · 높이 비율)
-// 로딩 느낌: 70% 까지는 거의 일정하게 천천히, 마지막 18% 구간에서 가속해 끝까지
-const loadEase = (x) => (x < 0.82 ? 0.7 * (1 - (1 - x / 0.82) ** 1.6) : 0.7 + 0.3 * ((x - 0.82) / 0.18) ** 2)
+const SNAP_MS = 1700 // 선이 이어진 뒤 로고가 완성되기까지 (시간으로 재생)
+
+/** on 이면 0 → 1, 아니면 1 → 0 으로 시간 따라 움직이는 값 (되돌릴 때는 2.5배 빠르게) */
+function useTimeline(on, ms) {
+  const [p, setP] = useState(0)
+  const pRef = useRef(0)
+  useEffect(() => {
+    let raf = 0
+    let last = performance.now()
+    const speed = on ? 1 / ms : 2.5 / ms
+    const tick = (now) => {
+      const v = Math.min(1, Math.max(0, pRef.current + (on ? 1 : -1) * (now - last) * speed))
+      last = now
+      pRef.current = v
+      setP(v)
+      if (on ? v < 1 : v > 0) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [on, ms])
+  return p
+}
 // 살짝 지나쳤다 돌아오는 끝 (쫀득)
 const backOut = (x) => (x <= 0 ? 0 : 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2)
 export const TAG = '화주와 기사님을 잇다'
@@ -40,13 +60,17 @@ export function BrandLayer({ w, h, q, exit, to }) {
 
   const gone = 1 - seg(exit, 0, 0.4) // 휴대폰이 올라오면 글이 먼저 빠짐
   const wordsIn = ease(seg(q, 0, 0.12))
-  // 경로 선: 로딩처럼 천천히 차오르다가(70%까지) 끝에서 갑자기 빨라지며 이어짐 → 쫀득한 느낌
-  const draw = loadEase(seg(q, 0.14, 0.62))
-  const join = backOut(seg(q, 0.62, 0.72)) // 두 단어가 탁 붙음 (살짝 지나쳤다 돌아옴)
-  const iconIn = backOut(seg(q, 0.7, 0.78)) // 트럭 심볼이 먼저 튀어나옴
-  const fly = ease(seg(q, 0.76, 0.86)) // 달려온 점(화물)이 트럭 짐칸으로 쏙
-  const bump = Math.sin(Math.PI * seg(q, 0.86, 0.92)) // 화물이 들어간 순간 트럭이 살짝 출렁
-  const tagIn = ease(seg(q, 0.88, 1))
+  // 경로 선: 스크롤 따라 로딩처럼 천천히 70%까지 차오름 (끝으로 갈수록 느려짐)
+  //   → 70%에 닿는 순간부터는 스크롤 속도와 상관없이 시간으로 한 번에: 선이 확 이어지고 → 두 단어가 탁 붙고(살짝 지나쳤다 돌아옴)
+  //   → 트럭 심볼이 튀어나오고 → 달려온 점(화물)이 트럭 짐칸으로 쏙 → 트럭이 살짝 출렁 → 한 줄 소개 (위로 되돌리면 거꾸로)
+  const loading = 0.7 * (1 - (1 - seg(q, 0.14, 0.6)) ** 1.8)
+  const tl = useTimeline(q >= 0.6, SNAP_MS)
+  const draw = tl > 0 ? 0.7 + 0.3 * seg(tl, 0, 0.12) ** 2 : loading
+  const join = backOut(seg(tl, 0.12, 0.34)) // 두 단어가 탁 붙음
+  const iconIn = backOut(seg(tl, 0.3, 0.5)) // 트럭 심볼이 먼저 튀어나옴
+  const fly = ease(seg(tl, 0.46, 0.72)) // 달려온 점(화물)이 트럭 짐칸으로 쏙
+  const bump = Math.sin(Math.PI * seg(tl, 0.72, 0.88)) // 화물이 들어간 순간 트럭이 출렁
+  const tagIn = ease(seg(tl, 0.78, 1))
 
   // 단어 자리: 처음(양 끝) → 끝(심볼 + 화물잇다 한 덩어리가 가운데)
   const L = cx - (ICON + GAP + w1 + w2) / 2
@@ -62,6 +86,8 @@ export function BrandLayer({ w, h, q, exit, to }) {
   const dotX = mix(runX, boxX, fly)
   const dotY = mix(cy, boxY, fly) - Math.sin(fly * Math.PI) * 110
   const dotOn = q > 0.14 && fly < 1
+  // 로딩 중에는 달리는 점이 숨 쉬듯 커졌다 작아짐 (차오르는 중이라는 느낌)
+  const breathe = tl > 0 ? 0 : 0.25 * Math.sin(q * 60)
   // 심볼: 제자리 → 휴대폰 화면 가운데로 줄어듦
   const e = ease(exit)
   const icx = mix(iconCx, to.x, e)
@@ -88,14 +114,14 @@ export function BrandLayer({ w, h, q, exit, to }) {
       {dotOn && (
         <span
           className="absolute left-0 top-0 h-4 w-4 rounded-full bg-peach-300 shadow-[0_0_24px_6px_rgba(255,176,142,0.45)]"
-          style={{ transform: `translate(${dotX - 8}px, ${dotY - 8}px) scale(${mix(1 + 0.6 * Math.sin(fly * Math.PI), 0.3, seg(fly, 0.8, 1))})`, opacity: 1 - seg(fly, 0.85, 1) }}
+          style={{ transform: `translate(${dotX - 8}px, ${dotY - 8}px) scale(${mix(1 + breathe + 0.6 * Math.sin(fly * Math.PI), 0.3, seg(fly, 0.8, 1))})`, opacity: 1 - seg(fly, 0.85, 1) }}
         />
       )}
 
       {/* 로고 심볼 */}
       <span
         className="absolute left-0 top-0"
-        style={{ transform: `translate(${icx - ICON / 2}px, ${icy - ICON / 2}px) scale(${iscale})`, opacity: seg(q, 0.7, 0.74) * (1 - seg(exit, 0.92, 1)) }}
+        style={{ transform: `translate(${icx - ICON / 2}px, ${icy - ICON / 2}px) scale(${iscale})`, opacity: seg(tl, 0.3, 0.38) * (1 - seg(exit, 0.92, 1)) }}
       >
         <LogoMark style={{ width: ICON, height: ICON, display: 'block' }} />
       </span>
