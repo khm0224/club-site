@@ -53,11 +53,11 @@ export default function VehicleDetailsRow({ vehicle, onSaved, tone }) {
       )
     }
     return (
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-slate-600">
-        <span>리프트 <b className={`font-semibold ${vehicle.hasLift ? 'text-slate-900' : 'text-slate-500'}`}>{vehicle.hasLift ? '있음' : '없음'}</b></span>
-        <span className="h-3.5 w-px bg-slate-200" aria-hidden="true" />
-        <span>적재함 <b className={`font-semibold tabular-nums ${size ? 'text-slate-900' : 'text-slate-500'}`}>{size ?? '크기 미입력'}</b></span>
-        <button ref={editRef} type="button" onClick={open} className="ml-auto rounded px-2 py-1 text-[13px] font-semibold text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">수정</button>
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] text-gray-600">
+        <span>리프트 <b className={`ml-1 font-bold ${vehicle.hasLift ? 'text-gray-900' : 'text-gray-600'}`}>{vehicle.hasLift ? '있음' : '없음'}</b></span>
+        <span className="h-4 w-px bg-gray-200" aria-hidden="true" />
+        <span>적재함 <b className={`ml-1 font-bold tabular-nums ${size ? 'text-gray-900' : 'text-gray-600'}`}>{size ?? '크기 미입력'}</b></span>
+        <button ref={editRef} type="button" onClick={open} aria-label="리프트 · 적재함 크기 수정" className="ml-auto inline-flex h-10 items-center rounded-lg border border-gray-300 bg-white px-3.5 text-[14px] font-semibold text-gray-800 shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 motion-reduce:transition-none">수정</button>
       </div>
     )
   }
