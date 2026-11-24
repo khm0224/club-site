@@ -44,18 +44,17 @@ const NAV = [
 export default function MainPage() {
   useQuickAnchorJump()
   useSectionSnap()
-  const heroRef = useHeroExpand()
   return (
     <div className="main-v2 min-h-screen bg-white text-slate-900">
       <PublicHeader links={NAV} />
       <SideNav />
 
       {/* 첫 화면: 히어로가 화면 높이(헤더 제외)에 딱 맞게 끝남. 강점 네 가지는 바로 아래 "왜 화물잇다" 에서 */}
-      {/* PC: 처음에는 양옆 · 아래 16px 띄운 둥근 판, 내리기 시작하면 화면 가득 (useHeroExpand, 토스식) */}
-      <div id="top" ref={heroRef} className="flex min-h-[calc(100svh-4rem)] flex-col">
+      {/* 바탕: 맨 위 헤더(indigo-50)에서 이어지는 옅은 남색 → 회색(page) 그라데이션, 화면 가득 (둥근 판 없음) */}
+      <div id="top" className="flex min-h-[calc(100svh-4rem)] flex-col">
       {/* ① 히어로 + 요금 검색 */}
       {/* 배경: 떠다니는 작은 택배 상자 (마우스를 올려 두면 모여서 상차 · 하차 핀 → 배달, HeroParcels) */}
-      <section className="relative isolate flex flex-1 items-center bg-page">
+      <section className="relative isolate flex flex-1 items-center bg-gradient-to-b from-indigo-50 to-page">
         {SHOW_DECOR && <HeroParcels />}
         <div className={`${WRAP} relative grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
           {/* 휴대폰: 문구 → 요금 검색 → 그림 / PC: 문구 | 그림, 아래 요금 검색
@@ -827,45 +826,6 @@ function useQuickAnchorJump() {
     document.addEventListener('click', onClick)
     return () => { document.removeEventListener('click', onClick); clearTimeout(fix) }
   }, [])
-}
-
-/* ───────────── 첫 화면 판 → 화면 가득 (토스식) ─────────────
- * PC(1024px 이상)에서 첫 화면(#top)이 처음에는 양옆 · 아래 16px 띄운 둥근 판(모서리 28px)으로 보이고,
- * 아래로 내리는 만큼(0 → 240px) 판이 넓어져 화면 가득 · 모서리 0 이 됨. 다시 올리면 판으로 돌아감
- * clip-path 만 바꿈 (자리 · 크기는 그대로라 아래 내용이 밀리지 않음). 휴대폰 · 움직임 줄이기면 처음부터 화면 가득 */
-const EXPAND_PX = 240
-const CARD_GAP = 16
-const CARD_R = 28
-function useHeroExpand() {
-  const ref = useRef(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const wide = window.matchMedia('(min-width: 1024px)')
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let raf = 0
-    const paint = () => {
-      raf = 0
-      if (!wide.matches || reduce.matches) { el.style.clipPath = ''; return }
-      const t = Math.min(1, Math.max(0, window.scrollY / EXPAND_PX))
-      const k = 1 - t * t * (3 - 2 * t) // 남은 여백 비율: 스크롤에 맞춰 고르게 (시작 · 끝만 살짝 부드럽게)
-      const g = (CARD_GAP * k).toFixed(2)
-      el.style.clipPath = `inset(0px ${g}px ${g}px ${g}px round ${(CARD_R * k).toFixed(2)}px)`
-    }
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(paint) }
-    paint()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    wide.addEventListener('change', paint)
-    reduce.addEventListener('change', paint)
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('scroll', onScroll)
-      wide.removeEventListener('change', paint)
-      reduce.removeEventListener('change', paint)
-      el.style.clipPath = ''
-    }
-  }, [])
-  return ref
 }
 
 /* ───────────── 왼쪽 섹션 내비 (토스식) ─────────────

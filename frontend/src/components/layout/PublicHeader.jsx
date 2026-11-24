@@ -31,7 +31,7 @@ export default function PublicHeader({ links = [] }) {
       } ${
         main && !scrolled
           ? 'bg-indigo-50 shadow-[0_1px_0_rgba(15,23,42,0)]'
-          : 'bg-white shadow-[0_1px_0_rgba(15,23,42,0.08),0_8px_24px_-12px_rgba(15,23,42,0.18)]'
+          : 'bg-white/85 shadow-[0_1px_0_rgba(15,23,42,0.08),0_8px_24px_-12px_rgba(15,23,42,0.18)]'
       }`}
     >
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
