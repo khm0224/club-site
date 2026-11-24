@@ -42,11 +42,11 @@ const LOOK = {
     btn: 'relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors duration-(--co-d1) ease-(--co-eio) hover:bg-gray-100 hover:text-gray-900 motion-reduce:transition-none',
     on: 'bg-gray-100 text-gray-900',
     icon: 'h-[22px] w-[22px] shrink-0',
-    // 종 오른쪽 위 모서리 배지: 왼쪽 아래 귀퉁이가 종 그림 상자 오른쪽 위 귀퉁이에 4 · 6px 걸침 (종 선은 안 덮음) → 오른쪽 · 위로 나감
-    // 위로 7px(흰 테 포함) 나가도 휴대폰 머리줄(단추 위 8px) 안
-    badge: 'absolute -top-[5px] left-[27px] inline-flex h-5 items-center justify-center rounded-full bg-red-600 text-[14px] font-bold leading-5 tabular-nums text-white ring-2 ring-white',
-    // 자릿수(1 · 2 · "99+")마다 배지 폭 고정, 단추 오른쪽으로 나가는 만큼(흰 테 포함 9 · 17 · 27px)만 오른쪽 여백 → 옆 메뉴 단추 · 사이드바 끝과 안 겹침. 수가 없으면 여백 없음 (지금 모양 그대로)
-    fit: [['w-5', 'me-[9px]'], ['w-7', 'me-[17px]'], ['w-[38px]', 'me-[27px]']],
+    // 종 오른쪽 위에 배지가 살짝 겹침: 배지 왼쪽 끝이 종 가운데 오른쪽(단추 20px)에서 시작해 종 어깨를 흰 테(2px)로 덮음 → 붙어 있는 한 덩어리로 보임
+    // 위로 5px(흰 테 포함) 나가도 휴대폰 머리줄(단추 위 8px) 안
+    badge: 'absolute -top-[3px] left-[19px] inline-flex h-5 items-center justify-center rounded-full bg-red-600 px-1 text-[14px] font-bold leading-5 tabular-nums text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] ring-2 ring-white',
+    // 자릿수(1 · 2 · "99+")마다 배지 폭 고정, 단추 오른쪽으로 나가는 만큼(흰 테 포함 1 · 9 · 19px)만 오른쪽 여백 → 옆 메뉴 단추 · 사이드바 끝과 안 겹침. 수가 없으면 여백 없음
+    fit: [['min-w-5', 'me-px'], ['w-7', 'me-[9px]'], ['w-[38px]', 'me-[19px]']],
   },
 }
 
