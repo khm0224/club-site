@@ -43,7 +43,7 @@ const ROW_BTN = `grid w-full grid-cols-[20px_minmax(0,1fr)] items-center gap-x-4
 
 function Chip({ tone, children }) {
   return (
-    <span className={`inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[14px] font-semibold ${tone.chip}`}>
+    <span className={`inline-flex h-6 w-fit shrink-0 items-center gap-1.5 justify-self-start whitespace-nowrap rounded-md px-2 text-[14px] font-semibold ${tone.chip}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />{children}
     </span>
   )
@@ -275,29 +275,30 @@ function SanctionTable({ rows, onAppeal }) {
             const period = s.sanctionType === 'SUSPENSION' ? `${dateTime(s.startsAt)} ~ ${dateTime(s.endsAt)}` : '-'
             return (
               <li key={s.sanctionId} className={`relative ${open ? 'bg-gray-50/60' : ''}`}>
-                <div className={`${S_COLS} @min-[760px]:grid @min-[760px]:items-center @min-[760px]:gap-x-4`}>
-                  <button type="button" aria-expanded={open} aria-controls={pid} onClick={() => t.toggle(s.sanctionId)}
-                    className={`${ROW_BTN} @min-[760px]:col-span-6 @min-[760px]:grid-cols-subgrid`}>
-                    <Caret open={open} />
-                    <span className="contents @max-[759px]:hidden"><Chip tone={tone}>{sanctionState(s)}</Chip></span>
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-2">
-                        <span className="@min-[760px]:hidden"><Chip tone={tone}>{sanctionState(s)}</Chip></span>
-                        <b className="shrink-0 text-[15px] font-semibold text-gray-900">{s.typeLabel}</b>
-                        <span className="truncate text-[14px] text-gray-600">{s.reason}</span>
-                      </span>
-                      <span className="mt-0.5 block text-[14px] tabular-nums text-gray-600 @min-[760px]:hidden">{dateTime(s.createdAt)} 받음{s.sanctionType === 'SUSPENSION' ? ` · ${period}` : ''}</span>
+                {/* 신고 표와 같은 구조: 펼침 단추 하나가 줄 전체 격자(머리 칸과 같은 자리). [이의 제기]는 마지막 칸 자리에 겹쳐 둠 (단추 안에 단추를 넣지 않게) */}
+                <button type="button" aria-expanded={open} aria-controls={pid} onClick={() => t.toggle(s.sanctionId)} className={`${ROW_BTN} ${S_COLS} min-h-[52px]`}>
+                  <Caret open={open} />
+                  <span className="contents @max-[759px]:hidden"><Chip tone={tone}>{sanctionState(s)}</Chip></span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2">
+                      <span className="@min-[760px]:hidden"><Chip tone={tone}>{sanctionState(s)}</Chip></span>
+                      <b className="shrink-0 text-[15px] font-semibold text-gray-900">{s.typeLabel}</b>
+                      <span className="truncate text-[14px] text-gray-600">{s.reason}</span>
                     </span>
-                    <span className="hidden text-[14px] tabular-nums text-gray-700 @min-[760px]:block">{dateTime(s.createdAt)}</span>
-                    <span className="hidden text-[14px] tabular-nums text-gray-700 @min-[760px]:block">{period}</span>
-                    <span className="hidden text-[14px] @min-[760px]:block">
-                      {ap === 'replied' ? <span className="font-semibold text-emerald-700">답 옴</span> : ap === 'waiting' ? <span className="font-semibold text-amber-800">답 기다림</span> : <span className="text-gray-500">없음</span>}
-                    </span>
-                  </button>
-                  <div className="flex justify-end px-4 pb-2.5 @min-[760px]:p-0 @min-[760px]:pr-4">
-                    {s.canAppeal && <button type="button" onClick={() => onAppeal(s)} className={officeBtn('outline')}>이의 제기</button>}
+                    <span className="mt-0.5 block text-[14px] tabular-nums text-gray-600 @min-[760px]:hidden">{dateTime(s.createdAt)} 받음{s.sanctionType === 'SUSPENSION' ? ` · ${period}` : ''}</span>
+                  </span>
+                  <span className="hidden text-[14px] tabular-nums text-gray-700 @min-[760px]:block">{dateTime(s.createdAt)}</span>
+                  <span className="hidden text-[14px] tabular-nums text-gray-700 @min-[760px]:block">{period}</span>
+                  <span className="hidden text-[14px] @min-[760px]:block">
+                    {ap === 'replied' ? <span className="font-semibold text-emerald-700">답 옴</span> : ap === 'waiting' ? <span className="font-semibold text-amber-800">답 기다림</span> : <span className="text-gray-500">없음</span>}
+                  </span>
+                  <span className="hidden @min-[760px]:block" />
+                </button>
+                {s.canAppeal && (
+                  <div className="flex justify-end px-4 pb-2.5 @min-[760px]:absolute @min-[760px]:right-4 @min-[760px]:top-[6px] @min-[760px]:p-0">
+                    <button type="button" onClick={() => onAppeal(s)} className={officeBtn('outline')}>이의 제기</button>
                   </div>
-                </div>
+                )}
                 {open && (
                   <div id={pid} className="grid gap-3 pb-4 pl-[52px] pr-4 @min-[760px]:grid-cols-2">
                     <div className="rounded-lg border border-gray-200 bg-white px-4 py-3">
