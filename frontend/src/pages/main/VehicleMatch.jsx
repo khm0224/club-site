@@ -11,7 +11,9 @@ import { useInView } from './shared'
  * - 위: 가운데 카드 하나가 크게, 양옆 두 대씩은 작게(85% · 64%) 보임 → 무엇이 있는지는 보이되 눈은 가운데로.
  *   아래 차종 이름 줄(누르면 바로 그 차) · 그 양옆 좌우 화살표(44px, 가운데 카드를 가리지 않게) · 이름 줄에서 ← → · 옆 카드 누르기로 넘김. 끝에서 처음으로 돌아감(5대 원형).
  *   옆 카드는 사진만 살짝 옅게, 이름 글자는 흐리게 하지 않음.
- * - 가운데 차가 바뀌면 아래 예시 요청도 그 차종으로 바뀌고 다시 재생: 요청 카드가 기사님 6명에게 퍼짐 → 모두 "봤어요" → 차종 · 톤수가 맞는 기사님만 "지원 가능"
+ * - 가운데 차가 바뀌면 아래 예시도 그 차종으로 다시 재생: 화주 노트북에서 [요청 올리기]를 누름 → 신호가 기사님 휴대폰 6대로 →
+ *   모두 받아 봄(화면이 켜지고 새 요청) → 차종 · 톤수가 맞는 휴대폰만 밝게 "지원 가능 · 지원하기", 나머지는 화면이 어두워지며 아래에 이유
+ *   (요청은 모든 기사님에게 보이는 것이 사실이라 모두 한 번 켜졌다가, 지원할 수 있는 기사님만 남는 것으로 그림)
  *   판정은 백엔드 Vehicle.canCarry 의 차종 · 톤수 부분과 같음: 같은 차종이거나 대신 가능한 차종(탑차 ← 윙바디, 냉장탑차 ← 냉동탑차),
  *   그리고 톤수가 요청 톤수 이상. (리프트 · 차량 상태 같은 다른 조건은 이 예시에서 다루지 않는다고 밝힘)
  * - 넘기는 움직임은 transform · opacity 만(450ms). 움직임 줄이기면 바로 바뀌고 예시는 결과만.
@@ -68,7 +70,7 @@ export default function VehicleMatch() {
 
   useEffect(() => {
     if (reduce || !seen || stage >= 2) return undefined
-    const t = setTimeout(() => setStage((s) => s + 1), stage === 0 ? 650 : 750)
+    const t = setTimeout(() => setStage((s) => s + 1), stage === 0 ? 1100 : 1000)
     return () => clearTimeout(t)
   }, [reduce, seen, stage, run])
 
@@ -158,57 +160,105 @@ export default function VehicleMatch() {
       </div>
       <p className="sr-only" aria-live="polite">{TYPES[nav.cur].label}, {N}개 중 {nav.cur + 1}번째. 이 차종 요청엔 {canTake(req)} 기사님이 지원해요.</p>
 
-      {/* 요청이 퍼지고 맞는 차만 지원 가능 */}
-      <div className="mt-4 grid items-center gap-4 rounded-3xl bg-white p-4 ring-1 ring-slate-200 lg:grid-cols-[14rem_4.5rem_minmax(0,1fr)] lg:gap-0">
-        <div key={`req-${run}`} className="rounded-2xl bg-slate-900 px-5 py-3.5 text-white motion-safe:animate-[co-pop_320ms_var(--co-eo)_both]">
-          <p className="text-[14px] font-semibold text-indigo-200">새 요청 · 예시</p>
-          <p className="mt-0.5 text-[20px] font-bold leading-7">{label(req)} {REQ_TON}톤 이상</p>
-          <p className="mt-0.5 text-[14px] text-slate-300">모든 기사님에게 보여요</p>
-        </div>
+      {/* 화주 노트북에서 요청을 올리면 → 신호가 기사님 휴대폰 6대로 → 모두 받아 봄(화면이 잠깐 켜짐) → 차종 · 톤수가 맞는 휴대폰만 밝게 "지원 가능 · 지원하기", 나머지는 화면이 어두워짐 */}
+      <div className="mt-4 grid items-center gap-5 rounded-3xl bg-white p-5 ring-1 ring-slate-200 lg:grid-cols-[15rem_3.5rem_minmax(0,1fr)] lg:gap-0">
+        <MiniLaptop key={`lap-${run}`} req={req} sent={st >= 1 || reduce} pressing={!reduce && seen && st === 0} />
 
         {/* 퍼지는 신호 (PC) */}
-        <div className="relative mx-2 hidden h-0.5 bg-slate-200 lg:block" aria-hidden="true">
+        <div className="relative mx-1 hidden h-0.5 bg-slate-200 lg:block" aria-hidden="true">
           <span key={`beam-${run}`} className={`absolute -top-[3px] left-0 h-2 w-2 rounded-full bg-indigo-600 ${reduce || !seen ? 'opacity-0' : 'ln-beam'}`} />
           <svg viewBox="0 0 8 10" width="8" height="10" className="absolute -right-1 -top-[4px] fill-slate-300"><path d="M0 0l8 5-8 5z" /></svg>
         </div>
 
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {FLEET.map((c, n) => {
-            const v = verdict(req, c)
-            const showSeen = st >= 1
-            const showVerdict = st >= 2
-            const ok = showVerdict && v.ok
-            const no = showVerdict && !v.ok
-            return (
-              <li
-                key={c.name}
-                style={{ transitionDelay: reduce ? undefined : `${(showVerdict ? 60 : 70) * n}ms` }}
-                className={`flex min-h-[56px] flex-col items-start justify-center gap-0.5 rounded-xl px-3 py-1.5 ring-1 transition-[background-color,box-shadow,color] duration-300 ease-out motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between sm:gap-2 ${ok ? 'bg-indigo-50 ring-indigo-300' : 'bg-white ring-slate-200'}`}
-              >
-                <span className="min-w-0">
-                  <span className="block text-[14px] leading-5 text-slate-600">{c.name}</span>
-                  <span className={`block truncate text-[16px] font-bold leading-6 transition-colors duration-300 motion-reduce:transition-none ${no ? 'text-slate-600' : 'text-slate-900'}`}>{label(c.type)} {c.ton}톤</span>
-                </span>
-                <span className="grid shrink-0 justify-items-start text-[14px] font-semibold sm:justify-items-end">
-                  {/* 한 칸에 겹쳐 두고 바꿈 (자리 흔들림 없게) */}
-                  <span className={`col-start-1 row-start-1 flex items-center gap-1 text-slate-600 transition-[opacity,translate] duration-300 ease-out motion-reduce:transition-none ${showSeen && !showVerdict ? 'translate-y-0 opacity-100' : showVerdict ? '-translate-y-1 opacity-0' : 'translate-y-1 opacity-0'}`} style={{ transitionDelay: reduce ? undefined : `${70 * n}ms` }}>
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" /></svg>
-                    봤어요
-                  </span>
-                  <span className={`col-start-1 row-start-1 flex items-center gap-1.5 whitespace-nowrap transition-[opacity,translate] duration-300 ease-out motion-reduce:transition-none ${showVerdict ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'} ${v.ok ? 'text-indigo-700' : 'text-slate-600'}`} style={{ transitionDelay: reduce ? undefined : `${60 * n}ms` }}>
-                    <span className={`h-2 w-2 rounded-full ${v.ok ? 'bg-indigo-600' : 'bg-slate-400'}`} aria-hidden="true" />
-                    {v.why}
-                  </span>
-                </span>
-              </li>
-            )
-          })}
+        <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-6 lg:pl-2">
+          {FLEET.map((c, n) => (
+            <MiniPhone key={c.name} car={c} req={req} n={n} stage={reduce ? 2 : seen ? st : -1} reduce={reduce} />
+          ))}
         </ul>
       </div>
       <p className="mt-2 text-[14px] text-slate-600">
         예시예요. 차종과 톤수만 따져 봤어요 ({label(req)} {REQ_TON}톤 이상 요청 → 기사님 6명 중 {okCount}명 지원 가능).
       </p>
     </div>
+  )
+}
+
+/** 화주 노트북 (작은 그림): 새 운송 요청 · 조건 · [요청 올리기] → 누르면 "올렸어요" */
+function MiniLaptop({ req, sent, pressing }) {
+  return (
+    <div className="mx-auto w-[240px]" aria-hidden="true">
+      <div className="rounded-t-[14px] rounded-b-[3px] bg-[linear-gradient(180deg,#34373f,#15171c)] p-[7px] pb-[9px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+        <div className="relative h-[140px] overflow-hidden rounded-[5px] bg-page">
+          <div className="flex h-6 items-center gap-1 border-b border-slate-200 bg-white px-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#ff5f57]" /><span className="h-1.5 w-1.5 rounded-full bg-[#febc2e]" /><span className="h-1.5 w-1.5 rounded-full bg-[#28c840]" />
+          </div>
+          <div className="px-3 pt-2">
+            <p className="text-[14px] font-bold leading-5 text-slate-900">새 운송 요청</p>
+            <p className="mt-1 inline-flex h-6 items-center rounded-md bg-white px-2 text-[14px] font-semibold text-slate-800 ring-1 ring-slate-200">{label(req)} {REQ_TON}톤 이상</p>
+            <span
+              className={`mt-2 flex h-8 items-center justify-center gap-1 rounded-md text-[14px] font-bold text-white transition-[background-color,transform] duration-300 motion-reduce:transition-none ${sent ? 'bg-emerald-600' : 'bg-indigo-700'}`}
+              style={{ transform: pressing ? 'scale(0.96)' : 'none' }}
+            >
+              {sent ? <><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>올렸어요</> : '요청 올리기'}
+            </span>
+          </div>
+          {/* 마우스 화살표: 단추 위로 와서 누름 */}
+          {pressing && (
+            <svg viewBox="0 0 24 24" width="18" height="18" className="absolute left-[120px] top-[96px] drop-shadow motion-safe:animate-[co-up_400ms_ease-out_both]"><path d="M4 2l14 9-6 1.5L9 19z" fill="#0f172a" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+          )}
+        </div>
+      </div>
+      <div className="relative mx-auto h-[9px] w-[114%] -translate-x-[6%] rounded-b-[12px] rounded-t-[2px] bg-[linear-gradient(180deg,#eef0f4,#c3c8d0_60%,#9aa0ab)] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+        <span className="absolute left-1/2 top-0 h-[4px] w-[16%] -translate-x-1/2 rounded-b-[6px] bg-[#aeb3bc]" />
+      </div>
+      <p className="mt-3 text-center text-[14px] font-semibold text-slate-600">화주 · 요청 올리기</p>
+    </div>
+  )
+}
+
+/**
+ * 기사님 휴대폰 (작은 그림). stage: -1 꺼짐 · 0 꺼짐(신호 오는 중) · 1 받아 봄(새 요청) · 2 판정
+ * 맞는 차: 밝은 화면 + "지원 가능" + [지원하기], 살짝 떠오름 / 안 맞는 차: 화면이 어두워짐, 아래 이유
+ */
+function MiniPhone({ car, req, n, stage, reduce }) {
+  const v = verdict(req, car)
+  const on = stage >= 1
+  const judged = stage >= 2
+  const ok = judged && v.ok
+  const no = judged && !v.ok
+  const delay = reduce ? 0 : n * 70
+  return (
+    <li className="flex flex-col items-center">
+      <div
+        className="relative w-[96px] rounded-[20px] bg-[linear-gradient(145deg,#454952,#16181d)] p-[5px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)] transition-[transform,box-shadow] duration-500 ease-out motion-reduce:transition-none"
+        style={{ transform: ok ? 'translateY(-6px)' : 'none', boxShadow: ok ? '0 18px 30px -12px rgba(67,56,202,0.55), inset 0 0 0 1px rgba(255,255,255,0.1)' : undefined, transitionDelay: `${delay}ms` }}
+        aria-hidden="true"
+      >
+        <div className="relative h-[176px] overflow-hidden rounded-[15px] bg-black">
+          <span className="absolute left-1/2 top-[5px] z-20 h-[9px] w-[30px] -translate-x-1/2 rounded-full bg-black" />
+          {/* 켜진 화면 */}
+          <div className="absolute inset-0 flex flex-col bg-page px-1.5 pt-6 transition-opacity duration-500 motion-reduce:transition-none" style={{ opacity: on ? 1 : 0, transitionDelay: `${delay}ms` }}>
+            <div className={`rounded-md border-2 bg-white px-1.5 py-1.5 transition-colors duration-300 motion-reduce:transition-none ${ok ? 'border-indigo-600' : 'border-neutral-900'}`}>
+              <p className="text-[14px] font-black leading-5 text-neutral-900">새 요청</p>
+              <p className="truncate text-[14px] font-bold leading-5 text-neutral-700">{label(req)}</p>
+              <p className="text-[14px] font-bold leading-5 tabular-nums text-neutral-700">{REQ_TON}톤↑</p>
+            </div>
+            <div className="mt-1.5 grid">
+              <span className={`col-start-1 row-start-1 flex h-8 items-center justify-center rounded-md bg-indigo-700 text-[14px] font-black text-white transition-[opacity,transform] duration-300 motion-reduce:transition-none ${ok ? 'opacity-100' : 'opacity-0'}`} style={{ transform: ok ? 'none' : 'translateY(4px)', transitionDelay: `${delay + 120}ms` }}>지원하기</span>
+            </div>
+          </div>
+          {/* 안 맞는 차: 화면이 어두워짐 */}
+          <div className="absolute inset-0 z-10 bg-slate-950 transition-opacity duration-500 motion-reduce:transition-none" style={{ opacity: no ? 0.78 : 0, transitionDelay: `${delay}ms` }} />
+          {/* 유리 반사 */}
+          <span className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(125deg,rgba(255,255,255,0.16),rgba(255,255,255,0)_40%)]" />
+        </div>
+      </div>
+      <p className="mt-2.5 text-[14px] leading-5 text-slate-600">{car.name}</p>
+      <p className={`text-[15px] font-bold leading-5 transition-colors duration-300 motion-reduce:transition-none ${no ? 'text-slate-500' : 'text-slate-900'}`}>{label(car.type)} {car.ton}톤</p>
+      <p className={`mt-1 flex h-5 items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold transition-opacity duration-300 motion-reduce:transition-none ${judged ? 'opacity-100' : 'opacity-0'} ${v.ok ? 'text-indigo-700' : 'text-slate-600'}`} style={{ transitionDelay: `${delay}ms` }}>
+        <span className={`h-2 w-2 rounded-full ${v.ok ? 'bg-indigo-600' : 'bg-slate-400'}`} aria-hidden="true" />{v.why}
+      </p>
+    </li>
   )
 }
 
