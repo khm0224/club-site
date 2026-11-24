@@ -132,7 +132,7 @@ export default function ProgressMap({ data, reduce, driver }) {
       </div>
 
       {/* 지도 그림: 카드에 남는 높이를 채움 */}
-      <div className="relative mx-3 min-h-[150px] flex-1 overflow-hidden rounded-lg ring-1 ring-slate-200">
+      <div className="relative mx-3 min-h-[150px] flex-1 overflow-hidden rounded-lg ring-1 ring-slate-200 max-lg:aspect-[8/5] max-lg:flex-none">
         <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
           <rect width="320" height="200" fill="#f1f4f8" />
           {/* 구역 · 공원 · 강 · 길 */}
