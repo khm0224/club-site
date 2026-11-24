@@ -304,15 +304,25 @@ function WhyCard({ w, i }) {
   const still = useReducedMotion()
   const seen = useInView(ref, { threshold: 0.4, once: true })
   const on = still || seen
+  // 마우스(정밀 포인터)가 있는 화면: 올리거나 키보드로 오면 실제 동작. 터치 화면은 카드가 보이면 한 번 실제 동작
+  const [fine] = useState(() => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches)
+  const [hot, setHot] = useState(false)
+  const live = fine ? hot : seen
   return (
     <li ref={ref} className="w-[78vw] max-w-[320px] shrink-0 snap-start xl:w-auto xl:max-w-none">
       <a
         href={w.to}
+        onPointerEnter={() => setHot(true)}
+        onPointerLeave={() => setHot(false)}
+        onFocus={() => setHot(true)}
+        onBlur={() => setHot(false)}
         className={`group flex h-full flex-col rounded-2xl bg-white p-3 shadow-card ring-1 ring-slate-200/70 transition-[translate,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-float motion-reduce:transition-none ${FOCUS}`}
       >
-        {/* 그림 칸: 화물잇다 화면 예시 (장식) */}
+        {/* 그림 칸: 화물잇다 화면 예시 (장식). 판은 둥둥 떠 있고(카드마다 박자 다르게), 평소엔 작게 움직이다가 올리면 실제 동작 */}
         <div aria-hidden="true" className={`relative grid aspect-[10/9] place-items-center overflow-hidden rounded-xl bg-gradient-to-b ${w.tint}`}>
-          <WhyArt k={w.k} />
+          <div className="w-[82%] animate-float-c will-change-transform" style={{ animationDelay: `${-i * 1.4}s` }}>
+            <WhyArt k={w.k} live={live} />
+          </div>
         </div>
         <div className="flex flex-1 flex-col px-3 pb-2 pt-5">
           <p className="text-[15px] leading-relaxed text-slate-500">
@@ -339,58 +349,83 @@ function WhyCard({ w, i }) {
   )
 }
 
-/** 카드 그림 칸 안의 작은 화면 예시 (흰 판 + 고정폭 숫자). 모두 장식이라 부모가 aria-hidden */
-function WhyArt({ k }) {
-  const panel = 'w-[82%] rounded-xl bg-white p-4 text-left shadow-[0_8px_24px_rgb(25_31_40/0.10)] ring-1 ring-slate-200/70'
-  if (k === 'fee') {
-    const rows = [['기본 요금', WHY_FEE.base], ['거리 35km', WHY_FEE.distance], ['톤수 1톤', WHY_FEE.tonnage]]
-    return (
-      <div className={panel}>
-        <p className="text-[13px] font-semibold text-slate-600">예상 요금 · 카고 1톤</p>
-        <p className="mt-1 text-[26px] font-bold leading-none tabular-nums text-slate-900">{won(WHY_FEE.total)}</p>
-        <dl className="mt-3 border-t-2 border-slate-900 pt-1.5 text-[13px]">
-          {rows.map(([n, v]) => (
-            <div key={n} className="flex justify-between border-b border-slate-200 py-1.5 last:border-b-0">
-              <dt className="text-slate-600">{n}</dt>
-              <dd className="font-semibold tabular-nums text-slate-900">{won(v)}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    )
-  }
+/*
+ * 카드 그림 칸 안의 작은 화면 예시 (흰 판 + 고정폭 숫자). 모두 장식이라 부모가 aria-hidden
+ * live = 실제 동작 (마우스를 올렸을 때 · 터치 화면은 보였을 때). 평소에는 "돌아가고 있는" 작은 움직임만 (점 깜빡임 · 퍼지는 고리)
+ *  - 요금: 평소 "실시간 계산" 점 깜빡임 → 거리 35 → 80km 로 바뀌며 금액이 공식대로 굴러감
+ *  - 기사: 평소 "새 지원" 점 깜빡임 → 기사 A 선정, 나머지는 자동 거절(실제로 선정하면 다른 지원은 자동 거절됨)
+ *  - 진행: 평소 하차 완료 점에 고리가 퍼짐 → 하차 완료 시각이 찍힘
+ *  - 금액: 평소 "운송 중" → 끝난 뒤 금액이 같은 값으로 들어오고 "추가 요금 0원"
+ * 움직임 줄이기면 깜빡임 · 고리 · 떠 있기 없음, 바뀔 때도 바로 바뀜
+ */
+const T_ART = 'transition-[opacity,translate,background-color,color,border-color] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none'
+function LiveDot({ label, tone = 'emerald' }) {
+  const c = tone === 'emerald' ? 'bg-emerald-500' : 'bg-indigo-500'
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-slate-600">
+      <span className="relative flex h-2 w-2">
+        <span className={`absolute inline-flex h-full w-full rounded-full opacity-60 motion-safe:animate-ping ${c}`} />
+        <span className={`relative inline-flex h-2 w-2 rounded-full ${c}`} />
+      </span>
+      {label}
+    </span>
+  )
+}
+
+function WhyArt({ k, live }) {
+  const panel = 'rounded-xl bg-white p-4 text-left shadow-[0_8px_24px_rgb(25_31_40/0.10)] ring-1 ring-slate-200/70'
+  if (k === 'fee') return <FeeArt live={live} panel={panel} />
   if (k === 'driver') {
-    const list = [['A', '카고 1톤', true], ['B', '카고 2.5톤', true], ['C', '윙바디 5톤', false]]
+    const list = [['A', '카고 1톤'], ['B', '카고 2.5톤'], ['C', '카고 1톤']]
     return (
       <div className={`${panel} space-y-2`}>
-        <p className="text-[13px] font-semibold text-slate-600">지원한 기사님 3명</p>
-        {list.map(([n, car, ok], idx) => (
-          <div key={n} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 ${idx === 0 ? 'bg-indigo-50 ring-1 ring-indigo-200' : 'bg-slate-50'}`}>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-[12px] font-bold text-slate-700 ring-1 ring-slate-200">{n}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[13px] font-semibold text-slate-900">기사 {n}</span>
-              <span className="block text-[12px] text-slate-600">{car}</span>
-            </span>
-            <span className={`rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{ok ? '조건 맞음' : '톤수 다름'}</span>
-          </div>
-        ))}
+        <div className="flex items-center justify-between">
+          <p className="text-[13px] font-semibold text-slate-600">지원한 기사님 3명</p>
+          {live ? <span className="text-[12px] font-semibold text-indigo-700">기사 A 선정</span> : <LiveDot label="새 지원" />}
+        </div>
+        {list.map(([n, car], idx) => {
+          const picked = live && idx === 0
+          const out = live && idx > 0
+          return (
+            <div key={n} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 ring-1 ${T_ART} ${picked ? 'bg-indigo-50 ring-indigo-300' : 'bg-slate-50 ring-transparent'} ${out ? 'opacity-50' : 'opacity-100'}`}>
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-[12px] font-bold text-slate-700 ring-1 ring-slate-200">{n}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-semibold text-slate-900">기사 {n}</span>
+                <span className="block text-[12px] text-slate-600">{car}</span>
+              </span>
+              <span className={`rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${picked ? 'bg-indigo-700 text-white' : out ? 'bg-slate-200 text-slate-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                {picked ? '선정됨' : out ? '자동 거절' : '조건 맞음'}
+              </span>
+            </div>
+          )
+        })}
       </div>
     )
   }
   if (k === 'track') {
-    const steps = [['출발', '09:10', true], ['상차 완료', '09:40', true], ['하차 완료', '11:20', false]]
+    const steps = [['출발', '09:10'], ['상차 완료', '09:40'], ['하차 완료', live ? '11:18' : '도착 예정 11:20']]
     return (
       <div className={panel}>
-        <p className="text-[13px] font-semibold text-slate-600">진행 상황</p>
+        <div className="flex items-center justify-between">
+          <p className="text-[13px] font-semibold text-slate-600">진행 상황</p>
+          {live ? <span className="text-[12px] font-semibold text-emerald-700">하차 완료</span> : <LiveDot label="운송 중" tone="indigo" />}
+        </div>
         <ol className="mt-3">
-          {steps.map(([n, t, done], idx) => (
-            <li key={n} className="relative flex items-center gap-3 pb-3.5 last:pb-0">
-              {idx < steps.length - 1 && <span className="absolute left-[7px] top-4 h-full w-0.5 bg-indigo-700" />}
-              <span className={`relative h-4 w-4 shrink-0 rounded-full border-2 ${done ? 'border-indigo-700 bg-indigo-700' : 'border-indigo-700 bg-white'}`} />
-              <span className={`flex-1 text-[14px] ${done ? 'font-semibold text-slate-900' : 'font-bold text-indigo-700'}`}>{n}</span>
-              <span className="text-[13px] tabular-nums text-slate-600">{done ? t : '도착 예정 ' + t}</span>
-            </li>
-          ))}
+          {steps.map(([n, t], idx) => {
+            const last = idx === steps.length - 1
+            const done = !last || live
+            return (
+              <li key={n} className="relative flex items-center gap-3 pb-3.5 last:pb-0">
+                {!last && <span className="absolute left-[7px] top-4 h-full w-0.5 bg-indigo-700" />}
+                <span className="relative h-4 w-4 shrink-0">
+                  {last && !live && <span className="absolute -inset-1 rounded-full bg-indigo-400/40 motion-safe:animate-ping" />}
+                  <span className={`absolute inset-0 rounded-full border-2 border-indigo-700 ${T_ART} ${done ? 'bg-indigo-700' : 'bg-white'}`} />
+                </span>
+                <span className={`flex-1 text-[14px] ${T_ART} ${done ? 'font-semibold text-slate-900' : 'font-bold text-indigo-700'}`}>{n}</span>
+                <span key={t} className="text-[13px] tabular-nums text-slate-600 motion-safe:animate-ticker">{t}</span>
+              </li>
+            )
+          })}
         </ol>
       </div>
     )
@@ -401,15 +436,45 @@ function WhyArt({ k }) {
         <span>요청할 때</span>
         <span className="text-[18px] font-bold tabular-nums text-slate-900">{won(WHY_FEE.total)}</span>
       </div>
-      <div className="my-2.5 flex items-center gap-2 text-[12px] font-semibold text-emerald-700">
+      <div className={`my-2.5 flex items-center gap-2 text-[12px] font-semibold ${T_ART} ${live ? 'text-emerald-700' : 'text-slate-500'}`}>
         <span className="h-px flex-1 bg-slate-200" />
-        추가 요금 0원
+        {live ? '추가 요금 0원' : '운송 중'}
         <span className="h-px flex-1 bg-slate-200" />
       </div>
       <div className="flex items-baseline justify-between text-[13px] text-slate-600">
         <span>운송 끝난 뒤</span>
-        <span className="text-[18px] font-bold tabular-nums text-slate-900">{won(WHY_FEE.total)}</span>
+        {live ? (
+          <span className="text-[18px] font-bold tabular-nums text-slate-900 motion-safe:animate-ticker">{won(WHY_FEE.total)}</span>
+        ) : (
+          <LiveDot label="정산 대기" tone="indigo" />
+        )}
       </div>
+    </div>
+  )
+}
+
+/** 요금 카드: 거리를 바꾸면(35 → 80km) 금액이 공식대로 굴러감 */
+function FeeArt({ live, panel }) {
+  const km = live ? 80 : 35
+  const fee = calcFee({ km, ton: 1 })
+  const total = useCountTo(fee.total, 700)
+  const dist = useCountTo(fee.distance, 700)
+  const rows = [['기본 요금', fee.base], [`거리 ${km}km`, dist], ['톤수 1톤', fee.tonnage]]
+  return (
+    <div className={panel}>
+      <div className="flex items-center justify-between">
+        <p className="text-[13px] font-semibold text-slate-600">예상 요금 · 카고 1톤</p>
+        {!live && <LiveDot label="실시간 계산" />}
+      </div>
+      <p className="mt-1 text-[26px] font-bold leading-none tabular-nums text-slate-900">{won(total)}</p>
+      <dl className="mt-3 border-t-2 border-slate-900 pt-1.5 text-[13px]">
+        {rows.map(([n, v], idx) => (
+          <div key={idx} className={`flex justify-between border-b border-slate-200 py-1.5 last:border-b-0 ${idx === 1 ? `${T_ART} ${live ? 'bg-indigo-50' : 'bg-transparent'}` : ''}`}>
+            <dt className={idx === 1 && live ? 'font-semibold text-indigo-700' : 'text-slate-600'}>{n}</dt>
+            <dd className="font-semibold tabular-nums text-slate-900">{won(v)}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   )
 }
