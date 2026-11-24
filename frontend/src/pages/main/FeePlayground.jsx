@@ -8,9 +8,9 @@ import { useReducedMotion } from '../../utils/useReducedMotion'
 // 메인 요금 안내 (#fee) 의 계산기. 요금 공식은 shared.js 의 calcFee (FeeCalculator.java 와 같은 공식). 요금표 · 규칙 전체는 FeeHelp
 
 /*
- * 공식으로 계산해 보기
- * - 왼쪽: 조건 (거리 · 톤수 · 차종 · 화물 · 왕복 · 긴급) + [요청하기]
- * - 오른쪽 흰 판: 요금 구성 원형 차트 | 영수증. 원 가운데 = 예상 요금(굴러가는 숫자), 원은 늘 한 바퀴 = 합계라
+ * 공식으로 계산해 보기 (이용 방법과 같은 짜임: 왼쪽 글 + 조작, 오른쪽 떠 있는 화면)
+ * - 왼쪽: 머리말(head, MainPage) + 조건 (거리 · 톤수 · 차종 · 화물 · 왕복 · 긴급) + [요청하기]
+ * - 오른쪽 떠 있는 결과 화면(창 머리줄): 요금 구성 원형 차트 | 영수증, 아래에 공식 한 줄(foot). 원 가운데 = 예상 요금(굴러가는 숫자), 원은 늘 한 바퀴 = 합계라
  *   조건이 바뀌면 조각의 비율만 바뀜. 영수증 줄 앞 색 점 = 원 조각 색. 줄 · 조각에 마우스를 올리면 서로 강조 + 가운데에 그 항목 비율 · 금액
  *   왕복 할인은 거리 조각에서 빠진 만큼으로 그리고(조각 없음), 영수증에는 − 줄로
  *   처음 화면에 들어오면 영수증을 위에서부터 한 줄씩 씀(원 · 합계도 함께 시작).
@@ -72,7 +72,7 @@ const DOT = Object.fromEntries(SEGS.map((x) => [x.k, x.dot]))
 const R = 58
 const C = 2 * Math.PI * R
 
-export default function FeePlayground() {
+export default function FeePlayground({ head, foot }) {
   // 휴대폰 · 태블릿(1024px 미만)은 연출 없이 정지 화면 (움직임 줄이기와 같게)
   const desk = useDesktop()
   const reduce = useReducedMotion() || !desk
@@ -171,17 +171,18 @@ export default function FeePlayground() {
   const totalShown = useRoll(sr ? sr.total : 0, { start: !!sr, instant: reduce, ms: 650 })
   const hotSeg = hot && segs.find((x) => x.k === hot && x.val > 0)
 
+  // 계산기를 만지면 자동 예시를 멈춤 (머리말 · 도움말은 빼고 조건 칸 · 결과 판에서만)
+  const touch = {
+    onPointerDownCapture: stopAuto,
+    onKeyDownCapture: (e) => { if (e.key !== 'Tab' && e.key !== 'Shift') stopAuto() },
+  }
+
   return (
-    <div
-      ref={boxRef}
-      onPointerDownCapture={stopAuto}
-      onKeyDownCapture={(e) => { if (e.key !== 'Tab' && e.key !== 'Shift') stopAuto() }}
-      className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-slate-200/70 sm:p-6"
-    >
-      {/* 조건 | 결과 판(원 + 영수증) */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
-        <div className="flex flex-col gap-5">
-          <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+    // 이용 방법과 같은 짜임: 왼쪽 = 머리말 + 조건 칸 + 요청 단추 / 오른쪽 = 떠 있는 결과 화면(창 머리줄 · 원 + 영수증 · 공식 한 줄)
+    <div ref={boxRef} className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.45fr)_minmax(0,1fr)] lg:gap-12 xl:gap-16">
+      <div className="flex flex-col">
+        {head}
+        <div {...touch} className="mt-7 grid gap-x-4 gap-y-4 sm:grid-cols-2">
             <div className={`sm:col-span-2 ${fl('km')}`}>
               <div className="flex items-baseline justify-between gap-2">
                 <label htmlFor={`${uid}-km`} className="text-[15px] font-semibold text-slate-700">거리</label>
@@ -212,23 +213,32 @@ export default function FeePlayground() {
                 buttonClassName="h-11 rounded-lg bg-white px-3 text-[15px] font-semibold text-slate-900 ring-1 ring-slate-300"
               />
             </div>
-            <Segment size="lg" label="화물" value={f.cargo} onChange={set('cargo')} options={CARGO_OPTIONS} className={fl('cargo')} labelClassName="text-[15px] font-semibold text-slate-700" />
-            <div>
+            <Segment size="lg" label="화물" value={f.cargo} onChange={set('cargo')} options={CARGO_OPTIONS} className={`sm:col-span-2 ${fl('cargo')}`} labelClassName="text-[15px] font-semibold text-slate-700" />
+            <div className="sm:col-span-2">
               <p className="text-[15px] font-semibold text-slate-700">더하기 · 빼기</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <Toggle on={f.roundTrip} flash={isFlash('roundTrip')} onClick={() => set('roundTrip')(!f.roundTrip)}>왕복</Toggle>
                 <Toggle on={f.urgent} flash={isFlash('urgent')} onClick={() => set('urgent')(!f.urgent)}>긴급</Toggle>
               </div>
             </div>
-          </div>
+        </div>
           {/* 요청 화면(restoreRequest)이 받는 칸만: 차종 · 톤수. 거리는 주소로 다시 계산, 화물 온도 · 파손 · 왕복 · 긴급은 요청 화면에서 고름 */}
-          <Link to="/company/requests/new" state={{ copy: { requiredVehicleType: f.vehicle, requiredTonnage: f.ton } }} className={`${BTN} h-12 w-full bg-indigo-700 lg:mt-auto px-6 text-[16px] text-white hover:bg-indigo-800 active:bg-indigo-900`}>
+          <Link to="/company/requests/new" state={{ copy: { requiredVehicleType: f.vehicle, requiredTonnage: f.ton } }} className={`${BTN} mt-7 h-12 w-full bg-indigo-700 px-6 text-[16px] text-white hover:bg-indigo-800 active:bg-indigo-900`}>
             이 차종 · 톤수로 요청하기
           </Link>
         </div>
 
-        {/* 결과 판: 원(가운데 예상 요금) | 영수증. 처음엔 영수증을 위에서부터 한 줄씩, 그 뒤로는 줄 금액 · 원 · 합계가 같이 바뀜 */}
-        <div className="@container rounded-xl bg-slate-50 p-5 sm:p-6">
+        {/* 결과 화면: 이용 방법의 노트북 창처럼 떠 있는 판 (뒤에 옅은 남색 번짐). 원(가운데 예상 요금) | 영수증. 처음엔 영수증을 위에서부터 한 줄씩, 그 뒤로는 줄 금액 · 원 · 합계가 같이 바뀜 */}
+      <div className="relative">
+        <div aria-hidden="true" className="pointer-events-none absolute -inset-x-16 -inset-y-20 -z-10 bg-[radial-gradient(closest-side,var(--color-indigo-50),transparent)]" />
+        <div {...touch} className="@container overflow-hidden rounded-[24px] bg-white shadow-[0_40px_80px_-32px_rgba(15,23,42,0.3)] ring-1 ring-slate-900/[0.06]">
+          <div className="flex h-11 items-center gap-2 border-b border-slate-200 px-4" aria-hidden="true">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+            <span className="ml-3 text-[14px] font-medium text-slate-600">요금 계산</span>
+          </div>
+          <div className="p-5 sm:p-8">
           <div className="grid items-center gap-6 @min-[560px]:grid-cols-[208px_minmax(0,1fr)] @min-[560px]:gap-8">
             {/* 원 */}
             <div className="relative mx-auto h-52 w-52" aria-hidden="true">
@@ -296,6 +306,8 @@ export default function FeePlayground() {
               </div>
             </div>
           </div>
+          </div>
+          {foot && <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-8">{foot}</div>}
         </div>
       </div>
     </div>

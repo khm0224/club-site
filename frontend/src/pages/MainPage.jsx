@@ -90,30 +90,29 @@ export default function MainPage() {
       <ProgressPreview />
 
 
-      {/* ④ 요금 안내: 배경(옅은 점 격자 + 두 색 번짐) / 머리표 + 제목 줄(+ 요금 기준 도움말) / 큰 계산기 / 아래 공식 한 줄(원 그래프 색과 같은 점) */}
-      <Stage id="fee" className="relative isolate overflow-x-clip bg-gradient-to-b from-white to-slate-50">
+      {/* ④ 요금 안내: 이용 방법과 같은 짜임 — 왼쪽 머리말 + 조건 칸, 오른쪽 떠 있는 결과 화면(원 + 영수증 + 공식 한 줄). 바탕은 흰색 */}
+      <Stage id="fee" className="relative isolate overflow-x-clip bg-white">
           {SHOW_DECOR && <FeeBackdrop />}
-          {/* relative z-20: 도움말 판이 아래 계산기 위로 뜨게 (Reveal 마다 따로 쌓이므로) */}
-          <Reveal className="relative z-20 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
-            <div>
-              <p className={EYEBROW}>01 · 요금</p>
-              <h2 className={`${H2} mt-2`}>요금은 공식 하나로 정해져요</h2>
-            </div>
-            <div className="flex flex-wrap items-end gap-x-5 gap-y-3 lg:justify-end">
-              <p className={`${LEAD} max-w-[30rem]`}>협의나 흥정 없이, 같은 조건이면 누가 요청해도 같은 금액이에요.</p>
-              <FeeHelp />
-            </div>
-          </Reveal>
-          <Reveal delay={120} className="relative z-10 mt-6">
-            <Suspense fallback={<div className="min-h-[520px]" aria-hidden="true" />}><FeePlayground /></Suspense>
-          </Reveal>
-          <Reveal delay={200} className="relative z-10 mt-5">
-            <FeeFormula />
+          <Reveal>
+            <Suspense fallback={<div className="min-h-[640px]" aria-hidden="true" />}>
+              <FeePlayground
+                head={(
+                  // relative z-20: 도움말 판이 아래 조건 칸 위로 뜨게
+                  <div className="relative z-20">
+                    <p className={EYEBROW}>01 · 요금</p>
+                    <h2 className={`${H2} mt-2`}>요금은 공식 하나로 정해져요</h2>
+                    <p className={`${LEAD} mt-4`}>협의나 흥정 없이, 같은 조건이면 누가 요청해도 같은 금액이에요.</p>
+                    <div className="mt-3"><FeeHelp /></div>
+                  </div>
+                )}
+                foot={<FeeFormula />}
+              />
+            </Suspense>
           </Reveal>
       </Stage>
 
       {/* ⑤ 차량 안내: 한 줄 설명 + 차종 5개(누르면 아래 예시가 바뀜) + 요청이 퍼지고 맞는 차만 지원 가능 */}
-      <Stage id="vehicle" className="bg-gradient-to-b from-slate-50 to-white">
+      <Stage id="vehicle" className="bg-white">
           <Reveal className="grid gap-3 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end lg:gap-16">
             <div>
               <p className={EYEBROW}>02 · 기사와 차량</p>
@@ -156,27 +155,26 @@ function FeeFormula() {
     { dot: 'bg-indigo-700', name: '기본', v: won(FEE.base) },
     { dot: 'bg-indigo-400', name: '거리', v: `km × ${won(FEE.perKm)}` },
     { dot: 'bg-sky-400', name: '톤수', v: `톤 × ${won(FEE.perTon)}` },
-    { dot: 'bg-violet-400', name: '차종 · 화물 · 긴급', v: '해당할 때만 더함' },
+    { dot: 'bg-violet-400', name: '차종 · 화물 · 긴급', v: '해당할 때만' },
   ]
-  const op = (c) => <span className="text-[18px] font-semibold text-slate-400" aria-hidden="true">{c}</span>
+  const op = (c) => <span className="text-slate-400" aria-hidden="true">{c}</span>
+  // 결과 화면 아래 한 줄 (상자 없이 글자만, 점 색 = 원 조각 색)
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-2xl bg-white/80 px-4 py-3 ring-1 ring-slate-200 sm:px-5">
-      <span className="mr-1 text-[15px] font-bold text-slate-900">요금 =</span>
+    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[14px] text-slate-600">
+      <b className="font-bold text-slate-900">요금 =</b>
       {parts.map((x, n) => (
         <span key={x.name} className="contents">
           {n > 0 && op('+')}
-          <span className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-50 px-3 text-[14px] ring-1 ring-slate-200">
-            <span className={`h-2.5 w-2.5 rounded-full ${x.dot}`} aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className={`h-2 w-2 rounded-full ${x.dot}`} aria-hidden="true" />
             <b className="font-semibold text-slate-900">{x.name}</b>
-            <span className="tabular-nums text-slate-600">{x.v}</span>
+            <span className="tabular-nums">{x.v}</span>
           </span>
         </span>
       ))}
       {op('→')}
-      <span className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-900 px-3 text-[14px] font-semibold text-white">
-        <span className="h-2.5 w-2.5 rounded-full bg-slate-400" aria-hidden="true" />100원 단위 올림
-      </span>
-    </div>
+      <span className="whitespace-nowrap font-semibold text-slate-900">100원 단위 올림</span>
+    </p>
   )
 }
 
