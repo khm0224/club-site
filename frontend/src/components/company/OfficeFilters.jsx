@@ -73,9 +73,10 @@ export function UnderlineTabs({ items, value, onChange, label, idPrefix, panelId
             >
               {t.label}
               {t.count != null && (
-                <span className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-[7px] text-[14px] font-semibold tabular-nums leading-5 ${t.bad ? 'bg-red-50 text-red-700' : on ? 'bg-indigo-50 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>
+                <span className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-[7px] text-[14px] font-semibold tabular-nums leading-5 ${t.bad ? 'bg-red-50 text-red-700' : t.hot ? 'bg-amber-100 text-amber-900' : on ? 'bg-indigo-50 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>
                   <Tick value={t.count} />
                   {t.bad && <span className="sr-only">, 상차 시각이 지난 요청 있음</span>}
+                  {t.hot && <span className="sr-only">건, 처리할 일</span>}
                 </span>
               )}
             </button>
