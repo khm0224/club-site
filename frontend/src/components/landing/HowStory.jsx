@@ -9,7 +9,7 @@ import { hhmm } from '../company/shipmentRow'
 import { arriveOf, nowText, shortMs, stepsOf } from '../company/detail/detailText'
 import { CTA, EYEBROW, H2, WIDE, calcFee, easeIO as ease, mix, seg, useDesktop } from '../../pages/main/shared'
 import { BrandLayer, BrandStatic, TAG } from '../../pages/main/BrandScene'
-import { scrollToSmooth } from '../../pages/main/smoothScroll'
+import { scrollToSmooth, setScrollCeiling } from '../../pages/main/smoothScroll'
 import Stage from '../../pages/main/Stage'
 import { TimesCard } from '../company/detail/InfoCards'
 import ProgressMap from './ProgressMap'
@@ -109,30 +109,45 @@ function useFit(outer, inner) {
   return fit
 }
 
-// 한 섹션 안 장면 자리 (t = 섹션 맨 위가 화면 맨 위에 닿은 뒤 스크롤한 화면 수). 모두 스크롤 따라 진행 (되감기 가능)
-// 선택과 집중: 휴대폰 올라오기 · 넘겨주기는 짧게, 로고 · 기사님 수락 장면 · 이용 방법 단계는 넉넉히
-//   0.1 ~ 1.6  로고 장면 (경로 선이 로딩처럼 차오르다 끝에서 확 이어짐 → 화물잇다 → 화물이 트럭에 쏙 → 소개), 1.7 에서 잠깐 멈춤
-//   1.8 ~ 2.4  휴대폰이 올라오고 로고가 휴대폰 화면으로 줄어 들어감 → 2.4~2.6 화면이 켜짐
-//   2.65~3.6   알림(요청이 왔어요 — 3.0 에서 멈춰 읽을 틈) → 손가락 → [배차 수락] → 수락했어요(3.75 에서 멈춤)
-//   3.9 ~ 4.9  넘겨주기: 노트북 본체 · 뚜껑이 경첩을 축으로 열림 · 휴대폰은 노트북 앞 왼쪽 아래로 →
-//              수락 단추에서 빛 점이 노트북 화면으로(잇다) → 화면 켜짐 · 바탕이 밝아지고 휴대폰은 아래로 빠짐 · 왼쪽 제목
-//              (뚜껑 · 전원 · 바탕은 자리를 지나면 시간으로 움직임 → 중간에 멈춰도 어정쩡한 모습이 남지 않음)
-//   5.45 · 6.45 · 7.45 · 8.45  이용 방법 1~4단계 (단계마다 앞뒤 반 화면씩, 4단계는 9.05 까지) (제목은 5.15 까지, 그 뒤 같은 자리에 단계 글)
-const AT = {
-  brand: [0.1, 1.6], exit: [1.8, 2.4], rise: [1.75, 2.4], boot: [2.4, 2.6],
-  accept: { in: 2.65, aim: 3.25, tap: 3.5, done: 3.6 },
-  hand: [3.9, 4.45], shown: 3.9, lid: 4.0, send: [4.15, 4.45], logo: 4.4, on: 4.55,
-  drop: [4.55, 4.8], text: [4.55, 4.85], introEnd: 5.15,
+// 이용 방법 = 스크롤 + 자동 재생을 섞은 이야기 (PC)
+//   스크롤: 검은 화면에서 "화물 ── 잇다" 경로 선이 로딩처럼 70%까지 차오름 (t 0.1 → T_AUTO)
+//   자동 재생(AUTO, 약 9.5초, 한 번 시작하면 끝까지): 선이 확 이어짐 → 화물잇다 로고 → 화물이 트럭 짐칸에 쏙 → 소개 →
+//     휴대폰이 올라오고 로고가 휴대폰 화면으로 → 화면 켜짐 → "지원이 선정되었습니다" 알림 → 손가락 → [배차 수락] → 수락했어요 →
+//     휴대폰이 살짝 들렸다가 뒤로 기울며 바닥 틈으로 쏙 → 틈이 빛 점으로 모임 → 노트북 본체 · 뚜껑이 열림 → 빛 점이 노트북 화면으로 →
+//     화면에 로고 → 화면 켜짐 · 바탕이 밝아지고 제목
+//     재생 중에는 아래로 더 내려도 화면이 연출 자리(T_HOLD)에 머묾 (setScrollCeiling). 위로는 언제든 올라갈 수 있고,
+//     T_AUTO 보다 조금 더 위로 올라가면 처음 상태로 (다시 내려오면 다시 재생)
+//     머리줄 · 내비의 "이용 방법" 바로가기로 건너뛰어 온 경우는 재생 없이 끝 모습으로
+//   스크롤: 제목 → 이용 방법 1~4단계 (단계마다 한 화면). 노트북 안 장면은 자동으로 하나씩 (건너뛰지 않음)
+const T_AUTO = 0.9 // 선이 70%에 닿는 자리 = 자동 재생 시작
+const T_HOLD = 0.95 // 자동 재생 중 머무는 자리 (이보다 아래로 못 내려감)
+const T_RESET = T_AUTO - 0.25 // 이보다 위로 올라가면 처음 상태로
+const T_INTRO_END = T_HOLD + 0.45 // 제목이 보이는 끝 (그 뒤 같은 자리에 단계 글)
+const T_STEP0 = T_HOLD + 0.9 // 1단계 자리
+const T_MAX = T_STEP0 + 3.6 // 4단계도 한 화면 남짓 머묾
+const SNAP_T = [T_HOLD, T_STEP0, T_STEP0 + 1, T_STEP0 + 2, T_STEP0 + 3] // 섹션 맞춤이 멈출 자리 (제목 · 단계마다)
+// 자동 재생 시각표 (ms)
+const AUTO = {
+  snap: [0, 1700], // 로고 장면 마무리 (BrandScene)
+  exit: [2300, 3300], // 글이 빠지고 휴대폰이 올라오며 로고가 휴대폰 화면으로
+  boot: [3300, 3600], // 휴대폰 화면 켜짐
+  in: 3600, aim: 4800, tap: 5400, done: 5600, // 알림 → 손가락 → 누름 → 수락했어요
+  wind: [6300, 6550], // 휴대폰이 살짝 들림 (쏙 들어가기 전 준비)
+  sink: [6550, 7050], // 뒤로 기울며 바닥 틈으로 쏙
+  slot: [6350, 7300], // 바닥 틈: 나타남 → 휴대폰이 들어가면 번쩍 → 빛 점으로 모임
+  shown: 7000, lid: 7100, // 노트북 본체 → 뚜껑 열림 (1.2초)
+  send: [7800, 8350], // 빛 점이 노트북 화면으로
+  logo: 8350, on: 8900, // 화면에 로고 → 켜짐 (바탕도 밝아짐)
+  text: [9000, 9400], // 제목
+  end: 9500,
 }
-const T_STEP0 = 5.45
-const T_MAX = T_STEP0 + 3.6 // 마지막 단계도 다른 단계처럼 한 화면 남짓 머묾 (전에는 반 화면만 보이고 섹션이 끝나 4단계가 거의 안 보였음)
-const SNAP_T = [1.7, 3.0, 3.75, 4.85, T_STEP0, T_STEP0 + 1, T_STEP0 + 2, T_STEP0 + 3] // 섹션 맞춤이 멈출 자리 (로고 · 알림 · 수락 · 제목 · 단계마다)
 const CATCH_MS = 420 // 스크롤이 단계를 앞질렀을 때 노트북 화면이 장면을 하나씩 따라가는 간격 (건너뛰지 않되 너무 늦지 않게)
 const PHONE_W = 268
 const PHONE_H = 560
 const BOOT = 72 // 휴대폰 켜짐 화면의 로고 크기 (DeviceIntro PhoneBody 와 같게)
 const FEE_1024 = calcFee({ km: 35, ton: '1' }).total
 const DARK = 'var(--color-slate-950)'
+const easeIn = (x) => x * x * x
 
 export default function HowStory() {
   const reduce = useReducedMotion()
@@ -151,6 +166,10 @@ function HowLive() {
   const fit = useFit(outerRef, innerRef)
   const [t, setT] = useState(0)
   const [geo, setGeo] = useState({ w: 1440, h: 900, sx: 1000, sy: 480, sw: 900, sh: 500 })
+  // 자동 재생: idle(아직) → playing(재생 중, ms 가 흐름) → done(끝 모습)
+  const [phase, setPhase] = useState('idle')
+  const [ms, setMs] = useState(0)
+  const phaseRef = useRef('idle')
 
   useEffect(() => {
     let raf = 0
@@ -158,7 +177,18 @@ function HowLive() {
       raf = 0
       const el = secRef.current
       if (!el) return
-      setT(Math.max(0, Math.min(T_MAX, -el.getBoundingClientRect().top / window.innerHeight)))
+      const v = Math.max(0, Math.min(T_MAX, -el.getBoundingClientRect().top / window.innerHeight))
+      setT(v)
+      const p = phaseRef.current
+      if (p === 'idle' && v >= T_AUTO) {
+        // 바로가기(앵커)로 건너뛰어 온 경우는 재생 없이 끝 모습, 스크롤로 내려왔으면 재생
+        const jumped = Date.now() - Number(document.documentElement.dataset.anchorJump || 0) < 2000
+        if (jumped) { phaseRef.current = 'done'; setPhase('done'); setMs(AUTO.end) } else { phaseRef.current = 'playing'; setPhase('playing'); setMs(0) }
+      } else if (p !== 'idle' && v < T_RESET) {
+        phaseRef.current = 'idle'
+        setPhase('idle')
+        setMs(0)
+      }
     }
     const measure = () => {
       const st = stickyRef.current?.getBoundingClientRect()
@@ -175,6 +205,23 @@ function HowLive() {
     return () => { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure) }
   }, [])
 
+  // 재생 중: 시계를 돌리고, 아래로는 T_HOLD 까지만 내려가게 묶음. 끝나면 풂
+  useEffect(() => {
+    if (phase !== 'playing') return undefined
+    const el = secRef.current
+    if (el) setScrollCeiling(Math.round(el.getBoundingClientRect().top + window.scrollY + T_HOLD * window.innerHeight))
+    const t0 = performance.now()
+    let raf = 0
+    const tick = (now) => {
+      const v = now - t0
+      if (v >= AUTO.end) { setMs(AUTO.end); phaseRef.current = 'done'; setPhase('done'); return }
+      setMs(v)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => { cancelAnimationFrame(raf); setScrollCeiling(null) }
+  }, [phase])
+
   // 단계 (스크롤 자리) · 노트북 화면 장면 k
   //   장면은 늘 한 칸씩만 앞으로 감: 스크롤이 단계를 앞질렀으면 CATCH_MS 마다 하나씩 따라가고(빨리 내려도 상차 → 하차 → 완료를 건너뛰지 않음),
   //   단계 안에서는 HOLD_MS 마다 다음 장면, 단계의 마지막 장면에서 멈춤. 위로 되돌아가면 그 단계 첫 장면으로 바로
@@ -182,7 +229,7 @@ function HowLive() {
   const phases = STORY[step].phases
   const first = phases[0]
   const last = phases[phases.length - 1]
-  const showing = t > AT.on
+  const showing = phase === 'done'
   const [k, setK] = useState(0)
   useEffect(() => {
     if (!showing) return undefined
@@ -192,38 +239,48 @@ function HowLive() {
     return () => clearTimeout(tm)
   }, [showing, k, first, last])
 
-  // ── 스크롤 자리 t 로 모든 값 계산 ──
-  const { w, h, sx, sy } = geo
+  // ── 스크롤 자리 t · 재생 시각 ms 로 모든 값 계산 ──
+  const { w, h, sx, sy, sh } = geo
   const cx = w / 2
   const cy = h / 2 + 12
-  const dark = t > 0.15 && t < AT.on // 바탕: 검정 ↔ 흰색 (시간으로 바뀜)
-  const rise = ease(seg(t, ...AT.rise))
-  const { sw, sh } = geo
-  const hand = ease(seg(t, ...AT.hand)) // 휴대폰이 노트북 앞 왼쪽 아래로
-  const drop = ease(seg(t, ...AT.drop)) // 휴대폰이 아래로 빠짐
-  const px = mix(cx, sx - sw * 0.36, hand)
-  const py = mix(mix(h + PHONE_H / 2 + 40, cy, rise), sy + sh * 0.2, hand) + drop * 160
-  const pScale = mix(1, 0.6, hand)
-  // 빛 점: 수락 단추 → 노트북 화면 가운데 (포물선)
-  const send = ease(seg(t, ...AT.send))
-  const dotX = mix(px, sx, send)
-  const dotY = mix(py + 150 * pScale, sy - sh * 0.1, send) - Math.sin(send * Math.PI) * 110
-  const boot = 1 - seg(t, ...AT.boot)
-  const A = AT.accept
-  const stage = t < A.in ? 'idle' : t < A.aim ? 'in' : t < A.tap ? 'aim' : t < A.done ? 'tap' : 'done'
-  const power = t > AT.on ? 'on' : t > AT.logo ? 'logo' : 'off'
-  const textIn = ease(seg(t, ...AT.text))
-  const intro = t < AT.introEnd // 제목은 노트북이 켜진 직후 한 번만, 그 뒤 같은 자리에 단계 글
+  const A = (range) => seg(ms, range[0], range[1])
+  const dark = t > 0.12 && ms < AUTO.on // 바탕: 검정 ↔ 흰색 (시간으로 바뀜)
+  // 휴대폰: 아래에서 올라와 가운데 → (수락 뒤) 살짝 들림 → 뒤로 기울며 바닥 틈으로 쏙
+  const rise = ease(A(AUTO.exit))
+  const wind = ease(A(AUTO.wind))
+  const sink = easeIn(A(AUTO.sink))
+  const slotY = cy + PHONE_H / 2 + 34 // 바닥 틈 높이 (휴대폰 아래쪽 조금 밑)
+  const px = cx
+  const py = mix(h + PHONE_H / 2 + 40, cy, rise) - 14 * wind * (1 - sink) + sink * (PHONE_H + 70)
+  const tilt = 6 * wind + 30 * sink // 뒤로 젖힘 (rotateX)
+  const pScale = 1 + 0.02 * wind - 0.14 * sink
+  const sinking = ms >= AUTO.wind[0] // 틈 아래는 잘라서 쏙 들어가 보이게
+  const phoneOn = ms > AUTO.exit[0] - 50 && ms < AUTO.sink[1] + 40
+  const boot = 1 - A(AUTO.boot)
+  const stage = ms < AUTO.in ? 'idle' : ms < AUTO.aim ? 'in' : ms < AUTO.tap ? 'aim' : ms < AUTO.done ? 'tap' : 'done'
+  // 바닥 틈: 나타남 → 휴대폰이 다 들어간 순간 번쩍 → 가운데로 모여 빛 점
+  const slotIn = ease(seg(ms, AUTO.slot[0], AUTO.slot[0] + 250))
+  const flash = Math.sin(Math.PI * seg(ms, AUTO.sink[1] - 60, AUTO.sink[1] + 220))
+  const gather = ease(seg(ms, AUTO.sink[1] + 50, AUTO.slot[1]))
+  const slotOn = ms > AUTO.slot[0] && ms < AUTO.slot[1]
+  // 빛 점: 틈 가운데 → 노트북 화면 가운데 (포물선)
+  const send = ease(A(AUTO.send))
+  const dotOn = ms > AUTO.slot[1] - 60 && ms < AUTO.send[1]
+  const dotX = mix(cx, sx, send)
+  const dotY = mix(slotY, sy - sh * 0.08, send) - Math.sin(send * Math.PI) * 140
+  const power = ms >= AUTO.on ? 'on' : ms >= AUTO.logo ? 'logo' : 'off'
+  const textIn = ease(A(AUTO.text))
+  const intro = t < T_INTRO_END // 제목은 노트북이 켜진 직후 한 번만, 그 뒤 같은 자리에 단계 글
   // 노트북을 오른쪽 여백까지 넓혀 조금 더 크게 (토스처럼 화면 오른쪽 가까이까지)
   const bleed = Math.max(0, (w - 1440) / 2) + 40 - 16
 
-  const go = useCallback((n) => {
+  const goStep = useCallback((n) => {
     const el = secRef.current
     if (el) scrollToSmooth(Math.round(el.getBoundingClientRect().top + window.scrollY + (T_STEP0 + n) * window.innerHeight))
   }, [])
 
   return (
-    <section ref={secRef} id="how" data-anchor-at={AT.text[1]} data-snap-at={SNAP_T.map((v) => (v / T_MAX).toFixed(4)).join(',')} className="relative" style={{ height: `${(T_MAX + 1) * 100}svh` }}>
+    <section ref={secRef} id="how" data-anchor-at={T_HOLD + 0.25} data-snap-at={SNAP_T.map((v) => (v / T_MAX).toFixed(4)).join(',')} className="relative" style={{ height: `${(T_MAX + 1) * 100}svh` }}>
       <p className="sr-only">화물잇다 · {TAG}. 기사님이 휴대폰에서 배차를 수락하면 화주 화면에 바로 알려지고, 화주는 요청 상세에서 단계와 시각을 봐요.</p>
       <div
         ref={stickyRef}
@@ -249,7 +306,7 @@ function HowLive() {
                 <Link to="/signup?role=COMPANY" className={`${CTA} mt-6`}>화주로 시작하기</Link>
               </div>
               <div className={`absolute inset-x-0 top-0 ${SWAP}`} style={{ translate: intro ? '0 56px' : '0 0', opacity: intro ? 0 : 1 }} inert={intro}>
-                <StepText step={step} go={go} />
+                <StepText step={step} go={goStep} />
               </div>
             </div>
           </div>
@@ -258,23 +315,38 @@ function HowLive() {
           <div ref={slotRef} aria-hidden="true" style={{ marginRight: -bleed }}>
             <div ref={outerRef} style={{ height: fit.h || undefined }}>
               <div ref={innerRef} style={{ width: BASE_W, transform: `scale(${fit.s})`, transformOrigin: 'top left' }}>
-                <Laptop shown={t > AT.shown} open={t > AT.lid} power={power}><HowScreen k={k} /></Laptop>
+                <Laptop shown={ms >= AUTO.shown} open={ms >= AUTO.lid} power={power}><HowScreen k={k} /></Laptop>
               </div>
             </div>
           </div>
         </div>
 
-        {/* 기사님 휴대폰: 아래에서 올라와 가운데 → 배차 수락 → 작아지며 노트북 앞 왼쪽 아래로 기울어짐 → 아래로 빠짐 */}
-        {t > AT.rise[0] - 0.05 && t < AT.drop[1] + 0.02 && (
-          <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0" style={{ transform: `translate(${px - PHONE_W / 2}px, ${py - PHONE_H / 2}px)`, perspective: '1200px' }}>
-            <div style={{ transform: `scale(${pScale}) rotateX(${16 * hand}deg) rotateY(${18 * hand}deg) rotateZ(${-7 * hand}deg)`, transformOrigin: '50% 60%', opacity: 1 - drop }}>
-              <PhoneBody stage={stage} fee={FEE_1024} boot={boot} bootMark={seg(t, AT.exit[1] - 0.08, AT.exit[1])} />
+        {/* 기사님 휴대폰. 쏙 들어갈 때는 바닥 틈(slotY) 아래를 잘라 틈 속으로 사라지게 */}
+        {phoneOn && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={{ height: sinking ? slotY : h, overflow: sinking ? 'hidden' : 'visible' }}>
+            <div className="absolute left-0 top-0" style={{ transform: `translate(${px - PHONE_W / 2}px, ${py - PHONE_H / 2}px)`, perspective: '1200px' }}>
+              <div style={{ transform: `scale(${pScale}) rotateX(${tilt}deg)`, transformOrigin: '50% 100%' }}>
+                <PhoneBody stage={stage} fee={FEE_1024} boot={boot} bootMark={seg(ms, AUTO.exit[1] - 80, AUTO.exit[1])} />
+              </div>
             </div>
           </div>
         )}
+        {/* 휴대폰 밑 그림자 (틈에 가까워질수록 진해졌다가 사라짐) */}
+        {phoneOn && sinking && (
+          <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-6 w-[240px] rounded-[50%] bg-black/60 blur-md" style={{ transform: `translate(${cx - 120}px, ${slotY - 12}px) scaleX(${1 - 0.4 * sink})`, opacity: 0.5 + 0.5 * sink }} />
+        )}
+
+        {/* 바닥 틈 (킥 색 빛 줄) */}
+        {slotOn && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 h-[3px] w-[300px] rounded-full bg-[linear-gradient(90deg,transparent,var(--color-peach-300),transparent)]"
+            style={{ transform: `translate(${cx - 150}px, ${slotY - 1}px) scaleX(${slotIn * (1 - gather) + 0.02})`, opacity: slotIn * (0.55 + 0.45 * flash), boxShadow: `0 0 ${10 + 26 * flash}px rgba(255,176,142,${0.4 + 0.5 * flash})` }}
+          />
+        )}
 
         {/* 빛 점: 수락이 화주 노트북으로 전해짐 (킥 색) */}
-        {send > 0 && send < 1 && (
+        {dotOn && (
           <span
             aria-hidden="true"
             className="pointer-events-none absolute left-0 top-0 h-4 w-4 rounded-full bg-peach-300 shadow-[0_0_28px_8px_rgba(255,176,142,0.5)]"
@@ -283,7 +355,7 @@ function HowLive() {
         )}
 
         {/* 로고 장면 (휴대폰 위에 겹침: 심볼이 휴대폰 화면 가운데로 줄어 들어감) */}
-        {t < AT.exit[1] + 0.1 && <BrandLayer w={w} h={h} q={seg(t, ...AT.brand)} exit={seg(t, ...AT.exit)} to={{ x: px, y: py, size: BOOT }} />}
+        {ms < AUTO.exit[1] + 100 && <BrandLayer w={w} h={h} load={seg(t, 0.1, T_AUTO)} tl={A(AUTO.snap)} exit={A(AUTO.exit)} to={{ x: px, y: py, size: BOOT }} />}
       </div>
     </section>
   )

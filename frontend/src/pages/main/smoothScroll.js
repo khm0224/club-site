@@ -7,9 +7,30 @@ import { useEffect } from 'react'
  * - Ctrl + 휠(확대), 가로로 더 많이 미는 휠(카드 줄 옆으로 넘기기), 안쪽에 따로 스크롤되는 칸(드롭다운 목록 등)은 건드리지 않음
  * - 키보드 · 스크롤바 · 앵커처럼 다른 길로 움직이면 그 위치로 맞춰 놓고 끼어들지 않음
  * - scrollToSmooth(y): 섹션 맞춤 · 앵커 이동이 같은 느낌으로 옮길 때 씀 (부드러운 스크롤이 꺼져 있으면 브라우저 smooth)
+ * - setScrollCeiling(y): 자동 재생 연출 중 아래로는 y 까지만 (휠 · 키보드 · 스크롤바 모두). null 이면 풂. 위로는 늘 자유
  */
 const LERP = 0.12 // 클수록 휠을 더 빨리 따라감 (계속 굴릴 때 화면이 한 박자 늦는 느낌을 줄임)
 let api = null
+let ceiling = null
+let enforce = null
+
+export function setScrollCeiling(y) {
+  ceiling = y
+  if (y != null && !enforce) {
+    // 휠 말고 다른 길(키보드 · 스크롤바 · 터치패드 관성)로 넘어가도 그 자리로 되돌림
+    enforce = () => {
+      if (ceiling != null && window.scrollY > ceiling + 1) {
+        window.scrollTo(0, ceiling)
+        api?.sync()
+      }
+    }
+    window.addEventListener('scroll', enforce, { passive: true })
+    enforce()
+  } else if (y == null && enforce) {
+    window.removeEventListener('scroll', enforce)
+    enforce = null
+  }
+}
 
 export function scrollToSmooth(y) {
   if (api) api.to(y)
@@ -44,7 +65,7 @@ export function useSmoothScroll() {
     let target = current
     let raf = 0
     const max = () => root.scrollHeight - window.innerHeight
-    const clamp = (y) => Math.max(0, Math.min(max(), y))
+    const clamp = (y) => Math.max(0, Math.min(max(), ceiling ?? Infinity, y))
     const loop = () => {
       current += (target - current) * LERP
       if (Math.abs(target - current) < 0.4) current = target
@@ -71,7 +92,10 @@ export function useSmoothScroll() {
     }
     const onKey = () => { if (raf) { stop(); current = target = window.scrollY } }
 
-    api = { to: (y) => { current = window.scrollY; target = clamp(y); start() } }
+    api = {
+      to: (y) => { current = window.scrollY; target = clamp(y); start() },
+      sync: () => { stop(); current = target = window.scrollY },
+    }
     window.addEventListener('wheel', onWheel, { passive: false })
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('keydown', onKey)

@@ -5,9 +5,9 @@ import { easeIO as ease, mix, seg } from './shared'
 // 메인 "이용 방법" 첫머리의 로고 장면 (HowStory 가 씀)
 /*
  * 검은 화면에서 "화물"과 "잇다"가 양 끝에 떠 있다가, 둘 사이로 운송 경로 선이 로딩처럼 천천히 차오르며 점(화물)이 달려가고 →
- * 끝에서 갑자기 빨라지며 이어지고 → 두 단어가 탁 붙어 "화물잇다" → 트럭 심볼이 튀어나오고 → 달려온 점(화물)이 트럭 짐칸에 쏙 들어가며 트럭이 살짝 출렁 → 한 줄 소개.
+ * (여기까지 스크롤) 끝에서 갑자기 빨라지며 이어지고 (여기부터 자동 재생) → 두 단어가 탁 붙어 "화물잇다" → 트럭 심볼이 튀어나오고 → 달려온 점(화물)이 트럭 짐칸에 쏙 들어가며 트럭이 살짝 출렁 → 한 줄 소개.
  * 이어서(exit) 글은 빠지고 심볼이 아래에서 올라오는 휴대폰 화면 가운데(to)로 줄어들어 들어감 → 휴대폰 켜짐 화면의 로고와 겹침
- * 바탕색 · 자리 계산은 쓰는 쪽(스크롤 비율). 이 파일은 그 비율로 그리기만 함
+ * 바탕색 · 진행값(load · tl · exit) 계산은 쓰는 쪽(HowStory). 이 파일은 그 값으로 그리기만 함
  */
 
 
@@ -15,34 +15,16 @@ const FONT = 76 // 글자 크기(px)
 const ICON = 112 // 로고 심볼 크기(px)
 const GAP = 24 // 심볼과 글자 사이
 const CARGO = [0.35, 0.43] // 로고 그림에서 트럭 짐칸 가운데 (폭 · 높이 비율)
-const SNAP_MS = 1700 // 선이 이어진 뒤 로고가 완성되기까지 (시간으로 재생)
-
-/** on 이면 0 → 1, 아니면 1 → 0 으로 시간 따라 움직이는 값 (되돌릴 때는 2.5배 빠르게) */
-function useTimeline(on, ms) {
-  const [p, setP] = useState(0)
-  const pRef = useRef(0)
-  useEffect(() => {
-    let raf = 0
-    let last = performance.now()
-    const speed = on ? 1 / ms : 2.5 / ms
-    const tick = (now) => {
-      const v = Math.min(1, Math.max(0, pRef.current + (on ? 1 : -1) * (now - last) * speed))
-      last = now
-      pRef.current = v
-      setP(v)
-      if (on ? v < 1 : v > 0) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [on, ms])
-  return p
-}
 // 살짝 지나쳤다 돌아오는 끝 (쫀득)
 const backOut = (x) => (x <= 0 ? 0 : 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2)
 export const TAG = '화주와 기사님을 잇다'
 
-/** 로고 장면 한 겹. q = 0~1 (단어 → 선 → 붙음 → 심볼 → 소개), exit = 0~1, to = { x, y, size } (심볼이 들어갈 자리 · 크기) */
-export function BrandLayer({ w, h, q, exit, to }) {
+/**
+ * 로고 장면 한 겹.
+ * load = 0~1 (스크롤: 단어가 나타나고 선이 70%까지 차오름), tl = 0~1 (자동 재생: 이어짐 → 붙음 → 심볼 → 화물 쏙 → 소개),
+ * exit = 0~1 (자동 재생: 글이 빠지고 심볼이 휴대폰 화면으로), to = { x, y, size } (심볼이 들어갈 자리 · 크기)
+ */
+export function BrandLayer({ w, h, load, tl, exit, to }) {
   const w1Ref = useRef(null)
   const w2Ref = useRef(null)
   const [ws, setWs] = useState([150, 150])
@@ -59,12 +41,11 @@ export function BrandLayer({ w, h, q, exit, to }) {
   const D = Math.min(w * 0.34, 560) // 처음 두 단어가 가운데에서 떨어진 거리
 
   const gone = 1 - seg(exit, 0, 0.4) // 휴대폰이 올라오면 글이 먼저 빠짐
-  const wordsIn = ease(seg(q, 0, 0.12))
+  const wordsIn = ease(seg(load, 0, 0.2))
   // 경로 선: 스크롤 따라 로딩처럼 천천히 70%까지 차오름 (끝으로 갈수록 느려짐)
-  //   → 70%에 닿는 순간부터는 스크롤 속도와 상관없이 시간으로 한 번에: 선이 확 이어지고 → 두 단어가 탁 붙고(살짝 지나쳤다 돌아옴)
-  //   → 트럭 심볼이 튀어나오고 → 달려온 점(화물)이 트럭 짐칸으로 쏙 → 트럭이 살짝 출렁 → 한 줄 소개 (위로 되돌리면 거꾸로)
-  const loading = 0.7 * (1 - (1 - seg(q, 0.14, 0.6)) ** 1.8)
-  const tl = useTimeline(q >= 0.6, SNAP_MS)
+  //   → 그 뒤(tl, 자동 재생): 선이 확 이어지고 → 두 단어가 탁 붙고(살짝 지나쳤다 돌아옴)
+  //   → 트럭 심볼이 튀어나오고 → 달려온 점(화물)이 트럭 짐칸으로 쏙 → 트럭이 살짝 출렁 → 한 줄 소개
+  const loading = 0.7 * (1 - (1 - seg(load, 0.2, 1)) ** 1.8)
   const draw = tl > 0 ? 0.7 + 0.3 * seg(tl, 0, 0.12) ** 2 : loading
   const join = backOut(seg(tl, 0.12, 0.34)) // 두 단어가 탁 붙음
   const iconIn = backOut(seg(tl, 0.3, 0.5)) // 트럭 심볼이 먼저 튀어나옴
@@ -85,9 +66,9 @@ export function BrandLayer({ w, h, q, exit, to }) {
   const boxY = cy - ICON / 2 + CARGO[1] * ICON
   const dotX = mix(runX, boxX, fly)
   const dotY = mix(cy, boxY, fly) - Math.sin(fly * Math.PI) * 110
-  const dotOn = q > 0.14 && fly < 1
+  const dotOn = load > 0.2 && fly < 1
   // 로딩 중에는 달리는 점이 숨 쉬듯 커졌다 작아짐 (차오르는 중이라는 느낌)
-  const breathe = tl > 0 ? 0 : 0.25 * Math.sin(q * 60)
+  const breathe = tl > 0 ? 0 : 0.25 * Math.sin(load * 40)
   // 심볼: 제자리 → 휴대폰 화면 가운데로 줄어듦
   const e = ease(exit)
   const icx = mix(iconCx, to.x, e)

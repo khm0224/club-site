@@ -140,14 +140,15 @@ export const PhoneBody = memo(function PhoneBody({ stage, fee, boot = 0, bootMar
  * 화주 노트북. shown = 보임, open = 뚜껑 열림, power = off · logo · on
  * 뚜껑은 아래 모서리(경첩)를 축으로 앞으로 눕혀져 있다가(-88°) 세워짐. 화면 안 children = 예시 창
  */
+// 안 보일 때도 opacity 0.001 · 뚜껑 will-change: 처음 나타나 뚜껑이 열리는 순간 화면을 새로 그리느라 끊기지 않게 미리 그려 둠
 export function Laptop({ shown, open, power, children }) {
   return (
-    <div className="mx-auto w-full max-w-[1120px]" style={{ opacity: shown ? 1 : 0, transition: 'opacity 450ms ease' }}>
+    <div className="mx-auto w-full max-w-[1120px]" style={{ opacity: shown ? 1 : 0.001, transition: 'opacity 450ms ease' }}>
       <div style={{ perspective: '6000px', perspectiveOrigin: '50% 100%' }}>
         {/* 뚜껑(화면) */}
         <div
           className="relative mx-auto w-[93%] rounded-t-[24px] rounded-b-[6px] bg-[linear-gradient(180deg,#34373f_0%,#1b1d22_60%,#121317_100%)] p-[12px] pb-[16px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),inset_0_1px_0_rgba(255,255,255,0.18),0_40px_70px_-30px_rgba(15,23,42,0.5)]"
-          style={{ transformOrigin: '50% 100%', transform: open ? 'rotateX(0deg)' : 'rotateX(-88deg)', transition: `transform 1200ms cubic-bezier(.25,.8,.2,1)` }}
+          style={{ transformOrigin: '50% 100%', transform: open ? 'rotateX(0deg)' : 'rotateX(-88deg)', transition: `transform 1200ms cubic-bezier(.25,.8,.2,1)`, willChange: 'transform' }}
         >
           {/* 카메라 */}
           <span className="absolute left-1/2 top-[4px] h-[5px] w-[5px] -translate-x-1/2 rounded-full bg-[#06070a] shadow-[0_0_0_1px_rgba(255,255,255,0.08),inset_0_0_1px_1px_rgba(80,100,160,0.6)]" />

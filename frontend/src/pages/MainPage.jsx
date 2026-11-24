@@ -1018,6 +1018,8 @@ function useQuickAnchorJump() {
       const el = id && document.getElementById(id)
       if (!el) return
       e.preventDefault()
+      // 바로가기로 건너뛰는 중이라는 표시 (이용 방법의 자동 재생 연출은 건너뛰어 온 경우 재생하지 않음)
+      document.documentElement.dataset.anchorJump = String(Date.now())
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       const vh = window.innerHeight
       const goal = targetY(el)
