@@ -75,7 +75,7 @@ const RAIL = [
 const SR = { done: '끝남', cur: '지금', todo: '아직' }
 
 // 첫 연출 (PC): 기사님 휴대폰 알림 → 손가락이 [배차 수락] → 휴대폰이 사라지고 → 화물차가 지나감 → 노트북 뚜껑이 열리고 → 로고 → 화면이 켜짐 (ms, 화면에 들어온 뒤 시각)
-const INTRO = [['in', 150], ['aim', 1500], ['tap', 2200], ['done', 2400], ['away', 3500], ['truck', 3700], ['lid', 5500], ['logo', 6750], ['on', 7550]]
+const INTRO = [['in', 150], ['aim', 1500], ['tap', 2200], ['done', 2400], ['away', 3500], ['truck', 3700], ['lid', 5900], ['logo', 7150], ['on', 7950]]
 const introAt = (name) => INTRO.findIndex((x) => x[0] === name)
 const FEE_1024 = calcFee({ km: 35, ton: '1' }).total
 

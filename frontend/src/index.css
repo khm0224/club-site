@@ -492,28 +492,41 @@ body {
 /* 메인 진행 상황 운송 경로 그림: 퍼지는 원 (ProgressMap) */
 @keyframes map-ping { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 
-/* 메인 진행 상황 첫 연출: 휴대폰 → (화물차가 지나감) → 노트북 (DeviceIntro DriveBy). 1.9초, transform · opacity 만 */
-.intro-drive { animation: intro-drive 1.9s cubic-bezier(.45,.05,.35,1) both; }
+/* 메인 진행 상황 첫 연출: 휴대폰 → (탑차가 왼쪽 → 오른쪽으로 지나감) → 노트북 (DeviceIntro DriveBy). 2.2초, transform · opacity 만 */
+.intro-drive { animation: intro-drive 2.2s cubic-bezier(.45,.05,.35,1) both; }
 @keyframes intro-drive {
-  0% { transform: translateX(780px); }
-  42% { transform: translateX(40px); }
-  58% { transform: translateX(-40px); }
-  100% { transform: translateX(-900px); }
+  0% { transform: translateX(-820px); }
+  40% { transform: translateX(-30px); }
+  58% { transform: translateX(30px); }
+  100% { transform: translateX(940px); }
 }
-.intro-rim { animation: intro-rim 1.9s linear both; }
-@keyframes intro-rim { from { transform: rotate(0deg); } to { transform: rotate(-2160deg); } }
-.intro-bob { animation: intro-bob 0.14s linear 13 alternate; }
-@keyframes intro-bob { from { transform: translateY(0); } to { transform: translateY(-1.2px); } }
-.intro-road { animation: intro-road 1.9s ease both; }
-@keyframes intro-road { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
-.intro-lane { animation: intro-lane 1.9s linear both; }
-@keyframes intro-lane { from { background-position: 0 0; } to { background-position: -420px 0; } }
-.intro-speed { opacity: 0; animation: intro-speed 1.9s ease-out both; }
-@keyframes intro-speed { 0%, 10% { opacity: 0; transform: scaleX(0.4); } 25% { opacity: 1; transform: scaleX(1); } 42%, 58% { opacity: 0; } 75% { opacity: 1; transform: scaleX(1.2); } 100% { opacity: 0; } }
-.intro-sheen { animation: intro-sheen 1.9s ease-in-out both; }
+.intro-pitch { animation: intro-pitch 2.2s ease-in-out both; }
+@keyframes intro-pitch {
+  0% { transform: rotate(-0.6deg); }
+  34% { transform: rotate(0deg); }
+  44% { transform: rotate(0.9deg); }    /* 느려질 때 앞이 살짝 숙임 */
+  56% { transform: rotate(0deg); }
+  66% { transform: rotate(-0.9deg); }   /* 다시 가속: 앞이 들림 */
+  100% { transform: rotate(-0.3deg); }
+}
+.intro-rim { animation: intro-rim 2.2s cubic-bezier(.45,.05,.35,1) both; filter: blur(0.4px); }
+@keyframes intro-rim { from { transform: rotate(0deg); } to { transform: rotate(2520deg); } }
+.intro-bob { animation: intro-bob 0.13s linear 16 alternate; }
+@keyframes intro-bob { from { transform: translateY(0); } to { transform: translateY(-1.3px); } }
+.intro-road { animation: intro-road 2.2s ease both; }
+@keyframes intro-road { 0% { opacity: 0; } 14%, 82% { opacity: 1; } 100% { opacity: 0; } }
+.intro-lane { animation: intro-lane 2.2s cubic-bezier(.45,.05,.35,1) both; }
+@keyframes intro-lane { from { background-position: 0 0; } to { background-position: -470px 0; } }
+.intro-speed { opacity: 0; animation: intro-speed 2.2s ease-out both; transform-origin: right center; }
+@keyframes intro-speed { 0%, 8% { opacity: 0; transform: scaleX(0.4); } 22% { opacity: 1; transform: scaleX(1); } 40%, 58% { opacity: 0; } 78% { opacity: 1; transform: scaleX(1.2); } 100% { opacity: 0; } }
+.intro-ghost { animation: intro-ghost 2.2s linear both; }
+@keyframes intro-ghost { 0%, 6% { opacity: 0; transform: translateX(0); } 20% { opacity: 0.18; transform: translateX(-16px); } 38%, 60% { opacity: 0; transform: translateX(0); } 82% { opacity: 0.2; transform: translateX(-20px); } 100% { opacity: 0; } }
+.intro-dust { opacity: 0; animation: intro-dust 0.7s ease-out 0.25s 3 both; }
+@keyframes intro-dust { 0% { opacity: 0.9; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(-34px, -8px) scale(2.2); } }
+.intro-sheen { animation: intro-sheen 2.2s ease-in-out both; }
 @keyframes intro-sheen { from { transform: translateX(-120%); } to { transform: translateX(520%); } }
 .intro-smoke { opacity: 0; animation: intro-smoke 0.9s ease-out 0.9s 2 both; }
-@keyframes intro-smoke { 0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(26px, -10px) scale(2.4); } }
+@keyframes intro-smoke { 0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(-26px, -10px) scale(2.4); } }
 @media (prefers-reduced-motion: reduce) {
-  .intro-drive, .intro-rim, .intro-bob, .intro-road, .intro-lane, .intro-speed, .intro-sheen, .intro-smoke { animation: none; }
+  .intro-drive, .intro-pitch, .intro-rim, .intro-bob, .intro-road, .intro-lane, .intro-speed, .intro-ghost, .intro-dust, .intro-sheen, .intro-smoke { animation: none; }
 }
