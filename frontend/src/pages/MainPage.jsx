@@ -14,6 +14,7 @@ import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, calcFee, useCountTo } from './mai
 import Stage from './main/Stage'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
 import SiteFooter from './main/SiteFooter'
+import HeroParcels from './main/HeroParcels'
 import VehicleMatch from './main/VehicleMatch'
 import ClosingWaybill from './main/ClosingWaybill'
 import FeeHelp from './main/FeeHelp'
@@ -39,7 +40,6 @@ const NAV = [
 
 export default function MainPage() {
   useQuickAnchorJump()
-  useSectionSnap()
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <PublicHeader links={NAV} />
@@ -48,8 +48,10 @@ export default function MainPage() {
       {/* 첫 화면: 히어로 + 신뢰 포인트가 화면 높이(헤더 제외)에 딱 맞게 끝남 */}
       <div id="top" className="flex min-h-[calc(100svh-4rem)] flex-col">
       {/* ① 히어로 + 요금 검색 */}
-      <section className="flex flex-1 items-center bg-gradient-to-b from-indigo-50 via-white to-white">
-        <div className={`${WRAP} grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
+      {/* 배경: 떠다니는 작은 택배 상자 (마우스를 올려 두면 모여서 상차 · 하차 핀 → 배달, HeroParcels) */}
+      <section className="relative isolate flex flex-1 items-center bg-gradient-to-b from-indigo-50 via-white to-white">
+        <HeroParcels />
+        <div className={`${WRAP} relative grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
           {/* 휴대폰: 문구 → 요금 검색 → 그림 / PC: 문구 | 그림, 아래 요금 검색
               첫 화면은 Reveal 없이 처음부터 보이게 (첫 그림 · LCP가 JS를 기다리지 않게). 등장 연출은 아래 섹션부터 */}
           <div className="order-1">
@@ -135,75 +137,6 @@ export default function MainPage() {
 }
 
 /* ───────────── 공통 훅 ───────────── */
-
-/** 한 화면 섹션 맞춤 (진행 상황 ~ 운송장 · 바닥글).
- * 휠 · 트랙패드 · 키보드로 스크롤하다 멈추면, 움직이던 방향의 섹션 맨 위로 부드럽게 맞춰 줌 → 위아래 이웃 섹션이 삐져나온 채 멈추지 않음 (내용 크기는 그대로).
- * 히어로 · 이용 방법(긴 스크롤 영상)은 맞추지 않고 자유롭게. 영상 끝 ~ 바닥글 사이에서만 동작.
- * CSS scroll-snap(mandatory)을 쓰지 않는 까닭: 화면보다 긴 구간(첫 화면 · 영상)과 섞이면 휠 한 칸으로는 다음 칸으로 못 넘어가고 제자리에 붙잡힘.
- * 휠 이벤트를 막지 않음(passive). 1024px 미만이거나, 내용이 화면보다 길어 섹션이 늘어난 창(아주 낮은 창)에서는 끔.
- * 움직임 줄이기면 바로 이동 */
-function useSectionSnap() {
-  useEffect(() => {
-    const root = document.documentElement
-    const hasEnd = 'onscrollend' in window
-    let on = false
-    let raf = 0
-    let timer = 0
-    let lastY = window.scrollY
-    let dir = 0
-    const stages = () => [...document.querySelectorAll('[data-stage]')]
-    const check = () => {
-      raf = 0
-      const st = stages()
-      on = window.innerWidth >= 1024 && st.length > 0 && st.every((s) => s.offsetHeight <= window.innerHeight + 1)
-      root.toggleAttribute('data-main-snap', on)
-    }
-    // 멈출 수 있는 자리: 영상 마지막 화면, 섹션마다 맨 위, 바닥글 끝
-    const stops = () => {
-      const st = stages()
-      const top = (el) => Math.round(el.getBoundingClientRect().top + window.scrollY)
-      const first = top(st[0])
-      return [first - window.innerHeight, ...st.map(top), root.scrollHeight - window.innerHeight]
-    }
-    const settle = () => {
-      timer = 0
-      if (!on) return
-      const y = window.scrollY
-      const a = stops()
-      if (y < a[0] + 1 || y > a[a.length - 1] - 1) return
-      if (a.some((v) => Math.abs(v - y) <= 2)) return
-      const target = dir >= 0 ? a.find((v) => v > y) : [...a].reverse().find((v) => v < y)
-      if (target == null) return
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      window.scrollTo({ top: target, behavior: reduce ? 'auto' : 'smooth' })
-    }
-    const onScroll = () => {
-      const y = window.scrollY
-      if (y !== lastY) dir = Math.sign(y - lastY)
-      lastY = y
-      if (!hasEnd) {
-        clearTimeout(timer)
-        timer = setTimeout(settle, 150)
-      }
-    }
-    const queue = () => { if (!raf) raf = requestAnimationFrame(check) }
-    check()
-    const ro = new ResizeObserver(queue)
-    stages().forEach((s) => ro.observe(s))
-    window.addEventListener('resize', queue)
-    window.addEventListener('scroll', onScroll, { passive: true })
-    if (hasEnd) window.addEventListener('scrollend', settle)
-    return () => {
-      ro.disconnect()
-      window.removeEventListener('resize', queue)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('scrollend', settle)
-      cancelAnimationFrame(raf)
-      clearTimeout(timer)
-      root.removeAttribute('data-main-snap')
-    }
-  }, [])
-}
 
 /* ───────────── 기사님 (#driver) ───────────── */
 
