@@ -117,7 +117,8 @@ function useFit(outer, inner) {
 //     화면에 로고 → 화면 켜짐 · 바탕이 밝아지고 제목
 //     재생 중에는 아래로 더 내려도 화면이 연출 자리(T_HOLD)에 머묾 (setScrollCeiling). 위로는 언제든 올라갈 수 있고,
 //     T_AUTO 보다 조금 더 위로 올라가면 처음 상태로 (다시 내려오면 다시 재생)
-//     바로가기 · 스크롤바 끌기 · End 키처럼 한 번에 멀리 건너뛰어 온 경우는 재생 없이 끝 모습으로
+//     바로가기 · 스크롤바 끌기 · End 키처럼 한 번에 멀리 건너뛰어 온 경우, 이미 한 번 본 경우(이 탭)는 재생 없이 끝 모습으로
+//     재생 중에는 아래 가운데 [건너뛰기]
 //   스크롤: 제목 → 이용 방법 1~4단계 (단계마다 한 화면). 노트북 안 장면은 자동으로 하나씩 (건너뛰지 않음)
 const T_AUTO = 0.9 // 선이 70%에 닿는 자리 = 자동 재생 시작
 const T_HOLD = 0.95 // 자동 재생 중 머무는 자리 (이보다 아래로 못 내려감)
@@ -148,6 +149,10 @@ const BOOT = 72 // 휴대폰 켜짐 화면의 로고 크기 (DeviceIntro PhoneBo
 const FEE_1024 = calcFee({ km: 35, ton: '1' }).total
 const DARK = 'var(--color-slate-950)'
 const easeIn = (x) => x * x * x
+// 자동 재생은 한 번 보면(끝까지 보거나 건너뛰면) 이 탭에서는 다시 하지 않음 → 위로 올렸다 내려와도 끝 모습
+const SEEN_KEY = 'hwm-how-seen'
+const seen = () => { try { return sessionStorage.getItem(SEEN_KEY) === '1' } catch { return false } }
+const markSeen = () => { try { sessionStorage.setItem(SEEN_KEY, '1') } catch { /* 저장 못 하면 다음에 또 재생 */ } }
 
 export default function HowStory() {
   const reduce = useReducedMotion()
@@ -183,7 +188,7 @@ function HowLive() {
       if (p === 'idle' && v >= T_AUTO) {
         // 바로가기(앵커)나 스크롤바 끌기 · End 키처럼 한 번에 멀리 건너뛴 경우는 재생 없이 끝 모습 (붙잡아 되돌리지 않음),
         // 휠 · 트랙패드로 내려왔으면(빨리 내려도 한 프레임에 한 화면 넘게는 안 감) 재생
-        const jumped = Date.now() - Number(document.documentElement.dataset.anchorJump || 0) < 2000 || v > T_HOLD + 1
+        const jumped = Date.now() - Number(document.documentElement.dataset.anchorJump || 0) < 2000 || v > T_HOLD + 1 || seen()
         if (jumped) { phaseRef.current = 'done'; setPhase('done'); setMs(AUTO.end) } else { phaseRef.current = 'playing'; setPhase('playing'); setMs(0) }
       } else if (p !== 'idle' && v < T_RESET) {
         phaseRef.current = 'idle'
@@ -215,7 +220,7 @@ function HowLive() {
     let raf = 0
     const tick = (now) => {
       const v = now - t0
-      if (v >= AUTO.end) { setMs(AUTO.end); phaseRef.current = 'done'; setPhase('done'); return }
+      if (v >= AUTO.end) { markSeen(); setMs(AUTO.end); phaseRef.current = 'done'; setPhase('done'); return }
       setMs(v)
       raf = requestAnimationFrame(tick)
     }
@@ -275,6 +280,9 @@ function HowLive() {
   // 노트북을 오른쪽 여백까지 넓혀 조금 더 크게 (토스처럼 화면 오른쪽 가까이까지)
   const bleed = Math.max(0, (w - 1440) / 2) + 40 - 16
 
+  // 건너뛰기: 바로 끝 모습으로 (이 탭에서는 다시 재생하지 않음)
+  const skip = () => { markSeen(); setMs(AUTO.end); phaseRef.current = 'done'; setPhase('done') }
+
   const goStep = useCallback((n) => {
     const el = secRef.current
     if (el) scrollToSmooth(Math.round(el.getBoundingClientRect().top + window.scrollY + (T_STEP0 + n) * window.innerHeight))
@@ -326,7 +334,8 @@ function HowLive() {
         {phoneOn && (
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={{ height: sinking ? slotY : h, overflow: sinking ? 'hidden' : 'visible' }}>
             <div className="absolute left-0 top-0" style={{ transform: `translate(${px - PHONE_W / 2}px, ${py - PHONE_H / 2}px)`, perspective: '1200px' }}>
-              <div style={{ transform: `scale(${pScale}) rotateX(${tilt}deg)`, transformOrigin: '50% 100%' }}>
+              {/* 살짝 돌려 세워 옆면(두께)이 보이게, 천천히 좌우로 흔들림 */}
+              <div style={{ transform: `scale(${pScale}) rotateX(${tilt}deg) rotateY(${-13 + 3 * Math.sin(ms / 800)}deg)`, transformOrigin: '50% 100%', transformStyle: 'preserve-3d' }}>
                 <PhoneBody stage={stage} fee={FEE_1024} boot={boot} bootMark={seg(ms, AUTO.exit[1] - 80, AUTO.exit[1])} />
               </div>
             </div>
@@ -353,6 +362,18 @@ function HowLive() {
             className="pointer-events-none absolute left-0 top-0 h-4 w-4 rounded-full bg-peach-300 shadow-[0_0_28px_8px_rgba(255,176,142,0.5)]"
             style={{ transform: `translate(${dotX - 8}px, ${dotY - 8}px) scale(${mix(1, 1.6, Math.sin(send * Math.PI))})` }}
           />
+        )}
+
+        {/* 건너뛰기 (재생 중에만, 아래 가운데) */}
+        {phase === 'playing' && (
+          <button
+            type="button"
+            onClick={skip}
+            className={`absolute bottom-8 left-1/2 z-30 inline-flex h-10 -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/10 px-4 text-[14px] font-semibold text-white/85 ring-1 ring-white/20 backdrop-blur transition-colors hover:bg-white/20 hover:text-white motion-reduce:transition-none ${FOCUS} focus-visible:ring-offset-slate-950`}
+          >
+            건너뛰기
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M3 3.5v9l6-4.5zM9 3.5v9l6-4.5z" /></svg>
+          </button>
         )}
 
         {/* 로고 장면 (휴대폰 위에 겹침: 심볼이 휴대폰 화면 가운데로 줄어 들어감) */}

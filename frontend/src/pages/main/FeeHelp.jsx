@@ -4,7 +4,7 @@ import { won } from '../../utils/format'
 import { FEE } from './shared'
 
 /*
- * 요금 안내 오른쪽 위 "요금 기준" 도움말: 요금표 전체 + 정해진 규칙 문장 전체를 한 판에 (화면에는 짧게, 여기에 빠짐없이)
+ * 요금 안내 왼쪽 머리말 아래 "요금 기준" 도움말 (판은 단추 왼쪽 끝에 맞춰 오른쪽으로 펼침): 요금표 전체 + 정해진 규칙 문장 전체를 한 판에 (화면에는 짧게, 여기에 빠짐없이)
  * - 마우스(정밀 포인터): 올리면 열리고 벗어나면 닫힘. 누르면 고정(다시 누르거나 바깥 · Esc 로 닫힘)
  * - 터치 · 키보드: 누르면 열고 닫음 (호버만으로는 휴대폰에서 못 봄). Esc 면 닫고 단추로 포커스
  * - 판은 떠 있어서 아래 내용을 밀지 않음 (한 화면 맞춤 유지)
@@ -94,7 +94,7 @@ export default function FeeHelp() {
         role="region"
         aria-label="요금 기준과 정해진 규칙"
         hidden={!open}
-        className="absolute right-0 top-[calc(100%+8px)] z-50 w-[min(44rem,calc(100vw-2rem))] rounded-2xl bg-white p-6 text-left shadow-[0_16px_40px_rgba(15,23,42,0.18)] ring-1 ring-slate-200 motion-safe:animate-[co-dialog_200ms_var(--co-eo)_both]"
+        className="absolute left-0 top-[calc(100%+8px)] z-50 w-[min(44rem,calc(100vw-2rem))] rounded-2xl bg-white p-6 text-left shadow-[0_16px_40px_rgba(15,23,42,0.18)] ring-1 ring-slate-200 motion-safe:animate-[co-dialog_200ms_var(--co-eo)_both]"
       >
         <div className="grid gap-7 sm:grid-cols-[15rem_minmax(0,1fr)]">
           <div>

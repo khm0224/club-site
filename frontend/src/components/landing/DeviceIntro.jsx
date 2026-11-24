@@ -20,9 +20,11 @@ const EASE = 'cubic-bezier(.2,.8,.2,1)'
 export const PhoneBody = memo(function PhoneBody({ stage, fee, boot = 0, bootMark = 1 }) {
   const done = stage === 'done'
   const tap = stage === 'tap'
-  // 몸체: 티타늄 테두리 + 옆 단추
+  // 몸체: 티타늄 테두리 + 옆 단추. 오른쪽 옆면(두께)은 몸체 뒤로 꺾어 붙인 띠 → 쓰는 쪽에서 살짝 돌리면(rotateY 음수) 두께가 보임
   return (
-    <div className="relative w-[268px] rounded-[48px] bg-[linear-gradient(145deg,#4a4e57_0%,#1d1f25_38%,#0f1115_100%)] p-[10px] shadow-[0_50px_90px_-25px_rgba(15,23,42,0.55),inset_0_0_0_1.5px_rgba(255,255,255,0.12),inset_0_0_0_4px_#0b0c10]">
+    <div className="relative w-[268px] rounded-[48px] bg-[linear-gradient(145deg,#4a4e57_0%,#1d1f25_38%,#0f1115_100%)] p-[10px] shadow-[0_50px_90px_-25px_rgba(15,23,42,0.55),inset_0_0_0_1.5px_rgba(255,255,255,0.12),inset_0_0_0_4px_#0b0c10]" style={{ transformStyle: 'preserve-3d' }}>
+      <span className="absolute bottom-[34px] right-[1px] top-[34px] w-[12px] origin-right" style={{ transform: 'rotateY(-90deg)', background: 'linear-gradient(90deg,#0c0d11 0%,#3d414a 45%,#1b1d22 100%)' }} />
+      <span className="absolute bottom-[34px] left-[1px] top-[34px] w-[12px] origin-left" style={{ transform: 'rotateY(90deg)', background: 'linear-gradient(90deg,#1b1d22 0%,#3d414a 55%,#0c0d11 100%)' }} />
       <span className="absolute -left-[3px] top-[108px] h-7 w-[3px] rounded-l-sm bg-[#2a2d34]" />
       <span className="absolute -left-[3px] top-[150px] h-12 w-[3px] rounded-l-sm bg-[#2a2d34]" />
       <span className="absolute -left-[3px] top-[206px] h-12 w-[3px] rounded-l-sm bg-[#2a2d34]" />
@@ -167,10 +169,15 @@ export function Laptop({ shown, open, power, children }) {
           <span className="absolute bottom-[4px] left-1/2 h-[6px] w-16 -translate-x-1/2 rounded-full bg-white/[0.04]" />
         </div>
       </div>
-      {/* 본체: 앞에서 본 얇은 알루미늄 판 + 경첩 + 엄지 홈 */}
-      <div className="relative z-10 mx-auto h-[18px] w-full rounded-b-[20px] rounded-t-[4px] bg-[linear-gradient(180deg,#f3f4f7_0%,#dcdfe5_35%,#b8bdc7_75%,#9aa0ab_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(0,0,0,0.12)]">
-        <span className="absolute inset-x-[3.5%] top-0 h-[4px] rounded-b-[3px] bg-[linear-gradient(180deg,#3a3e46,#8b919c)]" />
-        <span className="absolute left-1/2 top-0 h-[7px] w-[14%] -translate-x-1/2 rounded-b-[12px] bg-[linear-gradient(180deg,#a9aeb8,#d4d7dd)] shadow-[inset_0_1px_3px_rgba(0,0,0,0.3)]" />
+      {/* 본체 윗면(키보드 판): 살짝 위에서 내려다본 사다리꼴 (안쪽 폭 = 뚜껑 폭) → 본체 깊이 · 두께가 보임. 경첩 그림자 · 키보드 자리 · 트랙패드 */}
+      <div className="relative z-10 mx-auto h-[34px] w-full" style={{ clipPath: 'polygon(3.5% 0, 96.5% 0, 100% 100%, 0 100%)', background: 'linear-gradient(180deg,#c3c7ce 0%,#e2e4e8 28%,#eef0f3 100%)' }}>
+        <span className="absolute inset-x-[3.5%] top-0 h-[4px] bg-[linear-gradient(180deg,#24272d,#7d828c)]" />
+        <span className="absolute left-[11%] right-[11%] top-[7px] h-[13px] opacity-60" style={{ clipPath: 'polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%)', background: 'repeating-linear-gradient(90deg,#aeb3bc 0 18px,#c4c8cf 18px 20px)' }} />
+        <span className="absolute left-1/2 top-[23px] h-[9px] w-[20%] -translate-x-1/2 rounded-[3px] bg-[#dfe2e6] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.06)]" />
+      </div>
+      {/* 본체 앞면: 얇은 알루미늄 판 + 엄지 홈 */}
+      <div className="relative z-10 mx-auto h-[16px] w-full rounded-b-[20px] rounded-t-[2px] bg-[linear-gradient(180deg,#f3f4f7_0%,#dcdfe5_35%,#b8bdc7_75%,#9aa0ab_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(0,0,0,0.12)]">
+        <span className="absolute left-1/2 top-0 h-[6px] w-[14%] -translate-x-1/2 rounded-b-[12px] bg-[linear-gradient(180deg,#a9aeb8,#d4d7dd)] shadow-[inset_0_1px_3px_rgba(0,0,0,0.3)]" />
       </div>
       {/* 바닥 그림자 */}
       <div className="mx-auto -mt-1 h-5 w-[88%] rounded-[50%] bg-slate-900/20 blur-[10px]" />
