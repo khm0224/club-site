@@ -728,9 +728,10 @@ function useQuickAnchorJump() {
 }
 
 /* ───────────── 왼쪽 섹션 내비 (토스식) ─────────────
- * 평소: 흐린 짧은 선들. 현재 섹션 선만 길고 진하게.
- * 선 하나에 마우스를 올리면: 그 선이 길어지고 옆에 작은 선 아이콘(택배 상자, 현재 섹션은 트럭) + 이름이 살짝 나타남. 누르면 이동.
- * 어두운 섹션 위에서는 흰색. 1440px 이상 화면에서만 보임. */
+ * 선들이 기준 선(지금 섹션, 마우스를 올리면 마우스 높이) 근처에서 살짝 길어져 굴곡이 생김 — 멀수록 짧고 흐림
+ * 마우스를 움직이면 굴곡이 부드럽게 따라옴 (선 하나하나가 아니라 높이를 소수로 계산). 마우스가 나가면 지금 섹션으로 돌아감
+ * 기준 선 옆에만 아이콘 + 이름. 누르면 이동. 어두운 섹션 위에서는 흰색. 1440px 이상 화면에서만 보임
+ * 움직임은 transform(scaleX) · opacity 만. 움직임 줄이기면 바로 바뀜 */
 const SECTIONS = [
   { id: 'top', label: '처음으로' },
   { id: 'how', label: '이용 방법' },
@@ -742,10 +743,17 @@ const SECTIONS = [
 ]
 
 const WIDE_MQ = '(min-width: 1440px)'
+const ROW = 28 // 줄 높이(px)
+const BAR = 32 // 선 최대 길이(px). 실제 길이는 scaleX
+const BAR_MIN = 12
+const SIGMA = 1.1 // 굴곡 폭 (줄 단위). 클수록 완만
+const bend = (d) => Math.exp(-(d * d) / (2 * SIGMA * SIGMA)) // 0~1
 
 function SideNav() {
   const [active, setActive] = useState('top')
   const [dark, setDark] = useState(false)
+  const [hover, setHover] = useState(null) // 마우스 높이 (줄 단위 소수) · 없으면 null
+  const raf = useRef(0)
   // 1440px 미만에서는 내비가 숨어 있으므로(hidden) 현재 구간 · 배경 색 계산을 아예 등록하지 않음
   const [wide, setWide] = useState(() => window.matchMedia(WIDE_MQ).matches)
   useEffect(() => {
@@ -754,7 +762,6 @@ function SideNav() {
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
-  // 지금 구간을 따로 표시하지 않음 (선 · 이름 모두 마우스를 올린 항목만). 화면 읽기용 aria-current 만 유지
   useEffect(() => {
     if (!wide) return
     const els = SECTIONS.map((s) => document.getElementById(s.id)).filter(Boolean)
@@ -764,17 +771,29 @@ function SideNav() {
     )
     els.forEach((el) => io.observe(el))
     // 판 없이 선만 (선 색으로 가독성). 내비 바로 뒤가 어두운 구간(data-tone="dark")인지 스크롤할 때마다 확인 → 마지막 운송장 · 바닥글 등 목록에 없는 구간에서도 맞는 색
-    let raf = 0
+    let frame = 0
     const check = () => {
-      raf = 0
+      frame = 0
       const under = document.elementsFromPoint(8, window.innerHeight / 2).find((n) => !n.closest('[data-side-nav]'))
       setDark(!!under?.closest('[data-tone="dark"]'))
     }
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check) }
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(check) }
     check()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => { io.disconnect(); window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf) }
+    return () => { io.disconnect(); window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
   }, [wide])
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
+
+  const activeIdx = Math.max(0, SECTIONS.findIndex((s) => s.id === active))
+  const focus = hover ?? activeIdx
+  const labelIdx = Math.min(SECTIONS.length - 1, Math.max(0, Math.round(focus)))
+  const onMove = (e) => {
+    const top = e.currentTarget.getBoundingClientRect().top
+    const y = (e.clientY - top) / ROW - 0.5
+    cancelAnimationFrame(raf.current)
+    raf.current = requestAnimationFrame(() => setHover(Math.min(SECTIONS.length - 1, Math.max(0, y))))
+  }
+  const onLeave = () => { cancelAnimationFrame(raf.current); setHover(null) }
 
   return (
     <nav
@@ -782,22 +801,30 @@ function SideNav() {
       aria-label="섹션 이동"
       className="fixed left-6 top-1/2 z-30 hidden -translate-y-1/2 min-[1440px]:block"
     >
-      <ol className="flex flex-col">
-        {SECTIONS.map((s) => {
-          const on = s.id === active
+      <ol className="flex flex-col" onPointerMove={onMove} onPointerLeave={onLeave}>
+        {SECTIONS.map((s, i) => {
+          const on = i === activeIdx
+          const g = bend(i - focus)
+          const width = BAR_MIN + (BAR - BAR_MIN) * g
+          const shown = i === labelIdx
           return (
             <li key={s.id}>
               <a
                 href={`#${s.id}`}
                 aria-current={on ? 'location' : undefined}
-                className="group/item flex h-7 items-center gap-2.5 rounded outline-none"
+                onFocus={() => setHover(i)}
+                onBlur={onLeave}
+                className="group/item flex items-center gap-2.5 rounded outline-none"
+                style={{ height: ROW }}
               >
+                <span aria-hidden="true" className="block h-[2px] shrink-0" style={{ width: BAR }}>
+                  <span
+                    className={`block h-full w-full origin-left rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${dark ? 'bg-white' : 'bg-slate-900'}`}
+                    style={{ transform: `scaleX(${width / BAR})`, opacity: 0.22 + 0.78 * g }}
+                  />
+                </span>
                 <span
-                  aria-hidden="true"
-                  className={`block h-[2px] w-4 rounded-full transition-[width,background-color] duration-300 ease-out group-hover/item:w-7 group-focus-visible/item:w-7 motion-reduce:transition-none ${dark ? 'bg-white/45 group-hover/item:bg-white' : 'bg-slate-400 group-hover/item:bg-slate-900'}`}
-                />
-                <span
-                  className={`flex -translate-x-1 items-center gap-1.5 whitespace-nowrap text-sm font-semibold opacity-0 transition-[opacity,translate] duration-200 ease-out group-hover/item:translate-x-0 group-hover/item:opacity-100 group-focus-visible/item:translate-x-0 group-focus-visible/item:opacity-100 motion-reduce:transition-none ${dark ? 'text-white' : 'text-slate-900'}`}
+                  className={`flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none ${shown ? 'translate-x-0 opacity-100' : 'pointer-events-none -translate-x-1 opacity-0'} ${dark ? 'text-white' : 'text-slate-900'}`}
                 >
                   <span className={dark ? 'text-white/60' : 'text-slate-500'}><NavParcel /></span>
                   {s.label}
