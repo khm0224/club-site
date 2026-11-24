@@ -42,6 +42,51 @@ export const WRAP = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'
 
 export const ease = (t) => 1 - (1 - t) ** 3
 
+// 섹션 제목 · 설명 (진행 상황 ~ 운송장). 한 화면 맞춤은 Stage.jsx
+export const H2 = 'text-[32px] font-bold leading-[1.25] tracking-[-0.02em] text-balance lg:text-[38px]'
+export const LEAD = 'text-[17px] leading-relaxed text-slate-600 lg:text-[18px]'
+
+/** 화면에 보이는지. once 면 처음 보인 뒤로는 계속 true */
+export function useInView(ref, { threshold = 0.35, once = false } = {}) {
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) {
+        setInView(true)
+        if (once) io.disconnect()
+      } else if (!once) setInView(false)
+    }, { threshold })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref, threshold, once])
+  return inView
+}
+
+/** 숫자가 0에서 올라감(start 가 켜질 때), 그 뒤엔 지금 보이는 값에서 새 값으로. 1원 단위 (요금 영수증 줄)
+ * instant(움직임 줄이기)면 바로 값 */
+export function useRoll(value, { ms = 450, start = true, instant = false } = {}) {
+  const [shown, setShown] = useState(0)
+  const prev = useRef(0)
+  useEffect(() => {
+    if (!start || instant) return undefined
+    const a = prev.current
+    const t0 = performance.now()
+    let raf = 0
+    const tick = (now) => {
+      const k = Math.min(1, (now - t0) / ms)
+      const v = Math.round(a + (value - a) * ease(k))
+      prev.current = v
+      setShown(v)
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value, ms, start, instant])
+  return instant ? value : shown
+}
+
 /** 숫자가 이전 값에서 새 값으로 부드럽게 바뀜 */
 export function useCountTo(value, ms = 650) {
   const [shown, setShown] = useState(value)
@@ -64,4 +109,10 @@ export function useCountTo(value, ms = 650) {
     }
   }, [value, ms])
   return shown
+}
+
+/** 마무리 운송장 서명 (이 탭에만 남김). 서명했으면 그 시각(HH:MM), 아니면 null */
+export const SIGNED_KEY = 'hwm-waybill-signed'
+export function readSigned() {
+  try { return sessionStorage.getItem(SIGNED_KEY) } catch { return null }
 }

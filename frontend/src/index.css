@@ -217,6 +217,47 @@ body {
     conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--z)) var(--z) repeat-x;
 }
 
+/* ── 메인 진행 상황 · 차량 · 마무리 운송장 (ln-, sig-, stamp-) ──
+ * 진행 상황: 알림 종 목록 한 줄이 잠깐 나타났다 사라짐(1.6초) / 지난 단계 시각이 한 글자씩
+ * 차량: 요청 신호가 기사님 쪽으로 한 번 흐름
+ * 운송장: 서명 글자가 마스크 띠로 왼쪽부터 드러남(1.3초) → 밑줄 획(dashoffset) → 도장이 찍힘. 움직임 줄이기면 모두 바로 끝 모습 */
+.ln-peek { animation: ln-peek 1.6s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes ln-peek {
+  0% { opacity: 0; transform: translateY(-6px); }
+  14%, 78% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-2px); }
+}
+@keyframes ln-type { from { opacity: 0; } to { opacity: 1; } }
+.ln-beam { animation: ln-beam 600ms cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes ln-beam {
+  0% { opacity: 0; transform: translateX(0); }
+  20% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(3.5rem); }
+}
+.sig-wipe {
+  transform-box: fill-box;
+  animation: sig-wipe 1.3s cubic-bezier(.35, .1, .25, 1) both;
+}
+@keyframes sig-wipe { from { transform: translateX(-100%); } to { transform: none; } }
+.sig-flourish {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sig-draw 380ms cubic-bezier(.3, .7, .3, 1) 1.15s both;
+}
+@keyframes sig-draw { to { stroke-dashoffset: 0; } }
+.stamp-land { animation: stamp-land 280ms cubic-bezier(.2, .8, .2, 1) 1.65s both; }
+@keyframes stamp-land {
+  from { opacity: 0; transform: scale(1.14); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ln-peek, .ln-beam { animation: none; opacity: 0; }
+  .sig-wipe { animation: none; }
+  .sig-flourish { animation: none; stroke-dashoffset: 0; }
+  .stamp-land { animation: none; }
+}
+
 /* 인증 단계 넘김: 새 단계 판이 살짝 올라오며 나타남 */
 .wizard-in { animation: wizard-in 0.28s ease-out; }
 @keyframes wizard-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

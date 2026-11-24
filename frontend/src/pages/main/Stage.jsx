@@ -1,0 +1,18 @@
+/*
+ * 한 섹션 = 한 화면 (진행 상황 ~ 운송장, 1024px 이상)
+ * - 섹션 높이 = 화면 높이(100svh), 섹션마다 자기 바탕색 → 위아래 이웃 섹션이 보이지 않음.
+ * - 위 64px 은 머리줄 자리(머리줄이 보이든 숨든 내용이 가리지 않게). 그 아래에서 내용(제목 · 데모 · 아래 줄 한 덩어리)을
+ *   원래 크기 그대로 가운데에 둠. 남는 높이는 그냥 그 섹션 바탕.
+ * - 크기를 키우거나 줄이지 않음 (배율 1, 글자 크기 그대로). 내용이 화면보다 길면(아주 낮은 화면) 섹션이 그만큼 길어질 뿐 옆 섹션 위로 넘치지 않음.
+ * - 앵커로 오면 섹션 맨 위가 화면 맨 위에 옴 (-scroll-mt-20 이 전역 scroll-padding-top 5rem 을 상쇄, 메인 useQuickAnchorJump 도 같은 위치)
+ * - 1024px 미만(휴대폰 · 태블릿)은 평소처럼 쌓임.
+ */
+export default function Stage({ id, className = '', tone, children }) {
+  return (
+    <section id={id} data-stage data-tone={tone} className={`${className} lg:flex lg:min-h-svh lg:flex-col lg:pt-16 lg:-scroll-mt-20`}>
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 py-16 sm:px-6 lg:px-8 lg:py-4">
+        <div data-stage-inner>{children}</div>
+      </div>
+    </section>
+  )
+}
