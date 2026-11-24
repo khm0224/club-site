@@ -18,10 +18,10 @@ const MERGE_MAX = 10
 const LAND_MS = 1000
 const PIN_GAP = 130
 const INTERACTIVE = 'a,button,input,select,textarea,label,[role="combobox"],[role="listbox"],[role="option"],[role="button"]'
-// 상자 색: 0 = 골판지 택배 상자, 1 = 화물잇다 흰 상자(남색 테이프). 면마다 밝기를 달리해 입체감
+// 상자 색: 골판지 두 가지 (진한 크라프트 · 밝은 크라프트). 윗면이 가장 밝고 왼쪽 면이 가장 어두움
 const BOX = [
-  { top: '#f3d8a6', left: '#d6a965', right: '#e7c085', edge: 'rgba(120,78,28,0.28)', tape: 'rgba(250,236,205,0.9)', label: true },
-  { top: '#ffffff', left: '#dde2f4', right: '#eef1fb', edge: 'rgba(55,65,120,0.22)', tape: 'rgba(79,70,229,0.88)', label: false },
+  { top: '#ecc995', left: '#c18f52', right: '#d6a868', edge: 'rgba(110,70,25,0.35)', tape: 'rgba(246,226,186,0.92)', tapeEdge: 'rgba(160,115,60,0.35)' },
+  { top: '#f3dcb3', left: '#cfa46d', right: '#e2bd88', edge: 'rgba(120,80,35,0.3)', tape: 'rgba(250,236,208,0.95)', tapeEdge: 'rgba(170,125,70,0.3)' },
 ]
 
 const rand = (a, b) => a + Math.random() * (b - a)
@@ -48,62 +48,73 @@ const poly = (ctx, pts) => {
 }
 
 /**
- * 비스듬히 위에서 본 택배 상자 (윗면 · 왼쪽 면 · 오른쪽 면). s = 폭, 가운데 기준
- * 윗면에 테이프 띠가 오른쪽 면까지 내려오고, 골판지 상자는 왼쪽 면에 송장 스티커
- * shadow = 바닥 그림자 진하기 (떠다니는 작은 상자는 옅게)
+ * 비스듬히 위에서 본 택배 상자 (등각 투영: 윗면 마름모 + 왼쪽 · 오른쪽 면). s = 폭, 가운데 기준, 높이는 폭과 비슷한 납작한 상자
+ * 윗면 가운데 날개 이음새를 따라 테이프가 오른쪽 면으로 조금 내려오고, 큰 상자는 오른쪽 면에 송장 스티커
+ * shadow = 바닥 그림자 진하기 (떠다니는 상자는 옅게)
  */
 function drawBox(ctx, x, y, s, rot, alpha, tone, shadow = 0.1) {
   const c = BOX[tone]
-  const h = s * 0.5 // 윗면 마름모 반높이
-  const d = s * 0.62 // 옆면 높이
-  const T = [0, -h - d / 2], R = [s / 2, -d / 2], C = [0, h - d / 2], L = [-s / 2, -d / 2]
-  const RB = [s / 2, d / 2], CB = [0, h + d / 2], LB = [-s / 2, d / 2]
+  const w = s / 2
+  const t = s * 0.29 // 윗면 마름모 반높이 (등각 30°)
+  const d = s * 0.52 // 옆면 높이
+  const T = [0, -d / 2 - t], R = [w, -d / 2], C = [0, -d / 2 + t], L = [-w, -d / 2]
+  const RB = [w, d / 2], CB = [0, d / 2 + t], LB = [-w, d / 2]
+  const lerp = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(rot)
   ctx.globalAlpha = alpha
   if (shadow > 0) {
-    const g = ctx.createRadialGradient(0, CB[1] + 2, 0, 0, CB[1] + 2, s * 0.75)
+    const g = ctx.createRadialGradient(0, CB[1] - t * 0.6, 0, 0, CB[1] - t * 0.6, s * 0.7)
     g.addColorStop(0, `rgba(15,23,42,${shadow})`)
     g.addColorStop(1, 'rgba(15,23,42,0)')
     ctx.fillStyle = g
     ctx.beginPath()
-    ctx.ellipse(0, CB[1] + 2, s * 0.75, s * 0.22, 0, 0, Math.PI * 2)
+    ctx.ellipse(0, CB[1] - t * 0.6, s * 0.72, t * 1.1, 0, 0, Math.PI * 2)
     ctx.fill()
   }
   ctx.lineJoin = 'round'
-  ctx.lineWidth = Math.max(0.8, s * 0.035)
+  ctx.lineWidth = Math.max(0.7, s * 0.03)
   ctx.strokeStyle = c.edge
-  // 왼쪽 면 (가장 어두움)
+  // 왼쪽 면 (그늘)
   poly(ctx, [L, C, CB, LB]); ctx.fillStyle = c.left; ctx.fill(); ctx.stroke()
-  // 오른쪽 면
-  poly(ctx, [C, R, RB, CB]); ctx.fillStyle = c.right; ctx.fill(); ctx.stroke()
-  // 윗면 (가장 밝음, 살짝 그러데이션)
-  const tg = ctx.createLinearGradient(0, T[1], 0, C[1])
-  tg.addColorStop(0, c.top)
-  tg.addColorStop(1, c.right)
-  poly(ctx, [T, R, C, L]); ctx.fillStyle = tg; ctx.fill(); ctx.stroke()
-  // 테이프: 윗면 가운데 띠(왼쪽 위 변 가운데 → 오른쪽 아래 변 가운데) + 오른쪽 면으로 조금 내려옴
-  const v = [(T[0] - L[0]) * 0.11, (T[1] - L[1]) * 0.11]
-  const m1 = [(T[0] + L[0]) / 2, (T[1] + L[1]) / 2]
-  const m2 = [(R[0] + C[0]) / 2, (R[1] + C[1]) / 2]
+  // 오른쪽 면 (위가 조금 밝게)
+  const rg = ctx.createLinearGradient(0, R[1], 0, RB[1])
+  rg.addColorStop(0, c.right)
+  rg.addColorStop(1, c.left)
+  poly(ctx, [C, R, RB, CB]); ctx.fillStyle = rg; ctx.fill(); ctx.stroke()
+  // 윗면 (빛 받는 면)
+  poly(ctx, [T, R, C, L]); ctx.fillStyle = c.top; ctx.fill(); ctx.stroke()
+  // 테이프: 윗면 날개 이음새(왼쪽 위 변 가운데 → 오른쪽 아래 변 가운데) + 오른쪽 면으로 내려옴
+  const m1 = lerp(L, T, 0.5)
+  const m2 = lerp(C, R, 0.5)
+  const v = [(T[0] - L[0]) * 0.09, (T[1] - L[1]) * 0.09]
   ctx.fillStyle = c.tape
-  poly(ctx, [[m1[0] - v[0], m1[1] - v[1]], [m1[0] + v[0], m1[1] + v[1]], [m2[0] + v[0], m2[1] + v[1]], [m2[0] - v[0], m2[1] - v[1]]]); ctx.fill()
-  poly(ctx, [[m2[0] - v[0], m2[1] - v[1]], [m2[0] + v[0], m2[1] + v[1]], [m2[0] + v[0], m2[1] + v[1] + d * 0.45], [m2[0] - v[0], m2[1] - v[1] + d * 0.45]]); ctx.fill()
-  // 송장 스티커 (골판지 왼쪽 면)
-  if (c.label && s > 11) {
-    const ax = L[0] + (C[0] - L[0]) * 0.22, ay = L[1] + (C[1] - L[1]) * 0.22 + d * 0.22
-    const ux = (C[0] - L[0]) * 0.5, uy = (C[1] - L[1]) * 0.5, vh = d * 0.42
-    poly(ctx, [[ax, ay], [ax + ux, ay + uy], [ax + ux, ay + uy + vh], [ax, ay + vh]])
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'
+  ctx.strokeStyle = c.tapeEdge
+  ctx.lineWidth = Math.max(0.5, s * 0.018)
+  poly(ctx, [[m1[0] - v[0], m1[1] - v[1]], [m1[0] + v[0], m1[1] + v[1]], [m2[0] + v[0], m2[1] + v[1]], [m2[0] - v[0], m2[1] - v[1]]]); ctx.fill(); ctx.stroke()
+  poly(ctx, [[m2[0] - v[0], m2[1] - v[1]], [m2[0] + v[0], m2[1] + v[1]], [m2[0] + v[0], m2[1] + v[1] + d * 0.38], [m2[0] - v[0], m2[1] - v[1] + d * 0.38]]); ctx.fill(); ctx.stroke()
+  // 윗면 앞 모서리 빛 (얇은 밝은 선)
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)'
+  ctx.lineWidth = Math.max(0.6, s * 0.025)
+  ctx.beginPath(); ctx.moveTo(L[0] + 1, L[1]); ctx.lineTo(C[0], C[1] - 0.5); ctx.lineTo(R[0] - 1, R[1]); ctx.stroke()
+  // 송장 스티커 (큰 상자만, 왼쪽 면에 면 기울기대로)
+  if (s >= 20) {
+    const o = lerp(L, C, 0.2)
+    const ux = (C[0] - L[0]) * 0.46, uy = (C[1] - L[1]) * 0.46
+    const vy = d * 0.42
+    const a0 = [o[0], o[1] + d * 0.24]
+    poly(ctx, [a0, [a0[0] + ux, a0[1] + uy], [a0[0] + ux, a0[1] + uy + vy], [a0[0], a0[1] + vy]])
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'
     ctx.fill()
-    ctx.strokeStyle = 'rgba(71,85,105,0.55)'
-    ctx.lineWidth = Math.max(0.6, s * 0.022)
+    ctx.strokeStyle = 'rgba(51,65,85,0.6)'
+    ctx.lineWidth = Math.max(0.5, s * 0.02)
     for (let i = 1; i <= 3; i += 1) {
-      const f = i / 4.2
+      const f = i / 4.3
+      const k = i === 3 ? 0.5 : 0.82
       ctx.beginPath()
-      ctx.moveTo(ax + ux * 0.15, ay + uy * 0.15 + vh * f)
-      ctx.lineTo(ax + ux * (i === 3 ? 0.55 : 0.85), ay + uy * (i === 3 ? 0.55 : 0.85) + vh * f)
+      ctx.moveTo(a0[0] + ux * 0.14, a0[1] + uy * 0.14 + vy * f)
+      ctx.lineTo(a0[0] + ux * k, a0[1] + uy * k + vy * f)
       ctx.stroke()
     }
   }
@@ -272,16 +283,16 @@ export default function HeroParcels() {
 
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches
     const spawn = (p, edge) => {
-      p.s = rand(9, 15)
-      p.rot = rand(-0.18, 0.18)
-      p.vr = rand(-0.06, 0.06)
+      p.s = rand(13, 22)
+      p.rot = rand(-0.06, 0.06)
+      p.vr = rand(-0.03, 0.03)
       const a = rand(0, Math.PI * 2)
       const sp = rand(7, 15)
       p.bx = Math.cos(a) * sp
       p.by = Math.sin(a) * sp
       p.vx = p.bx
       p.vy = p.by
-      p.tone = Math.random() < 0.7 ? 0 : 1
+      p.tone = Math.random() < 0.55 ? 0 : 1
       p.held = false
       if (edge) {
         const side = Math.floor(rand(0, 4))
@@ -386,7 +397,7 @@ export default function HeroParcels() {
         p.x += p.vx * dt
         p.y += p.vy * dt
         p.rot += p.vr * dt
-        if (Math.abs(p.rot) > 0.22) p.vr = -p.vr // 살짝만 기울었다 돌아옴 (위에서 본 상자가 뒤집혀 보이지 않게)
+        if (Math.abs(p.rot) > 0.08) p.vr = -p.vr // 살짝만 기울었다 돌아옴 (위에서 본 상자가 뒤집혀 보이지 않게)
         if (p.x < -24) p.x = W + 20
         else if (p.x > W + 24) p.x = -20
         if (p.y < -24) p.y = H + 20
@@ -427,7 +438,7 @@ export default function HeroParcels() {
       // 그리기
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, W, H)
-      for (const p of ps) if (!p.held) drawBox(ctx, p.x, p.y, p.s, p.rot, p.a * (0.35 + p.s / 40), p.tone, 0.06)
+      for (const p of ps) if (!p.held) drawBox(ctx, p.x, p.y, p.s, p.rot, p.a * (0.3 + p.s / 55), p.tone, 0.07)
 
       const fa = fade ? 1 - clamp01((now - fade.t0) / 700) : 1
       if (fade && fa <= 0) reset()
@@ -507,8 +518,8 @@ export default function HeroParcels() {
       if (crate) {
         const age = now - crate.t0
         const k = easeOutBack(clamp01(age / 320))
-        const s = (26 + crate.members.length * 1.8) * k
-        const r = s * 0.95
+        const s = (34 + crate.members.length * 2) * k
+        const r = s * 0.85
         ctx.save()
         ctx.lineWidth = 3
         ctx.lineCap = 'round'
