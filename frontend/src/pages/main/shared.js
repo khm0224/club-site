@@ -43,6 +43,10 @@ export const WIDE = 'max-w-[1440px]'
 export const WRAP = `mx-auto w-full ${WIDE} px-4 sm:px-6 lg:px-10`
 
 export const ease = (t) => 1 - (1 - t) ** 3
+// 스크롤 연출용: 구간 비율(p 가 a~b 사이 어디쯤인지 0~1) · 부드러운 시작과 끝 · 사이 값
+export const seg = (p, a, b) => Math.min(1, Math.max(0, (p - a) / (b - a)))
+export const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+export const mix = (a, b, t) => a + (b - a) * t
 
 // 섹션 제목 · 설명 (진행 상황 ~ 운송장). 한 화면 맞춤은 Stage.jsx
 // 섹션 머리 한 벌 (모든 섹션 같은 모양): 작은 남색 글(EYEBROW) → 큰 제목(H2) → 회색 설명(LEAD). 어두운 섹션은 EYEBROW_DARK
@@ -144,35 +148,4 @@ export function GridLines() {
     'aria-hidden': 'true',
     className: `pointer-events-none absolute inset-y-0 left-1/2 hidden w-full ${WIDE} -translate-x-1/2 border-x border-slate-900/[0.06] lg:block`,
   })
-}
-
-/**
- * 토스식 스크롤 이야기의 지금 단계 (0 ~ n-1). ref = steps 를 준 Stage 의 섹션 (PC에서 섹션 높이 = n × 화면)
- * 섹션 맨 위가 화면 맨 위에 온 뒤로 화면 높이만큼 내릴 때마다 한 단계. 반 화면 넘게 내리면 다음 단계
- * enabled = false 면 늘 0 (휴대폰 · 태블릿)
- */
-export function useScrollStep(ref, n, enabled = true) {
-  const [step, setStep] = useState(0)
-  useEffect(() => {
-    if (!enabled) return undefined
-    let raf = 0
-    const read = () => {
-      raf = 0
-      const el = ref.current
-      if (!el) return
-      const p = -el.getBoundingClientRect().top / window.innerHeight
-      setStep(Math.max(0, Math.min(n - 1, Math.round(p))))
-    }
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(read) }
-    read()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll) }
-  }, [ref, n, enabled])
-  return enabled ? step : 0
-}
-
-/** 스크롤 이야기의 k 번째 단계 자리로 이동 (왼쪽 목록을 눌렀을 때) */
-export function stepTop(el, k) {
-  return Math.round(el.getBoundingClientRect().top + window.scrollY + k * window.innerHeight)
 }

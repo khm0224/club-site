@@ -56,21 +56,8 @@ const SCENES = [
   ['selected', 2300], ['pending', 1500], ['tapAccept', 650],
   ['run0', 1500], ['tap0', 600], ['run1', 1400], ['tap1', 600], ['run2', 1400], ['tap2', 600],
   ['run3', 1400], ['tap3', 600], ['run4', 1700], ['tap4', 600], ['done', 2300],
-  // 스크롤 이야기 4번째 단계에서만: 요청 찾기에서 운행 스위치를 끔
-  ['list2', 1000], ['tapSwitch', 650], ['off', 3000],
 ]
-const sc = (name) => SCENES.findIndex(([n]) => n === name)
-const STILL = sc('run1')
-const LOOP_LEN = sc('done') + 1 // 혼자 재생할 때는 완료까지만 돌고 처음으로
-
-/*
- * 스크롤 이야기(chapter 0~3, 왼쪽 장점 줄 번호): 단계마다 보여 줄 장면 구간. 단계가 바뀌면 구간 처음부터 재생하고 끝에서 멈춤 (진행 중 구간만 되풀이)
- * 0 운임 먼저: 요청 찾기 · 1 지원 가능: 요청 상세 → 지원 · 2 큰 버튼 하나: 선정 → 수락 → 출발 … 하차 완료 · 3 운행 끄기: 스위치를 끔
- * 움직임 줄이기면 단계마다 대표 장면 하나 (REST)
- */
-const RANGES = [[sc('list'), sc('list')], [sc('tapRow'), sc('applied')], [sc('selected'), sc('done')], [sc('list2'), sc('off')]]
-const LOOPS = [false, false, true, false]
-const REST = [sc('list'), sc('applied'), STILL, sc('off')]
+const STILL = SCENES.findIndex(([n]) => n === 'run1')
 
 /*
  * 크기: 휴대폰 616px (화면 592px). 1280×720 에서도 1배로 들어가게 화면을 48px 줄임 (가장 긴 장면이 화면 칸 440px 중 420px 사용).
@@ -86,8 +73,7 @@ const TABS = [
   ['요청 찾기', DRIVER_ICON.open], ['진행 중', DRIVER_ICON.ongoing], ['내 운송', DRIVER_ICON.history], ['정산', DRIVER_ICON.settlements], ['내 정보', DRIVER_ICON.me],
 ]
 
-export default function DriverPreview({ onBeat, chapter }) {
-  const ctl = chapter != null
+export default function DriverPreview({ onBeat }) {
   const ref = useRef(null)
   // 휴대폰 · 태블릿(1024px 미만)은 연출 없이 정지 화면 (움직임 줄이기와 같게)
   const desk = useDesktop()
@@ -130,29 +116,18 @@ export default function DriverPreview({ onBeat, chapter }) {
 
   const run = ready && !reduce && !paused
   useEffect(() => {
-    if (!run || ctl) return
-    const t = setTimeout(() => setI((v) => (v + 1) % LOOP_LEN), SCENES[i][1])
+    if (!run) return
+    const t = setTimeout(() => setI((v) => (v + 1) % SCENES.length), SCENES[i][1])
     return () => clearTimeout(t)
-  }, [i, run, ctl])
+  }, [i, run])
 
-  // 스크롤 이야기: 단계 구간 안에서만 재생 (단계가 바뀌면 그 구간 처음부터)
-  const [cur, setCur] = useState({ c: chapter, i: 0 })
-  const ci = ctl ? (cur.c === chapter ? cur.i : RANGES[chapter][0]) : 0
-  useEffect(() => {
-    if (!run || !ctl) return undefined
-    const [a, b] = RANGES[chapter]
-    if (ci >= b && !LOOPS[chapter]) return undefined
-    const t = setTimeout(() => setCur({ c: chapter, i: ci >= b ? a : ci + 1 }), SCENES[ci][1])
-    return () => clearTimeout(t)
-  }, [run, ctl, chapter, ci])
-
-  const k = reduce ? (ctl ? REST[chapter] : STILL) : ctl ? ci : i
+  const k = reduce ? STILL : i
   const beat = beatOf(SCENES[k][0])
   useEffect(() => { onBeat?.(beat) }, [beat, onBeat])
   const scene = SCENES[k][0]
   const at = (name) => SCENES.findIndex(([n]) => n === name)
   const past = (name) => k >= at(name)
-  const screen = past('list2') ? 'list' : past('pending') ? 'ongoing' : past('detail') ? 'detail' : 'list'
+  const screen = past('pending') ? 'ongoing' : past('detail') ? 'detail' : 'list'
   // 진행 중 카드 단계 (0~4), 마지막 하차 완료 뒤 = done
   const m = scene.match(/^(run|tap)(\d)$/)
   const step = m ? Number(m[2]) : null
@@ -212,9 +187,6 @@ export default function DriverPreview({ onBeat, chapter }) {
       <DemoChip show={!reduce && ready && scene === 'done'} className="-right-10 bottom-[26%]">
         운송을 마쳤어요
       </DemoChip>
-      <DemoChip show={!reduce && ready && scene === 'off'} className="-right-10 top-[58%]">
-        꺼 둬도 지원하면 운행이 같이 켜져요
-      </DemoChip>
 
       {/* 휴대폰 틀: 아래에서 기울어진 채 솟아올라 바로 섬. 바깥 두 겹은 마우스 기울기용 (솟아오르기와 따로) */}
       <div className="relative [perspective:1000px]">
@@ -272,7 +244,7 @@ export default function DriverPreview({ onBeat, chapter }) {
           </div>
 
           <div className="h-[440px] overflow-hidden px-3 pt-3">
-            {screen === 'list' && <ListScreen tap={scene === 'tapRow'} switchTap={scene === 'tapSwitch'} off={scene === 'off'} />}
+            {screen === 'list' && <ListScreen tap={scene === 'tapRow'} />}
             {screen === 'detail' && <DetailScreen tap={scene === 'tapApply'} applied={past('applied')} />}
             {screen === 'ongoing' && <OngoingScreen scene={scene} step={step} />}
           </div>
@@ -294,7 +266,7 @@ export default function DriverPreview({ onBeat, chapter }) {
       </div>
       </div>
       <figcaption className="sr-only">
-        기사 앱 예시: 요청 찾기에서 요청에 지원하고, 화주가 선정하면 진행 중에서 배차를 수락한 뒤, 출발 · 상차지 도착 · 상차 완료 · 하차지 도착 · 하차 완료를 큰 버튼으로 처리하는 모습, 쉬는 날 운행 스위치를 끄는 모습. 금액은 요금 공식으로 계산한 값입니다.
+        기사 앱 예시: 요청 찾기에서 요청에 지원하고, 화주가 선정하면 진행 중에서 배차를 수락한 뒤, 출발 · 상차지 도착 · 상차 완료 · 하차지 도착 · 하차 완료를 큰 버튼으로 처리하는 모습. 금액은 요금 공식으로 계산한 값입니다.
       </figcaption>
     </figure>
 
@@ -303,18 +275,13 @@ export default function DriverPreview({ onBeat, chapter }) {
 }
 
 /** 요청 찾기 (OpenRequestListPage 휴대폰 모양: 제목 + 운행 스위치 / 거르기 줄 / 줄 목록) */
-function ListScreen({ tap, switchTap = false, off = false }) {
+function ListScreen({ tap }) {
   return (
     <div>
       <div className="flex items-center justify-between">
         <p className="text-[22px] font-black leading-7">요청 찾기</p>
-        {/* 운행 스위치 (DriveSwitch 와 같은 글자 · 색): 켬 = 초록, 끔 = 회색 */}
-        <span className={`relative inline-flex items-center gap-2 text-[15px] ${off ? 'font-bold text-neutral-700' : 'font-black text-emerald-700'}`}>
-          {off ? '운행 끔' : '운행 켬'}
-          <span className={`relative h-7 w-11 ${off ? 'bg-neutral-500' : 'bg-emerald-600'}`}>
-            <span className={`absolute top-1 h-5 w-5 bg-white ${off ? 'left-1' : 'left-[22px]'}`} />
-            {switchTap && <Tap />}
-          </span>
+        <span className="inline-flex items-center gap-2 text-[15px] font-black text-emerald-700">
+          운행 켬<span className="relative h-7 w-11 bg-emerald-600"><span className="absolute left-[22px] top-1 h-5 w-5 bg-white" /></span>
         </span>
       </div>
       <div className="-mx-3 mt-2 flex items-center gap-2 border-b-2 border-neutral-900 bg-white px-3 py-2 text-[15px] font-bold">

@@ -11,34 +11,14 @@
  */
 import { GridLines, WIDE } from './shared'
 
-/*
- * steps(2 이상, PC만): 토스식 스크롤 이야기. 섹션 높이 = steps × 화면, 안쪽 한 화면이 위에 붙어(sticky) 있는 동안
- * 스크롤한 만큼 단계가 바뀜 (useScrollStep). 섹션 맞춤(useSectionSnap)은 단계마다 멈출 자리를 둠(data-steps)
- * 1024px 미만은 평소처럼 쌓임
- */
-export default function Stage({ id, className = '', tone, after, tight = false, steps = 0, sectionRef, children }) {
-  const inner = (
-    <>
+export default function Stage({ id, className = '', tone, after, tight = false, children }) {
+  return (
+    <section id={id} data-stage data-tone={tone} className={`relative ${className} lg:flex lg:min-h-svh lg:flex-col lg:pt-16 lg:-scroll-mt-20`}>
+      <GridLines />
       <div className={`relative mx-auto flex w-full ${WIDE} flex-1 flex-col justify-center px-4 py-16 sm:px-6 lg:px-10 ${tight ? 'lg:py-2' : 'lg:py-4'}`}>
         <div data-stage-inner>{children}</div>
       </div>
       {after}
-    </>
-  )
-  if (steps > 1) {
-    return (
-      <section ref={sectionRef} id={id} data-stage data-steps={steps} data-tone={tone} className={`relative ${className} lg:-scroll-mt-20`}>
-        <GridLines />
-        <div className="relative lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:pt-16">{inner}</div>
-        {/* 단계마다 한 화면씩 스크롤할 자리 */}
-        <div aria-hidden="true" className="hidden lg:block" style={{ height: `${(steps - 1) * 100}svh` }} />
-      </section>
-    )
-  }
-  return (
-    <section ref={sectionRef} id={id} data-stage data-tone={tone} className={`relative ${className} lg:flex lg:min-h-svh lg:flex-col lg:pt-16 lg:-scroll-mt-20`}>
-      <GridLines />
-      {inner}
     </section>
   )
 }
