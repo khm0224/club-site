@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FOCUS, PauseToggle } from '../common/ui'
+import { FOCUS } from '../common/ui'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { ASSIGNMENT_STATUS, areaShort, driveTime, num, toMs } from '../../utils/format'
 import { CARD, STATUS_TONE } from '../company/office'
@@ -10,13 +10,16 @@ import { arriveOf, nowText, shortMs, stepsOf } from '../company/detail/detailTex
 import { H2, LEAD, useInView } from '../../pages/main/shared'
 import Stage from '../../pages/main/Stage'
 import { TimesCard } from '../company/detail/InfoCards'
+import ProgressRoad from './ProgressRoad'
 
 /*
  * 메인 "진행 상황" 섹션 (#progress): 로그인 후 화주 요청 상세 윗부분(머리 · ① 지금 · 배차 기사)을 미리 보여 주는 예시.
  * 제목 · 설명 · 단계 · 시각 글자는 실제 화면이 쓰는 detailText 의 nowText · stepsOf 로 만든다 → 앱 문구와 어긋나지 않음.
  * 왼쪽은 화주 사이드바의 윗부분만 아이콘 줄로 (운송 요청하기 · 알림 종 · 홈 · 전체 요청 · 정기 배송 · 내 정보).
  * 위치(지도) 기능은 앱에 없어서 보여 주지 않음. 단계 줄 위 작은 트럭은 "몇 번째 단계인지"를 나타내는 그림일 뿐 위치가 아님.
- * 화면에 처음 들어오면 배차 대기 → 완료까지 한 번 재생하고 완료에서 쉼 (멈춤 버튼, 끝나면 "다시 보기"). 움직임 줄이기면 완료 장면.
+ * 화면에 처음 들어오면 배차 대기 → 완료까지 한 번 재생하고(단계당 2.6초) 완료에서 쉼. 끝나면 "다시 보기". 움직임 줄이기면 완료 장면.
+ * 멈춤: 단추 대신 예시 창 자체를 누르면 멈춤 · 재생 (마우스를 올리거나 키보드로 오면 "눌러서 멈추기", 멈춰 있으면 "멈춤 · 눌러서 재생").
+ * 섹션 아래 띠: 같은 박자로 도로 위 정류장 · 화물차가 바뀜 (ProgressRoad, 지도 아님).
  * 알림 종: 화주가 실제로 받는 알림(백엔드 AssignmentDecisionServiceImpl · TripServiceImpl 의 제목)만, 종 목록 한 줄 모양으로.
  * 숫자 · 이름 · 번호는 예시 (화면에 "예시 화면"이라고 표시).
  */
@@ -50,7 +53,7 @@ const PHASES = [
   { data: { ...SHIP, status: 'COMPLETED', assignment: { ...A4, status: 'COMPLETED', endedAt: T(14, 20) } }, now: M(14, 25) },
 ]
 const LAST = PHASES.length - 1
-const PHASE_MS = 1300
+const PHASE_MS = 2600
 const notesUpTo = (k) => PHASES.slice(0, k + 1).filter((p) => p.note).length
 
 // 화주 사이드바 윗부분 아이콘 (CompanyLayout 메뉴와 같은 이름 · 순서)
@@ -80,7 +83,7 @@ export default function ProgressPreview() {
   const playing = !reduce && seen && i < LAST
   useEffect(() => {
     if (!playing || paused) return undefined
-    const t = setTimeout(() => setI((v) => Math.min(v + 1, LAST)), i === 0 ? 700 : PHASE_MS)
+    const t = setTimeout(() => setI((v) => Math.min(v + 1, LAST)), i === 0 ? 900 : PHASE_MS)
     return () => clearTimeout(t)
   }, [i, playing, paused])
 
@@ -89,25 +92,29 @@ export default function ProgressPreview() {
   const count = notesUpTo(k)
 
   return (
-    <Stage id="progress" className="bg-page">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
+    <Stage id="progress" tight className="bg-page" after={<ProgressRoad k={k} reduce={reduce} />}>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12">
           <h2 className={H2}>맡긴 뒤에도 어느 단계인지 보여요</h2>
-          <p className={`${LEAD} max-w-[30rem]`}>
-            기사님이 누른 출발, 상차, 하차가 <strong className="font-semibold text-slate-900">시각과 함께</strong> 남아요. 요청 상세는 30초마다 다시 확인해요.
-          </p>
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-3 lg:justify-end">
+            {/* 30초마다 다시 확인한다는 말은 예시 창 단계 줄 아래 "· 30초마다 자동"에 있음 */}
+            <p className={LEAD}>
+              기사님이 누른 출발, 상차, 하차가 <strong className="font-semibold text-slate-900">시각과 함께</strong> 남아요.
+            </p>
+            <Link to="/signup?role=COMPANY" className={`inline-flex h-11 shrink-0 items-center rounded-xl bg-slate-900 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-slate-800 motion-reduce:transition-none ${FOCUS}`}>
+              화주로 시작하기
+            </Link>
+          </div>
         </div>
 
         {/* 예시 화면 창 (그림이라 낭독기에는 아래 한 줄 설명만). PC 에서는 가장 긴 장면에 맞춘 고정 높이 (장면이 바뀌어도 창 크기가 그대로) */}
-        <div ref={boxRef} className="relative mt-6 flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(15,23,42,0.08)] ring-1 ring-slate-200 lg:h-[468px]">
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-slate-200 pl-4 pr-1.5">
+        <div ref={boxRef} className="relative mt-6 flex lg:mt-4 flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(15,23,42,0.08)] ring-1 ring-slate-200 lg:h-[464px]">
+          <div className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200 pl-4 pr-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-slate-300" aria-hidden="true" />
             <span className="h-2.5 w-2.5 rounded-full bg-slate-300" aria-hidden="true" />
             <span className="h-2.5 w-2.5 rounded-full bg-slate-300" aria-hidden="true" />
             <span className="ml-3 truncate text-[14px] font-medium text-slate-600" aria-hidden="true">요청 상세 · 예시 화면</span>
             <span className="ml-auto hidden rounded-md bg-slate-100 px-2 py-0.5 text-[14px] font-semibold text-slate-600 sm:inline" aria-hidden="true">로그인 후 화면</span>
-            {!reduce && (k < LAST ? (
-              <PauseToggle size="lg" paused={paused} onToggle={() => setPaused((v) => !v)} className="ml-auto shrink-0 sm:ml-2" />
-            ) : (
+            {!reduce && k === LAST && (
               <button
                 type="button"
                 onClick={() => { setPaused(false); setI(0) }}
@@ -116,15 +123,31 @@ export default function ProgressPreview() {
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5" /></svg>
                 다시 보기
               </button>
-            ))}
+            )}
           </div>
           <p className="sr-only">
             화주 요청 상세 예시: 배차 대기, 수락 대기, 배차됨, 운송 중, 하차 완료, 완료 순으로 단계와 시각이 바뀌고, 기사님이 수락 · 출발 · 상차 · 하차할 때마다 알림 종에 알림이 들어오는 모습. 이름과 번호는 예시예요.
           </p>
 
-          <div className="flex min-h-0 flex-1 bg-page" aria-hidden="true">
+          <div className="relative flex min-h-0 flex-1 bg-page">
+            {/* 재생 중에는 예시 창 = 멈춤 단추 (단추를 따로 두지 않음) */}
+            {!reduce && k < LAST && (
+              <button
+                type="button"
+                onClick={() => setPaused((v) => !v)}
+                aria-pressed={paused}
+                aria-label={paused ? '진행 상황 예시 다시 재생' : '진행 상황 예시 멈추기'}
+                className={`group/win absolute inset-0 z-30 cursor-pointer ${FOCUS} focus-visible:ring-inset focus-visible:ring-offset-0`}
+              >
+                <span aria-hidden="true" className={`pointer-events-none absolute left-1/2 top-3 flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900/90 px-3 text-[14px] font-semibold text-white shadow-[0_8px_20px_rgba(15,23,42,0.18)] transition-opacity duration-200 motion-reduce:transition-none ${paused ? 'opacity-100' : 'opacity-0 group-hover/win:opacity-100 group-focus-visible/win:opacity-100'}`}>
+                  <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">{paused ? <path d="M5 3.5v9l7.5-4.5z" /> : <path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" />}</svg>
+                  {paused ? '멈춤 · 눌러서 재생' : '눌러서 멈추기'}
+                </span>
+              </button>
+            )}
+            <div className="flex min-w-0 flex-1" aria-hidden="true">
             <OfficeRail count={count} note={!reduce && note ? { k, title: note } : null} />
-            <div className="min-w-0 flex-1 p-2.5 sm:p-5">
+            <div className="min-w-0 flex-1 p-2.5 sm:p-4">
               <DetailTop data={data} now={now} />
               <div className="mt-3 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-4">
                 <div className="grid gap-3">
@@ -135,15 +158,10 @@ export default function ProgressPreview() {
                 {data.status === 'REQUESTED' ? <ApplicantBox now={now} /> : <DriverBox data={data} now={now} />}
               </div>
             </div>
+            </div>
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <p className="text-[15px] text-slate-600">예시 화면이에요. 화주로 가입하고 인증하면 내 운송 건을 이렇게 볼 수 있어요.</p>
-          <Link to="/signup?role=COMPANY" className={`inline-flex h-11 items-center rounded-xl bg-slate-900 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-slate-800 motion-reduce:transition-none ${FOCUS}`}>
-            화주로 시작하기
-          </Link>
-        </div>
     </Stage>
   )
 }

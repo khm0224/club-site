@@ -445,3 +445,23 @@ body {
 .detail-in { animation: detail-in 0.18s ease-out both; }
 @keyframes detail-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .detail-in { animation: none; } }
+
+/* 메인 진행 상황 도로 (ProgressRoad): 차가 정류장 사이를 달릴 때 한 번 덜컹 · 출발 배기 연기 · 완료 도장. 끝없는 반복 없음 */
+.road-bob { animation: road-bob 1.6s ease-in-out 1; }
+@keyframes road-bob { /* Tailwind 의 translate 속성(-translate-x-1/2)과 따로 노는 transform 만 */
+  0%, 100% { transform: translateY(0); }
+  20%, 60% { transform: translateY(-1.5px); }
+  40%, 80% { transform: translateY(0.5px); }
+}
+.road-puff { opacity: 0; animation: road-puff 900ms ease-out 1 both; }
+@keyframes road-puff {
+  0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); }
+  100% { opacity: 0; transform: translate(-22px, -10px) scale(2.2); }
+}
+@keyframes road-stamp { /* 기울기는 rotate 속성(-rotate-12), 여기는 크기 · 투명도만 */
+  from { opacity: 0; transform: scale(1.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .road-bob, .road-puff { animation: none; }
+}
