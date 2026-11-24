@@ -19,6 +19,7 @@ import SiteFooter from './main/SiteFooter'
 import HeroParcels from './main/HeroParcels'
 import VehicleMatch from './main/VehicleMatch'
 import ClosingWaybill from './main/ClosingWaybill'
+import BrandFinale from './main/BrandFinale'
 import FeeHelp from './main/FeeHelp'
 // 화면 아래쪽 요금 계산 · 기사 폰 데모는 따로 받음 (첫 로딩을 가볍게, 감싸는 #fee · #driver 구간은 이 파일에 있음)
 const FeePlayground = lazy(() => import('./main/FeePlayground'))
@@ -129,6 +130,9 @@ export default function MainPage() {
       {/* ⑥ 기사님: 왼쪽 장점 줄이 오른쪽 휴대폰 데모 장면에 맞춰 밝아짐 */}
       <DriverSection />
 
+      {/* ⑦ 마지막 장면: 검은 화면에서 "화물"과 "잇다"가 경로 선으로 이어져 로고가 됨 */}
+      <BrandFinale />
+
       {/* ⑦ 마무리: 운송장 (#start) */}
       <ClosingWaybill />
 
@@ -214,7 +218,9 @@ function useSectionSnap() {
       const tall = st.filter((el) => el.offsetHeight > window.innerHeight + 1).map((el) => top(el) + el.offsetHeight - window.innerHeight)
       // 스크롤 이야기(data-steps): 단계마다 한 화면씩 멈출 자리
       const steps = st.flatMap((el) => Array.from({ length: Math.max(0, Number(el.dataset.steps || 0) - 1) }, (_, k) => top(el) + (k + 1) * window.innerHeight))
-      return [first - window.innerHeight, ...st.map(top), ...tall, ...steps, root.scrollHeight - window.innerHeight].sort((a, b) => a - b)
+      // 스크롤 연출 구간(data-snap-at="0.84"): 그 비율 자리 하나만 (마지막 로고 장면)
+      const marks = [...document.querySelectorAll('[data-snap-at]')].flatMap((el) => el.dataset.snapAt.split(',').map((f) => top(el) + Math.round(Number(f) * (el.offsetHeight - window.innerHeight))))
+      return [first - window.innerHeight, ...st.map(top), ...tall, ...steps, ...marks, root.scrollHeight - window.innerHeight].sort((a, b) => a - b)
     }
     const settle = () => {
       timer = 0

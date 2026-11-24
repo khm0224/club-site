@@ -212,7 +212,7 @@ export default function DriverPreview({ onBeat, chapter }) {
       <DemoChip show={!reduce && ready && scene === 'done'} className="-right-10 bottom-[26%]">
         운송을 마쳤어요
       </DemoChip>
-      <DemoChip show={!reduce && ready && scene === 'off'} className="-right-10 top-[18%]">
+      <DemoChip show={!reduce && ready && scene === 'off'} className="-right-10 top-[58%]">
         꺼 둬도 지원하면 운행이 같이 켜져요
       </DemoChip>
 
