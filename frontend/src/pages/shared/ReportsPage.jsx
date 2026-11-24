@@ -5,6 +5,7 @@ import { errorMessage } from '../../api/axios'
 import AppealDialog from '../../components/report/AppealDialog'
 import { useModal } from '../../components/report/useModal'
 import OfficeReports from '../../components/report/OfficeReports'
+import DriverReports from '../../components/report/DriverReports'
 
 /*
  * 내 신고 · 제재 (화주 · 기사 공용, /company/reports · /driver/reports)
@@ -12,7 +13,7 @@ import OfficeReports from '../../components/report/OfficeReports'
  * ② 내가 낸 신고 (D-17): 처리 상황
  * 내가 신고당한 건은 여기 없음 — 서버가 내려 주지 않고, 처리되기 전에는 본인이 알 수도 없음.
  * 두 목록은 따로 불러와서 한쪽이 실패해도 다른 쪽은 보임
- * 겉모양은 화주 · 기사 같이 components/report/OfficeReports (탭 두 개 · 상태색 카드). 데이터 · 동작은 여기
+ * 겉모양: 화주 = components/report/OfficeReports (사무용 카드), 기사 = components/report/DriverReports (기사 화면 검정 판 · StatusBox). 둘 다 탭 두 개. 데이터 · 동작은 여기
  */
 
 // 신고 상태 → 점 색 · 한 줄 설명 (서버 statusLabel 은 접수 · 검토 중 · 처리함 · 기각)
@@ -62,9 +63,14 @@ export default function ReportsPage() {
 
   const loadingAll = !reports && !sanctions && !reportsError && !sanctionsError
 
-  // 화주 · 기사 같은 화면 (탭: 내가 낸 신고 / 받은 제재). 기사는 운송번호가 링크가 아니고, 빈 칸에 [운송 내역 보기]
+  const noteOf = (status) => STATUS[status]?.note ?? ''
+  // 기사: 다른 기사 화면과 같은 모양 (이의 제기 판도 기본 판 그대로)
+  if (role === 'DRIVER') {
+    return <DriverReports {...{ reports, sanctions, reportsError, sanctionsError, loadReports, loadSanctions, loadingAll, appealDialog, noteOf }} onAppeal={(s) => onAppeal(s)} />
+  }
+  // 화주: 사무용 겉모양
   return (
-    <OfficeReports role={role === 'DRIVER' ? 'DRIVER' : 'COMPANY'} {...{ reports, sanctions, reportsError, sanctionsError, loadReports, loadSanctions, loadingAll, appealDialog }}
-      onAppeal={(s) => onAppeal(s, 'office')} noteOf={(status) => STATUS[status]?.note ?? ''} />
+    <OfficeReports {...{ reports, sanctions, reportsError, sanctionsError, loadReports, loadSanctions, loadingAll, appealDialog, noteOf }}
+      onAppeal={(s) => onAppeal(s, 'office')} />
   )
 }
