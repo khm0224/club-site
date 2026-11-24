@@ -117,7 +117,7 @@ function useFit(outer, inner) {
 //     화면에 로고 → 화면 켜짐 · 바탕이 밝아지고 제목
 //     재생 중에는 아래로 더 내려도 화면이 연출 자리(T_HOLD)에 머묾 (setScrollCeiling). 위로는 언제든 올라갈 수 있고,
 //     T_AUTO 보다 조금 더 위로 올라가면 처음 상태로 (다시 내려오면 다시 재생)
-//     머리줄 · 내비의 "이용 방법" 바로가기로 건너뛰어 온 경우는 재생 없이 끝 모습으로
+//     바로가기 · 스크롤바 끌기 · End 키처럼 한 번에 멀리 건너뛰어 온 경우는 재생 없이 끝 모습으로
 //   스크롤: 제목 → 이용 방법 1~4단계 (단계마다 한 화면). 노트북 안 장면은 자동으로 하나씩 (건너뛰지 않음)
 const T_AUTO = 0.9 // 선이 70%에 닿는 자리 = 자동 재생 시작
 const T_HOLD = 0.95 // 자동 재생 중 머무는 자리 (이보다 아래로 못 내려감)
@@ -181,8 +181,9 @@ function HowLive() {
       setT(v)
       const p = phaseRef.current
       if (p === 'idle' && v >= T_AUTO) {
-        // 바로가기(앵커)로 건너뛰어 온 경우는 재생 없이 끝 모습, 스크롤로 내려왔으면 재생
-        const jumped = Date.now() - Number(document.documentElement.dataset.anchorJump || 0) < 2000
+        // 바로가기(앵커)나 스크롤바 끌기 · End 키처럼 한 번에 멀리 건너뛴 경우는 재생 없이 끝 모습 (붙잡아 되돌리지 않음),
+        // 휠 · 트랙패드로 내려왔으면(빨리 내려도 한 프레임에 한 화면 넘게는 안 감) 재생
+        const jumped = Date.now() - Number(document.documentElement.dataset.anchorJump || 0) < 2000 || v > T_HOLD + 1
         if (jumped) { phaseRef.current = 'done'; setPhase('done'); setMs(AUTO.end) } else { phaseRef.current = 'playing'; setPhase('playing'); setMs(0) }
       } else if (p !== 'idle' && v < T_RESET) {
         phaseRef.current = 'idle'
@@ -389,7 +390,7 @@ const StepText = memo(function StepText({ step, go }) {
               <span className="block h-[3px] overflow-hidden rounded-full bg-slate-200">
                 <span className={`block h-full origin-left rounded-full bg-indigo-600 transition-transform duration-500 ease-out motion-reduce:transition-none ${n <= step ? 'scale-x-100' : 'scale-x-0'}`} />
               </span>
-              <span className={`mt-2 block whitespace-nowrap text-[14px] font-semibold leading-5 transition-colors duration-300 ${n === step ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'}`}>{s.short}</span>
+              <span className={`mt-2 block text-[14px] font-semibold leading-5 transition-colors 2xl:whitespace-nowrap duration-300 ${n === step ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'}`}>{s.short}</span>
             </button>
           </li>
         ))}
