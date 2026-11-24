@@ -41,16 +41,18 @@ const NAV = [
 export default function MainPage() {
   useQuickAnchorJump()
   useSectionSnap()
+  const heroRef = useHeroExpand()
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <PublicHeader links={NAV} />
       <SideNav />
 
       {/* 첫 화면: 히어로 + 신뢰 포인트가 화면 높이(헤더 제외)에 딱 맞게 끝남 */}
-      <div id="top" className="flex min-h-[calc(100svh-4rem)] flex-col">
+      {/* PC: 처음에는 양옆 · 아래 16px 띄운 둥근 판, 내리기 시작하면 화면 가득 (useHeroExpand, 토스식) */}
+      <div id="top" ref={heroRef} className="flex min-h-[calc(100svh-4rem)] flex-col">
       {/* ① 히어로 + 요금 검색 */}
       {/* 배경: 떠다니는 작은 택배 상자 (마우스를 올려 두면 모여서 상차 · 하차 핀 → 배달, HeroParcels) */}
-      <section className="relative isolate flex flex-1 items-center bg-gradient-to-b from-indigo-50 via-white to-white">
+      <section className="relative isolate flex flex-1 items-center bg-gradient-to-b from-indigo-50 via-[#F7F8FD] to-[#F3F4FB]">
         <HeroParcels />
         <div className={`${WRAP} relative grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
           {/* 휴대폰: 문구 → 요금 검색 → 그림 / PC: 문구 | 그림, 아래 요금 검색
@@ -727,9 +729,48 @@ function useQuickAnchorJump() {
   }, [])
 }
 
+/* ───────────── 첫 화면 판 → 화면 가득 (토스식) ─────────────
+ * PC(1024px 이상)에서 첫 화면(#top)이 처음에는 양옆 · 아래 16px 띄운 둥근 판(모서리 28px)으로 보이고,
+ * 아래로 내리는 만큼(0 → 240px) 판이 넓어져 화면 가득 · 모서리 0 이 됨. 다시 올리면 판으로 돌아감
+ * clip-path 만 바꿈 (자리 · 크기는 그대로라 아래 내용이 밀리지 않음). 휴대폰 · 움직임 줄이기면 처음부터 화면 가득 */
+const EXPAND_PX = 240
+const CARD_GAP = 16
+const CARD_R = 28
+function useHeroExpand() {
+  const ref = useRef(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const wide = window.matchMedia('(min-width: 1024px)')
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let raf = 0
+    const paint = () => {
+      raf = 0
+      if (!wide.matches || reduce.matches) { el.style.clipPath = ''; return }
+      const t = Math.min(1, Math.max(0, window.scrollY / EXPAND_PX))
+      const k = 1 - t * t * (3 - 2 * t) // 남은 여백 비율: 스크롤에 맞춰 고르게 (시작 · 끝만 살짝 부드럽게)
+      const g = (CARD_GAP * k).toFixed(2)
+      el.style.clipPath = `inset(0px ${g}px ${g}px ${g}px round ${(CARD_R * k).toFixed(2)}px)`
+    }
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(paint) }
+    paint()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    wide.addEventListener('change', paint)
+    reduce.addEventListener('change', paint)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+      wide.removeEventListener('change', paint)
+      reduce.removeEventListener('change', paint)
+      el.style.clipPath = ''
+    }
+  }, [])
+  return ref
+}
+
 /* ───────────── 왼쪽 섹션 내비 (토스식) ─────────────
- * 선들이 기준 선(지금 섹션, 마우스를 올리면 마우스 높이) 근처에서 살짝 길어져 굴곡이 생김 — 멀수록 짧고 흐림
- * 마우스를 움직이면 굴곡이 부드럽게 따라옴 (선 하나하나가 아니라 높이를 소수로 계산). 마우스가 나가면 지금 섹션으로 돌아감
+ * 평소: 모든 선이 같은 길이(12px), 지금 섹션 선만 진하게
+ * 마우스를 올리면: 마우스 높이 근처 선들이 살짝 길어져 굴곡이 생기고(멀수록 짧고 흐림) 마우스를 따라 부드럽게 움직임. 나가면 다시 같은 길이
  * 아이콘 + 이름은 마우스 · 키보드로 올렸을 때 가장 가까운 줄에만 (평소에는 선만). 누르면 이동. 어두운 섹션 위에서는 흰색. 1440px 이상 화면에서만 보임
  * 움직임은 transform(scaleX) · opacity 만. 움직임 줄이기면 바로 바뀜 */
 const SECTIONS = [
@@ -785,7 +826,7 @@ function SideNav() {
   useEffect(() => () => cancelAnimationFrame(raf.current), [])
 
   const activeIdx = Math.max(0, SECTIONS.findIndex((s) => s.id === active))
-  const focus = hover ?? activeIdx
+  const focus = hover ?? 0
   const labelIdx = Math.min(SECTIONS.length - 1, Math.max(0, Math.round(focus)))
   const onMove = (e) => {
     const top = e.currentTarget.getBoundingClientRect().top
@@ -804,8 +845,10 @@ function SideNav() {
       <ol className="flex flex-col" onPointerMove={onMove} onPointerLeave={onLeave}>
         {SECTIONS.map((s, i) => {
           const on = i === activeIdx
-          const g = bend(i - focus)
+          // 평소(올리지 않음): 모든 선 같은 길이, 지금 섹션만 진하게. 올렸을 때만 마우스 높이 근처가 굴곡
+          const g = hover == null ? 0 : bend(i - focus)
           const width = BAR_MIN + (BAR - BAR_MIN) * g
+          const alpha = hover == null ? (on ? 1 : 0.3) : 0.3 + 0.7 * g
           const shown = hover != null && i === labelIdx // 이름은 마우스 · 키보드로 올렸을 때만
           return (
             <li key={s.id}>
@@ -820,7 +863,7 @@ function SideNav() {
                 <span aria-hidden="true" className="block h-[2px] shrink-0" style={{ width: BAR }}>
                   <span
                     className={`block h-full w-full origin-left rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${dark ? 'bg-white' : 'bg-slate-900'}`}
-                    style={{ transform: `scaleX(${width / BAR})`, opacity: 0.22 + 0.78 * g }}
+                    style={{ transform: `scaleX(${width / BAR})`, opacity: alpha }}
                   />
                 </span>
                 <span
