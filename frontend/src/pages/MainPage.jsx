@@ -10,7 +10,7 @@ import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, won } from '../utils/format'
 import { STATUS_TONE, statusLabel } from '../components/company/office'
-import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, calcFee, useCountTo, FEE } from './main/shared'
+import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, EYEBROW, CTA, calcFee, useCountTo, FEE } from './main/shared'
 import Stage from './main/Stage'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
 import SiteFooter from './main/SiteFooter'
@@ -29,6 +29,9 @@ const DriverPreview = lazy(() => import('./main/DriverPreview'))
  * 주 사용자: 사무실 PC로 들어오는 화주 담당자 → "얼마야? → 믿을 만해? → 어떻게 진행돼?" 순서로 답한다.
  * 보조 사용자: 휴대폰으로 들어오는 기사 → 아래쪽 기사 섹션에서 큰 글씨로.
  */
+
+// 꾸밈 연출 (떠다니는 상자 · 요금 배경 점 격자): 디자인 기준 v2 에서 끔. 코드는 남겨 둠 → true 로 바꾸면 다시 켜짐
+const SHOW_DECOR = false
 
 const NAV = [
   { href: '#how', label: '이용 방법' },
@@ -52,13 +55,13 @@ export default function MainPage() {
       <div id="top" ref={heroRef} className="flex min-h-[calc(100svh-4rem)] flex-col">
       {/* ① 히어로 + 요금 검색 */}
       {/* 배경: 떠다니는 작은 택배 상자 (마우스를 올려 두면 모여서 상차 · 하차 핀 → 배달, HeroParcels) */}
-      <section className="relative isolate flex flex-1 items-center bg-gradient-to-b from-indigo-50 via-[#F7F8FD] to-[#F3F4FB]">
-        <HeroParcels />
+      <section className="relative isolate flex flex-1 items-center bg-page">
+        {SHOW_DECOR && <HeroParcels />}
         <div className={`${WRAP} relative grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
           {/* 휴대폰: 문구 → 요금 검색 → 그림 / PC: 문구 | 그림, 아래 요금 검색
               첫 화면은 Reveal 없이 처음부터 보이게 (첫 그림 · LCP가 JS를 기다리지 않게). 등장 연출은 아래 섹션부터 */}
           <div className="order-1">
-            <p className="text-lg font-semibold text-indigo-700">화주와 화물차 기사님을 바로 잇는 운송 서비스</p>
+            <p className={EYEBROW}>화주와 화물차 기사님을 바로 잇는 운송 서비스</p>
             <h1 className="mt-3 text-[40px] font-bold leading-[1.2] tracking-[-0.02em] sm:text-[52px] xl:text-[60px]">
               화물 요금,
               <br />
@@ -103,16 +106,13 @@ export default function MainPage() {
       <ProgressPreview />
 
       {/* ④ 요금 안내: 배경(옅은 점 격자 + 두 색 번짐) / 머리표 + 제목 줄(+ 요금 기준 도움말) / 큰 계산기 / 아래 공식 한 줄(원 그래프 색과 같은 점) */}
-      <Stage id="fee" className="relative isolate overflow-hidden bg-white">
-          <FeeBackdrop />
+      <Stage id="fee" className="relative isolate overflow-hidden bg-page">
+          {SHOW_DECOR && <FeeBackdrop />}
           {/* relative z-20: 도움말 판이 아래 계산기 위로 뜨게 (Reveal 마다 따로 쌓이므로) */}
           <Reveal className="relative z-20 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
             <div>
-              <p className="inline-flex h-8 items-center gap-2 rounded-full bg-indigo-50 pl-2 pr-3 text-[14px] font-semibold text-indigo-800 ring-1 ring-indigo-100">
-                <span className="grid h-5 w-5 place-items-center rounded-full bg-indigo-700 text-[12px] font-bold text-white" aria-hidden="true">₩</span>
-                요금 안내 · 공식 공개
-              </p>
-              <h2 className={`${H2} mt-3`}>요금은 공식 하나로 정해져요</h2>
+              <p className={EYEBROW}>요금 안내</p>
+              <h2 className={`${H2} mt-2`}>요금은 공식 하나로 정해져요</h2>
             </div>
             <div className="flex flex-wrap items-end gap-x-5 gap-y-3 lg:justify-end">
               <p className={`${LEAD} max-w-[30rem]`}>협의나 흥정 없이, 같은 조건이면 누가 요청해도 같은 금액이에요.</p>
@@ -128,9 +128,12 @@ export default function MainPage() {
       </Stage>
 
       {/* ⑤ 차량 안내: 한 줄 설명 + 차종 5개(누르면 아래 예시가 바뀜) + 요청이 퍼지고 맞는 차만 지원 가능 */}
-      <Stage id="vehicle" className="bg-page">
+      <Stage id="vehicle" className="bg-white">
           <Reveal className="grid gap-3 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end lg:gap-16">
-            <h2 className={H2}>화물에 맞는 차를 고르세요</h2>
+            <div>
+              <p className={EYEBROW}>차량 안내</p>
+              <h2 className={`${H2} mt-2`}>화물에 맞는 차를 고르세요</h2>
+            </div>
             <p className={`${LEAD} lg:justify-self-end lg:text-right`}>요청은 모든 기사님에게 보이고, 차종과 톤수가 맞는 기사님만 지원해요.</p>
           </Reveal>
           <Reveal delay={100} className="mt-6">
@@ -275,10 +278,10 @@ const DRIVER_POINTS = [
 function DriverSection() {
   const [beat, setBeat] = useState(null)
   return (
-    <Stage id="driver" tone="dark" className="overflow-hidden bg-slate-900 text-white">
+    <Stage id="driver" className="overflow-hidden bg-page text-slate-900">
       <div className="grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
         <Reveal>
-          <p className="text-lg font-semibold text-indigo-300">기사님이신가요?</p>
+          <p className={EYEBROW}>기사님이신가요?</p>
           <h2 className={`mt-2 ${H2}`}>
             내 차에 맞는 일을
             <br />
@@ -288,19 +291,19 @@ function DriverSection() {
             {DRIVER_POINTS.map((t, n) => {
               const on = beat === n
               return (
-                <li key={t} className={`relative flex gap-3 rounded-lg py-1.5 pl-4 pr-2 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-white/[0.06] font-semibold text-white' : 'text-slate-300'}`}>
+                <li key={t} className={`relative flex gap-3 rounded-lg py-1.5 pl-4 pr-2 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-white font-semibold text-slate-900' : 'text-slate-600'}`}>
                   {/* 지금 데모 장면에 맞는 줄: 왼쪽 막대 (색만으로 구분하지 않게 굵기 · 바탕도 같이) */}
-                  <span aria-hidden="true" className={`absolute inset-y-1.5 left-0 w-[3px] origin-top rounded-full bg-indigo-400 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none ${on ? 'scale-y-100 opacity-100' : 'scale-y-0 opacity-0'}`} />
-                  <span className={`mt-1 transition-colors duration-300 motion-reduce:transition-none ${on ? 'text-indigo-300' : 'text-slate-500'}`}><IconCheckSmall /></span>
+                  <span aria-hidden="true" className={`absolute inset-y-1.5 left-0 w-[3px] origin-top rounded-full bg-indigo-600 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none ${on ? 'scale-y-100 opacity-100' : 'scale-y-0 opacity-0'}`} />
+                  <span className={`mt-1 transition-colors duration-300 motion-reduce:transition-none ${on ? 'text-indigo-700' : 'text-slate-400'}`}><IconCheckSmall /></span>
                   {t}
                 </li>
               )
             })}
           </ul>
-          <Link to="/signup?role=DRIVER" className={`${BTN} mt-8 h-14 bg-white px-7 text-lg text-slate-900 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-offset-slate-900`}>
+          <Link to="/signup?role=DRIVER" className={`${CTA} mt-8`}>
             기사로 가입하기
           </Link>
-          <p className="mt-3 text-[15px] text-slate-400">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에는 큰 버튼과 길찾기 · 전화로 처리해요.</p>
+          <p className="mt-3 text-[15px] text-slate-600">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에는 큰 버튼과 길찾기 · 전화로 처리해요.</p>
         </Reveal>
         {/* 휴대폰은 자체 등장 연출(아래에서 솟아오름)이 있어서 Reveal로 감싸지 않음. 휴대폰은 원래 크기(616px) */}
         <Suspense fallback={<div className="min-h-[616px]" aria-hidden="true" />}><DriverPreview onBeat={setBeat} /></Suspense>

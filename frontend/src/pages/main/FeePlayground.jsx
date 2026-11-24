@@ -176,7 +176,7 @@ export default function FeePlayground() {
       ref={boxRef}
       onPointerDownCapture={stopAuto}
       onKeyDownCapture={(e) => { if (e.key !== 'Tab' && e.key !== 'Shift') stopAuto() }}
-      className="rounded-3xl bg-page p-5 shadow-[0_30px_60px_-34px_rgba(30,41,99,0.28)] ring-1 ring-slate-200/70 sm:p-6"
+      className="rounded-2xl bg-white p-5 shadow-card sm:p-6"
     >
       {/* 조건 | 결과 판(원 + 영수증) */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
@@ -228,7 +228,7 @@ export default function FeePlayground() {
         </div>
 
         {/* 결과 판: 원(가운데 예상 요금) | 영수증. 처음엔 영수증을 위에서부터 한 줄씩, 그 뒤로는 줄 금액 · 원 · 합계가 같이 바뀜 */}
-        <div className="@container rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-18px_rgba(15,23,42,0.22)] ring-1 ring-slate-200 sm:p-6">
+        <div className="@container rounded-xl bg-slate-50 p-5 sm:p-6">
           <div className="grid items-center gap-6 @min-[560px]:grid-cols-[208px_minmax(0,1fr)] @min-[560px]:gap-8">
             {/* 원 */}
             <div className="relative mx-auto h-52 w-52" aria-hidden="true">

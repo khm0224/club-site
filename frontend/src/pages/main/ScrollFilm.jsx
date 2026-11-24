@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { statusLabel } from '../../components/company/office'
-import { WRAP, ease, useDesktop } from './shared'
+import { EYEBROW_DARK, H2, WRAP, ease, useDesktop } from './shared'
 
 // 메인 페이지 구간 (MainPage.jsx 에서 나눔)
 // 단계 글자는 화주 화면 상태 이름(office statusLabel) 그대로. 흐름: 요청 등록 → 기사 지원 → 화주 선정 → 기사 수락 → 출발 · 상차 · 하차 → 화주 완료 확인
@@ -169,8 +169,8 @@ export default function ScrollFilm() {
 
   const head = (
     <>
-      <p className="text-lg font-semibold text-indigo-300">이용 방법</p>
-      <h2 className="mt-2 text-[28px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-4xl">요청부터 도착까지, 이렇게 움직여요</h2>
+      <p className={EYEBROW_DARK}>이용 방법</p>
+      <h2 className={`mt-2 ${H2}`}>요청부터 도착까지, 이렇게 움직여요</h2>
     </>
   )
 
