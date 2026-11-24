@@ -149,8 +149,9 @@ export default function ProgressPreview() {
             <OfficeRail count={count} note={!reduce && note ? { k, title: note } : null} />
             <div className="min-w-0 flex-1 p-2.5 sm:p-4">
               <DetailTop data={data} now={now} />
-              <div className="mt-3 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-4">
-                <div className="grid gap-3">
+              {/* 왼쪽(지금 · 시각)과 오른쪽(운송 경로) 높이를 맞춤: 오른쪽 카드가 칸 높이만큼 늘고 지도가 채움 */}
+              <div className="mt-3 grid items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-4">
+                <div className="grid content-start gap-3">
                   <NowBox data={data} now={now} />
                   {/* ② 시각 3칸: 요청 상세의 TimesCard 그대로 */}
                   <TimesCard data={data} now={now} arriveMs={arriveOf(data)} late={false} delay={0} />

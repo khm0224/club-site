@@ -1,30 +1,42 @@
 import { useEffect, useRef, useState } from 'react'
-import { ASSIGNMENT_STATUS, toMs } from '../../utils/format'
-import { CARD, STATUS_TONE } from '../company/office'
+import { toMs } from '../../utils/format'
+import { CARD } from '../company/office'
 import { PlateChip } from '../company/OfficeParts'
 import { hhmm } from '../company/shipmentRow'
 
 /*
  * 메인 "진행 상황" 예시 창 오른쪽 칸: 단계에 맞춰 그린 운송 경로 그림 + 아래 배차 기사 한 줄.
- * 실시간 위치가 아님 (앱에 위치 기능 없음, D-14). 단계마다 미리 정한 자리로 트럭이 길을 따라 이동하는 "그림" — 머리 오른쪽에 "단계 예시 그림"이라고 적음
- *   배차 대기: 상차지에서 퍼지는 원(기사님 찾는 중) · 트럭 없음
- *   수락 대기 · 배차됨: 기사님 출발지(차고)에 트럭 (수락 대기는 회색)
- *   상차지로 가는 중: 차고 → 상차지 길 70% / 운송 중: 상차지 → 하차지 길 가운데쯤 / 하차 완료 · 완료: 하차지 (완료는 초록 체크)
- *   지나온 길은 진한 남색 선, 남은 길은 회색 점선. 앞 장면으로 돌아가면(다시 보기) 이동 없이 바로 그 자리
- * 길은 3차 베지어 3개(차고→상차, 상차→중간, 중간→하차). 위치는 매개변수 u(0~3)로 계산 — 호 길이가 아니어도 그림으로는 충분
- * 움직임: requestAnimationFrame 으로 u 를 1.6초 정도 부드럽게. 움직임 줄이기면 바로 그 자리
+ * 왼쪽 단계 줄(요청 등록 · 기사 수락 · 출발 · 상차 · 하차 · 완료 확인)과 맞물리게:
+ *   - 길은 왼쪽 → 오른쪽 (머리 "경기 이천시 → 서울 강남구"와 같은 방향). 기사님 출발지 → 상차(이천) → 하차(강남)
+ *   - 지도 위 이름표에 단계 줄과 같은 이름 · 시각: "출발 11:40" · "상차 13:05" · "하차 13:58" (지나간 단계만 시각)
+ *   - 지나간 지점의 핀은 체크, 지금 가는 길이 남색으로 그려지고 트럭이 그 위에 있음
+ *   - 아래 오른쪽 알약 = 지금 단계 (배차 대기 → 수락 대기 → 출발 전 → 상차지로 이동 → 하차지로 이동 → 하차 완료 → 운송 완료)
+ * 실시간 위치가 아님 (앱에 위치 기능 없음, D-14) → 머리 오른쪽에 "단계에 맞춘 예시 그림"
+ * 왼쪽 칸과 높이를 맞춤: 카드가 칸 높이만큼 늘고 지도가 남는 높이를 채움 (가운데 기준으로 잘려도 핵심은 가운데 띠에)
+ * 움직임: requestAnimationFrame 으로 길 위 자리(u)를 부드럽게. 앞 장면으로 돌아가면(다시 보기) 바로 그 자리. 움직임 줄이기면 바로
  */
 
-// 그림 좌표 (viewBox 320×200). 아래 왼쪽은 단계 한 줄 알약 자리라 비워 둠
-const GARAGE = [286, 152]
-const PICK = [236, 104]
-const DROP = [66, 72]
+// 그림 좌표 (viewBox 320×200). 위아래가 잘려도 되게 핵심은 y 40~175 안에
+const GARAGE = [34, 162]
+const PICK = [88, 128]
+const DROP = [270, 98]
 const SEGS = [
-  [GARAGE, [282, 128], [258, 110], PICK],
-  [PICK, [214, 126], [178, 122], [150, 106]],
-  [[150, 106], [118, 90], [92, 74], DROP],
+  [GARAGE, [48, 150], [66, 132], PICK],
+  [PICK, [112, 152], [150, 150], [180, 132]],
+  [[180, 132], [210, 114], [240, 100], DROP],
 ]
-const STOP = { PENDING: 0, ACCEPTED: 0, DEPARTED: 0.72, PICKED_UP: 1.6, DELIVERED: 3, COMPLETED: 3 }
+// 장면별 트럭 자리 (u: 0 = 출발지, 1 = 상차지, 3 = 하차지). 도착하면 핀 바로 앞에 섬
+const STOP = { PENDING: 0, ACCEPTED: 0, DEPARTED: 0.6, PICKED_UP: 1.9, DELIVERED: 2.86, COMPLETED: 2.86 }
+const NOW_TEXT = {
+  REQUESTED: '배차 대기 · 기사님 찾는 중',
+  PENDING: '수락 대기',
+  ACCEPTED: '출발 전',
+  DEPARTED: '상차지로 이동 중',
+  PICKED_UP: '하차지로 이동 중',
+  DELIVERED: '하차 완료 · 확인 대기',
+  COMPLETED: '운송 완료',
+}
+const ORDER = ['REQUESTED', 'PENDING', 'ACCEPTED', 'DEPARTED', 'PICKED_UP', 'DELIVERED', 'COMPLETED']
 
 const bez = ([p0, p1, p2, p3], t) => {
   const s = 1 - t
@@ -35,8 +47,7 @@ const at = (u) => {
   const i = Math.min(2, Math.max(0, Math.floor(u)))
   return bez(SEGS[i], Math.min(1, Math.max(0, u - i)))
 }
-const segPath = (s) => `M${s[0]} C${s[1]} ${s[2]} ${s[3]}`
-const ROUTE = SEGS.map(segPath).join(' ').replace(/ M[\d.,]+/g, '')
+const ROUTE = `M${SEGS[0][0]} ${SEGS.map((s) => `C${s[1]} ${s[2]} ${s[3]}`).join(' ')}`
 const trail = (u) => {
   if (u <= 0) return ''
   const pts = []
@@ -69,54 +80,70 @@ function useTravel(target, reduce) {
   return target == null ? null : u
 }
 
-const PHASE_TEXT = {
-  REQUESTED: { text: '기사님을 찾는 중', dot: 'bg-amber-500' },
-  PENDING: { text: '기사님 수락 기다리는 중', dot: 'bg-amber-500' },
-  ACCEPTED: { text: '출발 전 · 13:00 상차 예정', dot: 'bg-blue-600' },
-  DEPARTED: { text: '상차지로 가는 중', dot: 'bg-blue-600' },
-  PICKED_UP: { text: '하차지로 가는 중', dot: 'bg-cyan-600' },
-  DELIVERED: { text: '하차 완료 · 확인 기다리는 중', dot: 'bg-violet-600' },
-  COMPLETED: { text: '운송 완료', dot: 'bg-green-600' },
+// 이름표 글자 폭 어림 (한글 14 · 그 밖 8)
+const textW = (t) => [...t].reduce((a, c) => a + (/[가-힣]/.test(c) ? 14 : 8), 0)
+
+/** 지도 위 이름표: 흰 알약 + 이름(굵게) + 시각 */
+function Tag({ x, y, name, time, anchor = 'middle', strong }) {
+  const w = textW(name) + (time ? textW(time) + 5 : 0) + 14
+  const left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x
+  return (
+    <g>
+      <rect x={left} y={y - 11} width={w} height="22" rx="11" fill="#fff" stroke={strong ? '#c7d2fe' : '#e2e8f0'} />
+      <text x={left + 7} y={y + 5} fontSize="14" fontWeight="700" fill="#0f172a" fontFamily="inherit">
+        {name}
+        {time && <tspan dx="5" fontWeight="600" fill="#4338ca">{time}</tspan>}
+      </text>
+    </g>
+  )
 }
-const CHIP_TONE = { PENDING: STATUS_TONE.REQUESTED, ACCEPTED: STATUS_TONE.ASSIGNED, DEPARTED: STATUS_TONE.ASSIGNED, PICKED_UP: STATUS_TONE.PICKED_UP, DELIVERED: STATUS_TONE.DELIVERED, COMPLETED: STATUS_TONE.COMPLETED }
+
+/** 상차 · 하차 핀. done 이면 체크 */
+function Pin({ at: [x, y], fill, done, letter }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <ellipse cx="0" cy="1" rx="5" ry="2" fill="#0f172a" fillOpacity=".15" />
+      <path d="M0 0 C-3 -6 -11 -10 -11 -18 a11 11 0 0122 0 C11 -10 3 -6 0 0z" fill={fill} stroke="#fff" strokeWidth="2" className="transition-[fill] duration-500" />
+      {done
+        ? <path d="M-4.5 -18l3 3 6-6.5" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        : <text x="0" y="-13.5" textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff" fontFamily="inherit">{letter}</text>}
+    </g>
+  )
+}
 
 export default function ProgressMap({ data, reduce, driver }) {
   const d = data.assignment
   const key = data.status === 'REQUESTED' ? 'REQUESTED' : d?.status
+  const step = ORDER.indexOf(key)
   const u = useTravel(STOP[key] ?? null, reduce)
-  const phase = PHASE_TEXT[key] ?? PHASE_TEXT.REQUESTED
-  const tone = d ? CHIP_TONE[d.status] ?? STATUS_TONE.CANCELLED : STATUS_TONE.REQUESTED
   const pos = u == null ? null : at(u)
+  const departed = step >= ORDER.indexOf('DEPARTED')
+  const picked = step >= ORDER.indexOf('PICKED_UP')
+  const dropped = step >= ORDER.indexOf('DELIVERED')
   const done = key === 'COMPLETED'
-  const picked = u != null && u >= 1
   const moving = key === 'DEPARTED' || key === 'PICKED_UP'
+  const t = (v) => (v ? hhmm(toMs(v)) : '')
 
   return (
-    <div className={`overflow-hidden ${CARD}`}>
-      <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-3">
+    <div className={`flex h-full flex-col overflow-hidden ${CARD}`}>
+      <div className="flex items-baseline justify-between gap-3 px-4 pb-2.5 pt-3">
         <p className="text-[16px] font-bold leading-6 text-gray-900">운송 경로</p>
-        <span key={key} className={`inline-flex h-[26px] items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold motion-safe:animate-[co-pop_240ms_var(--co-eo)_both] ${tone.chip}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />{d ? ASSIGNMENT_STATUS[d.status]?.label : '배차 대기'}
-        </span>
+        <span className="text-[14px] text-gray-600">단계에 맞춘 예시 그림</span>
       </div>
 
-      {/* 지도 그림 */}
-      <div className="relative mx-3 h-[176px] overflow-hidden rounded-lg ring-1 ring-slate-200">
-        <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
+      {/* 지도 그림: 카드에 남는 높이를 채움 */}
+      <div className="relative mx-3 min-h-[150px] flex-1 overflow-hidden rounded-lg ring-1 ring-slate-200">
+        <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
           <rect width="320" height="200" fill="#f1f4f8" />
-          {/* 구역 · 공원 */}
-          <path d="M0 70 L48 88 L30 140 L0 150Z" fill="#e8edf3" />
-          <path d="M108 120 L170 132 L160 200 L90 200Z" fill="#e8edf3" />
-          <rect x="262" y="40" width="58" height="56" rx="10" fill="#e8edf3" />
-          <ellipse cx="128" cy="150" rx="26" ry="16" fill="#dcefe1" />
-          <ellipse cx="290" cy="164" rx="22" ry="14" fill="#dcefe1" />
-          <ellipse cx="34" cy="108" rx="18" ry="12" fill="#dcefe1" />
-          {/* 강 */}
-          <path d="M-10 30 C50 14 110 44 180 26 S290 6 330 18" fill="none" stroke="#cfe3f6" strokeWidth="13" strokeLinecap="round" />
-          {/* 큰길 · 작은 길 */}
-          <path d="M-10 92 C80 100 180 70 330 80" fill="none" stroke="#fdf1c7" strokeWidth="6" />
-          <path d="M-10 92 C80 100 180 70 330 80" fill="none" stroke="#fae29a" strokeWidth="1" />
-          {['M40 0 L60 200', 'M110 0 L100 200', 'M190 40 L210 200', 'M0 160 L320 140', 'M150 0 L300 200', 'M0 48 L120 64'].map((p) => (
+          {/* 구역 · 공원 · 강 · 길 */}
+          <path d="M120 0 L200 0 L190 60 L110 70Z" fill="#e8edf3" />
+          <rect x="228" y="130" width="92" height="70" rx="10" fill="#e8edf3" />
+          <ellipse cx="150" cy="182" rx="30" ry="16" fill="#dcefe1" />
+          <ellipse cx="300" cy="40" rx="24" ry="14" fill="#dcefe1" />
+          <ellipse cx="20" cy="96" rx="20" ry="12" fill="#dcefe1" />
+          <path d="M-10 26 C60 10 120 40 190 22 S290 4 330 14" fill="none" stroke="#cfe3f6" strokeWidth="13" strokeLinecap="round" />
+          <path d="M-10 84 C80 92 180 62 330 70" fill="none" stroke="#fdf1c7" strokeWidth="6" />
+          {['M60 0 L74 200', 'M150 0 L140 200', 'M220 40 L232 200', 'M0 190 L320 172', 'M0 52 L130 62', 'M250 0 L320 120'].map((p) => (
             <path key={p} d={p} stroke="#fff" strokeWidth="3.5" fill="none" />
           ))}
 
@@ -125,54 +152,51 @@ export default function ProgressMap({ data, reduce, driver }) {
           <path d={ROUTE} fill="none" stroke="#a5b4cf" strokeWidth="3" strokeDasharray="1 6" strokeLinecap="round" strokeLinejoin="round" />
           {u != null && <path d={trail(u)} fill="none" stroke="#4338ca" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
 
-          {/* 기사님 출발지 */}
-          <circle cx={GARAGE[0]} cy={GARAGE[1]} r="4" fill="#fff" stroke="#94a3b8" strokeWidth="2" />
+          {/* 출발지 */}
+          <circle cx={GARAGE[0]} cy={GARAGE[1]} r="4.5" fill={departed ? '#4338ca' : '#fff'} stroke={departed ? '#fff' : '#94a3b8'} strokeWidth="2" />
 
           {/* 배차 대기: 상차지에서 퍼지는 원 */}
           {key === 'REQUESTED' && !reduce && [0, 1].map((n) => (
-            <circle key={n} cx={PICK[0]} cy={PICK[1]} r="26" fill="#f59e0b" fillOpacity=".18" stroke="#f59e0b" strokeOpacity=".5"
+            <circle key={n} cx={PICK[0]} cy={PICK[1]} r="24" fill="#f59e0b" fillOpacity=".18" stroke="#f59e0b" strokeOpacity=".5"
               className="origin-center [transform-box:fill-box] motion-safe:animate-[map-ping_2s_ease-out_infinite]" style={{ animationDelay: `${n}s` }} />
           ))}
 
-          <Pin at={PICK} label="상" fill={picked ? '#0891b2' : '#2563eb'} />
-          <Pin at={DROP} label="하" fill={done ? '#16a34a' : '#7c3aed'} />
+          <Pin at={PICK} letter="상" fill={picked ? '#0e7490' : '#2563eb'} done={picked} />
+          <Pin at={DROP} letter="하" fill={done ? '#15803d' : '#7c3aed'} done={dropped} />
+
+          {/* 이름표: 단계 줄과 같은 이름 · 시각 */}
+          {departed && <Tag x={GARAGE[0] + 12} y={GARAGE[1] + 12} anchor="start" name="출발" time={t(d.departedAt)} />}
+          <Tag x={PICK[0]} y={PICK[1] - 50} name="이천시 상차" time={picked ? t(d.pickedUpAt) : ''} strong={picked} />
+          <Tag x={DROP[0] + 34} y={DROP[1] - 50} anchor="end" name="강남구 하차" time={dropped ? t(d.deliveredAt) : ''} strong={dropped} />
 
           {/* 트럭 */}
           {pos && (
             <g transform={`translate(${pos[0].toFixed(1)} ${pos[1].toFixed(1)})`}>
               {moving && !reduce && <circle r="12" fill="#4338ca" fillOpacity=".25" className="origin-center [transform-box:fill-box] motion-safe:animate-[map-ping_1.6s_ease-out_infinite]" />}
-              <circle r="13" fill="#0f172a" fillOpacity=".12" cy="1.5" />
-              <circle r="12" fill={key === 'PENDING' ? '#94a3b8' : done ? '#16a34a' : '#4338ca'} stroke="#fff" strokeWidth="2.5" />
-              {done ? (
-                <path d="M-5 0.5l3.5 3.5 6.5-7" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-              ) : (
-                <g fill="#fff">
-                  <rect x="-7" y="-4.5" width="8.5" height="7" rx="1" />
-                  <path d="M2.5 -2h2.8l2.2 2.4V2.5h-5z" />
-                  <circle cx="-4" cy="4" r="1.6" />
-                  <circle cx="4.5" cy="4" r="1.6" />
-                </g>
-              )}
+              <circle r="12" fill="#0f172a" fillOpacity=".12" cy="1.5" />
+              <circle r="11" fill={key === 'PENDING' ? '#94a3b8' : '#4338ca'} stroke="#fff" strokeWidth="2.5" />
+              <g fill="#fff">
+                <rect x="-6.5" y="-4" width="8" height="6.5" rx="1" />
+                <path d="M2.5 -1.8h2.6l2 2.2V2.5h-4.6z" />
+                <circle cx="-3.6" cy="3.6" r="1.5" />
+                <circle cx="4.2" cy="3.6" r="1.5" />
+              </g>
             </g>
           )}
         </svg>
 
-        {/* 지명 (글자 14px · 흰 테) */}
-        <span className="pointer-events-none absolute left-[3%] top-[48%] rounded bg-white/90 px-1.5 text-[14px] font-semibold leading-5 text-slate-700 ring-1 ring-slate-200">강남구 · 하차</span>
-        <span className="pointer-events-none absolute right-[3%] top-[22%] rounded bg-white/90 px-1.5 text-[14px] font-semibold leading-5 text-slate-700 ring-1 ring-slate-200">이천시 · 상차</span>
-
-        {/* 지금 단계 한 줄 */}
-        <span key={key} className="absolute bottom-2 left-2 inline-flex h-8 items-center gap-2 rounded-full bg-white pl-2.5 pr-3 text-[14px] font-semibold text-slate-900 shadow-[0_4px_12px_rgba(15,23,42,0.14)] ring-1 ring-slate-200 motion-safe:animate-[co-up_320ms_var(--co-eo)_both]">
-          <span className={`h-2 w-2 rounded-full ${phase.dot}`} />{phase.text}
+        {/* 지금 단계 (단계 줄의 "지금" 칸과 같은 때 바뀜) */}
+        <span key={key} className="absolute bottom-2 right-2 inline-flex h-8 items-center gap-2 rounded-full bg-white pl-2.5 pr-3 text-[14px] font-semibold text-slate-900 shadow-[0_4px_12px_rgba(15,23,42,0.14)] ring-1 ring-slate-200 motion-safe:animate-[co-up_320ms_var(--co-eo)_both]">
+          <span className={`h-2 w-2 rounded-full ${done ? 'bg-green-600' : key === 'REQUESTED' || key === 'PENDING' ? 'bg-amber-500' : 'bg-indigo-600'}`} />
+          {NOW_TEXT[key]}
         </span>
       </div>
-      <p className="px-4 pt-1.5 text-right text-[14px] text-slate-600">단계에 맞춘 예시 그림이에요</p>
 
       {/* 배차 기사 한 줄 */}
-      <div className="mt-2 flex items-center gap-3 border-t border-gray-100 px-4 py-3">
+      <div className="mt-3 flex items-center gap-3 border-t border-gray-100 px-4 py-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gray-200 text-[16px] font-bold text-gray-700">{driver.driverName.slice(0, 1)}</span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-bold leading-5 text-gray-900">{driver.driverName} 기사님</p>
+          <p className="truncate text-[15px] font-bold leading-5 text-gray-900">{driver.driverName} 기사님{key === 'REQUESTED' && <span className="ml-1.5 text-[14px] font-medium text-gray-600">지원함</span>}</p>
           <p className="mt-0.5 flex items-center gap-1.5 text-[14px] leading-5 text-gray-600"><PlateChip number={driver.plateNumber} /><span className="truncate">카고 1톤</span></p>
         </div>
         {key === 'REQUESTED' ? (
@@ -187,16 +211,5 @@ export default function ProgressMap({ data, reduce, driver }) {
         )}
       </div>
     </div>
-  )
-}
-
-/** 상차 · 하차 핀 (물방울 모양 + 글자 한 자) */
-function Pin({ at: [x, y], label, fill }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <ellipse cx="0" cy="1" rx="5" ry="2" fill="#0f172a" fillOpacity=".15" />
-      <path d="M0 0 C-3 -6 -11 -10 -11 -18 a11 11 0 0122 0 C11 -10 3 -6 0 0z" fill={fill} stroke="#fff" strokeWidth="2" className="transition-[fill] duration-500" />
-      <text x="0" y="-13.5" textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff" fontFamily="inherit">{label}</text>
-    </g>
   )
 }
