@@ -85,9 +85,9 @@ const STORY = [
   { short: '하차와 완료 확인', t: '하차가 끝나면\n완료 확인으로 마무리해요', d: '기사님이 하차를 마치면 화주가 완료 확인을 눌러 운송을 끝내요. 운송 기록과 요금은 그대로 남아요.', phases: [5, 6] },
 ]
 const HOLD_MS = 1600 // 한 단계 안에서 다음 장면으로 넘어가는 간격
-const BASE_W = 1120 // 노트북 원래 폭. 오른쪽 칸이 좁으면 통째로 줄여서 넣음 (글자 배치가 깨지지 않게)
+const BASE_W = 1120 // 노트북 원래 폭. 오른쪽 칸 폭에 맞춰 통째로 줄이거나 키움 (글자 배치가 깨지지 않게, 화면 높이를 넘지 않게)
 
-/** 안쪽을 BASE_W 폭으로 그린 뒤 바깥 칸 폭 · 화면 높이에 맞춰 통째로 줄임. 바깥 높이는 줄인 높이로 */
+/** 안쪽을 BASE_W 폭으로 그린 뒤 바깥 칸 폭 · 화면 높이에 맞춰 통째로 줄이거나 키움. 바깥 높이는 맞춘 높이로 */
 function useFit(outer, inner) {
   const [fit, setFit] = useState({ s: 1, h: 0 })
   useLayoutEffect(() => {
@@ -96,7 +96,7 @@ function useFit(outer, inner) {
     if (!o || !i) return undefined
     const read = () => {
       const h = i.offsetHeight
-      const s = Math.min(1, o.clientWidth / BASE_W, h ? (window.innerHeight - 140) / h : 1)
+      const s = Math.min(o.clientWidth / BASE_W, h ? (window.innerHeight - 140) / h : 1)
       setFit({ s, h: h * s })
     }
     read()
@@ -117,7 +117,8 @@ function useFit(outer, inner) {
 //     화면에 로고 → 화면 켜짐 · 바탕이 밝아지고 제목
 //     재생 중에는 아래로 더 내려도 화면이 연출 자리(T_HOLD)에 머묾 (setScrollCeiling). 위로는 언제든 올라갈 수 있고,
 //     T_AUTO 보다 조금 더 위로 올라가면 처음 상태로 (다시 내려오면 다시 재생)
-//     바로가기 · 스크롤바 끌기 · End 키처럼 한 번에 멀리 건너뛰어 온 경우, 이미 한 번 본 경우(이 탭)는 재생 없이 끝 모습으로
+//     바로가기 · 스크롤바 끌기 · End 키처럼 한 번에 멀리 건너뛰어 온 경우는 재생 없이 끝 모습으로
+//     이미 한 번 본 경우(이 탭)는 짧게: 로고 장면까지 그대로 → 심볼이 빛 점이 되어 휴대폰 없이 바로 노트북으로 (AUTO_B)
 //     재생 중에는 아래 가운데 [건너뛰기]
 //   스크롤: 제목 → 이용 방법 1~4단계 (단계마다 한 화면). 노트북 안 장면은 자동으로 하나씩 (건너뛰지 않음)
 const T_AUTO = 0.9 // 선이 70%에 닿는 자리 = 자동 재생 시작
@@ -126,7 +127,9 @@ const T_RESET = T_AUTO - 0.25 // 이보다 위로 올라가면 처음 상태로
 const T_INTRO_END = T_HOLD + 0.45 // 제목이 보이는 끝 (그 뒤 같은 자리에 단계 글)
 const T_STEP0 = T_HOLD + 0.9 // 1단계 자리
 const T_MAX = T_STEP0 + 3.6 // 4단계도 한 화면 남짓 머묾
-const SNAP_T = [T_HOLD, T_STEP0, T_STEP0 + 1, T_STEP0 + 2, T_STEP0 + 3] // 섹션 맞춤이 멈출 자리 (제목 · 단계마다)
+const T_ABSORB = T_STEP0 + 3.15 // 이보다 아래: 왼쪽 글이 노트북 화면으로 들어가고 뚜껑이 닫힘 (시간 애니메이션, 위로 가면 되돌아옴)
+// 섹션 맞춤이 멈출 자리 (제목 · 단계마다 · 섹션 끝 = 노트북이 닫히는 자리: 길이는 그대로, 닫히는 걸 다 보고 다음 섹션으로)
+const SNAP_T = [T_HOLD, T_STEP0, T_STEP0 + 1, T_STEP0 + 2, T_STEP0 + 3, T_MAX]
 // 자동 재생 시각표 (ms)
 const AUTO = {
   snap: [0, 1700], // 로고 장면 마무리 (BrandScene)
@@ -142,6 +145,17 @@ const AUTO = {
   text: [9000, 9400], // 제목
   end: 9500,
 }
+// 두 번째부터(이 탭에서 이미 봄): 로고 장면까지만 그대로 → 심볼이 빛 점으로 줄어들어 휴대폰 없이 바로 노트북 화면으로
+const AUTO_B = {
+  snap: [0, 1700],
+  exit: [2100, 2800], // 글이 빠지고 심볼이 가운데에서 빛 점으로
+  shown: 2300, lid: 2450, // 노트북 본체 → 뚜껑 열림
+  send: [3200, 3750], // 빛 점이 노트북 화면으로
+  logo: 3750, on: 4300,
+  text: [4400, 4800],
+  end: 4900,
+}
+const DOT = 14 // 두 번째 재생에서 심볼이 줄어드는 빛 점 크기
 const CATCH_MS = 420 // 스크롤이 단계를 앞질렀을 때 노트북 화면이 장면을 하나씩 따라가는 간격 (건너뛰지 않되 너무 늦지 않게)
 const PHONE_W = 268
 const PHONE_H = 560
@@ -149,7 +163,7 @@ const BOOT = 72 // 휴대폰 켜짐 화면의 로고 크기 (DeviceIntro PhoneBo
 const FEE_1024 = calcFee({ km: 35, ton: '1' }).total
 const DARK = 'var(--color-slate-950)'
 const easeIn = (x) => x * x * x
-// 자동 재생은 한 번 보면(끝까지 보거나 건너뛰면) 이 탭에서는 다시 하지 않음 → 위로 올렸다 내려와도 끝 모습
+// 자동 재생을 한 번 보면(끝까지 보거나 건너뛰면) 이 탭에서는 다음부터 짧게 (AUTO_B: 로고 장면 → 바로 노트북)
 const SEEN_KEY = 'hwm-how-seen'
 const seen = () => { try { return sessionStorage.getItem(SEEN_KEY) === '1' } catch { return false } }
 const markSeen = () => { try { sessionStorage.setItem(SEEN_KEY, '1') } catch { /* 저장 못 하면 다음에 또 재생 */ } }
@@ -175,7 +189,9 @@ function HowLive() {
   // 자동 재생: idle(아직) → playing(재생 중, ms 가 흐름) → done(끝 모습)
   const [phase, setPhase] = useState('idle')
   const [ms, setMs] = useState(0)
+  const [brief, setBrief] = useState(false) // 짧은 재생 (AUTO_B)
   const phaseRef = useRef('idle')
+  const P = brief ? AUTO_B : AUTO
 
   useEffect(() => {
     let raf = 0
@@ -189,8 +205,9 @@ function HowLive() {
       if (p === 'idle' && v >= T_AUTO) {
         // 바로가기(앵커)나 스크롤바 끌기 · End 키처럼 한 번에 멀리 건너뛴 경우는 재생 없이 끝 모습 (붙잡아 되돌리지 않음),
         // 휠 · 트랙패드로 내려왔으면(빨리 내려도 한 프레임에 한 화면 넘게는 안 감) 재생
-        const jumped = Date.now() - Number(document.documentElement.dataset.anchorJump || 0) < 2000 || v > T_HOLD + 1 || seen()
-        if (jumped) { phaseRef.current = 'done'; setPhase('done'); setMs(AUTO.end) } else { phaseRef.current = 'playing'; setPhase('playing'); setMs(0) }
+        //   이미 한 번 봤으면 짧게(로고 장면 → 바로 노트북)
+        const jumped = Date.now() - Number(document.documentElement.dataset.anchorJump || 0) < 2000 || v > T_HOLD + 1
+        if (jumped) { phaseRef.current = 'done'; setPhase('done'); setBrief(false); setMs(AUTO.end) } else { phaseRef.current = 'playing'; setPhase('playing'); setBrief(seen()); setMs(0) }
       } else if (p !== 'idle' && v < T_RESET) {
         phaseRef.current = 'idle'
         setPhase('idle')
@@ -223,17 +240,18 @@ function HowLive() {
     if (phase !== 'playing') return undefined
     const el = secRef.current
     if (el) setScrollCeiling(Math.round(el.getBoundingClientRect().top + window.scrollY + T_HOLD * window.innerHeight))
+    const end = brief ? AUTO_B.end : AUTO.end
     const t0 = performance.now()
     let raf = 0
     const tick = (now) => {
       const v = now - t0
-      if (v >= AUTO.end) { markSeen(); setMs(AUTO.end); phaseRef.current = 'done'; setPhase('done'); return }
+      if (v >= end) { markSeen(); setMs(end); phaseRef.current = 'done'; setPhase('done'); return }
       setMs(v)
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(raf); setScrollCeiling(null) }
-  }, [phase])
+  }, [phase, brief])
 
   // 단계 (스크롤 자리) · 노트북 화면 장면 k
   //   장면은 늘 한 칸씩만 앞으로 감: 스크롤이 단계를 앞질렀으면 CATCH_MS 마다 하나씩 따라가고(빨리 내려도 상차 → 하차 → 완료를 건너뛰지 않음),
@@ -257,7 +275,7 @@ function HowLive() {
   const cx = w / 2
   const cy = h / 2 + 12
   const A = (range) => seg(ms, range[0], range[1])
-  const dark = t > 0.12 && ms < AUTO.on // 바탕: 검정 ↔ 흰색 (시간으로 바뀜)
+  const dark = t > 0.12 && ms < P.on // 바탕: 검정 ↔ 흰색 (시간으로 바뀜)
   // 휴대폰: 아래에서 올라와 가운데 → (수락 뒤) 살짝 들림 → 뒤로 기울며 바닥 틈으로 쏙
   const rise = ease(A(AUTO.exit))
   const wind = ease(A(AUTO.wind))
@@ -268,33 +286,33 @@ function HowLive() {
   const tilt = 6 * wind + 30 * sink // 뒤로 젖힘 (rotateX)
   const pScale = 1 + 0.02 * wind - 0.14 * sink
   const sinking = ms >= AUTO.wind[0] // 틈 아래는 잘라서 쏙 들어가 보이게
-  const phoneOn = ms > AUTO.exit[0] - 50 && ms < AUTO.sink[1] + 40
+  const phoneOn = !brief && ms > AUTO.exit[0] - 50 && ms < AUTO.sink[1] + 40
   const boot = 1 - A(AUTO.boot)
   const stage = ms < AUTO.in ? 'idle' : ms < AUTO.aim ? 'in' : ms < AUTO.tap ? 'aim' : ms < AUTO.done ? 'tap' : 'done'
   // 바닥 틈: 나타남 → 휴대폰이 다 들어간 순간 번쩍 → 가운데로 모여 빛 점
   const slotIn = ease(seg(ms, AUTO.slot[0], AUTO.slot[0] + 250))
   const flash = Math.sin(Math.PI * seg(ms, AUTO.sink[1] - 60, AUTO.sink[1] + 220))
   const gather = ease(seg(ms, AUTO.sink[1] + 50, AUTO.slot[1]))
-  const slotOn = ms > AUTO.slot[0] && ms < AUTO.slot[1]
-  // 빛 점: 틈 가운데 → 노트북 화면 가운데 (포물선)
-  const send = ease(A(AUTO.send))
-  const dotOn = ms > AUTO.slot[1] - 60 && ms < AUTO.send[1]
+  const slotOn = !brief && ms > AUTO.slot[0] && ms < AUTO.slot[1]
+  // 빛 점: 틈 가운데(짧은 재생은 로고 자리 = 화면 가운데) → 노트북 화면 가운데 (포물선)
+  const send = ease(A(P.send))
+  const dotOn = brief ? ms > AUTO_B.exit[1] - 40 && ms < AUTO_B.send[1] : ms > AUTO.slot[1] - 60 && ms < AUTO.send[1]
   const dotX = mix(cx, sx, send)
-  const dotY = mix(slotY, sy - sh * 0.08, send) - Math.sin(send * Math.PI) * 140
-  const power = ms >= AUTO.on ? 'on' : ms >= AUTO.logo ? 'logo' : 'off'
-  const textIn = ease(A(AUTO.text))
+  const dotY = mix(brief ? cy : slotY, sy - sh * 0.08, send) - Math.sin(send * Math.PI) * 140
+  const wait = brief ? 0.18 * Math.sin(Math.max(0, ms - AUTO_B.exit[1]) / 140) * (1 - send) : 0 // 노트북이 열리는 동안 숨 쉬듯
+  const power = ms >= P.on ? 'on' : ms >= P.logo ? 'logo' : 'off'
+  const textIn = ease(A(P.text))
   const intro = t < T_INTRO_END // 제목은 노트북이 켜진 직후 한 번만, 그 뒤 같은 자리에 단계 글
-  // 노트북을 오른쪽 여백까지 넓혀 조금 더 크게 (토스처럼 화면 오른쪽 가까이까지)
-  const bleed = Math.max(0, (w - 1440) / 2) + 40 - 16
-  // 섹션 끝(4단계 뒤 남은 스크롤, 길이는 그대로): 왼쪽 글이 작아지며 노트북 화면 속으로 빨려 들어가고 → 뚜껑이 닫힘 (스크롤 따라, 되감기 가능)
-  const out = ease(seg(t, T_STEP0 + 3.12, T_MAX))
-  const suck = ease(seg(out, 0, 0.6))
-  const close = ease(seg(out, 0.4, 1))
-  const screenX = sx
-  const screenY = sy - sh * 0.1
+  // 노트북을 화면 오른쪽 끝 가까이까지 넓혀 크게 (글과의 사이도 조금 좁힘). 닫힌 뚜껑은 원근 때문에 본체보다 살짝 넓어 보여서 그만큼(28px)은 비워 둠
+  const bleed = Math.max(0, (w - 1440) / 2) + 40 - 28
+  // 섹션 끝(4단계 뒤, 길이는 그대로): 왼쪽 글이 살짝 떠올랐다가 곡선을 그리며 작아져 노트북 화면 속으로 빨려 들어가고 → 뚜껑이 닫힘
+  //   스크롤 자리(T_ABSORB)를 넘으면 시간 애니메이션으로 끝까지 (CSS 전환, 위로 가면 뚜껑이 열리고 글이 되돌아옴)
+  const absorbed = phase === 'done' && t >= T_ABSORB
+  const dx = sx - tx
+  const dy = sy - sh * 0.1 - ty
 
   // 건너뛰기: 바로 끝 모습으로 (이 탭에서는 다시 재생하지 않음)
-  const skip = () => { markSeen(); setMs(AUTO.end); phaseRef.current = 'done'; setPhase('done') }
+  const skip = () => { markSeen(); setMs(P.end); phaseRef.current = 'done'; setPhase('done') }
 
   const goStep = useCallback((n) => {
     const el = secRef.current
@@ -314,13 +332,23 @@ function HowLive() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ opacity: textIn, background: 'radial-gradient(55% 60% at 68% 55%, var(--color-indigo-50), transparent 70%)' }} />
 
         {/* 이용 방법 판: 왼쪽 글 · 오른쪽 노트북 자리 */}
-        <div className={`relative mx-auto grid h-full w-full ${WIDE} grid-cols-[minmax(0,0.45fr)_minmax(0,1fr)] items-center gap-12 px-10 pt-16 xl:gap-16`}>
+        <div className={`relative mx-auto grid h-full w-full ${WIDE} grid-cols-[minmax(0,0.42fr)_minmax(0,1fr)] items-center gap-8 px-10 pt-16 xl:gap-10`}>
           {/* 왼쪽 위 한 자리: 처음엔 제목, 스크롤하면 제목이 위로 빠지고 그 자리에 단계 글이 아래에서 올라옴 */}
-          <div className="relative h-full" style={{ opacity: textIn, visibility: textIn > 0 ? 'visible' : 'hidden' }}>
+          <div className="relative z-30 h-full" style={{ opacity: textIn, visibility: textIn > 0 ? 'visible' : 'hidden' }}>
+            <div ref={textRef} className="absolute inset-x-0 top-[9svh]">
+            {/* 빨려 들어감: 가로 · 세로를 다른 곡선으로 움직여 포물선 (세로는 살짝 떠올랐다 내려감) → 크기 · 흐림 · 투명 */}
+            <div style={{ translate: absorbed ? `${dx}px 0` : '0 0', transition: `translate ${absorbed ? '900ms cubic-bezier(.55,0,.25,1)' : '700ms cubic-bezier(.2,.8,.2,1) 350ms'}` }}>
+            <div style={{ translate: absorbed ? `0 ${dy}px` : '0 0', transition: `translate ${absorbed ? '900ms cubic-bezier(.45,-0.6,.55,1)' : '700ms cubic-bezier(.2,.8,.2,1) 350ms'}` }}>
             <div
-              ref={textRef}
-              className="absolute inset-x-0 top-[9svh]"
-              style={suck > 0 ? { transform: `translate(${(screenX - tx) * suck}px, ${(screenY - ty) * suck}px) scale(${1 - 0.88 * suck})`, transformOrigin: '50% 160px', opacity: 1 - seg(suck, 0.55, 1), filter: `blur(${2 * seg(suck, 0.4, 1)}px)` } : undefined}
+              style={{
+                scale: absorbed ? '0.05' : '1',
+                opacity: absorbed ? 0 : 1,
+                filter: absorbed ? 'blur(3px)' : 'blur(0px)',
+                transformOrigin: '50% 160px',
+                transition: absorbed
+                  ? 'scale 900ms cubic-bezier(.6,0,.35,1), opacity 320ms ease-in 580ms, filter 600ms ease-in 200ms'
+                  : 'scale 700ms cubic-bezier(.2,.8,.2,1) 350ms, opacity 300ms ease-out 350ms, filter 500ms ease-out 350ms',
+              }}
             >
               <div className={SWAP} style={{ translate: intro ? '0 0' : '0 -56px', opacity: intro ? 1 : 0 }} inert={!intro}>
                 <p className={EYEBROW}>이용 방법</p>
@@ -335,13 +363,16 @@ function HowLive() {
                 <StepText step={step} go={goStep} />
               </div>
             </div>
+            </div>
+            </div>
+            </div>
           </div>
 
           {/* 노트북: 본체가 나타나고 뚜껑이 경첩을 축으로 열린 뒤 화면이 켜짐 (DeviceIntro Laptop 의 3D 뚜껑) */}
           <div ref={slotRef} aria-hidden="true" style={{ marginRight: -bleed }}>
             <div ref={outerRef} style={{ height: fit.h || undefined }}>
               <div ref={innerRef} style={{ width: BASE_W, transform: `scale(${fit.s})`, transformOrigin: 'top left' }}>
-                <Laptop shown={ms >= AUTO.shown} open={ms >= AUTO.lid} power={power} close={close}><HowScreen k={k} /></Laptop>
+                <Laptop shown={ms >= P.shown} open={ms >= P.lid} power={power} closed={absorbed}><HowScreen k={k} /></Laptop>
               </div>
             </div>
           </div>
@@ -376,7 +407,7 @@ function HowLive() {
           <span
             aria-hidden="true"
             className="pointer-events-none absolute left-0 top-0 h-4 w-4 rounded-full bg-peach-300 shadow-[0_0_28px_8px_rgba(255,176,142,0.5)]"
-            style={{ transform: `translate(${dotX - 8}px, ${dotY - 8}px) scale(${mix(1, 1.6, Math.sin(send * Math.PI))})` }}
+            style={{ transform: `translate(${dotX - 8}px, ${dotY - 8}px) scale(${mix(1, 1.6, Math.sin(send * Math.PI)) + wait})` }}
           />
         )}
 
@@ -392,8 +423,8 @@ function HowLive() {
           </button>
         )}
 
-        {/* 로고 장면 (휴대폰 위에 겹침: 심볼이 휴대폰 화면 가운데로 줄어 들어감) */}
-        {ms < AUTO.exit[1] + 100 && <BrandLayer w={w} h={h} load={seg(t, 0.1, T_AUTO)} tl={A(AUTO.snap)} exit={A(AUTO.exit)} to={{ x: px, y: py, size: BOOT }} />}
+        {/* 로고 장면 (휴대폰 위에 겹침: 심볼이 휴대폰 화면 가운데로 줄어 들어감. 짧은 재생은 가운데 빛 점으로) */}
+        {ms < P.exit[1] + 100 && <BrandLayer w={w} h={h} load={seg(t, 0.1, T_AUTO)} tl={A(P.snap)} exit={A(P.exit)} to={brief ? { x: cx, y: cy, size: DOT } : { x: px, y: py, size: BOOT }} />}
       </div>
     </section>
   )

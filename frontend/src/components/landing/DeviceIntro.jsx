@@ -137,20 +137,37 @@ export const PhoneBody = memo(function PhoneBody({ stage, fee, boot = 0, bootMar
 })
 
 /**
- * 화주 노트북. shown = 보임, open = 뚜껑 열림, power = off · logo · on
- * close = 0~1: 스크롤 따라 뚜껑을 닫음 (0 이면 open 을 따름, 0 보다 크면 그 비율만큼 닫힌 각도로 바로 — 전환 없음)
- * 뚜껑은 아래 모서리(경첩)를 축으로 앞으로 눕혀져 있다가(-88°) 세워짐. 화면 안 children = 예시 창
+ * 화주 노트북. shown = 보임, open = 뚜껑 열림, power = off · logo · on, closed = 다 쓴 뒤 다시 닫음 (이용 방법 끝)
+ * 뚜껑은 아래 모서리(경첩)를 축으로 앞으로 완전히 눕혀져(-90°) 본체 위에 덮여 있다가 세워짐.
+ * 눈높이를 경첩보다 조금 위(perspectiveOrigin)에 두어, 닫혀 있을 때는 뚜껑 뒷면(은색)이 본체 위를 덮은 모습으로 보임.
+ * 뚜껑 두께: 앞판 뒤로 회색 판 몇 장 + 은색 뒷판 (translateZ, preserve-3d) → 열리고 닫히는 동안 종이처럼 얇아 보이지 않음. children = 예시 창
  */
+const LID_T = 9 // 뚜껑 두께(px)
+const LAYERS = [1.5, 3, 4.5, 6, 7.5] // 앞판과 뒷판 사이 회색 판 (옆에서 볼 때 두께 면)
 // 안 보일 때도 opacity 0.001 · 뚜껑 will-change: 처음 나타나 뚜껑이 열리는 순간 화면을 새로 그리느라 끊기지 않게 미리 그려 둠
-export function Laptop({ shown, open, power, close = 0, children }) {
+export function Laptop({ shown, open, power, closed = false, children }) {
+  const up = open && !closed
   return (
     <div className="mx-auto w-full max-w-[1120px]" style={{ opacity: shown ? 1 : 0.001, transition: 'opacity 450ms ease' }}>
-      <div style={{ perspective: '6000px', perspectiveOrigin: '50% 100%' }}>
+      <div className="relative z-20" style={{ perspective: '6000px', perspectiveOrigin: '50% 40%' }}>
         {/* 뚜껑(화면) */}
         <div
           className="relative mx-auto w-[93%] rounded-t-[24px] rounded-b-[6px] bg-[linear-gradient(180deg,#34373f_0%,#1b1d22_60%,#121317_100%)] p-[12px] pb-[16px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),inset_0_1px_0_rgba(255,255,255,0.18),0_40px_70px_-30px_rgba(15,23,42,0.5)]"
-          style={{ transformOrigin: '50% 100%', transform: `rotateX(${close > 0 ? -88 * close : open ? 0 : -88}deg)`, transition: close > 0 ? 'none' : `transform 1200ms cubic-bezier(.25,.8,.2,1)`, willChange: 'transform' }}
+          style={{
+            transformOrigin: '50% 100%',
+            transformStyle: 'preserve-3d',
+            backfaceVisibility: 'hidden', // 닫혔을 때 화면 면이 뒤집혀 비쳐 보이지 않게 (두께 판 · 뒷판은 그대로 보임)
+            transform: `rotateX(${up ? 0 : -90}deg)`,
+            // 닫을 때: 글이 화면으로 들어간 뒤 천천히 덮음 · 다시 열 때: 바로
+            transition: closed ? 'transform 1000ms cubic-bezier(.45,0,.2,1) 450ms' : open ? 'transform 1200ms cubic-bezier(.25,.8,.2,1)' : 'none',
+            willChange: 'transform',
+          }}
         >
+          {/* 뚜껑 두께: 회색 판을 얇게 겹쳐 둥근 모서리까지 두께가 이어져 보이게 → 맨 뒤 은색 뒷판 */}
+          {LAYERS.map((z) => (
+            <span key={z} aria-hidden="true" className="absolute inset-0 rounded-t-[24px] rounded-b-[6px] bg-[#a9aeb7]" style={{ transform: `translateZ(-${z}px)` }} />
+          ))}
+          <span aria-hidden="true" className="absolute inset-0 rounded-t-[24px] rounded-b-[6px] bg-[linear-gradient(180deg,#e9ebef_0%,#d5d9df_55%,#c3c8cf_100%)] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]" style={{ transform: `translateZ(-${LID_T}px)` }} />
           {/* 카메라 */}
           <span className="absolute left-1/2 top-[4px] h-[5px] w-[5px] -translate-x-1/2 rounded-full bg-[#06070a] shadow-[0_0_0_1px_rgba(255,255,255,0.08),inset_0_0_1px_1px_rgba(80,100,160,0.6)]" />
           <div className="relative overflow-hidden rounded-[8px] bg-black">
