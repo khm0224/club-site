@@ -181,14 +181,22 @@ export default function CompanyLayout() {
       .then((res) => { if (seq === countSeq.current) setCounts(res.data ?? null) })
       .catch(() => { if (seq === countSeq.current) setCounts(null) })
   }, [])
-  // 처음 + 화면을 옮길 때
-  useEffect(() => { refreshCounts() }, [pathname, search, refreshCounts])
-  // 1분마다 (탭이 안 보이면 쉼) + 탭으로 돌아왔을 때
+  // 대시보드는 자기도 1분마다 같은 getSummary 를 부르므로, 그 결과를 받아 건수에 바로 씀 (applyCounts) → 같은 요청을 두 번 보내지 않음
+  const applyCounts = useCallback((s) => {
+    ++countSeq.current // 이미 보낸 요청의 늦은 응답은 버림
+    setCounts(s ?? null)
+  }, [])
+  const onDashboard = pathname === '/company' || pathname === '/company/'
+  const dashRef = useRef(onDashboard)
+  useEffect(() => { dashRef.current = onDashboard }, [onDashboard])
+  // 처음 + 화면을 옮길 때 (대시보드면 대시보드가 불러온 값을 씀)
+  useEffect(() => { if (!onDashboard) refreshCounts() }, [pathname, search, onDashboard, refreshCounts])
+  // 1분마다 (탭이 안 보이면 쉼) + 탭으로 돌아왔을 때. 대시보드에서는 쉼 (대시보드가 같은 값을 받아 넘겨줌)
   useEffect(() => {
-    const t = setInterval(() => { if (!document.hidden) refreshCounts() }, COUNT_POLL_MS)
-    const onVisible = () => { if (!document.hidden) refreshCounts() }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible) }
+    const tick = () => { if (!document.hidden && !dashRef.current) refreshCounts() }
+    const t = setInterval(tick, COUNT_POLL_MS)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [refreshCounts])
 
   // 서랍이 열린 채 창이 lg 이상으로 넓어지면 닫음 (lg 에서는 서랍이 안 보이는데 스크롤이 막힌 채 남지 않게)
@@ -291,7 +299,7 @@ export default function CompanyLayout() {
           {needsReverify(me) && pathname !== '/company/verify' && <VerifyBanner skin="office" reverify to="/company/verify" what="운송 요청을 등록" />}
           {/* 화면을 옮길 때 사이드바는 그대로 두고 본문만 불러오기 표시 */}
           {/* 본문에서 에러가 나도 메뉴는 그대로, 본문만 휴게소 안내 (화면을 옮기면 다시 그림) */}
-          <ErrorBoundary key={pathname} home="/company"><Suspense fallback={<Loading />}><Outlet context={{ me, reloadMe, refreshCounts }} /></Suspense></ErrorBoundary>
+          <ErrorBoundary key={pathname} home="/company"><Suspense fallback={<Loading />}><Outlet context={{ me, reloadMe, refreshCounts, applyCounts }} /></Suspense></ErrorBoundary>
         </div>
       </main>
     </div>

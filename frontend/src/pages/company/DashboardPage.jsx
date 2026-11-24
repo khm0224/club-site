@@ -64,7 +64,7 @@ export default function DashboardPage() {
   const [toast, setToast] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [confirm, confirmDialog] = useConfirm()
-  const { me, refreshCounts } = useLayoutMe() // refreshCounts: 틀(사이드바) 상태 건수 다시 불러오기
+  const { me, refreshCounts, applyCounts } = useLayoutMe() // refreshCounts: 틀(사이드바) 상태 건수 다시 불러오기 · applyCounts: 받은 숫자를 사이드바에 바로
   const reverify = needsReverify(me) // 승인은 그대로, 본인인증만 풀림 → 다시 할 때까지 요청 등록 불가
   const locked = me != null && (me.verificationStatus !== 'APPROVED' || reverify) // 인증 전: "인증하고 요청하기"로
   const [perm, setPerm] = useState(() => (CAN_NOTIFY ? Notification.permission : 'denied'))
@@ -91,11 +91,12 @@ export default function DashboardPage() {
     try {
       const [summaryRes, list] = await fetchAll()
       apply(summaryRes.data, list)
+      applyCounts(summaryRes.data)
       setError('')
     } catch (err) {
       setError(errorMessage(err))
     }
-  }, [])
+  }, [applyCounts])
 
   // 처음 한 번
   useEffect(() => {
@@ -104,6 +105,7 @@ export default function DashboardPage() {
       try {
         const [summaryRes, list] = await fetchAll()
         apply(summaryRes.data, list)
+        applyCounts(summaryRes.data)
       } catch (err) {
         setError(errorMessage(err))
       } finally {
@@ -113,7 +115,7 @@ export default function DashboardPage() {
     first()
     const t = setInterval(() => setNow(Date.now()), 60000)
     return () => { clearInterval(t); clearTimeout(flashTimer.current) }
-  }, [])
+  }, [applyCounts]) // applyCounts 는 틀이 한 번 만든 함수라 바뀌지 않음 → 처음 한 번만 실행
 
   // 숫자 확인 (탭이 안 보이면 쉼). 바뀌었으면 네 목록을 다시 받아 바뀐 줄 강조 + 알림
   const check = useCallback(async () => {
@@ -125,6 +127,7 @@ export default function DashboardPage() {
         return
       }
       const s = (await getSummary()).data
+      applyCounts(s) // 사이드바 건수도 같은 응답으로 (틀은 대시보드에서 따로 부르지 않음)
       const before = prev.current
       if (COUNT_KEYS.every((k) => s[k] === before[k])) {
         setCheckedAt(Date.now())
@@ -134,7 +137,6 @@ export default function DashboardPage() {
       const old = prevRows.current
       const oldTodo = prevTodo.current
       apply(s, list) // 둘 다 받은 뒤에 바꿈 → 목록을 못 받으면 다음 확인 때 같은 바뀜을 다시 알림
-      refreshCounts() // 바뀜을 찾았으면 사이드바 건수도
       // 직전 응답과 id · 상태 비교 → 바뀐 줄 (새로 생긴 줄 포함)
       const hit = list.filter((r) => old.get(r.shipmentId) !== r.status)
       clearTimeout(flashTimer.current)
@@ -156,7 +158,7 @@ export default function DashboardPage() {
     } finally {
       busy.current = false
     }
-  }, [load, refreshCounts])
+  }, [load, applyCounts])
 
   // 1분마다 + 탭이 다시 보일 때 바로 한 번
   useEffect(() => {

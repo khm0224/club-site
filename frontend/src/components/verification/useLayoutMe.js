@@ -6,11 +6,12 @@ import { useOutletContext } from 'react-router-dom'
  * reloadMe: 인증을 마친 뒤 호출 → 배너 · 잠금이 바로 풀림 (쿠키에 저장하지 않음 — 로드맵 7장 userSlice)
  * refreshCounts: 화주 틀(CompanyLayout) 사이드바 상태 건수를 다시 불러옴 (취소 · 선정 · 직접 배차 · 배차 취소 · 완료 확인 뒤).
  *   기사 틀에는 없음 → 없으면 아무것도 안 함
+ * applyCounts(summary): 이미 받은 getSummary 응답으로 사이드바 건수를 바로 바꿈 (대시보드가 씀, 같은 요청을 두 번 보내지 않게)
  */
 const noop = () => {}
 export const useLayoutMe = () => {
   const ctx = useOutletContext() ?? { me: undefined, reloadMe: noop }
-  return ctx.refreshCounts ? ctx : { ...ctx, refreshCounts: noop }
+  return { refreshCounts: noop, applyCounts: noop, ...ctx }
 }
 
 /**

@@ -24,6 +24,9 @@ import { STEP_COUNT, STEP_TITLES, optionSummary, recommendedOption, sameOption, 
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { providedRowsForCount } from '../../utils/providedVehicleSelection'
 
+// 누르는 순간의 시각 (화면 시계 now 는 10초마다라, 견적 만료 판단은 이걸로)
+const clockNow = () => Date.now()
+
 // 운송 요청 등록 — 입력이 바뀔 때마다 서버에 예상 요금을 물어봅니다(요금은 서버가 계산).
 // 화면: 한 페이지 안의 6단계(어디서 어디로 / 무엇을 / 언제 / 차량 구성 / 기사 · 회사 차량 / 확인 · 등록)
 //   [다음]은 그 단계만 검사해 칸 아래에 오류를 보이고, 통과하면 한 줄 요약으로 접고 다음 단계를 엶. 접힌 단계는 언제든 다시 열어 고침
@@ -178,8 +181,9 @@ function RequestCreateForm() {
   const segmentDistances = places.slice(1).map((_, i) => matchedDistance ? matchedDistance.segmentMeters[i] / 1000 : null)
   const autoDistance = matchedDistance ? Math.round(matchedDistance.distanceMeters / 100) / 10 : null
   const distanceKm = autoDistance
+  // 견적 만료 · 긴급 여부를 보는 시계. 큰 화면이라 1초마다 다시 그리지 않고 10초마다 (누르는 순간의 판단은 Date.now() 로 바로)
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
+    const timer = setInterval(() => setNow(Date.now()), 10000)
     return () => clearInterval(timer)
   }, [])
   useEffect(() => {
@@ -347,7 +351,7 @@ function RequestCreateForm() {
     // 보관한 견적이 만료됐으면 그 카드만 한 번 더 묻기 (그동안 "견적 조회 중…")
     const key = kind === 'recommended' ? recommendedKey : mineKey
     const entry = quotes[key]
-    if (entry && !entry.error && Date.parse(entry.expiresAt) <= now) {
+    if (entry && !entry.error && Date.parse(entry.expiresAt) <= clockNow()) {
       setQuotes((previous) => { const next = { ...previous }; delete next[key]; return next })
       setRefetch((previous) => ({ ...previous, [kind]: previous[kind] + 1 }))
     }
@@ -490,7 +494,7 @@ function RequestCreateForm() {
       openStep(failing[0], { key: all[failing[0] - 1][0].key })
       return
     }
-    if (!fee || !currentQuote || Date.parse(currentQuote.expiresAt) <= now) {
+    if (!fee || !currentQuote || Date.parse(currentQuote.expiresAt) <= clockNow()) {
       setQuoteNotice({ text: '유효한 견적이 필요해요.', detail: '견적을 다시 조회하고 금액을 확인해 주세요.' })
       setFocusRequest({ quote: true })
       return
