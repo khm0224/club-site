@@ -421,6 +421,11 @@ body {
   --co-eio: cubic-bezier(.4, 0, .2, 1);
 }
 @keyframes co-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* 메인 이용 방법 노트북 화면: 운송 완료 카드 (바탕이 흐려지고 → 카드가 튀어나오고 → 원이 그려지고 → 체크) */
+@keyframes done-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes done-pop { from { opacity: 0; transform: translateY(14px) scale(.88); } to { opacity: 1; transform: none; } }
+@keyframes done-ring { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes done-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes co-flash { 0%, 60% { background-color: #EEF2FF; } }
 @keyframes co-pop { from { opacity: .3; transform: scale(.92); } to { opacity: 1; transform: none; } }
 @keyframes co-tick { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

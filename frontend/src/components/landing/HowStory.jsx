@@ -166,6 +166,7 @@ function HowLive() {
   const secRef = useRef(null)
   const stickyRef = useRef(null)
   const slotRef = useRef(null)
+  const textRef = useRef(null)
   const outerRef = useRef(null)
   const innerRef = useRef(null)
   const fit = useFit(outerRef, innerRef)
@@ -199,7 +200,13 @@ function HowLive() {
     const measure = () => {
       const st = stickyRef.current?.getBoundingClientRect()
       const sl = slotRef.current?.getBoundingClientRect()
-      if (st && sl) setGeo({ w: st.width, h: st.height, sx: sl.left - st.left + sl.width / 2, sy: sl.top - st.top + sl.height / 2, sw: sl.width, sh: sl.height })
+      const tb = textRef.current?.getBoundingClientRect()
+      if (st && sl) {
+        setGeo({
+          w: st.width, h: st.height, sx: sl.left - st.left + sl.width / 2, sy: sl.top - st.top + sl.height / 2, sw: sl.width, sh: sl.height,
+          tx: tb ? tb.left - st.left + tb.width / 2 : 300, ty: tb ? tb.top - st.top + 160 : 300,
+        })
+      }
       read()
     }
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(read) }
@@ -246,7 +253,7 @@ function HowLive() {
   }, [showing, k, first, last])
 
   // ── 스크롤 자리 t · 재생 시각 ms 로 모든 값 계산 ──
-  const { w, h, sx, sy, sh } = geo
+  const { w, h, sx, sy, sh, tx = 300, ty = 300 } = geo
   const cx = w / 2
   const cy = h / 2 + 12
   const A = (range) => seg(ms, range[0], range[1])
@@ -279,6 +286,12 @@ function HowLive() {
   const intro = t < T_INTRO_END // 제목은 노트북이 켜진 직후 한 번만, 그 뒤 같은 자리에 단계 글
   // 노트북을 오른쪽 여백까지 넓혀 조금 더 크게 (토스처럼 화면 오른쪽 가까이까지)
   const bleed = Math.max(0, (w - 1440) / 2) + 40 - 16
+  // 섹션 끝(4단계 뒤 남은 스크롤, 길이는 그대로): 왼쪽 글이 작아지며 노트북 화면 속으로 빨려 들어가고 → 뚜껑이 닫힘 (스크롤 따라, 되감기 가능)
+  const out = ease(seg(t, T_STEP0 + 3.12, T_MAX))
+  const suck = ease(seg(out, 0, 0.6))
+  const close = ease(seg(out, 0.4, 1))
+  const screenX = sx
+  const screenY = sy - sh * 0.1
 
   // 건너뛰기: 바로 끝 모습으로 (이 탭에서는 다시 재생하지 않음)
   const skip = () => { markSeen(); setMs(AUTO.end); phaseRef.current = 'done'; setPhase('done') }
@@ -304,7 +317,11 @@ function HowLive() {
         <div className={`relative mx-auto grid h-full w-full ${WIDE} grid-cols-[minmax(0,0.45fr)_minmax(0,1fr)] items-center gap-12 px-10 pt-16 xl:gap-16`}>
           {/* 왼쪽 위 한 자리: 처음엔 제목, 스크롤하면 제목이 위로 빠지고 그 자리에 단계 글이 아래에서 올라옴 */}
           <div className="relative h-full" style={{ opacity: textIn, visibility: textIn > 0 ? 'visible' : 'hidden' }}>
-            <div className="absolute inset-x-0 top-[9svh]">
+            <div
+              ref={textRef}
+              className="absolute inset-x-0 top-[9svh]"
+              style={suck > 0 ? { transform: `translate(${(screenX - tx) * suck}px, ${(screenY - ty) * suck}px) scale(${1 - 0.88 * suck})`, transformOrigin: '50% 160px', opacity: 1 - seg(suck, 0.55, 1), filter: `blur(${2 * seg(suck, 0.4, 1)}px)` } : undefined}
+            >
               <div className={SWAP} style={{ translate: intro ? '0 0' : '0 -56px', opacity: intro ? 1 : 0 }} inert={!intro}>
                 <p className={EYEBROW}>이용 방법</p>
                 <h2 className={`${H2} mt-2`}>
@@ -324,7 +341,7 @@ function HowLive() {
           <div ref={slotRef} aria-hidden="true" style={{ marginRight: -bleed }}>
             <div ref={outerRef} style={{ height: fit.h || undefined }}>
               <div ref={innerRef} style={{ width: BASE_W, transform: `scale(${fit.s})`, transformOrigin: 'top left' }}>
-                <Laptop shown={ms >= AUTO.shown} open={ms >= AUTO.lid} power={power}><HowScreen k={k} /></Laptop>
+                <Laptop shown={ms >= AUTO.shown} open={ms >= AUTO.lid} power={power} close={close}><HowScreen k={k} /></Laptop>
               </div>
             </div>
           </div>
@@ -334,8 +351,7 @@ function HowLive() {
         {phoneOn && (
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={{ height: sinking ? slotY : h, overflow: sinking ? 'hidden' : 'visible' }}>
             <div className="absolute left-0 top-0" style={{ transform: `translate(${px - PHONE_W / 2}px, ${py - PHONE_H / 2}px)`, perspective: '1200px' }}>
-              {/* 살짝 돌려 세워 옆면(두께)이 보이게, 천천히 좌우로 흔들림 */}
-              <div style={{ transform: `scale(${pScale}) rotateX(${tilt}deg) rotateY(${-13 + 3 * Math.sin(ms / 800)}deg)`, transformOrigin: '50% 100%', transformStyle: 'preserve-3d' }}>
+              <div style={{ transform: `scale(${pScale}) rotateX(${tilt}deg)`, transformOrigin: '50% 100%' }}>
                 <PhoneBody stage={stage} fee={FEE_1024} boot={boot} bootMark={seg(ms, AUTO.exit[1] - 80, AUTO.exit[1])} />
               </div>
             </div>
@@ -444,10 +460,41 @@ const HowScreen = memo(function HowScreen({ k }) {
             <ProgressMap data={data} reduce={false} driver={DRIVER} />
           </div>
         </div>
+        {k === LAST && <DoneCard data={data} now={now} />}
       </div>
     </div>
   )
 })
+
+/**
+ * 운송 완료 순간 노트북 화면 가운데에 크게: 원이 그려지고 체크가 그어짐 → 제목 · 한 줄(요청 상세 nowText 와 같은 글) · 요약 칩
+ * 칩: 기사님 이름 · 운송비(요청할 때 본 금액 그대로, 요금 공식 값) — 예시 값
+ */
+function DoneCard({ data, now }) {
+  const t = nowText(data, now, arriveOf(data), null)
+  return (
+    <div className="absolute inset-0 z-40 grid place-items-center bg-white/45 backdrop-blur-[3px] motion-safe:animate-[done-fade_400ms_ease-out_both]">
+      <div className="flex flex-col items-center rounded-[28px] bg-white px-14 pb-9 pt-10 text-center shadow-[0_30px_70px_-20px_rgba(15,23,42,0.28)] ring-1 ring-slate-900/[0.06] motion-safe:animate-[done-pop_620ms_cubic-bezier(.2,1.4,.4,1)_120ms_both]">
+        <svg viewBox="0 0 80 80" width="76" height="76" aria-hidden="true">
+          <circle cx="40" cy="40" r="36" className="fill-emerald-50" />
+          <circle cx="40" cy="40" r="34" fill="none" strokeWidth="4" strokeLinecap="round" className="stroke-emerald-500 motion-safe:animate-[done-ring_700ms_ease-out_250ms_both]" pathLength="1" strokeDasharray="1" transform="rotate(-90 40 40)" />
+          <path d="M26 41.5l9.5 9.5L55 31" fill="none" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" className="stroke-emerald-600 motion-safe:animate-[done-check_380ms_ease-out_820ms_both]" pathLength="1" strokeDasharray="1" />
+        </svg>
+        <p className="mt-5 text-[28px] font-bold tracking-[-0.02em] text-slate-900">운송이 완료됐어요</p>
+        <p className="mt-1.5 text-[16px] text-slate-600">{t.sub}</p>
+        <div className="mt-6 flex items-center gap-2 text-[15px] motion-safe:animate-[co-up_400ms_ease-out_1000ms_both]">
+          <span className="inline-flex h-9 items-center gap-2 rounded-full bg-slate-100 px-3.5 font-semibold text-slate-700">
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-slate-300 text-[12px] font-bold text-white">{DRIVER.driverName[0]}</span>
+            {DRIVER.driverName} 기사님
+          </span>
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 font-semibold text-emerald-800">
+            운송비 {num(FEE_1024)}원 · 요청 때 금액 그대로
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 /** 휴대폰 · 태블릿 · 움직임 줄이기: 로고 띠 → 단계 글 네 개 → 완료 장면 */
 function HowStatic() {

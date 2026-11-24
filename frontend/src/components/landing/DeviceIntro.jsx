@@ -20,11 +20,9 @@ const EASE = 'cubic-bezier(.2,.8,.2,1)'
 export const PhoneBody = memo(function PhoneBody({ stage, fee, boot = 0, bootMark = 1 }) {
   const done = stage === 'done'
   const tap = stage === 'tap'
-  // 몸체: 티타늄 테두리 + 옆 단추. 오른쪽 옆면(두께)은 몸체 뒤로 꺾어 붙인 띠 → 쓰는 쪽에서 살짝 돌리면(rotateY 음수) 두께가 보임
+  // 몸체: 티타늄 테두리 + 옆 단추
   return (
-    <div className="relative w-[268px] rounded-[48px] bg-[linear-gradient(145deg,#4a4e57_0%,#1d1f25_38%,#0f1115_100%)] p-[10px] shadow-[0_50px_90px_-25px_rgba(15,23,42,0.55),inset_0_0_0_1.5px_rgba(255,255,255,0.12),inset_0_0_0_4px_#0b0c10]" style={{ transformStyle: 'preserve-3d' }}>
-      <span className="absolute bottom-[34px] right-[1px] top-[34px] w-[12px] origin-right" style={{ transform: 'rotateY(-90deg)', background: 'linear-gradient(90deg,#0c0d11 0%,#3d414a 45%,#1b1d22 100%)' }} />
-      <span className="absolute bottom-[34px] left-[1px] top-[34px] w-[12px] origin-left" style={{ transform: 'rotateY(90deg)', background: 'linear-gradient(90deg,#1b1d22 0%,#3d414a 55%,#0c0d11 100%)' }} />
+    <div className="relative w-[268px] rounded-[48px] bg-[linear-gradient(145deg,#4a4e57_0%,#1d1f25_38%,#0f1115_100%)] p-[10px] shadow-[0_50px_90px_-25px_rgba(15,23,42,0.55),inset_0_0_0_1.5px_rgba(255,255,255,0.12),inset_0_0_0_4px_#0b0c10]">
       <span className="absolute -left-[3px] top-[108px] h-7 w-[3px] rounded-l-sm bg-[#2a2d34]" />
       <span className="absolute -left-[3px] top-[150px] h-12 w-[3px] rounded-l-sm bg-[#2a2d34]" />
       <span className="absolute -left-[3px] top-[206px] h-12 w-[3px] rounded-l-sm bg-[#2a2d34]" />
@@ -140,17 +138,18 @@ export const PhoneBody = memo(function PhoneBody({ stage, fee, boot = 0, bootMar
 
 /**
  * 화주 노트북. shown = 보임, open = 뚜껑 열림, power = off · logo · on
+ * close = 0~1: 스크롤 따라 뚜껑을 닫음 (0 이면 open 을 따름, 0 보다 크면 그 비율만큼 닫힌 각도로 바로 — 전환 없음)
  * 뚜껑은 아래 모서리(경첩)를 축으로 앞으로 눕혀져 있다가(-88°) 세워짐. 화면 안 children = 예시 창
  */
 // 안 보일 때도 opacity 0.001 · 뚜껑 will-change: 처음 나타나 뚜껑이 열리는 순간 화면을 새로 그리느라 끊기지 않게 미리 그려 둠
-export function Laptop({ shown, open, power, children }) {
+export function Laptop({ shown, open, power, close = 0, children }) {
   return (
     <div className="mx-auto w-full max-w-[1120px]" style={{ opacity: shown ? 1 : 0.001, transition: 'opacity 450ms ease' }}>
       <div style={{ perspective: '6000px', perspectiveOrigin: '50% 100%' }}>
         {/* 뚜껑(화면) */}
         <div
           className="relative mx-auto w-[93%] rounded-t-[24px] rounded-b-[6px] bg-[linear-gradient(180deg,#34373f_0%,#1b1d22_60%,#121317_100%)] p-[12px] pb-[16px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),inset_0_1px_0_rgba(255,255,255,0.18),0_40px_70px_-30px_rgba(15,23,42,0.5)]"
-          style={{ transformOrigin: '50% 100%', transform: open ? 'rotateX(0deg)' : 'rotateX(-88deg)', transition: `transform 1200ms cubic-bezier(.25,.8,.2,1)`, willChange: 'transform' }}
+          style={{ transformOrigin: '50% 100%', transform: `rotateX(${close > 0 ? -88 * close : open ? 0 : -88}deg)`, transition: close > 0 ? 'none' : `transform 1200ms cubic-bezier(.25,.8,.2,1)`, willChange: 'transform' }}
         >
           {/* 카메라 */}
           <span className="absolute left-1/2 top-[4px] h-[5px] w-[5px] -translate-x-1/2 rounded-full bg-[#06070a] shadow-[0_0_0_1px_rgba(255,255,255,0.08),inset_0_0_1px_1px_rgba(80,100,160,0.6)]" />
