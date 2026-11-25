@@ -1,6 +1,7 @@
 import { Alert, Pagination } from '../common/ui'
 import { CARD, officeBtn } from '../company/office'
 import { num } from '../../utils/format'
+import { CHIP_TONE } from './admin'
 
 /*
  * 관리자 화면(D-18) 작은 부품 — 화주 사무용 겉모양(office.js · OfficeParts)을 그대로 씀
@@ -37,4 +38,20 @@ export function LoadError({ error, showRetry, onRetry }) {
       {error && showRetry && <button type="button" onClick={onRetry} className={`${officeBtn('outline')} mb-4`}>다시 불러오기</button>}
     </>
   )
+}
+
+/** 색 상태 칩 (점 + 글자, 26px). tone = admin.js CHIP_TONE 의 키 */
+export function ToneChip({ tone = 'gray', children }) {
+  const t = CHIP_TONE[tone] ?? CHIP_TONE.gray
+  return (
+    <span className={`inline-flex h-[26px] w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[14px] font-semibold leading-5 ring-1 ring-inset ${t.chip}`}>
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${t.dot}`} />{children}
+    </span>
+  )
+}
+
+/** 기다린 시간 칩: 하루 안 회색 · 1~2일 주황 · 3일 넘으면 빨강 (글자로도 "n일째") */
+export function WaitChip({ w }) {
+  const cls = ['bg-gray-100 text-gray-700', 'bg-amber-50 text-amber-800', 'bg-red-50 text-red-700'][w.level]
+  return <span className={`inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-md px-1.5 text-[14px] font-semibold tabular-nums leading-5 ${cls}`}>{w.text}</span>
 }

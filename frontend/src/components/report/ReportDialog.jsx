@@ -77,7 +77,7 @@ export default function ReportDialog({ assignmentId, targetName, role, tone, onC
             aria-describedby={countId}
           />
         </Field>
-        <p id={countId} className={con ? `mt-1 text-right text-[15px] font-bold tabular-nums ${over ? 'text-red-700' : 'text-neutral-600'}` : `mt-1 text-right text-xs tabular-nums ${over ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>
+        <p id={countId} className={con ? `mt-1 text-right text-[15px] font-bold tabular-nums ${over ? 'text-red-700' : 'text-neutral-600'}` : `mt-1 text-right text-[14px] tabular-nums ${over ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>
           {description.length} / {DESC_MAX}자 (최소 {DESC_MIN}자)
         </p>
       </div>

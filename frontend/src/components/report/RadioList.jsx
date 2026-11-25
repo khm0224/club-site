@@ -86,12 +86,12 @@ export default function RadioList({ legend, required = false, options, value, on
             />
             <span className="min-w-0">
               {o.label}
-              {o.desc && <span className={`block text-[13px] font-normal ${value === o.value ? 'text-slate-200' : 'text-slate-600'}`}>{o.desc}</span>}
+              {o.desc && <span className={`block text-[14px] font-normal ${value === o.value ? 'text-slate-200' : 'text-slate-600'}`}>{o.desc}</span>}
             </span>
           </label>
         ))}
       </div>
-      {error && <p id={errId} className="mt-1 text-xs text-rose-600">{error}</p>}
+      {error && <p id={errId} className="mt-1 text-[14px] text-rose-600">{error}</p>}
     </fieldset>
   )
 }

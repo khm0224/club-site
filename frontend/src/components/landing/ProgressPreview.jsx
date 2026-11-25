@@ -1,22 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FOCUS, PauseToggle } from '../common/ui'
+import { FOCUS } from '../common/ui'
 import { useReducedMotion } from '../../utils/useReducedMotion'
-import { ASSIGNMENT_STATUS, areaShort, driveTime, num, toMs } from '../../utils/format'
-import { CARD, STATUS_TONE } from '../company/office'
-import { PlateChip, StatusChip } from '../company/OfficeParts'
+import { areaShort, driveTime, num, toMs } from '../../utils/format'
+import { CARD } from '../company/office'
+import { StatusChip } from '../company/OfficeParts'
 import { hhmm } from '../company/shipmentRow'
 import { arriveOf, nowText, shortMs, stepsOf } from '../company/detail/detailText'
-import { H2, LEAD, useInView } from '../../pages/main/shared'
+import { H2, LEAD, calcFee, useDesktop, useInView } from '../../pages/main/shared'
 import Stage from '../../pages/main/Stage'
 import { TimesCard } from '../company/detail/InfoCards'
+import ProgressMap from './ProgressMap'
+import { Laptop, PhoneAccept } from './DeviceIntro'
 
 /*
  * 메인 "진행 상황" 섹션 (#progress): 로그인 후 화주 요청 상세 윗부분(머리 · ① 지금 · 배차 기사)을 미리 보여 주는 예시.
  * 제목 · 설명 · 단계 · 시각 글자는 실제 화면이 쓰는 detailText 의 nowText · stepsOf 로 만든다 → 앱 문구와 어긋나지 않음.
  * 왼쪽은 화주 사이드바의 윗부분만 아이콘 줄로 (운송 요청하기 · 알림 종 · 홈 · 전체 요청 · 정기 배송 · 내 정보).
- * 위치(지도) 기능은 앱에 없어서 보여 주지 않음. 단계 줄 위 작은 트럭은 "몇 번째 단계인지"를 나타내는 그림일 뿐 위치가 아님.
- * 화면에 처음 들어오면 배차 대기 → 완료까지 한 번 재생하고 완료에서 쉼 (멈춤 버튼, 끝나면 "다시 보기"). 움직임 줄이기면 완료 장면.
+ * 오른쪽 칸 = 운송 경로 그림 + 배차 기사 한 줄 (ProgressMap). 앱에 위치 기능은 없어서 "단계에 맞춘 예시 그림"이라고 적고, 트럭은 단계마다 정한 자리로만 감.
+ * 단계 줄 위 작은 트럭도 "몇 번째 단계인지"를 나타내는 그림일 뿐 위치가 아님.
+ * 화면에 처음 들어오면 배차 대기 → 완료까지 한 번 재생하고(단계당 2.6초) 완료에서 쉼. 끝나면 "다시 보기". 움직임 줄이기면 완료 장면.
+ * 멈춤: 단추 대신 예시 창 자체를 누르면 멈춤 · 재생 (마우스를 올리거나 키보드로 오면 "눌러서 멈추기", 멈춰 있으면 "멈춤 · 눌러서 재생").
  * 알림 종: 화주가 실제로 받는 알림(백엔드 AssignmentDecisionServiceImpl · TripServiceImpl 의 제목)만, 종 목록 한 줄 모양으로.
  * 숫자 · 이름 · 번호는 예시 (화면에 "예시 화면"이라고 표시).
  */
@@ -50,7 +54,7 @@ const PHASES = [
   { data: { ...SHIP, status: 'COMPLETED', assignment: { ...A4, status: 'COMPLETED', endedAt: T(14, 20) } }, now: M(14, 25) },
 ]
 const LAST = PHASES.length - 1
-const PHASE_MS = 1300
+const PHASE_MS = 2600
 const notesUpTo = (k) => PHASES.slice(0, k + 1).filter((p) => p.note).length
 
 // 화주 사이드바 윗부분 아이콘 (CompanyLayout 메뉴와 같은 이름 · 순서)
@@ -70,81 +74,187 @@ const RAIL = [
 
 const SR = { done: '끝남', cur: '지금', todo: '아직' }
 
+// 첫 연출 (PC): 기사님 휴대폰 알림 → 손가락이 [배차 수락] → 휴대폰이 사라지고 → 노트북 뚜껑이 열리고 (약 5초, 누르면 바로 노트북 화면)
+// 완료까지 재생한 뒤 3.5초 쉬고 처음부터 저절로 다시 (화면 밖이거나 멈춤이면 쉼). 쉬는 동안 머리줄에 "곧 처음부터 다시" + 줄어드는 막대 → 로고 → 화면이 켜짐 (ms, 화면에 들어온 뒤 시각)
+const INTRO = [['in', 150], ['aim', 1300], ['tap', 1900], ['done', 2100], ['away', 3000], ['lid', 3350], ['logo', 4450], ['on', 5050]]
+const LOOP_MS = 3500 // 완료 장면에서 쉬었다가 처음(휴대폰)부터 다시 (머리줄에 "곧 처음부터 다시" 표시)
+const introAt = (name) => INTRO.findIndex((x) => x[0] === name)
+const FEE_1024 = calcFee({ km: 35, ton: '1' }).total
+
 export default function ProgressPreview() {
   const boxRef = useRef(null)
   const reduce = useReducedMotion()
-  const seen = useInView(boxRef, { threshold: 0.45, once: true })
+  const desk = useDesktop()
+  const animate = !reduce && desk // 휴대폰 · 태블릿 · 움직임 줄이기 = 연출 없이 완료 장면 그대로
+  const seen = useInView(boxRef, { threshold: 0.35, once: true })
   const [paused, setPaused] = useState(false)
-  const [i, setI] = useState(0)
+  const [i, setI] = useState(1) // 노트북이 켜지면 "수락 대기" 장면부터 → 곧 수락 알림
+  const [step, setStep] = useState(-1) // 첫 연출 단계 (INTRO 번호)
 
-  const playing = !reduce && seen && i < LAST
+  useEffect(() => {
+    if (!animate || !seen || step >= INTRO.length - 1) return undefined
+    const wait = step < 0 ? INTRO[0][1] : INTRO[step + 1][1] - INTRO[step][1]
+    const t = setTimeout(() => setStep((v) => v + 1), wait)
+    return () => clearTimeout(t)
+  }, [animate, seen, step])
+  const past = (name) => !animate || step >= introAt(name)
+  const introDone = past('on')
+
+  const playing = animate && seen && introDone && i < LAST
   useEffect(() => {
     if (!playing || paused) return undefined
-    const t = setTimeout(() => setI((v) => Math.min(v + 1, LAST)), i === 0 ? 700 : PHASE_MS)
+    const t = setTimeout(() => setI((v) => Math.min(v + 1, LAST)), i <= 1 ? 1100 : PHASE_MS)
     return () => clearTimeout(t)
   }, [i, playing, paused])
 
-  const k = reduce ? LAST : i
+  // 완료 장면에서 쉬었다가 처음부터 다시 (보이는 동안만, 멈춤이면 쉼)
+  const inView = useInView(boxRef, { threshold: 0.2 })
+  useEffect(() => {
+    if (!animate || !introDone || i < LAST || paused || !inView) return undefined
+    const t = setTimeout(() => { setI(1); setStep(-1) }, LOOP_MS)
+    return () => clearTimeout(t)
+  }, [animate, introDone, i, paused, inView])
+
+  const k = animate ? i : LAST
   const { data, now, note } = PHASES[k]
   const count = notesUpTo(k)
+  const phone = !animate || step < 0 ? 'hidden' : past('logo') ? null : past('away') ? 'away' : INTRO[step][0]
+  const power = past('on') ? 'on' : past('logo') ? 'logo' : 'off'
+  const replay = () => { setPaused(false); setI(1); setStep(-1) }
 
-  return (
-    <Stage id="progress" className="bg-page">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
-          <h2 className={H2}>맡긴 뒤에도 어느 단계인지 보여요</h2>
-          <p className={`${LEAD} max-w-[30rem]`}>
-            기사님이 누른 출발, 상차, 하차가 <strong className="font-semibold text-slate-900">시각과 함께</strong> 남아요. 요청 상세는 30초마다 다시 확인해요.
-          </p>
+  const head = (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12">
+      <h2 className={H2}>맡긴 뒤에도 어느 단계인지 보여요</h2>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3 lg:justify-end">
+        {/* 30초마다 다시 확인한다는 말은 예시 창 단계 줄 아래 "· 30초마다 자동"에 있음 */}
+        <p className={LEAD}>
+          기사님이 누른 출발, 상차, 하차가 <strong className="font-semibold text-slate-900">시각과 함께</strong> 남아요.
+        </p>
+        <Link to="/signup?role=COMPANY" className={`inline-flex h-11 shrink-0 items-center rounded-xl bg-slate-900 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-slate-800 motion-reduce:transition-none ${FOCUS}`}>
+          화주로 시작하기
+        </Link>
+      </div>
+    </div>
+  )
+
+  // 휴대폰 · 태블릿: 연출 없이 완료 장면을 담백하게 (단계는 세로 줄, 그 아래 운송 경로)
+  if (!desk) {
+    return (
+      <Stage id="progress" className="bg-page">
+        {head}
+        <p className="sr-only">화주 요청 상세 예시: 요청 등록부터 완료 확인까지 단계마다 시각이 남는 모습. 이름과 번호는 예시예요.</p>
+        <div className="mt-6 grid gap-3" aria-hidden="true">
+          <MobileSteps data={data} now={now} />
+          <ProgressMap data={data} reduce driver={DRIVER} />
         </div>
+      </Stage>
+    )
+  }
 
-        {/* 예시 화면 창 (그림이라 낭독기에는 아래 한 줄 설명만). PC 에서는 가장 긴 장면에 맞춘 고정 높이 (장면이 바뀌어도 창 크기가 그대로) */}
-        <div ref={boxRef} className="relative mt-6 flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(15,23,42,0.08)] ring-1 ring-slate-200 lg:h-[468px]">
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-slate-200 pl-4 pr-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-300" aria-hidden="true" />
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-300" aria-hidden="true" />
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-300" aria-hidden="true" />
-            <span className="ml-3 truncate text-[14px] font-medium text-slate-600" aria-hidden="true">요청 상세 · 예시 화면</span>
-            <span className="ml-auto hidden rounded-md bg-slate-100 px-2 py-0.5 text-[14px] font-semibold text-slate-600 sm:inline" aria-hidden="true">로그인 후 화면</span>
-            {!reduce && (k < LAST ? (
-              <PauseToggle size="lg" paused={paused} onToggle={() => setPaused((v) => !v)} className="ml-auto shrink-0 sm:ml-2" />
-            ) : (
-              <button
-                type="button"
-                onClick={() => { setPaused(false); setI(0) }}
-                className={`ml-auto inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[14px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none sm:ml-2 ${FOCUS}`}
-              >
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5" /></svg>
-                다시 보기
-              </button>
-            ))}
-          </div>
-          <p className="sr-only">
-            화주 요청 상세 예시: 배차 대기, 수락 대기, 배차됨, 운송 중, 하차 완료, 완료 순으로 단계와 시각이 바뀌고, 기사님이 수락 · 출발 · 상차 · 하차할 때마다 알림 종에 알림이 들어오는 모습. 이름과 번호는 예시예요.
-          </p>
+  const win = (
+    <div className="flex flex-col overflow-hidden bg-white lg:h-[520px]">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200 pl-4 pr-1.5">
+        <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" aria-hidden="true" />
+        <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" aria-hidden="true" />
+        <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" aria-hidden="true" />
+        <span className="ml-3 truncate text-[14px] font-medium text-slate-600" aria-hidden="true">요청 상세 · 예시 화면</span>
+        <span className="ml-auto hidden rounded-md bg-slate-100 px-2 py-0.5 text-[14px] font-semibold text-slate-600 sm:inline" aria-hidden="true">로그인 후 화면</span>
+        {animate && k === LAST && (
+          <button
+            type="button"
+            onClick={replay}
+            className={`ml-auto inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[14px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none sm:ml-2 ${FOCUS}`}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5" /></svg>
+            처음부터 다시 보기
+          </button>
+        )}
+        {animate && k === LAST && !paused && (
+          <span key={`loop-${step}-${i}`} aria-hidden="true" className="relative ml-1 hidden h-6 w-16 overflow-hidden rounded-full bg-slate-100 sm:inline-block" title="곧 처음부터 다시">
+            <span className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-indigo-200 motion-safe:animate-[loop-bar_3.5s_linear_both]" />
+          </span>
+        )}
+      </div>
+      <p className="sr-only">
+        화주 요청 상세 예시: 기사님이 휴대폰에서 배차를 수락하면 화주 노트북 화면이 켜지고, 배차됨, 운송 중, 하차 완료, 완료 순으로 단계와 시각이 바뀌며, 기사님이 수락 · 출발 · 상차 · 하차할 때마다 알림 종에 알림이 들어오는 모습. 이름과 번호는 예시예요.
+      </p>
 
-          <div className="flex min-h-0 flex-1 bg-page" aria-hidden="true">
-            <OfficeRail count={count} note={!reduce && note ? { k, title: note } : null} />
-            <div className="min-w-0 flex-1 p-2.5 sm:p-5">
-              <DetailTop data={data} now={now} />
-              <div className="mt-3 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-4">
-                <div className="grid gap-3">
-                  <NowBox data={data} now={now} />
-                  {/* ② 시각 3칸: 요청 상세의 TimesCard 그대로 */}
-                  <TimesCard data={data} now={now} arriveMs={arriveOf(data)} late={false} delay={0} />
-                </div>
-                {data.status === 'REQUESTED' ? <ApplicantBox now={now} /> : <DriverBox data={data} now={now} />}
+      <div className="relative flex min-h-0 flex-1 bg-page">
+        {/* 재생 중에는 예시 창 = 멈춤 단추 (단추를 따로 두지 않음) */}
+        {animate && introDone && k < LAST && (
+          <button
+            type="button"
+            onClick={() => setPaused((v) => !v)}
+            aria-pressed={paused}
+            aria-label={paused ? '진행 상황 예시 다시 재생' : '진행 상황 예시 멈추기'}
+            className={`group/win absolute inset-0 z-30 cursor-pointer ${FOCUS} focus-visible:ring-inset focus-visible:ring-offset-0`}
+          >
+            <span aria-hidden="true" className={`pointer-events-none absolute left-1/2 top-3 flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900/90 px-3 text-[14px] font-semibold text-white shadow-[0_8px_20px_rgba(15,23,42,0.18)] transition-opacity duration-200 motion-reduce:transition-none ${paused ? 'opacity-100' : 'opacity-0 group-hover/win:opacity-100 group-focus-visible/win:opacity-100'}`}>
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">{paused ? <path d="M5 3.5v9l7.5-4.5z" /> : <path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" />}</svg>
+              {paused ? '멈춤 · 눌러서 재생' : '눌러서 멈추기'}
+            </span>
+          </button>
+        )}
+        <div className="flex min-w-0 flex-1" aria-hidden="true">
+          <OfficeRail count={count} note={animate && note ? { k, title: note } : null} />
+          <div className="min-w-0 flex-1 p-4">
+            <DetailTop data={data} now={now} />
+            {/* 왼쪽(지금 · 시각)과 오른쪽(운송 경로) 높이를 맞춤: 오른쪽 카드가 칸 높이만큼 늘고 지도가 채움 */}
+            <div className="mt-3 grid grid-cols-[minmax(0,1fr)_320px] items-stretch gap-4">
+              <div className="grid content-start gap-3">
+                <NowBox data={data} now={now} />
+                {/* ② 시각 3칸: 요청 상세의 TimesCard 그대로 */}
+                <TimesCard data={data} now={now} arriveMs={arriveOf(data)} late={false} delay={0} />
               </div>
+              <ProgressMap data={data} reduce={reduce} driver={DRIVER} />
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  )
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <p className="text-[15px] text-slate-600">예시 화면이에요. 화주로 가입하고 인증하면 내 운송 건을 이렇게 볼 수 있어요.</p>
-          <Link to="/signup?role=COMPANY" className={`inline-flex h-11 items-center rounded-xl bg-slate-900 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-slate-800 motion-reduce:transition-none ${FOCUS}`}>
-            화주로 시작하기
-          </Link>
-        </div>
+  return (
+    <Stage id="progress" className="bg-page">
+      {head}
+      {/* PC: 기사님 휴대폰(수락) → 화주 노트북(요청 상세). 휴대폰은 노트북 자리 위에 겹쳐 떠 있다가 사라짐 */}
+      <div ref={boxRef} className="relative mt-6">
+        {/* 첫 연출 중에는 눌러서 건너뛰기 (바로 노트북 화면) */}
+        {animate && seen && !introDone && (
+          <button type="button" onClick={() => setStep(INTRO.length - 1)} className={`group/skip absolute inset-0 z-40 cursor-pointer ${FOCUS}`} aria-label="첫 연출 건너뛰기">
+            <span aria-hidden="true" className="absolute bottom-4 right-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-slate-900/90 px-3.5 text-[14px] font-semibold text-white shadow-[0_8px_20px_rgba(15,23,42,0.2)] transition-opacity duration-200 group-hover/skip:opacity-100">
+              건너뛰기
+              <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M3 3.5v9l6-4.5zM9 3.5v9l6-4.5z" /></svg>
+            </span>
+          </button>
+        )}
+        {phone && <PhoneAccept stage={phone} fee={FEE_1024} />}
+        <Laptop shown={past('away')} open={past('lid')} power={power}>{win}</Laptop>
+      </div>
     </Stage>
+  )
+}
+
+/** 휴대폰 · 태블릿: 단계 세로 줄 (이름 · 시각). 요청 상세 단계 줄과 같은 글자 (stepsOf) */
+function MobileSteps({ data, now }) {
+  const arriveMs = arriveOf(data)
+  const t = nowText(data, now, arriveMs, null)
+  const { steps } = stepsOf(data, now, arriveMs, null)
+  return (
+    <div className={`${CARD} px-5 py-4`}>
+      <p className="text-[18px] font-bold leading-7 text-gray-900">{t.head}</p>
+      <p className="text-[15px] leading-[22px] text-gray-600">{t.sub}</p>
+      <ol className="mt-4">
+        {steps.map((s, n) => (
+          <li key={s.label} className="relative flex items-center justify-between gap-3 pb-3 pl-7 last:pb-0">
+            {n < steps.length - 1 && <span className="absolute left-[5px] top-3 h-full w-0.5 bg-indigo-700" />}
+            <i className="absolute left-0 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-indigo-700 bg-indigo-700" />
+            <b className="text-[15px] font-semibold text-gray-900">{s.label}</b>
+            <span className="text-[15px] tabular-nums text-gray-700">{s.text}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 
@@ -278,78 +388,4 @@ function NowBox({ data, now }) {
       )}
     </div>
   )
-}
-
-/** 배차 대기 동안: 지원한 기사님 (RequestApplicants ApplicantRow 와 같은 줄) */
-function ApplicantBox({ now }) {
-  const ago = Math.round((now - M(8, 15)) / 60000)
-  return (
-    <div className={CARD}>
-      <div className="flex items-center justify-between gap-3 px-5 pt-3">
-        <p className="text-[16px] font-bold leading-6 text-gray-900">지원한 기사님</p>
-        <span className="text-[14px] font-semibold text-gray-600">검토 중 1명</span>
-      </div>
-      <div className="px-5 pb-3.5 pt-2.5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Avatar name={DRIVER.driverName} />
-            <div className="min-w-0">
-              <p className="text-[16px] font-semibold leading-6 text-gray-900">{DRIVER.driverName} 기사님</p>
-              <p className="text-[14px] leading-5 tabular-nums text-gray-600">평점 4.8 · 12건 · {ago}분 전 지원</p>
-            </div>
-          </div>
-          <p className="flex shrink-0 items-center gap-2 text-[14px] font-semibold text-gray-800"><span className="h-2 w-2 rounded-full bg-amber-500" />검토 중</p>
-        </div>
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-[14px] font-semibold leading-5 text-gray-700">
-          <PlateChip number={DRIVER.plateNumber} />
-          <span>카고 1톤</span>
-        </div>
-        <div className="mt-2.5 grid grid-cols-2 gap-2 text-[15px] font-semibold">
-          <span className="flex h-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-800">거절</span>
-          <span className="flex h-11 items-center justify-center rounded-lg bg-indigo-700 text-white">선정하기</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/** 배차 뒤: 배차 기사 (SideCards DriverCard 와 같은 줄 · 같은 상태 이름 · 색). 수락하면 전화 버튼이 올라옴 */
-const CHIP_TONE = { PENDING: STATUS_TONE.REQUESTED, ACCEPTED: STATUS_TONE.ASSIGNED, DEPARTED: STATUS_TONE.ASSIGNED, PICKED_UP: STATUS_TONE.ASSIGNED, DELIVERED: STATUS_TONE.DELIVERED, COMPLETED: STATUS_TONE.COMPLETED }
-function DriverBox({ data, now }) {
-  const d = data.assignment
-  const pending = d.status === 'PENDING'
-  const tone = CHIP_TONE[d.status] ?? STATUS_TONE.CANCELLED
-  return (
-    <div className={CARD}>
-      <div className="flex items-center justify-between gap-3 px-5 pt-3">
-        <p className="text-[16px] font-bold leading-6 text-gray-900">배차 기사</p>
-        <span key={d.status} className={`inline-flex h-[26px] items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold motion-safe:animate-[co-pop_240ms_var(--co-eo)_both] ${tone.chip}`}><span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />{ASSIGNMENT_STATUS[d.status]?.label}</span>
-      </div>
-      <div className="px-5 pb-3.5 pt-2.5">
-        <div className="flex items-center gap-3">
-          <Avatar name={d.driverName} />
-          <div className="min-w-0">
-            <p className="text-[17px] font-bold leading-6 text-gray-900">{d.driverName} 기사님</p>
-            <p className="text-[14px] leading-5 tabular-nums text-gray-600">{pending ? `${shortMs(toMs(d.assignedAt), now)} 선정` : `${shortMs(toMs(d.acceptedAt), now)} 수락`}</p>
-          </div>
-        </div>
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-[14px] font-semibold leading-5 text-gray-700">
-          <PlateChip number={d.plateNumber} />
-          <span>카고 1톤 · 조건에 맞음</span>
-        </div>
-        {pending ? (
-          <p className="mt-2.5 min-h-11 text-[14px] font-semibold leading-5 text-amber-800">기사님이 수락하면 연락처가 보여요 · {hhmm(toMs(d.acceptDeadline))}까지 응답</p>
-        ) : (
-          <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[15px] font-semibold motion-safe:animate-[co-up_320ms_var(--co-eo)_both]">
-            <span className="flex h-11 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-3 text-white">전화 <span className="tabular-nums">{d.driverPhone}</span></span>
-            <span className="flex h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-gray-800">문자</span>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function Avatar({ name }) {
-  return <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gray-200 text-[16px] font-bold text-gray-700">{name.slice(0, 1)}</span>
 }

@@ -161,7 +161,7 @@ export default function ReasonModal({ title, desc, label = '사유', placeholder
             />
           )}
         </Field>
-        {!numeric && <p id={countId} className={`mt-1 text-right text-xs tabular-nums ${over ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>
+        {!numeric && <p id={countId} className={`mt-1 text-right text-[14px] tabular-nums ${over ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>
           {reason.length} / {REASON_MAX}자
         </p>}
       </div>

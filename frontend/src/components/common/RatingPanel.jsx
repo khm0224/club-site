@@ -111,7 +111,7 @@ function OfficeRatingLine({ title, r }) {
 function RatingLine({ title, r }) {
   return (
     <div className="mt-3 text-[14px]">
-      <p className="text-[13px] font-semibold text-slate-500">{title} · {dateTime(r.createdAt)}</p>
+      <p className="text-[14px] font-semibold text-slate-500">{title} · {dateTime(r.createdAt)}</p>
       <p className="mt-0.5"><span className="text-amber-500" aria-hidden="true">{'★'.repeat(r.score)}<span className="text-slate-300">{'★'.repeat(5 - r.score)}</span></span>
         <span className="ml-1.5 font-semibold tabular-nums">{r.score}점</span>{r.comment && <span className="ml-2 text-slate-700">“{r.comment}”</span>}</p>
     </div>

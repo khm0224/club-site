@@ -10,12 +10,14 @@ import PublicHeader from '../components/layout/PublicHeader'
 import { errorMessage } from '../api/axios'
 import { VEHICLE_TYPES, won } from '../utils/format'
 import { STATUS_TONE, statusLabel } from '../components/company/office'
-import { TONNAGE_OPTIONS, BTN, WRAP, FEE, H2, LEAD, calcFee, useCountTo } from './main/shared'
+import { TONNAGE_OPTIONS, BTN, WRAP, H2, LEAD, calcFee, useCountTo, FEE } from './main/shared'
 import Stage from './main/Stage'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './main/icons'
 import SiteFooter from './main/SiteFooter'
+import HeroParcels from './main/HeroParcels'
 import VehicleMatch from './main/VehicleMatch'
 import ClosingWaybill from './main/ClosingWaybill'
+import FeeHelp from './main/FeeHelp'
 // 이용 방법(#how)은 왼쪽 섹션 내비가 처음부터 지켜봐야 해서 바로 불러옴
 import ScrollFilm from './main/ScrollFilm'
 // 화면 아래쪽 요금 계산 · 기사 폰 데모는 따로 받음 (첫 로딩을 가볍게, 감싸는 #fee · #driver 구간은 이 파일에 있음)
@@ -38,16 +40,21 @@ const NAV = [
 
 export default function MainPage() {
   useQuickAnchorJump()
+  useSectionSnap()
+  const heroRef = useHeroExpand()
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <PublicHeader links={NAV} />
       <SideNav />
 
       {/* 첫 화면: 히어로 + 신뢰 포인트가 화면 높이(헤더 제외)에 딱 맞게 끝남 */}
-      <div id="top" className="flex min-h-[calc(100svh-4rem)] flex-col">
+      {/* PC: 처음에는 양옆 · 아래 16px 띄운 둥근 판, 내리기 시작하면 화면 가득 (useHeroExpand, 토스식) */}
+      <div id="top" ref={heroRef} className="flex min-h-[calc(100svh-4rem)] flex-col">
       {/* ① 히어로 + 요금 검색 */}
-      <section className="flex flex-1 items-center bg-gradient-to-b from-indigo-50 via-white to-white">
-        <div className={`${WRAP} grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
+      {/* 배경: 떠다니는 작은 택배 상자 (마우스를 올려 두면 모여서 상차 · 하차 핀 → 배달, HeroParcels) */}
+      <section className="relative isolate flex flex-1 items-center bg-gradient-to-b from-indigo-50 via-[#F7F8FD] to-[#F3F4FB]">
+        <HeroParcels />
+        <div className={`${WRAP} relative grid w-full items-center gap-x-10 gap-y-8 py-12 sm:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:py-10`}>
           {/* 휴대폰: 문구 → 요금 검색 → 그림 / PC: 문구 | 그림, 아래 요금 검색
               첫 화면은 Reveal 없이 처음부터 보이게 (첫 그림 · LCP가 JS를 기다리지 않게). 등장 연출은 아래 섹션부터 */}
           <div className="order-1">
@@ -95,53 +102,29 @@ export default function MainPage() {
       {/* ③-2 진행 상황: 로그인 후 화주 요청 상세 윗부분 미리보기 (문구는 detailText nowText · stepsOf 그대로) */}
       <ProgressPreview />
 
-      {/* ④ 요금 안내: 제목 줄 / 요금표 | 영수증 계산 | 규칙 줄 (한 화면) */}
-      <Stage id="fee" className="bg-white">
-          <Reveal className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
-            <h2 className={H2}>요금은 공식 하나로 정해져요</h2>
-            <p className={`${LEAD} max-w-[30rem]`}>협의나 흥정 없이, 같은 조건이면 누가 요청해도 같은 금액이에요.</p>
+      {/* ④ 요금 안내: 배경(옅은 점 격자 + 두 색 번짐) / 머리표 + 제목 줄(+ 요금 기준 도움말) / 큰 계산기 / 아래 공식 한 줄(원 그래프 색과 같은 점) */}
+      <Stage id="fee" className="relative isolate overflow-hidden bg-white">
+          <FeeBackdrop />
+          {/* relative z-20: 도움말 판이 아래 계산기 위로 뜨게 (Reveal 마다 따로 쌓이므로) */}
+          <Reveal className="relative z-20 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
+            <div>
+              <p className="inline-flex h-8 items-center gap-2 rounded-full bg-indigo-50 pl-2 pr-3 text-[14px] font-semibold text-indigo-800 ring-1 ring-indigo-100">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-indigo-700 text-[12px] font-bold text-white" aria-hidden="true">₩</span>
+                요금 안내 · 공식 공개
+              </p>
+              <h2 className={`${H2} mt-3`}>요금은 공식 하나로 정해져요</h2>
+            </div>
+            <div className="flex flex-wrap items-end gap-x-5 gap-y-3 lg:justify-end">
+              <p className={`${LEAD} max-w-[30rem]`}>협의나 흥정 없이, 같은 조건이면 누가 요청해도 같은 금액이에요.</p>
+              <FeeHelp />
+            </div>
           </Reveal>
-
-          <div className="mt-6 grid gap-10 xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-7">
-            {/* 운송장 요금표: 기본 공식 3줄 + 해당될 때만 더하는 6줄. 단위는 흐리게, 금액은 굵게 오른쪽 정렬 */}
-            <Reveal>
-              <dl className="border-t-2 border-slate-900">
-                {[
-                  ['기본 요금', '', won(FEE.base)],
-                  ['거리', '1km당', won(FEE.perKm)],
-                  ['톤수', '1톤당', won(FEE.perTon)],
-                ].map(([k, unit, v]) => (
-                  <div key={k} className="flex items-baseline justify-between gap-4 border-b border-slate-200 py-2.5">
-                    <dt className="text-[17px] font-medium text-slate-800">{k}</dt>
-                    <dd className="tabular-nums">
-                      {unit && <span className="mr-2 text-[14px] text-slate-500">{unit}</span>}
-                      <span className="text-[17px] font-bold text-slate-900">{v}</span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-4 text-[15px] font-semibold text-slate-700">해당될 때만 더해요</p>
-              <dl className="mt-1.5 border-t border-slate-300">
-                {[
-                  ['윙바디 차량', `+${won(FEE.vehicle.WING_BODY)}`],
-                  ['냉장·냉동탑차', `+${won(FEE.vehicle.REFRIGERATED)}`],
-                  ['냉장·냉동 화물', `+${won(FEE.cargo.COLD)}`],
-                  ['파손 주의 화물', `+${won(FEE.cargo.FRAGILE)}`],
-                  ['경유지 1곳당', `+${won(FEE.stop)}`],
-                  ['긴급 운송', `+${FEE.urgentPercent}%`],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex items-baseline justify-between gap-4 border-b border-slate-200 py-2">
-                    <dt className="text-[16px] text-slate-700">{k}</dt>
-                    <dd className="text-[16px] font-semibold tabular-nums text-slate-900">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Reveal>
-
-            <Reveal delay={120}>
-              <Suspense fallback={<div className="min-h-[480px]" aria-hidden="true" />}><FeePlayground /></Suspense>
-            </Reveal>
-          </div>
+          <Reveal delay={120} className="relative z-10 mt-6">
+            <Suspense fallback={<div className="min-h-[520px]" aria-hidden="true" />}><FeePlayground /></Suspense>
+          </Reveal>
+          <Reveal delay={200} className="relative z-10 mt-5">
+            <FeeFormula />
+          </Reveal>
       </Stage>
 
       {/* ⑤ 차량 안내: 한 줄 설명 + 차종 5개(누르면 아래 예시가 바뀜) + 요청이 퍼지고 맞는 차만 지원 가능 */}
@@ -155,38 +138,8 @@ export default function MainPage() {
           </Reveal>
       </Stage>
 
-      {/* ⑥ 기사님 (연출은 그대로, 한 화면에 맞게 크기만) */}
-      <Stage id="driver" tone="dark" className="overflow-hidden bg-slate-900 text-white">
-        <div className="grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
-          <Reveal>
-            <p className="text-lg font-semibold text-indigo-300">기사님이신가요?</p>
-            <h2 className={`mt-2 ${H2}`}>
-              내 차에 맞는 일을
-              <br />
-              골라서 지원하세요
-            </h2>
-            <ul className="mt-6 space-y-3 text-lg text-slate-200">
-              {[
-                '운임이 먼저 보여서, 보고 고르면 돼요',
-                '내 차종과 톤수로 지원할 수 있는 일인지 바로 알려줘요',
-                '다음 할 일은 늘 같은 자리 큰 버튼 하나로 처리해요',
-                '쉬는 날은 운행을 꺼 두면 돼요',
-              ].map((t) => (
-                <li key={t} className="flex gap-3">
-                  <span className="mt-1 text-indigo-300"><IconCheckSmall /></span>
-                  {t}
-                </li>
-              ))}
-            </ul>
-            <Link to="/signup?role=DRIVER" className={`${BTN} mt-8 h-14 bg-white px-7 text-lg text-slate-900 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-offset-slate-900`}>
-              기사로 가입하기
-            </Link>
-            <p className="mt-3 text-[15px] text-slate-400">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에는 큰 버튼과 길찾기 · 전화로 처리해요.</p>
-          </Reveal>
-          {/* 휴대폰은 자체 등장 연출(아래에서 솟아오름)이 있어서 Reveal로 감싸지 않음. 휴대폰은 원래 크기(616px) */}
-          <Suspense fallback={<div className="min-h-[616px]" aria-hidden="true" />}><DriverPreview /></Suspense>
-        </div>
-      </Stage>
+      {/* ⑥ 기사님: 왼쪽 장점 줄이 오른쪽 휴대폰 데모 장면에 맞춰 밝아짐 */}
+      <DriverSection />
 
       {/* ⑦ 마무리: 운송장 (#start) */}
       <ClosingWaybill />
@@ -196,8 +149,165 @@ export default function MainPage() {
   )
 }
 
+/* ───────────── 요금 안내 꾸밈 ───────────── */
+
+/** 요금 안내 배경: 가운데가 진하고 가장자리로 사라지는 옅은 점 격자 + 왼쪽 위 남색 · 오른쪽 아래 하늘색 번짐 (글자 대비에 영향 없을 만큼 옅게) */
+function FeeBackdrop() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+      <div className="absolute inset-0 bg-[radial-gradient(#c7d2fe_1.1px,transparent_1.1px)] [background-size:24px_24px] opacity-60 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
+      <div className="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(99,102,241,0.16),transparent)]" />
+      <div className="absolute -bottom-48 -right-40 h-[560px] w-[560px] rounded-full bg-[radial-gradient(closest-side,rgba(56,189,248,0.14),transparent)]" />
+    </div>
+  )
+}
+
+/** 계산기 아래 공식 한 줄: 각 항목 점 색 = 원 그래프 조각 색. 휴대폰에서는 줄바꿈 */
+function FeeFormula() {
+  const parts = [
+    { dot: 'bg-indigo-700', name: '기본', v: won(FEE.base) },
+    { dot: 'bg-indigo-400', name: '거리', v: `km × ${won(FEE.perKm)}` },
+    { dot: 'bg-sky-400', name: '톤수', v: `톤 × ${won(FEE.perTon)}` },
+    { dot: 'bg-violet-400', name: '차종 · 화물 · 긴급', v: '해당할 때만 더함' },
+  ]
+  const op = (c) => <span className="text-[18px] font-semibold text-slate-400" aria-hidden="true">{c}</span>
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-2xl bg-white/80 px-4 py-3 ring-1 ring-slate-200 sm:px-5">
+      <span className="mr-1 text-[15px] font-bold text-slate-900">요금 =</span>
+      {parts.map((x, n) => (
+        <span key={x.name} className="contents">
+          {n > 0 && op('+')}
+          <span className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-50 px-3 text-[14px] ring-1 ring-slate-200">
+            <span className={`h-2.5 w-2.5 rounded-full ${x.dot}`} aria-hidden="true" />
+            <b className="font-semibold text-slate-900">{x.name}</b>
+            <span className="tabular-nums text-slate-600">{x.v}</span>
+          </span>
+        </span>
+      ))}
+      {op('→')}
+      <span className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-900 px-3 text-[14px] font-semibold text-white">
+        <span className="h-2.5 w-2.5 rounded-full bg-slate-400" aria-hidden="true" />100원 단위 올림
+      </span>
+    </div>
+  )
+}
+
 /* ───────────── 공통 훅 ───────────── */
 
+/** 한 화면 섹션 맞춤 (진행 상황 ~ 운송장 · 바닥글).
+ * 약하게: 스크롤을 멈춘 자리가 섹션 맨 위(또는 화면보다 긴 섹션의 맨 아래)에서 화면 높이의 35% 안쪽일 때만 그 섹션 맨 위로 부드럽게 맞춤 (가까운 쪽, 방향 무관).
+ *   그보다 멀면 멈춘 자리 그대로 둠 → 중간에 멈춰도 끌려가지 않고, 거의 맞춰 멈췄을 때만 살짝 정돈됨.
+ *   멈춘 뒤 0.25초 더 기다렸다가 맞춤 (트랙패드 관성 끝에서 바로 당기지 않게).
+ * 히어로 · 이용 방법(긴 스크롤 영상)은 맞추지 않고 자유롭게. 영상 끝 ~ 바닥글 사이에서만 동작.
+ * CSS scroll-snap(mandatory)을 쓰지 않는 까닭: 화면보다 긴 구간(첫 화면 · 영상)과 섞이면 휠 한 칸으로는 다음 칸으로 못 넘어가고 제자리에 붙잡힘.
+ * 휠 이벤트를 막지 않음(passive). 1024px 미만에서는 끔. 화면보다 긴 섹션은 맨 위 · 맨 아래 두 자리에 맞춤.
+ * 움직임 줄이기면 바로 이동 */
+const SNAP_RANGE = 0.35 // 이 거리(화면 높이 비율) 안에서 멈췄을 때만 맞춤
+function useSectionSnap() {
+  useEffect(() => {
+    const root = document.documentElement
+    const hasEnd = 'onscrollend' in window
+    let on = false
+    let raf = 0
+    let timer = 0
+    const stages = () => [...document.querySelectorAll('[data-stage]')]
+    const check = () => {
+      raf = 0
+      const st = stages()
+      // 화면보다 긴 섹션이 있어도 끄지 않음 (그 섹션은 맨 위 · 맨 아래 두 자리에 맞춤)
+      on = window.innerWidth >= 1024 && st.length > 0
+      root.toggleAttribute('data-main-snap', on)
+    }
+    // 멈출 수 있는 자리: 영상 마지막 화면, 섹션마다 맨 위, 바닥글 끝
+    const stops = () => {
+      const st = stages()
+      const top = (el) => Math.round(el.getBoundingClientRect().top + window.scrollY)
+      const first = top(st[0])
+      const tall = st.filter((el) => el.offsetHeight > window.innerHeight + 1).map((el) => top(el) + el.offsetHeight - window.innerHeight)
+      return [first - window.innerHeight, ...st.map(top), ...tall, root.scrollHeight - window.innerHeight].sort((a, b) => a - b)
+    }
+    const settle = () => {
+      timer = 0
+      if (!on) return
+      const y = window.scrollY
+      const a = stops()
+      if (y < a[0] + 1 || y > a[a.length - 1] - 1) return
+      const target = a.reduce((best, v) => (Math.abs(v - y) < Math.abs(best - y) ? v : best), a[0])
+      const gap = Math.abs(target - y)
+      if (gap <= 2 || gap > window.innerHeight * SNAP_RANGE) return
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.scrollTo({ top: target, behavior: reduce ? 'auto' : 'smooth' })
+    }
+    const onScroll = () => {
+      clearTimeout(timer)
+      if (!hasEnd) timer = setTimeout(settle, 400)
+    }
+    const queue = () => { if (!raf) raf = requestAnimationFrame(check) }
+    check()
+    const ro = new ResizeObserver(queue)
+    stages().forEach((s) => ro.observe(s))
+    window.addEventListener('resize', queue)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    const onEnd = () => { clearTimeout(timer); timer = setTimeout(settle, 250) }
+    if (hasEnd) window.addEventListener('scrollend', onEnd)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', queue)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('scrollend', onEnd)
+      cancelAnimationFrame(raf)
+      clearTimeout(timer)
+      root.removeAttribute('data-main-snap')
+    }
+  }, [])
+}
+
+/* ───────────── 기사님 (#driver) ───────────── */
+
+const DRIVER_POINTS = [
+  '운임이 먼저 보여서, 보고 고르면 돼요',
+  '내 차종과 톤수로 지원할 수 있는 일인지 바로 알려줘요',
+  '다음 할 일은 늘 같은 자리 큰 버튼 하나로 처리해요',
+  '쉬는 날은 운행을 꺼 두면 돼요',
+]
+
+/** 왼쪽 글 + 오른쪽 기사 앱 데모. 데모가 요청 찾기면 1번 줄, 요청 상세면 2번 줄, 진행 중이면 3번 줄이 밝아짐 (DriverPreview onBeat) */
+function DriverSection() {
+  const [beat, setBeat] = useState(null)
+  return (
+    <Stage id="driver" tone="dark" className="overflow-hidden bg-slate-900 text-white">
+      <div className="grid w-full gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
+        <Reveal>
+          <p className="text-lg font-semibold text-indigo-300">기사님이신가요?</p>
+          <h2 className={`mt-2 ${H2}`}>
+            내 차에 맞는 일을
+            <br />
+            골라서 지원하세요
+          </h2>
+          <ul className="mt-6 space-y-1 text-lg">
+            {DRIVER_POINTS.map((t, n) => {
+              const on = beat === n
+              return (
+                <li key={t} className={`relative flex gap-3 rounded-lg py-1.5 pl-4 pr-2 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-white/[0.06] font-semibold text-white' : 'text-slate-300'}`}>
+                  {/* 지금 데모 장면에 맞는 줄: 왼쪽 막대 (색만으로 구분하지 않게 굵기 · 바탕도 같이) */}
+                  <span aria-hidden="true" className={`absolute inset-y-1.5 left-0 w-[3px] origin-top rounded-full bg-indigo-400 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none ${on ? 'scale-y-100 opacity-100' : 'scale-y-0 opacity-0'}`} />
+                  <span className={`mt-1 transition-colors duration-300 motion-reduce:transition-none ${on ? 'text-indigo-300' : 'text-slate-500'}`}><IconCheckSmall /></span>
+                  {t}
+                </li>
+              )
+            })}
+          </ul>
+          <Link to="/signup?role=DRIVER" className={`${BTN} mt-8 h-14 bg-white px-7 text-lg text-slate-900 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-offset-slate-900`}>
+            기사로 가입하기
+          </Link>
+          <p className="mt-3 text-[15px] text-slate-400">휴대폰으로 쓰기 좋게 만들었어요. 운행 중에는 큰 버튼과 길찾기 · 전화로 처리해요.</p>
+        </Reveal>
+        {/* 휴대폰은 자체 등장 연출(아래에서 솟아오름)이 있어서 Reveal로 감싸지 않음. 휴대폰은 원래 크기(616px) */}
+        <Suspense fallback={<div className="min-h-[616px]" aria-hidden="true" />}><DriverPreview onBeat={setBeat} /></Suspense>
+      </div>
+    </Stage>
+  )
+}
 
 /** 화면에 들어올 때마다 나타남 (토스식).
  * 아래로 스크롤해 들어오면 아래에서 올라오고, 위로 스크롤해 다시 들어오면 위에서 내려온다.
@@ -619,10 +729,50 @@ function useQuickAnchorJump() {
   }, [])
 }
 
+/* ───────────── 첫 화면 판 → 화면 가득 (토스식) ─────────────
+ * PC(1024px 이상)에서 첫 화면(#top)이 처음에는 양옆 · 아래 16px 띄운 둥근 판(모서리 28px)으로 보이고,
+ * 아래로 내리는 만큼(0 → 240px) 판이 넓어져 화면 가득 · 모서리 0 이 됨. 다시 올리면 판으로 돌아감
+ * clip-path 만 바꿈 (자리 · 크기는 그대로라 아래 내용이 밀리지 않음). 휴대폰 · 움직임 줄이기면 처음부터 화면 가득 */
+const EXPAND_PX = 240
+const CARD_GAP = 16
+const CARD_R = 28
+function useHeroExpand() {
+  const ref = useRef(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const wide = window.matchMedia('(min-width: 1024px)')
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let raf = 0
+    const paint = () => {
+      raf = 0
+      if (!wide.matches || reduce.matches) { el.style.clipPath = ''; return }
+      const t = Math.min(1, Math.max(0, window.scrollY / EXPAND_PX))
+      const k = 1 - t * t * (3 - 2 * t) // 남은 여백 비율: 스크롤에 맞춰 고르게 (시작 · 끝만 살짝 부드럽게)
+      const g = (CARD_GAP * k).toFixed(2)
+      el.style.clipPath = `inset(0px ${g}px ${g}px ${g}px round ${(CARD_R * k).toFixed(2)}px)`
+    }
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(paint) }
+    paint()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    wide.addEventListener('change', paint)
+    reduce.addEventListener('change', paint)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+      wide.removeEventListener('change', paint)
+      reduce.removeEventListener('change', paint)
+      el.style.clipPath = ''
+    }
+  }, [])
+  return ref
+}
+
 /* ───────────── 왼쪽 섹션 내비 (토스식) ─────────────
- * 평소: 흐린 짧은 선들. 현재 섹션 선만 길고 진하게.
- * 선 하나에 마우스를 올리면: 그 선이 길어지고 옆에 작은 선 아이콘(택배 상자, 현재 섹션은 트럭) + 이름이 살짝 나타남. 누르면 이동.
- * 어두운 섹션 위에서는 흰색. 1440px 이상 화면에서만 보임. */
+ * 평소: 모든 선이 같은 길이(12px), 지금 섹션 선만 진하게
+ * 마우스를 올리면: 마우스 높이 근처 선들이 살짝 길어져 굴곡이 생기고(멀수록 짧고 흐림) 마우스를 따라 부드럽게 움직임. 나가면 다시 같은 길이
+ * 아이콘 + 이름은 마우스 · 키보드로 올렸을 때 가장 가까운 줄에만 (평소에는 선만). 누르면 이동. 어두운 섹션 위에서는 흰색. 1440px 이상 화면에서만 보임
+ * 움직임은 transform(scaleX) · opacity 만. 움직임 줄이기면 바로 바뀜 */
 const SECTIONS = [
   { id: 'top', label: '처음으로' },
   { id: 'how', label: '이용 방법' },
@@ -634,10 +784,17 @@ const SECTIONS = [
 ]
 
 const WIDE_MQ = '(min-width: 1440px)'
+const ROW = 18 // 줄 높이(px) = 선 사이 간격
+const BAR = 32 // 선 최대 길이(px). 실제 길이는 scaleX
+const BAR_MIN = 12
+const SIGMA = 1.1 // 굴곡 폭 (줄 단위). 클수록 완만
+const bend = (d) => Math.exp(-(d * d) / (2 * SIGMA * SIGMA)) // 0~1
 
 function SideNav() {
   const [active, setActive] = useState('top')
   const [dark, setDark] = useState(false)
+  const [hover, setHover] = useState(null) // 마우스 높이 (줄 단위 소수) · 없으면 null
+  const raf = useRef(0)
   // 1440px 미만에서는 내비가 숨어 있으므로(hidden) 현재 구간 · 배경 색 계산을 아예 등록하지 않음
   const [wide, setWide] = useState(() => window.matchMedia(WIDE_MQ).matches)
   useEffect(() => {
@@ -646,7 +803,6 @@ function SideNav() {
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
-  // 지금 구간을 따로 표시하지 않음 (선 · 이름 모두 마우스를 올린 항목만). 화면 읽기용 aria-current 만 유지
   useEffect(() => {
     if (!wide) return
     const els = SECTIONS.map((s) => document.getElementById(s.id)).filter(Boolean)
@@ -656,17 +812,29 @@ function SideNav() {
     )
     els.forEach((el) => io.observe(el))
     // 판 없이 선만 (선 색으로 가독성). 내비 바로 뒤가 어두운 구간(data-tone="dark")인지 스크롤할 때마다 확인 → 마지막 운송장 · 바닥글 등 목록에 없는 구간에서도 맞는 색
-    let raf = 0
+    let frame = 0
     const check = () => {
-      raf = 0
+      frame = 0
       const under = document.elementsFromPoint(8, window.innerHeight / 2).find((n) => !n.closest('[data-side-nav]'))
       setDark(!!under?.closest('[data-tone="dark"]'))
     }
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check) }
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(check) }
     check()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => { io.disconnect(); window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf) }
+    return () => { io.disconnect(); window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
   }, [wide])
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
+
+  const activeIdx = Math.max(0, SECTIONS.findIndex((s) => s.id === active))
+  const focus = hover ?? 0
+  const labelIdx = Math.min(SECTIONS.length - 1, Math.max(0, Math.round(focus)))
+  const onMove = (e) => {
+    const top = e.currentTarget.getBoundingClientRect().top
+    const y = (e.clientY - top) / ROW - 0.5
+    cancelAnimationFrame(raf.current)
+    raf.current = requestAnimationFrame(() => setHover(Math.min(SECTIONS.length - 1, Math.max(0, y))))
+  }
+  const onLeave = () => { cancelAnimationFrame(raf.current); setHover(null) }
 
   return (
     <nav
@@ -674,22 +842,32 @@ function SideNav() {
       aria-label="섹션 이동"
       className="fixed left-6 top-1/2 z-30 hidden -translate-y-1/2 min-[1440px]:block"
     >
-      <ol className="flex flex-col">
-        {SECTIONS.map((s) => {
-          const on = s.id === active
+      <ol className="flex flex-col" onPointerMove={onMove} onPointerLeave={onLeave}>
+        {SECTIONS.map((s, i) => {
+          const on = i === activeIdx
+          // 평소(올리지 않음): 모든 선 같은 길이, 지금 섹션만 진하게. 올렸을 때만 마우스 높이 근처가 굴곡
+          const g = hover == null ? 0 : bend(i - focus)
+          const width = BAR_MIN + (BAR - BAR_MIN) * g
+          const alpha = hover == null ? (on ? 1 : 0.3) : 0.3 + 0.7 * g
+          const shown = hover != null && i === labelIdx // 이름은 마우스 · 키보드로 올렸을 때만
           return (
             <li key={s.id}>
               <a
                 href={`#${s.id}`}
                 aria-current={on ? 'location' : undefined}
-                className="group/item flex h-7 items-center gap-2.5 rounded outline-none"
+                onFocus={() => setHover(i)}
+                onBlur={onLeave}
+                className="group/item flex items-center gap-2.5 rounded outline-none"
+                style={{ height: ROW }}
               >
+                <span aria-hidden="true" className="block h-[2px] shrink-0" style={{ width: BAR }}>
+                  <span
+                    className={`block h-full w-full origin-left rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${dark ? 'bg-white' : 'bg-slate-900'}`}
+                    style={{ transform: `scaleX(${width / BAR})`, opacity: alpha }}
+                  />
+                </span>
                 <span
-                  aria-hidden="true"
-                  className={`block h-[2px] w-4 rounded-full transition-[width,background-color] duration-300 ease-out group-hover/item:w-7 group-focus-visible/item:w-7 motion-reduce:transition-none ${dark ? 'bg-white/45 group-hover/item:bg-white' : 'bg-slate-400 group-hover/item:bg-slate-900'}`}
-                />
-                <span
-                  className={`flex -translate-x-1 items-center gap-1.5 whitespace-nowrap text-sm font-semibold opacity-0 transition-[opacity,translate] duration-200 ease-out group-hover/item:translate-x-0 group-hover/item:opacity-100 group-focus-visible/item:translate-x-0 group-focus-visible/item:opacity-100 motion-reduce:transition-none ${dark ? 'text-white' : 'text-slate-900'}`}
+                  className={`flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none ${shown ? 'translate-x-0 opacity-100' : 'pointer-events-none -translate-x-1 opacity-0'} ${dark ? 'text-white' : 'text-slate-900'}`}
                 >
                   <span className={dark ? 'text-white/60' : 'text-slate-500'}><NavParcel /></span>
                   {s.label}

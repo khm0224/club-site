@@ -38,6 +38,8 @@ body {
 html {
   /* 헤더(64px)에 가리지 않게 앵커 이동 위치 보정 */
   scroll-padding-top: 5rem;
+  /* 스크롤바 자리를 늘 비워 둠 → 긴 메인 · 짧은 로그인/가입 화면에서 로고 · 가운데 정렬 위치가 똑같음 */
+  scrollbar-gutter: stable;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -220,7 +222,7 @@ body {
 /* ── 메인 진행 상황 · 차량 · 마무리 운송장 (ln-, sig-, stamp-) ──
  * 진행 상황: 알림 종 목록 한 줄이 잠깐 나타났다 사라짐(1.6초) / 지난 단계 시각이 한 글자씩
  * 차량: 요청 신호가 기사님 쪽으로 한 번 흐름
- * 운송장: 서명 글자가 마스크 띠로 왼쪽부터 드러남(1.3초) → 밑줄 획(dashoffset) → 도장이 찍힘. 움직임 줄이기면 모두 바로 끝 모습 */
+ * 운송장: 서명 글자가 붓 획 마스크로 한 자씩 획 순서대로 써짐(약 2.8초) → 밑줄 획(dashoffset) → 도장이 찍힘. 움직임 줄이기면 모두 바로 끝 모습 */
 .ln-peek { animation: ln-peek 1.6s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes ln-peek {
   0% { opacity: 0; transform: translateY(-6px); }
@@ -235,25 +237,30 @@ body {
   90% { opacity: 1; }
   100% { opacity: 0; transform: translateX(3.5rem); }
 }
-.sig-wipe {
-  transform-box: fill-box;
-  animation: sig-wipe 1.3s cubic-bezier(.35, .1, .25, 1) both;
+.sig-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation-name: sig-draw;
+  animation-timing-function: cubic-bezier(.35, .1, .4, 1);
+  animation-fill-mode: both;
 }
-@keyframes sig-wipe { from { transform: translateX(-100%); } to { transform: none; } }
+.sig-open { opacity: 0; animation: sig-open 1ms linear both; }
+@keyframes sig-open { to { opacity: 1; } }
 .sig-flourish {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: sig-draw 380ms cubic-bezier(.3, .7, .3, 1) 1.15s both;
+  animation: sig-draw 380ms cubic-bezier(.3, .7, .3, 1) both; /* 시작 시각은 WaybillSignature 가 정함 */
 }
 @keyframes sig-draw { to { stroke-dashoffset: 0; } }
-.stamp-land { animation: stamp-land 280ms cubic-bezier(.2, .8, .2, 1) 1.65s both; }
+.stamp-land { animation: stamp-land 280ms cubic-bezier(.2, .8, .2, 1) both; } /* 시작 시각은 WaybillSignature 가 정함 */
 @keyframes stamp-land {
   from { opacity: 0; transform: scale(1.14); }
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ln-peek, .ln-beam { animation: none; opacity: 0; }
-  .sig-wipe { animation: none; }
+  .sig-stroke { animation: none; stroke-dashoffset: 0; }
+  .sig-open { animation: none; opacity: 1; }
   .sig-flourish { animation: none; stroke-dashoffset: 0; }
   .stamp-land { animation: none; }
 }
@@ -440,3 +447,28 @@ body {
 .detail-in { animation: detail-in 0.18s ease-out both; }
 @keyframes detail-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .detail-in { animation: none; } }
+
+/* 메인 요금 영수증: 줄이 왼쪽부터 써지듯 나타남 (FeePlayground, 다시 계산할 때마다 위에서부터 차례로) */
+.rc-write { animation: rc-write 280ms cubic-bezier(.3, .7, .3, 1) both; }
+@keyframes rc-write {
+  from { clip-path: inset(0 100% 0 0); opacity: 0.35; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .rc-write { animation: none; } }
+
+/* 메인 진행 상황 운송 경로 그림: 퍼지는 원 (ProgressMap) */
+@keyframes map-ping { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+
+
+/* 첫 화면 상자 모으기 안내 (HeroParcels): 1.5초 뒤 나타나 5초 보이고 사라짐 */
+.hp-hint { opacity: 0; animation: hp-hint 7s ease 1.5s both; }
+@keyframes hp-hint { 0% { opacity: 0; transform: translateY(6px); } 8%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hp-hint { display: none; } }
+
+/* 차량 안내 톤수별 적재함 (VehicleMatch LoadBeds): 팔레트가 위에서 내려앉음 (그림자 · 크기 · 투명도) */
+.bed-drop { opacity: 0; animation: bed-drop 420ms cubic-bezier(.2,.9,.3,1.15) both; }
+@keyframes bed-drop { 0% { opacity: 0; transform: translateY(-10px) scale(1.18); box-shadow: 0 14px 18px rgba(15,23,42,0.12); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bed-drop { animation: none; opacity: 1; } }
+
+/* 진행 상황 예시: 완료 뒤 처음부터 다시까지 남은 시간 막대 (ProgressPreview) */
+@keyframes loop-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }

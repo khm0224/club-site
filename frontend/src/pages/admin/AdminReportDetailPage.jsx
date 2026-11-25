@@ -6,7 +6,7 @@ import { Alert, FOCUS, Loading } from '../../components/common/ui'
 import { useReason } from '../../components/common/useReason'
 import { CARD, officeBtn } from '../../components/company/office'
 import { OfficeHead, OfficeIcon } from '../../components/company/OfficeParts'
-import { useFocusAfterReload } from '../../components/admin/admin'
+import { useAdminCounts, useFocusAfterReload } from '../../components/admin/admin'
 import ReportStatusChip from '../../components/report/ReportStatusChip'
 import SanctionDialog from '../../components/report/SanctionDialog'
 import { useModal } from '../../components/report/useModal'
@@ -37,6 +37,7 @@ function ReportDetail({ id }) {
   const [askReason, reasonDialog] = useReason({ skin: 'office' })
   const [askSanction, sanctionDialog] = useModal(SanctionDialog)
   const panelRef = useRef(null)
+  const { refreshCounts } = useAdminCounts() // 처리하면 사이드바 · 운영 현황 건수도 바로
   // 처리 뒤 버튼이 사라져 포커스가 떨어지면 "처리" 제목으로
   const markFocus = useFocusAfterReload(data, 'report', panelRef)
 
@@ -59,6 +60,7 @@ function ReportDetail({ id }) {
     try {
       const res = await reviewReport(id)
       setData(res.data)
+      refreshCounts()
     } catch (err) {
       setActionError(errorMessage(err))
       await load() // 이미 다른 관리자가 처리했을 수 있으니 최신 상태로
@@ -72,11 +74,11 @@ function ReportDetail({ id }) {
       label: '기각 사유', okLabel: '기각하기', cancelLabel: '돌아가기', danger: true,
       onSubmit: async (memo) => (await dismissReport(id, memo)).data,
     })
-    if (res && res !== true) { markFocus(id); setData(res); setActionError('') }
+    if (res && res !== true) { markFocus(id); setData(res); setActionError(''); refreshCounts() }
   }
   const onSanction = async () => {
     const res = await askSanction({ reportId: id, targetName: data.reported.name })
-    if (res) { markFocus(id); setData(res); setActionError('') }
+    if (res) { markFocus(id); setData(res); setActionError(''); refreshCounts() }
   }
 
   if (!data) {

@@ -1,7 +1,7 @@
-import { NeutralChip } from '../company/OfficeParts'
+import { ToneChip } from '../admin/AdminParts'
 
-// 신고 상태 칩 (관리자 목록 · 상세, 사무용): 회색 칩 하나 + 서버 statusLabel (접수 · 검토 중 · 처리함 · 기각)
-// 관리자가 손대야 하는 "접수"(검토 전)만 주황 글자. 색만으로 알리지 않도록 이름은 늘 글자로
+// 신고 상태 칩 (관리자 목록 · 상세): 점 + 글자 색 칩 — 접수 주황(손댈 것) · 검토 중 파랑 · 처리함 초록 · 기각 회색. 이름은 늘 글자로 (서버 statusLabel)
+const TONE = { RECEIVED: 'amber', IN_REVIEW: 'blue', ACTION_TAKEN: 'green', DISMISSED: 'gray' }
 export default function ReportStatusChip({ status, label }) {
-  return <NeutralChip attention={status === 'RECEIVED'}>{label ?? status}</NeutralChip>
+  return <ToneChip tone={TONE[status] ?? 'gray'}>{label ?? status}</ToneChip>
 }

@@ -116,3 +116,16 @@ export const SIGNED_KEY = 'hwm-waybill-signed'
 export function readSigned() {
   try { return sessionStorage.getItem(SIGNED_KEY) } catch { return null }
 }
+
+/** PC 폭(1024px 이상)인지. 메인 연출(첫 화면 상자 · 진행 상황 기기 · 자동 예시)은 PC 에서만, 휴대폰 · 태블릿은 정지 화면으로 */
+export function useDesktop() {
+  const q = '(min-width: 1024px)'
+  const [on, setOn] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(q)
+    const f = () => setOn(mq.matches)
+    mq.addEventListener('change', f)
+    return () => mq.removeEventListener('change', f)
+  }, [])
+  return on
+}

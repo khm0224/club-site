@@ -11,20 +11,27 @@ import { actionOf, arriveMs, bandsOf, cargoExtras, cargoText, dayWord, fullRoute
  * 칸: 상태 | 이 건 | (차 · 화물) | 일정 | 기사 | 운송비 · 할 일
  * - 칸 폭은 본문 폭(container query)으로: 1080 미만은 기사가 상태 아래로, 1360 이상은 차 · 화물 칸이 생김 (720 미만은 세로로)
  * - 줄 전체가 상세로 가는 링크 (1줄 글자 링크를 줄 전체로 늘림). 할 일 버튼은 그 위에 따로 눌림
- * - 상차일 띠(회색 막대)로 나눔. 띠 머리를 누르면 그 날 줄을 접음 (접으면 상태별 건수 요약 — 상태가 한 가지면 "n건"과 겹쳐 뺌, 그 안 줄이 바뀌면 머리가 반짝). 표마다 따로 기억
+ * - 상차일 띠로 나눔: 띠 머리 = 달력 조각(월 · 일 · 요일, 오늘은 남색) + "11월 27일 금요일" + 오늘 · 내일 · 어제 알약 + 건수. 띠 안은 옅은 회색 바탕 위 카드
+ * - 한 건 = 카드 하나 (모서리 12 · 옅은 선 · 아주 옅은 그림자, 왼쪽 4px 상태색 막대, 마우스를 올리면 선 · 그림자가 조금 진해짐). 묶음은 카드 안에서 펼침
+ * - 띠 머리를 누르면 그 날 줄을 접음 (접으면 상태별 건수 요약 — 상태가 한 가지면 "n건"과 겹쳐 뺌, 그 안 줄이 바뀌면 머리가 반짝). 표마다 따로 기억
  * - defaultCollapsed (취소 내역): 띠가 모두 접힌 채 시작 (나중에 생긴 띠도) + 표 위 [모두 펼치기 / 모두 접기]
  * - 같은 groupId 는 한 줄로 접음 ("묶음 n대 · 요청 a~b"). [n대 펼치기] → 한 대씩 (접혀 있으면 inert)
  * - changed: 자동 확인으로 상태가 바뀐 요청 id → 2.4초 옅은 남색 바탕(indigo-50)이 옅어짐 + 상태 표시가 0.92 → 1 (움직임 줄이기면 같은 바탕이 3초 그대로)
  * props: rows · now · order('desc' | 'asc') · actions('list' | 'home', shipmentRow actionOf) · changed(Set) · busyId · onCancel(r) · onCopy(r) · defaultCollapsed
  */
 const COLS = 'grid gap-y-3 @min-[720px]:gap-x-4 @min-[720px]:gap-y-0 @min-[720px]:grid-cols-[148px_minmax(0,1fr)_176px_160px] @min-[1080px]:grid-cols-[156px_minmax(0,1fr)_184px_168px_144px] @min-[1360px]:grid-cols-[156px_minmax(0,520px)_minmax(232px,1fr)_184px_176px_144px]'
-const ROW_BASE = `relative items-start border-b border-gray-100 px-4 ${COLS} motion-reduce:transition-none`
-const ROW = `${ROW_BASE} py-3 transition-colors duration-(--co-d1) ease-(--co-eio)`
-// 펼친 묶음 안 한 대: 왼쪽 회색 3px · 한 대씩 30ms 차이로 흐림 → 또렷 (4px)
-const KID = `${ROW_BASE} bg-[#FCFCFD] py-2.5 shadow-[inset_3px_0_0_#E5E7EB] transition-[opacity,translate,background-color] duration-(--co-d2) ease-(--co-eo)`
+// 카드: 안쪽 왼쪽 20px(상태 막대 4px 포함) · 오른쪽 16px. 표 머리 칸은 같은 자리에 맞춤 (띠 안 여백 12 + 테두리 1)
+const CARD_ROW = 'relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-[border-color,box-shadow,background-color] duration-(--co-d1) ease-(--co-eio) hover:border-gray-300 hover:shadow-[0_6px_16px_-8px_rgba(16,24,40,0.18)] motion-reduce:transition-none'
+const ROW_BASE = `relative items-start pl-5 pr-4 ${COLS}`
+const ROW = `${ROW_BASE} py-3.5`
+// 펼친 묶음 안 한 대: 카드 안 아래로, 옅은 회색 바탕 · 위 선 · 한 대씩 30ms 차이로 흐림 → 또렷 (4px)
+const KID = `${ROW_BASE} border-t border-gray-100 bg-gray-50/70 py-2.5 transition-[opacity,translate,background-color] duration-(--co-d2) ease-(--co-eo) motion-reduce:transition-none`
+/** 카드 왼쪽 상태색 막대 (STATUS_TONE 점 색, 수락 대기는 주황) */
+const toneOf = (r) => (r.status === 'ASSIGNED' && r.assignmentPending ? PENDING_TONE : STATUS_TONE[r.status] ?? STATUS_TONE.CANCELLED)
+const Bar = ({ r }) => <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${toneOf(r).dot}`} />
 const FLASH = 'motion-safe:animate-[co-flash_2.4s_var(--co-eio)_both] motion-reduce:bg-indigo-50'
 // 반짝일 때는 마우스 올림 회색을 빼서 옅은 남색이 보이게 (움직임 줄이기면 바탕이 3초 그대로라 올림 색과 겹침)
-const flashOr = (hit) => (hit ? FLASH : 'hover:bg-gray-50')
+const flashOr = (hit) => (hit ? FLASH : '')
 // 1줄 글자 링크를 줄 전체로 (after). 키보드 포커스 테두리도 줄 전체에
 const ROW_LINK = 'rounded-sm text-gray-900 underline-offset-4 hover:underline after:absolute after:inset-0 after:content-[""] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-indigo-600'
 
@@ -61,7 +68,7 @@ export default function ShipmentTable({ rows, now, order = 'desc', actions = 'li
           </button>
         </div>
       )}
-      <div aria-hidden="true" className={`hidden h-10 items-center border-b border-gray-200 bg-gray-50 px-4 text-[14px] font-semibold text-gray-600 @min-[720px]:grid ${COLS}`}>
+      <div aria-hidden="true" className={`hidden h-10 items-center border-b border-gray-200 bg-white pl-[33px] pr-[29px] text-[14px] font-semibold text-gray-600 @min-[720px]:grid ${COLS}`}>
         <span>상태</span>
         <span>이 건</span>
         <span className="hidden @min-[1360px]:block">차 · 화물</span>
@@ -69,7 +76,7 @@ export default function ShipmentTable({ rows, now, order = 'desc', actions = 'li
         <span className="hidden @min-[1080px]:block">기사</span>
         <span className="text-right">운송비 · 할 일</span>
       </div>
-      <ul>
+      <ul className="bg-[#F7F8FA] pb-1">
         {bands.map((b) => (
           <Band key={b.day} b={b} id={bandId(b.day)} ctx={ctx} closed={isClosed(b.day)} onToggle={() => toggleBand(b.day)}>
             {b.items.map((x) => (x.group
@@ -83,31 +90,66 @@ export default function ShipmentTable({ rows, now, order = 'desc', actions = 'li
 }
 
 /* ───────────── 상차일 띠 (누르면 접힘) ───────────── */
-// 띠 머리: 줄과 다른 회색 막대(gray-100, 위아래 gray-200 선). 위 줄 아래 선과 겹치게 -1px (relative: 줄 li 위에 그림) · 반짝일 때는 마우스 올림 회색을 빼서 옅은 남색이 보이게
-const BAND_BTN = `relative -mt-px flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-1 border-y border-gray-200 bg-gray-100 px-4 py-2.5 text-left ${EASE_COLOR} ${FOCUS_IN}`
+// 띠 머리: 옅은 회색 바탕 그대로(카드 사이 여백과 한 덩어리), 달력 조각 + 날짜 · 알약 · 건수, 오른쪽 끝 접기 단추 모양
+const BAND_BTN = `group/band relative flex min-h-[60px] w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 pt-4 text-left ${EASE_COLOR} ${FOCUS_IN}`
 // 표 위 [모두 펼치기 / 모두 접기] (defaultCollapsed 일 때만): 글자 단추, 높이 40px
 const ALL_BTN = `inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 ${EASE_COLOR} ${FOCUS}`
 // 접힘 요약 순서: 상태 칩 순서 (수락 대기는 배차 대기 다음)
 const SUMMARY_ORDER = ['REQUESTED', 'PENDING', 'ASSIGNED', 'PICKED_UP', 'DELIVERED', 'COMPLETED', 'CANCELLED']
+const WEEK = ['일', '월', '화', '수', '목', '금', '토']
+
+/** 달력 조각: 위 띠 = 월, 가운데 큰 숫자 = 일, 아래 = 요일. 오늘은 남색, 지난 날은 회색, 주말 요일은 색 */
+function DayTile({ day, now }) {
+  if (day === -Infinity) {
+    return <span aria-hidden="true" className="grid h-12 w-11 shrink-0 place-items-center rounded-lg border border-dashed border-gray-300 bg-white text-[14px] font-bold text-gray-600">?</span>
+  }
+  const d = new Date(day)
+  const word = dayWord(day, now)
+  const today = word === '오늘'
+  const past = day < new Date(now).setHours(0, 0, 0, 0)
+  const wd = d.getDay()
+  return (
+    <span aria-hidden="true" className={`flex h-12 w-11 shrink-0 flex-col overflow-hidden rounded-lg text-center shadow-[0_1px_2px_rgba(16,24,40,0.08)] ring-1 ${today ? 'ring-indigo-700' : 'ring-gray-200'}`}>
+      <span className={`h-4 text-[11px] font-bold leading-4 tracking-wide ${today ? 'bg-indigo-700 text-white' : past ? 'bg-gray-300 text-gray-700' : 'bg-gray-800 text-white'}`}>{d.getMonth() + 1}월</span>
+      <span className={`flex flex-1 flex-col items-center justify-center bg-white leading-none ${past && !today ? 'text-gray-500' : 'text-gray-900'}`}>
+        <b className="text-[18px] font-bold tabular-nums">{d.getDate()}</b>
+        <span className={`mt-0.5 text-[11px] font-semibold ${wd === 0 ? 'text-red-600' : wd === 6 ? 'text-blue-600' : 'text-gray-500'}`}>{WEEK[wd]}</span>
+      </span>
+    </span>
+  )
+}
 
 function Band({ b, id, ctx, closed, onToggle, children }) {
   const all = b.items.flatMap((x) => (x.group ? x.rows : [x]))
   // 접힌 띠 안 줄이 자동 확인으로 바뀌면 띠 머리를 줄과 같이 반짝 (안 보이는 변화를 놓치지 않게)
   const hit = closed && all.some((r) => ctx.changed.has(r.shipmentId))
-  const today = b.day !== -Infinity && dayWord(b.day, ctx.now) === '오늘'
+  const none = b.day === -Infinity
+  const word = none ? '' : dayWord(b.day, ctx.now)
+  const rel = ['오늘', '내일', '어제'].includes(word) ? word : ''
+  const d = none ? null : new Date(b.day)
   return (
     <li>
       <h3>
-        <button type="button" onClick={onToggle} aria-expanded={!closed} aria-controls={id} className={`${BAND_BTN} ${hit ? FLASH : 'hover:bg-gray-200/70'}`}>
-          <OfficeIcon name="down" size={16} className={`text-gray-600 transition-[rotate] duration-(--co-d2) ease-(--co-eo) motion-reduce:transition-none ${closed ? '-rotate-90' : ''}`} />
-          <span className={`text-[16px] font-bold leading-6 ${today ? 'text-indigo-700' : 'text-gray-900'}`}>{b.label}</span>{' '}
-          <span className="text-[15px] font-medium leading-6 tabular-nums text-gray-600">{num(b.count)}건</span>
-          {closed && <>{' '}<BandSummary rows={all} /></>}
+        <button type="button" onClick={onToggle} aria-expanded={!closed} aria-controls={id} className={`${BAND_BTN} ${hit ? FLASH : ''}`}>
+          <DayTile day={b.day} now={ctx.now} />
+          <span className="flex min-w-0 flex-col">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className={`text-[17px] font-bold leading-6 ${rel === '오늘' ? 'text-indigo-800' : 'text-gray-900'}`}>
+                {none ? '상차일 없음' : `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEK[d.getDay()]}요일`}
+              </span>
+              {rel && <span className={`inline-flex h-6 items-center rounded-full px-2 text-[14px] font-semibold ${rel === '오늘' ? 'bg-indigo-700 text-white' : rel === '내일' ? 'bg-indigo-50 text-indigo-800' : 'bg-gray-200 text-gray-700'}`}>{rel}</span>}
+            </span>
+            <span className="text-[14px] font-medium leading-5 tabular-nums text-gray-600">{num(b.count)}건{closed ? ' · 접힘' : ''}</span>
+          </span>
+          {closed && <BandSummary rows={all} />}
+          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-gray-600 transition-colors group-hover/band:bg-white group-hover/band:text-gray-900 group-hover/band:shadow-[0_1px_2px_rgba(16,24,40,0.08)] motion-reduce:transition-none ${closed ? '' : 'ml-auto'} @max-[719px]:ml-auto`}>
+            <OfficeIcon name="down" size={18} className={`transition-[rotate] duration-(--co-d2) ease-(--co-eo) motion-reduce:transition-none ${closed ? '-rotate-90' : ''}`} />
+          </span>
         </button>
       </h3>
       <div id={id} inert={closed} className={`grid transition-[grid-template-rows] duration-(--co-d2) ease-(--co-eo) motion-reduce:transition-none ${closed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}`}>
         <div className="min-h-0 overflow-hidden">
-          <ul>{children}</ul>
+          <ul className="space-y-2 px-3 pb-3 pt-1">{children}</ul>
         </div>
       </div>
     </li>
@@ -124,7 +166,7 @@ function BandSummary({ rows }) {
   const keys = [...SUMMARY_ORDER.filter((k) => n[k]), ...Object.keys(n).filter((k) => !SUMMARY_ORDER.includes(k))]
   if (keys.length < 2) return null
   return (
-    <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] font-medium leading-5 text-gray-700 @max-[719px]:ml-6 @max-[719px]:basis-full">
+    <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] font-medium leading-5 text-gray-700 @max-[719px]:order-last @max-[719px]:ml-14 @max-[719px]:basis-full">
       {keys.map((k, i) => (
         <span key={k} className="inline-flex items-center gap-1.5 whitespace-nowrap">
           {i > 0 && <span className="sr-only">, </span>}
@@ -141,7 +183,8 @@ function BandSummary({ rows }) {
 function Row({ r, ctx }) {
   const hit = ctx.changed.has(r.shipmentId)
   return (
-    <li className={`${ROW} ${flashOr(hit)}`}>
+    <li className={`${CARD_ROW} ${ROW} ${flashOr(hit)}`}>
+      <Bar r={r} />
       <StatusCell r={r} now={ctx.now} pop={hit} driver={<DriverText r={r} />} />
       <div className="min-w-0">
         <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0 text-[16px] font-semibold leading-6">
@@ -176,8 +219,9 @@ function GroupRows({ g, ctx, open, onToggle }) {
   const panelId = `grp-${g.key}`
   const driverLine = <p className="text-[15px] font-medium leading-[22px] text-gray-600">{assigned ? `${n}대 중 ${assigned}대 배차` : '배차된 차 없음'}</p>
   return (
-    <>
-      <li className={`${ROW} ${open ? 'border-gray-200' : ''} ${flashOr(hit)}`}>
+    <li className={`${CARD_ROW} ${flashOr(hit)}`}>
+      <Bar r={lead} />
+      <div className={ROW}>
         <StatusCell r={lead} now={ctx.now} pop={hit} driver={driverLine} waitRows={rows} />
         <div className="min-w-0">
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0 text-[16px] font-semibold leading-6">
@@ -200,11 +244,11 @@ function GroupRows({ g, ctx, open, onToggle }) {
             <OfficeIcon name="down" size={16} className={`transition-[rotate] duration-(--co-d2) ease-(--co-eo) motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
           </button>
         </Money>
-      </li>
-      <li>
+      </div>
+      <div>
         <div id={panelId} inert={!open} className={`grid transition-[grid-template-rows] duration-(--co-d2) ease-(--co-eo) motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
           <div className="min-h-0 overflow-hidden">
-            <ul aria-label={`묶음 ${n}대`}>
+            <ul aria-label={`묶음 ${n}대`} className="relative">
               {rows.map((r, k) => {
                 const kidHit = ctx.changed.has(r.shipmentId)
                 return (
@@ -231,8 +275,8 @@ function GroupRows({ g, ctx, open, onToggle }) {
             </ul>
           </div>
         </div>
-      </li>
-    </>
+      </div>
+    </li>
   )
 }
 

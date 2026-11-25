@@ -69,7 +69,7 @@ export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visi
 // overflow-hidden 판 안쪽 항목용: 링을 안쪽에 그려 판 가장자리에서 잘리지 않게
 export const FOCUS_IN = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600'
 const SIZE = {
-  sm: 'h-8 px-3 text-[13px]', // 표 안 작은 버튼 (관리자 정산 목록)
+  sm: 'h-8 px-3 text-[14px]', // 표 안 작은 버튼 (관리자 정산 목록)
   md: 'h-10 px-4 text-sm', // 앱 화면 기본
   lg: 'h-12 px-5 text-base', // 메인 · 폼 제출
 }
@@ -172,7 +172,7 @@ export function Field({ label, required, hint, error, invalid = false, skin, ton
         {label} {required && <span className={office ? 'text-rose-700' : 'text-rose-500'} aria-hidden="true">*</span>}
       </label>
       <FieldCtx.Provider value={ctx}>{children}</FieldCtx.Provider>
-      {note && <p id={ctx.describedBy} className={office ? `mt-1.5 ${error ? 'text-[14px] font-medium leading-5 text-rose-700' : 'text-[15px] leading-6 text-gray-700'}` : `mt-1 text-xs ${error ? 'text-rose-600' : 'text-slate-600'}`}>{note}</p>}
+      {note && <p id={ctx.describedBy} className={office ? `mt-1.5 ${error ? 'text-[14px] font-medium leading-5 text-rose-700' : 'text-[15px] leading-6 text-gray-700'}` : `mt-1 text-[14px] ${error ? 'text-rose-600' : 'text-slate-600'}`}>{note}</p>}
     </div>
   )
 }
@@ -373,7 +373,7 @@ export function SoonTag({ at }) {
 
 /** 긴급 요청 표시 (design.md 3.1: 흰 칩 + 색 점 + 글자) */
 export function UrgentTag() {
-  return <span className="inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[13px] font-semibold text-slate-800"><span className="size-1.5 rounded-full bg-rose-500" aria-hidden="true" />긴급</span>
+  return <span className="inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[14px] font-semibold text-slate-800"><span className="size-1.5 rounded-full bg-rose-500" aria-hidden="true" />긴급</span>
 }
 
 /*
@@ -392,7 +392,7 @@ export function RouteLines({ from, to, fromSub, toSub, fromAction, toAction, siz
           <li key={label} className="relative flex items-start justify-between gap-3">
             <span className={`absolute -left-5 z-10 h-2.5 w-2.5 rounded-full ${top} ${dot}`} aria-hidden="true" />
             <div className="min-w-0">
-              {sub && <p className="mb-0.5 text-[13px] font-semibold text-slate-600">{sub}</p>}
+              {sub && <p className="mb-0.5 text-[14px] font-semibold text-slate-600">{sub}</p>}
               <p className={text}>
                 <span className="sr-only">{label} </span>
                 <span className="font-semibold text-slate-900">{words.slice(0, 2).join(' ')}</span>
@@ -432,7 +432,7 @@ export function PageHead({ icon, tile = 'bg-slate-900 text-white', group, title,
       <div className="flex min-w-0 items-center gap-3 sm:gap-4">
         <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-lg sm:h-14 sm:w-14 ${tile}`} aria-hidden="true">{icon}</span>
         <div className="min-w-0">
-          {group && <p className="text-[13px] font-semibold text-slate-600">{group}</p>}
+          {group && <p className="text-[14px] font-semibold text-slate-600">{group}</p>}
           <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`mt-0.5 flex items-center gap-2.5 text-[23px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[26px] ${headingRef ? `rounded ${FOCUS}` : ''}`}>
             {title}
             {count != null && (
@@ -725,7 +725,8 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, inv
         onKeyDown={onKeyDown}
         className={`flex w-full items-center justify-between gap-2 text-left outline-none ${focusClass} ${buttonClassName}`}
       >
-        <span className="truncate">{selected?.label}</span>
+        {/* 고른 값이 바뀌면 글자가 아래에서 살짝 떠오름 (움직임 줄이기면 바로) */}
+        <span key={selected?.value} className="truncate motion-safe:animate-[co-swap_260ms_ease-out_both]">{selected?.label}</span>
         {con
           ? <Icon name="down" className="text-neutral-900" />
           : <svg viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
@@ -766,7 +767,7 @@ export function Dropdown({ id: idProp, value, onChange, options, labelledBy, inv
 // labelClassName: 위 이름 글자 모양 (기본은 폼 칸 이름 15px). 목록 줄 안 작은 이름처럼 다를 때만 넘김
 /** 선정만 되고 기사님이 아직 수락 전인 요청 배지 (목록 · 상세 공통). 수락하면 일반 "배차 완료" 배지로 */
 export function PendingAcceptBadge() {
-  return <span className="inline-flex h-7 items-center rounded-md bg-amber-50 px-2.5 text-[13px] font-semibold text-amber-700 ring-1 ring-amber-200">수락 대기</span>
+  return <span className="inline-flex h-7 items-center rounded-md bg-amber-50 px-2.5 text-[14px] font-semibold text-amber-700 ring-1 ring-amber-200">수락 대기</span>
 }
 
 // size="lg": 칸 높이 44px (메인 공개 화면 요금 계산기). 기본(없음)은 그대로 40px
@@ -774,10 +775,19 @@ export function Segment({ label, labelledBy, value, onChange, options, manual = 
   const id = useId()
   const pick = disabled ? () => {} : onChange
   const { groupProps, itemProps } = useRadioKeys({ values: options.map((o) => o.value), value, onChange: pick, manual })
+  const sel = options.findIndex((o) => o.value === value)
   return (
     <div className={className}>
       {label && <p id={id} className={labelClassName}>{label}</p>}
-      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} aria-disabled={disabled || undefined} {...groupProps} className={`${label ? 'mt-2 ' : ''}grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-white p-1 ring-1 ring-slate-300 ${disabled ? 'opacity-60' : ''}`}>
+      <div role="radiogroup" aria-labelledby={label ? id : labelledBy} aria-disabled={disabled || undefined} {...groupProps} className={`${label ? 'mt-2 ' : ''}relative grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-white p-1 ring-1 ring-slate-300 ${disabled ? 'opacity-60' : ''}`}>
+        {/* 고른 칸 검정 바탕은 한 장이 미끄러져 옮겨 감 (칸 폭 = (전체 - 안쪽 여백 8 - 틈 4×(n-1)) / n, 한 칸 = 자기 폭 + 틈 4) */}
+        {sel >= 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-1 left-1 rounded-md bg-slate-900 transition-transform duration-300 ease-[cubic-bezier(.3,.7,.2,1)] motion-reduce:transition-none"
+            style={{ width: `calc((100% - 8px - ${4 * (options.length - 1)}px) / ${options.length})`, transform: `translateX(calc(${sel} * (100% + 4px)))` }}
+          />
+        )}
         {options.map((o, i) => {
           const on = o.value === value
           return (
@@ -789,8 +799,8 @@ export function Segment({ label, labelledBy, value, onChange, options, manual = 
               aria-disabled={disabled || undefined}
               {...itemProps(i)}
               onClick={() => pick(o.value)}
-              className={`${size === 'lg' ? 'h-11' : 'h-10'} whitespace-nowrap rounded-md px-1 text-[14px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
-                on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              className={`relative ${size === 'lg' ? 'h-11' : 'h-10'} whitespace-nowrap rounded-md px-1 text-[14px] font-semibold transition-colors duration-300 motion-reduce:transition-none ${FOCUS} ${
+                on ? 'text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               {o.label}

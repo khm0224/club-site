@@ -85,7 +85,7 @@ export default function DriverLayout() {
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-neutral-300 bg-white px-5 py-6 lg:flex">
         <div className="mb-6 flex items-center justify-between">
           <Link to="/driver/open" className={`inline-flex h-12 items-center rounded-none ${FOCUS}`}><Logo /></Link>
-          <NotificationBell screen="desktop" role="DRIVER" size="console" />
+          <NotificationBell screen="desktop" role="DRIVER" size="office" />
         </div>
         <AccountCard
           skin="console"
@@ -137,7 +137,7 @@ export default function DriverLayout() {
         <Link to="/driver/open" className={`inline-flex h-12 items-center rounded-none ${FOCUS}`}><Logo /></Link>
         <div className="flex items-center gap-2">
           <span className="hidden text-[15px] font-semibold text-neutral-600 sm:inline"><b className="font-extrabold text-neutral-900">{user?.name}</b> 기사님</span>
-          <NotificationBell screen="mobile" role="DRIVER" size="console" />
+          <NotificationBell screen="mobile" role="DRIVER" size="office" />
           <button type="button" onClick={onLogout} className={`inline-flex h-12 items-center rounded-none px-2 text-[15px] font-extrabold text-neutral-900 underline underline-offset-4 transition-colors hover:text-neutral-600 motion-reduce:transition-none ${FOCUS}`}>로그아웃</button>
         </div>
       </header>

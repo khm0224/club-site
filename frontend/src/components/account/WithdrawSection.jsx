@@ -156,7 +156,7 @@ export default function WithdrawSection({ pad = 'px-6', skin = 'default' }) {
             </label>
             {fieldErrors.agreed && (con
               ? <p id="withdraw-agree-error" className="mt-1 flex items-start gap-2 text-[16px] font-extrabold leading-6 text-red-700"><Icon name="warn" className="mt-0.5" /><span className="min-w-0">{fieldErrors.agreed}</span></p>
-              : <p id="withdraw-agree-error" className="mt-1 text-xs text-rose-600">{fieldErrors.agreed}</p>)}
+              : <p id="withdraw-agree-error" className="mt-1 text-[14px] text-rose-600">{fieldErrors.agreed}</p>)}
           </div>
           <div className={con ? 'flex justify-end gap-2 pt-1 max-sm:[&>button]:flex-1' : 'flex justify-end gap-2 pt-1'}>
             <Button tone={tone} type="button" variant="outline" onClick={close} disabled={saving}>취소</Button>

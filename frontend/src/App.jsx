@@ -39,6 +39,7 @@ const VehicleRegisterPage = lazy(() => import('./pages/driver/VehicleRegisterPag
 const DriverVerifyPage = lazy(() => import('./pages/driver/VerifyPage'))
 const SettlementsPage = lazy(() => import('./pages/driver/SettlementsPage'))
 const AdminLayout = lazy(() => import('./components/layout/AdminLayout'))
+const AdminHomePage = lazy(() => import('./pages/admin/AdminHomePage'))
 const AdminSettlementsPage = lazy(() => import('./pages/admin/AdminSettlementsPage'))
 const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage'))
 const AdminReportDetailPage = lazy(() => import('./pages/admin/AdminReportDetailPage'))
@@ -102,7 +103,7 @@ export default function App() {
       {/* ===== 플랫폼 관리자 (정산 P6-1 · 신고 · 제재 3차 C1) ===== */}
       <Route element={<ProtectedRoute role="ADMIN" />}>
         <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<Navigate to="settlements" replace />} />
+          <Route index element={<AdminHomePage />} />
           <Route path="settlements" element={<AdminSettlementsPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
           <Route path="reports/:id" element={<AdminReportDetailPage />} />

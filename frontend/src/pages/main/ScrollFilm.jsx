@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { statusLabel } from '../../components/company/office'
-import { WRAP, ease } from './shared'
+import { WRAP, ease, useDesktop } from './shared'
 
 // 메인 페이지 구간 (MainPage.jsx 에서 나눔)
 // 단계 글자는 화주 화면 상태 이름(office statusLabel) 그대로. 흐름: 요청 등록 → 기사 지원 → 화주 선정 → 기사 수락 → 출발 · 상차 · 하차 → 화주 완료 확인
@@ -61,7 +61,9 @@ const frameUrl = (i) => `/story/frames/f${String(i + 1).padStart(3, '0')}.webp`
  * 움직임 줄이기면 단계별 정지 사진 + 설명으로 보여줌.
  */
 export default function ScrollFilm() {
-  const reduce = useReducedMotion()
+  // 휴대폰 · 태블릿(1024px 미만)은 연출 없이 정지 화면 (움직임 줄이기와 같게)
+  const desk = useDesktop()
+  const reduce = useReducedMotion() || !desk
   const sectionRef = useRef(null)
   const canvasRef = useRef(null)
   const imgs = useRef([])
@@ -207,11 +209,11 @@ export default function ScrollFilm() {
         {/* 아래 단계 줄이 밝은 장면 위에서도 읽히게 아래쪽만 한 번 더 어둡게 */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-slate-950/85 to-transparent" />
 
-        <div className={`${WRAP} relative flex h-full flex-col justify-between pb-10 pt-24 sm:pb-12`}>
+        <div className={`${WRAP} relative flex h-full flex-col pb-10 pt-24 sm:pb-12`}>
           <div className="max-w-xl">{head}</div>
 
-          {/* 단계 설명 (겹쳐두고 현재 단계만 보임) */}
-          <div className="relative min-h-[15rem] max-w-xl sm:min-h-[14rem]" aria-live="polite">
+          {/* 단계 설명 (겹쳐두고 현재 단계만 보임). 가운데가 아니라 아래 단계 막대 바로 위에 붙임 */}
+          <div className="relative mt-auto min-h-[15rem] max-w-xl sm:min-h-[14rem]" aria-live="polite">
             {STORY.map((s, i) => {
               const o = textOpacity(i)
               return (
@@ -232,7 +234,7 @@ export default function ScrollFilm() {
           </div>
 
           {/* 단계 진행 표시 */}
-          <ol className="grid grid-cols-4 gap-3" aria-label="진행 단계">
+          <ol className="mt-8 grid grid-cols-4 gap-3" aria-label="진행 단계">
             {STORY.map((s, i) => {
               const fill = localT(i)
               return (
