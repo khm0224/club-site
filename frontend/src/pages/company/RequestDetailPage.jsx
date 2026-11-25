@@ -272,7 +272,7 @@ function RequestDetail({ id }) {
   const timesCard = <TimesCard data={data} now={now} arriveMs={arriveMs} late={late} delay={2} />
   const pair = (
     <div className="flex flex-col gap-4 @min-[1360px]:grid @min-[1360px]:grid-cols-2 @min-[1360px]:items-start">
-      <RouteCard data={data} now={now} visits={visits} error={visitsError} delay={3} />
+      <RouteCard data={data} now={now} visits={visits} error={visitsError} delay={3} onDeliveryTimeChange={reload} />
       <CargoCard data={data} delay={3} />
     </div>
   )

@@ -1,6 +1,9 @@
 .vs-layout{container-type:inline-size;max-width:calc(64rem + 340px)}
 .vs-layout-grid{display:grid;gap:20px;align-items:start}
 .vs-main-column{min-width:0;display:grid;gap:24px}
+.vs-estimate-source{display:block;margin-top:3px;font-size:12px;font-weight:500;color:#7956c4}
+.vs-event-source{font-size:11px;font-weight:500;color:#667085;white-space:nowrap}
+.vs-event-compact .vs-event-source{display:none}
 .vs-gray{background:#e9edf2;color:#536071}
 .vs-event-gray{background:#f2f4f7;border-color:#d3d9e2}
 .vs-event-unknown{border-style:dashed}

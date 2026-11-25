@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 import { getCompanyVehicleSchedule } from '../../api/companyVehicleApi'
 import { errorMessage } from '../../api/axios'
-import { dateKey, shift, timeLabel, scheduleEntry, occursOn, daySegments } from './vehicleScheduleData'
+import { dateKey, shift, timeLabel, scheduleEntry, occursOn, daySegments, scheduleRangeLabel } from './vehicleScheduleData'
 import './VehicleSchedule.css'
 import VehicleScheduleDetail from './VehicleScheduleDetail'
 
 const HOUR_HEIGHT = 24
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 const fullDate = date => `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 (${WEEKDAYS[date.getDay()]})`
-const rangeLabel = event => `${timeLabel(event.startAt)} ~ ${timeLabel(event.endAt)}`
+const rangeLabel = scheduleRangeLabel
 const FILTERS = ['전체 일정', '운송 예약됨', '수락 대기', '배차됨', '배차 확정', '출발', '운송 중', '하차 완료', '완료', '취소', '거절']
 function EventContent({ event, continued = false }) {
-  return <><strong>{continued ? '이전 날부터 · ' : ''}{rangeLabel(event)}</strong><span>{event.from} →<br />{event.to}</span><span className={`vs-badge vs-${event.tone}`}>{event.status}</span></>
+  return <><strong>{continued ? '이전 날부터 · ' : ''}{rangeLabel(event)}</strong><span>{event.from} →<br />{event.to}</span><span className={`vs-badge vs-${event.tone}`}>{event.status}</span>{!event.deliveredAt && event.deliveryTimeSource && <small className="vs-event-source">{event.deliveryTimeSource === 'AUTO' ? '하차 자동 계산' : '하차 직접 지정'}</small>}</>
 }
 
 export default function VehicleSchedule({ vehicleInfo, vehicleId }) {
@@ -66,8 +66,8 @@ export default function VehicleSchedule({ vehicleInfo, vehicleId }) {
         </div>
       </div></div>}
       {view === 'list' && <div className="vs-list">{filtered.length ? filtered.map(event => <button type="button" key={event.id} aria-pressed={selected?.id === event.id} onClick={() => setSelected(event)}><span className="vs-list-date">{event.date}</span><EventContent event={event} /></button>) : <p className="vs-no-results">이 기간에 표시할 일정이 없습니다.</p>}</div>}
-      {view === 'month' && <div className="vs-scroll"><div className="vs-month">{['월', '화', '수', '목', '금', '토', '일'].map(day => <div className="vs-month-label" key={day}>{day}</div>)}{monthDays.map(date => <div key={dateKey(date)} className={`vs-month-day ${date.getMonth() !== anchor.getMonth() ? 'outside' : ''} ${dateKey(date) === dateKey(now) ? 'is-today' : ''}`}><span>{date.getDate()}</span>{filtered.filter(event => occursOn(event, date)).map(event => <button key={event.id} type="button" className={`vs-badge vs-${event.tone}`} aria-pressed={selected?.id === event.id} onClick={() => setSelected(event)}>{event.date !== dateKey(date) ? '계속' : timeLabel(event.startAt)} {event.status}{event.unknownEnd ? ' · 종료 미정' : ''}</button>)}</div>)}</div></div>}
+      {view === 'month' && <div className="vs-scroll"><div className="vs-month">{['월', '화', '수', '목', '금', '토', '일'].map(day => <div className="vs-month-label" key={day}>{day}</div>)}{monthDays.map(date => <div key={dateKey(date)} className={`vs-month-day ${date.getMonth() !== anchor.getMonth() ? 'outside' : ''} ${dateKey(date) === dateKey(now) ? 'is-today' : ''}`}><span>{date.getDate()}</span>{filtered.filter(event => occursOn(event, date)).map(event => <button key={event.id} type="button" className={`vs-badge vs-${event.tone}`} aria-pressed={selected?.id === event.id} onClick={() => setSelected(event)}>{event.date !== dateKey(date) ? '계속 · ' : ''}{rangeLabel(event)} · {event.status}</button>)}</div>)}</div></div>}
     </>}
-    <p className="vs-footnote">등록 일정이 없는 시간도 배차 가능을 의미하지 않습니다. 점선 일정은 종료 시간이 미정이며, 표시된 높이는 운송 소요 시간이 아닙니다.</p>
+    <p className="vs-footnote">등록 일정이 없는 시간도 배차 가능을 의미하지 않습니다. 점선 일정은 종료 미정입니다. 기존 요청의 위치 정보가 없거나 경로 조회에 실패하면 예상 시각을 계산할 수 없습니다.</p>
   </section></div><VehicleScheduleDetail event={loading ? null : selected} onClose={() => setSelected(null)} /></div></div>
 }

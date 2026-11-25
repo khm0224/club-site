@@ -36,7 +36,7 @@ export default function VehicleScheduleDetail({ event, onClose }) {
           ['file', '요청 번호', event.requestNo],
           ['pin', '운송 구간', `${event.from} → ${event.to}`],
           ['calendar', '상차 예정', dateLabel(event.pickupAt)],
-          ['calendar', '하차 예정', dateLabel(event.deliveryAt)],
+          ['calendar', '하차 예정', <span>{dateLabel(event.deliveryAt)}{event.deliveryTimeSource && <small className="vs-estimate-source">{event.deliveryTimeSource === 'AUTO' ? '자동 계산' : '직접 지정'}</small>}</span>],
           ...(event.deliveryDueAt ? [['clock', '하차 기한', dateLabel(event.deliveryDueAt)]] : []),
           ...(event.pickedUpAt ? [['check', '실제 상차', dateLabel(event.pickedUpAt)]] : []),
           ...(event.deliveredAt ? [['check', '실제 하차', dateLabel(event.deliveredAt)]] : []),

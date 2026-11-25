@@ -35,6 +35,14 @@ const withStop = (over = {}, formOver = {}) => ctx({
 const keys = (errors) => errors.map((e) => e.key)
 const msg = (errors, key) => errors.find((e) => e.key === key)?.message
 
+test('예상 하차 시각은 비워둘 수 있고 직접 지정 시 상차·경유·기한 순서를 검사한다', () => {
+  assert.deepEqual(validateStep(3, ctx({ form: { ...FORM, deliveryAt: '' } })), [])
+  assert.ok(keys(validateStep(3, ctx({ form: { ...FORM, deliveryAt: at(2) } }))).includes('deliveryAt'))
+  assert.ok(keys(validateStep(3, ctx({ form: { ...FORM, deliveryAt: at(11) } }))).includes('deliveryAt'))
+  assert.deepEqual(validateStep(3, ctx({ form: { ...FORM, deliveryAt: at(7) } })), [])
+  assert.ok(keys(validateStep(3, withStop({}, { deliveryAt: at(4) }))).includes('stop1ScheduledAt'))
+})
+
 test('완성된 입력은 모든 단계를 통과한다', () => {
   for (let n = 1; n <= STEP_COUNT; n++) assert.deepEqual(validateStep(n, ctx()), [], `step ${n}`)
   for (let n = 1; n <= STEP_COUNT; n++) assert.deepEqual(validateStep(n, withStop()), [], `stop step ${n}`)

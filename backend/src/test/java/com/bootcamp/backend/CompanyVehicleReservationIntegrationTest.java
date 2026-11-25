@@ -11,6 +11,79 @@ import com.bootcamp.backend.request.service.RoadRouteService;
 
 class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
     private final Set<Long> selectedPlans=new HashSet<>();
+    @Test void oldMissingDeliveryTimeIsCalculatedOnceAndShownInCalendarWithoutReplacingManualValues() throws Exception {
+        long vehicle=car(true,"CARGO",true);
+        String token=login("hwaju@test.com");
+        Res created=post("/api/requests",body(vehicle),token);
+        assertEquals(201,created.status(),created.body());
+        long shipment=scalar("select shipment_id from company_vehicle_reservations where vehicle_id="+vehicle);
+        selectedPlans.add(shipment);
+        executeSql("update shipments set delivery_at=null where shipment_id="+shipment);
+        executeSql("delete from shipment_delivery_estimates where shipment_id="+shipment);
+        when(roads.distance(any())).thenReturn(com.bootcamp.backend.common.response.ApiResponse.ok(
+            new RoadRouteService.Distance(100000,List.of(100000L),List.of(7200L))));
+        clearInvocations(roads);
+        String calendar="/api/companies/me/vehicles/"+vehicle+"/schedule?from=2099-01-01&to=2099-01-02";
+        assertEquals(403,get(calendar,login("choi@test.com")).status());
+        verify(roads,never()).distance(any());
+        Res calculated=get(calendar,token);
+        assertEquals(200,calculated.status(),calculated.body());
+        assertTrue(calculated.body().contains("\"deliveryAt\":\"2099-01-01T12:00:00\""),calculated.body());
+        assertTrue(calculated.body().contains("\"deliveryTimeSource\":\"AUTO\""),calculated.body());
+        assertEquals(1,scalar("select count(*) from shipments where shipment_id="+shipment+" and delivery_at is null"));
+        Res request=get("/api/requests/"+shipment,token);
+        assertTrue(request.body().contains("\"deliveryAt\":\"2099-01-01T12:00:00\""),request.body());
+        assertEquals(200,get(calendar,token).status());
+        verify(roads,times(1)).distance(any());
+        Res manual=patch("/api/requests/"+shipment+"/delivery-time","{\"deliveryAt\":\"2099-01-01T12:30:00\"}",token);
+        assertEquals(200,manual.status(),manual.body());
+        Res changed=get(calendar,token);
+        assertTrue(changed.body().contains("\"deliveryAt\":\"2099-01-01T12:30:00\""),changed.body());
+        assertTrue(changed.body().contains("\"deliveryTimeSource\":\"MANUAL\""),changed.body());
+        verify(roads,times(1)).distance(any());
+    }
+    @Test void deliveryEstimateIsAutomaticUnlessProvidedAndEditsReachVehicleCalendar() throws Exception {
+        long vehicle=car(true,"CARGO",true);
+        String token=login("hwaju@test.com");
+        String automatic=body(vehicle).replace("\"deliveryAt\":\"2099-01-01T11:00:00\"","\"deliveryAt\":null");
+        Res created=post("/api/requests",automatic,token);
+        assertEquals(201,created.status(),created.body());
+        long shipment=scalar("select shipment_id from company_vehicle_reservations where vehicle_id="+vehicle);
+        selectedPlans.add(shipment);
+        Res detail=get("/api/requests/"+shipment,token);
+        assertEquals(200,detail.status(),detail.body());
+        assertTrue(detail.body().contains("\"deliveryAt\":\"2099-01-01T12:00:00\""),detail.body());
+        assertTrue(detail.body().contains("\"source\":\"AUTO\""),detail.body());
+        String endpoint="/api/requests/"+shipment+"/delivery-time";
+        Res manual=patch(endpoint,"{\"deliveryAt\":\"2099-01-01T12:30:00\"}",token);
+        assertEquals(200,manual.status(),manual.body());
+        assertTrue(manual.body().contains("\"source\":\"MANUAL\""),manual.body());
+        String calendar="/api/companies/me/vehicles/"+vehicle+"/schedule?from=2099-01-01&to=2099-01-02";
+        Res schedule=get(calendar,token);
+        assertEquals(200,schedule.status(),schedule.body());
+        assertTrue(schedule.body().contains("\"deliveryAt\":\"2099-01-01T12:30:00\""),schedule.body());
+        assertTrue(schedule.body().contains("\"deliveryTimeSource\":\"MANUAL\""),schedule.body());
+        assertEquals(403,patch(endpoint,"{\"deliveryAt\":\"2099-01-01T12:30:00\"}",login("choi@test.com")).status());
+        assertEquals(400,patch(endpoint,"{\"deliveryAt\":\"2099-01-01T08:00:00\"}",token).status());
+        Res restored=patch(endpoint,"{\"deliveryAt\":null}",token);
+        assertEquals(200,restored.status(),restored.body());
+        assertTrue(restored.body().contains("\"deliveryAt\":\"2099-01-01T12:00:00\""),restored.body());
+        executeSql("update shipments set status='CANCELLED' where shipment_id="+shipment);
+        assertEquals(409,patch(endpoint,"{\"deliveryAt\":\"2099-01-01T12:30:00\"}",token).status());
+        long secondVehicle=car(true,"CARGO",true);
+        Res explicit=post("/api/requests",body(secondVehicle),token);
+        assertEquals(201,explicit.status(),explicit.body());
+        long explicitId=scalar("select shipment_id from company_vehicle_reservations where vehicle_id="+secondVehicle);
+        selectedPlans.add(explicitId);
+        Res saved=get("/api/requests/"+explicitId,token);
+        assertTrue(saved.body().contains("\"deliveryAt\":\"2099-01-01T11:00:00\""),saved.body());
+        assertTrue(saved.body().contains("\"source\":\"MANUAL\""),saved.body());
+        long impossibleVehicle=car(true,"CARGO",true);
+        String impossible=body(impossibleVehicle).replace("\"deliveryAt\":\"2099-01-01T11:00:00\"","\"deliveryAt\":null")
+            .replace("\"deliveryDueAt\":\"2099-01-01T13:00:00\"","\"deliveryDueAt\":\"2099-01-01T11:00:00\"");
+        assertEquals(400,post("/api/requests",impossible,token).status());
+        assertEquals(0,scalar("select count(*) from company_vehicle_reservations where vehicle_id="+impossibleVehicle));
+    }
     @Test void calendarCombinesReservationAndAssignmentAndFindsNightTransportAcrossDays() throws Exception {
         long vehicle=car(true,"CARGO",true);
         Res created=post("/api/requests",body(vehicle),login("hwaju@test.com"));
@@ -38,6 +111,8 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
             assertNotNull(assigned.getFirst().driver());
             assertTrue(assigned.getFirst().canViewRequest());
             executeSql("update shipments set delivery_at=null where shipment_id="+shipment);
+            executeSql("delete from shipment_delivery_estimates where shipment_id="+shipment);
+            when(roads.distance(any())).thenThrow(com.bootcamp.backend.common.exception.BusinessException.badRequest("경로 조회 실패"));
             var unknown=companyVehicles.schedule(user,vehicle,from.plusDays(1),from.plusDays(2));
             assertEquals(1,unknown.size());
             assertNull(unknown.getFirst().deliveryAt());

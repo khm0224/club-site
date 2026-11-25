@@ -1,6 +1,11 @@
 export const dateKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 export const shift = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 export const timeLabel = value => value ? `${String(new Date(value).getHours()).padStart(2, '0')}:${String(new Date(value).getMinutes()).padStart(2, '0')}` : '종료 미정'
+export const scheduleRangeLabel = event => {
+  const endDay = event.endAt && dateKey(new Date(event.endAt)) !== dateKey(new Date(event.startAt))
+    ? `${new Date(event.endAt).getMonth() + 1}.${new Date(event.endAt).getDate()} ` : ''
+  return `${timeLabel(event.startAt)} ~ ${endDay}${timeLabel(event.endAt)}`
+}
 const STATES = {
   REQUESTED: ['운송 예약됨', 'purple'], PENDING: ['수락 대기', 'orange'], ACCEPTED: ['배차 확정', 'blue'], ASSIGNED: ['배차됨', 'blue'],
   DEPARTED: ['출발', 'blue'], PICKED_UP: ['운송 중', 'blue'], DELIVERED: ['하차 완료', 'green'], COMPLETED: ['완료', 'green'],

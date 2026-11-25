@@ -25,6 +25,7 @@ public interface ShipmentService {
 			java.time.LocalDateTime from, java.time.LocalDateTime to, int page, int size);
 
 	ShipmentDetailResponse getDetail(Long userId, Long shipmentId);
+    ShipmentDetailResponse updateDeliveryTime(Long userId, Long shipmentId, java.time.LocalDateTime deliveryAt);
 
 	void cancel(Long userId, Long shipmentId, String reason);
 

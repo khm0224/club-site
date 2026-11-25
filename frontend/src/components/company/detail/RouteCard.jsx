@@ -3,6 +3,7 @@ import { num, packagingLabel, toMs } from '../../../utils/format'
 import { CARD, ENTER, enterDelay, officeBtn } from '../office'
 import { CardHead, OfficeIcon } from '../OfficeParts'
 import { shortMs, whenMs } from './detailText'
+import DeliveryTimeEditor from './DeliveryTimeEditor'
 
 /*
  * ③ 경로 (시안 화주요청상세 1번 "왼쪽 ③") — 예전 운송 경로 판 + 운행 진행 판(TripProgressCard)의 지점 줄을 한 판으로
@@ -42,13 +43,14 @@ const visitPoint = (v, seq) => ({
   address: v.address, detail: v.detailAddress, contactName: v.contactName, contactPhone: v.contactPhone, timeLabel: '예정', at: v.scheduledAt, memo: v.planMemo, run: v,
 })
 
-export default function RouteCard({ data, now, visits, error, delay = 3 }) {
+export default function RouteCard({ data, now, visits, error, delay = 3, onDeliveryTimeChange }) {
   const points = visits?.length ? visitPoints(visits) : plannedPoints(data)
   const accepted = !!data.assignment?.acceptedAt
   return (
     <section aria-labelledby="route-h" className={`${CARD} ${ENTER}`} style={enterDelay(delay)}>
       <CardHead id="route-h" title="경로" right={<span className="inline-flex h-[26px] items-center rounded-md bg-gray-100 px-2 text-[14px] font-semibold text-gray-700">지점 {points.length}곳</span>} />
       <div className="px-5 pb-4 pt-2">
+        <DeliveryTimeEditor key={`${data.shipmentId}:${data.deliveryAt}`} data={data} onSaved={onDeliveryTimeChange} />
         <Alert live className="mb-2">{error}</Alert>
         <ol>
           {points.map((p, i) => {

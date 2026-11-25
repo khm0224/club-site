@@ -28,6 +28,9 @@ export function ScheduleStep({ form, onChange, stopIds, roundTrip, urgent, autoU
         <Field skin="office" label="상차 희망 시각" required hint="지금부터 1시간 이후로 골라 주세요." {...fieldError(errors, 'pickupAt')}>
           <Input name="pickupAt" data-field="pickupAt" type="datetime-local" min={localMin(60)} value={form.pickupAt} onChange={onChange} required />
         </Field>
+        <Field skin="office" label="예상 하차 시각" hint="비워두면 차량별 경로 주행시간에 여유 1시간을 더해 등록 시 자동 계산해요. 직접 입력하면 그 시간을 사용해요." {...fieldError(errors, 'deliveryAt')}>
+          <Input name="deliveryAt" data-field="deliveryAt" type="datetime-local" min={form.pickupAt || undefined} value={form.deliveryAt || ''} onChange={onChange} />
+        </Field>
         <Field skin="office" label={roundTrip ? '복귀 기한' : '도착 기한'} {...fieldError(errors, 'deliveryDueAt')}>
           <Input name="deliveryDueAt" data-field="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} />
         </Field>

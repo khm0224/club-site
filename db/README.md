@@ -17,6 +17,9 @@
 - 기존 ver19 파일에 있던 두 테이블의 RLS 활성화 설정(정책 없음)도 유지합니다. 일반 역할의 접근 정책은 별도 설계 대상입니다.
 
 - `shipments.return_at`: nullable timestamp. 현재 미사용.
+- 예상 하차 시각은 `shipments.delivery_at`에 저장합니다. 미입력 시 차량별 도로 주행시간 + 여유 1시간을 자동 계산하며, 직접 지정한 시간이 우선합니다. 복귀 구간은 계산에서 제외합니다.
+- 자동 계산 원본과 입력 방식(`AUTO`/`MANUAL`)은 `shipment_delivery_estimates`에 보관합니다. 서버 시작 시 `backend/src/main/resources/shipment-delivery-estimates.sql`을 멱등 적용합니다. `app.delivery-estimates.initialize-schema=false` 환경에서는 해당 SQL을 사전 적용해야 합니다. 기존 요청은 일괄 변경하지 않습니다.
+- 기존 진행 중 요청의 하차 예정 시각이 없으면 차량 일정 조회 시 저장된 좌표와 경유 일정으로 계산해 같은 테이블에 캐시합니다. 기존 `delivery_at`과 직접 지정값은 덮어쓰지 않습니다. 계산값은 차량 일정과 요청 상세에서 함께 표시하며, 위치 정보가 없거나 도로 조회가 실패하면 미정 상태로 유지합니다.
 - `shipment_cargo_items.returns_to_origin`: NOT NULL boolean, 기본 false. 복귀 화물의 하차 경유지는 NULL.
 - `shipment_stop_executions`: RETURN 허용, 복귀 인수자 검사, 배차별 복귀 1건 부분 UNIQUE.
 - 왕복의 delivery는 납품지, pickup은 출발·복귀지. 출발·납품 좌표 일치 CHECK 제거.

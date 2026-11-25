@@ -35,7 +35,7 @@ const EMPTY = {
   deliveryContactName: '', deliveryContactPhone: '',
   cargoType: CARGO_TYPES[0].value, cargoDescription: '', cargoTemperature: '',
   requiredVehicleType: '', requiredTonnage: '1',
-  distanceKm: '', pickupAt: '', deliveryDueAt: '', notes: '',
+  distanceKm: '', pickupAt: '', deliveryAt: '', deliveryDueAt: '', notes: '',
   paymentMethod: '', excludedCargoConfirmed: false,
   // 이 건 이름 (선택, 40자). 서버 ShipmentCreateRequest.title — 기사 화면에도 보임
   title: '',
@@ -352,7 +352,7 @@ function RequestCreateForm() {
       setRefetch((previous) => ({ ...previous, [kind]: previous[kind] + 1 }))
     }
   }
-  const providedConditions = { pickupAt: form.pickupAt || null, deliveryAt: null, deliveryDueAt: form.deliveryDueAt || null,
+  const providedConditions = { pickupAt: form.pickupAt || null, deliveryAt: form.deliveryAt || null, deliveryDueAt: form.deliveryDueAt || null,
     tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY', requiredTonnage: Number(vehicle.tonnage),
     requiredVehicleType: orNull(vehicle.vehicleType), requiresLift: false }
   const availabilityKey = JSON.stringify(providedConditions)

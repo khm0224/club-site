@@ -38,7 +38,8 @@ public record ShipmentDetailResponse(
 		List<ShipmentSummary> groupRequests,
 		long confirmedVehicleCount, String pickupZonecode, String deliveryZonecode,
         BigDecimal pickupLat, BigDecimal pickupLng, BigDecimal deliveryLat, BigDecimal deliveryLng,
-        com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle) {
+        com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle,
+        com.bootcamp.backend.request.service.DeliveryEstimateStore.Estimate deliveryEstimate) {
 
 	/** 담당자 정보가 포함되므로 화주 소유권 검사를 통과한 상세 응답에서만 사용합니다. */
 	public record StopInfo(Long stopId, int seq, StopType stopType, String address, String detailAddress,
@@ -92,14 +93,20 @@ public record ShipmentDetailResponse(
     public static ShipmentDetailResponse of(Shipment s, ShipmentAssignment assignment, List<ShipmentStop> stops,
             List<ShipmentCargoItem> cargoItems, List<Shipment> groupRequests, long confirmedVehicleCount,
             com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle) {
+        return of(s,assignment,stops,cargoItems,groupRequests,confirmedVehicleCount,providedVehicle,null);
+    }
+    public static ShipmentDetailResponse of(Shipment s, ShipmentAssignment assignment, List<ShipmentStop> stops,
+            List<ShipmentCargoItem> cargoItems,List<Shipment> groupRequests,long confirmedVehicleCount,
+            com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle,
+            com.bootcamp.backend.request.service.DeliveryEstimateStore.Estimate estimate) {
 		return new ShipmentDetailResponse(ShipmentSummary.from(s),
 				s.getPickupContactName(), s.getPickupContactPhone(),
 				s.getDeliveryContactName(), s.getDeliveryContactPhone(),
 				s.getLoadType(), s.getVehicleProvisionType(), s.isRequiresDriverLoading(), s.isVatIncluded(),
-				s.getAgreedFare(), s.getDeliveryAt(),
+				s.getAgreedFare(), s.getDeliveryAt()!=null ? s.getDeliveryAt() : estimate==null ? null : estimate.automaticDeliveryAt(),
 				assignment == null ? null : AssignmentInfo.from(assignment), s.getMaxOnboardWeightKg(),
 				stops.stream().map(StopInfo::from).toList(), cargoItems.stream().map(CargoInfo::from).toList(),
 				groupRequests.stream().map(ShipmentSummary::from).toList(), confirmedVehicleCount,
-                s.getPickupZonecode(), s.getDeliveryZonecode(), s.getPickupLat(), s.getPickupLng(), s.getDeliveryLat(), s.getDeliveryLng(),providedVehicle);
+                s.getPickupZonecode(), s.getDeliveryZonecode(), s.getPickupLat(), s.getPickupLng(), s.getDeliveryLat(), s.getDeliveryLng(),providedVehicle,estimate);
 	}
 }

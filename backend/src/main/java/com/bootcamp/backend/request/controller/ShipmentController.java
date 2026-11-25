@@ -35,6 +35,12 @@ import lombok.RequiredArgsConstructor;
 public class ShipmentController {
 
 	private final ShipmentService shipmentService;
+    public record DeliveryTimeRequest(java.time.LocalDateTime deliveryAt) {}
+    @org.springframework.web.bind.annotation.PatchMapping("/{shipmentId}/delivery-time")
+    public ApiResponse<ShipmentDetailResponse> deliveryTime(@AuthenticationPrincipal LoginUser user,
+            @PathVariable("shipmentId") Long id,@RequestBody DeliveryTimeRequest request) {
+        return ApiResponse.ok(shipmentService.updateDeliveryTime(user.userId(),id,request.deliveryAt()));
+    }
 
 	/** 운임 미리 계산 (로그인 없이도 가능) */
 	@PostMapping("/estimate")

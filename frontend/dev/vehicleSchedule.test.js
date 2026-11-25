@@ -1,9 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { scheduleEntry, daySegments, occursOn } from '../src/components/company/vehicleScheduleData.js'
+import { scheduleEntry, daySegments, occursOn, scheduleRangeLabel } from '../src/components/company/vehicleScheduleData.js'
 
 const row = { shipmentId: 7, shipmentStatus: 'ASSIGNED', assignmentStatus: 'ACCEPTED', pickupAt: '2026-11-25T23:30:00', deliveryAt: '2026-11-26T02:15:00' }
 const day = date => new Date(`${date}T00:00:00`)
+test('calendar labels show computed and manually specified arrival times, including next-day dates', () => {
+  assert.equal(scheduleRangeLabel(scheduleEntry({ ...row, deliveryTimeSource: 'AUTO' })), '23:30 ~ 11.26 02:15')
+  const manual=scheduleEntry({ ...row, deliveryAt: '2026-11-25T23:50:00', deliveryTimeSource: 'MANUAL' })
+  assert.equal(scheduleRangeLabel(manual), '23:30 ~ 23:50')
+  assert.equal(manual.deliveryTimeSource, 'MANUAL')
+  assert.equal(scheduleRangeLabel(scheduleEntry({ ...row, deliveryAt: null })), '23:30 ~ 종료 미정')
+})
 test('night transport splits at midnight and preserves minutes and the selected request', () => {
   const event = scheduleEntry(row)
   const first = daySegments([event], day('2026-11-25'))[0]

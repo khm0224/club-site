@@ -1,5 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+
+test('다시 요청할 때 예상 하차 시각도 복사하지 않는다', () => {
+  const result = restoreRequest({ deliveryAt: '2026-11-25T15:00:00' }, { deliveryAt: '' })
+  assert.equal(result.form.deliveryAt, '')
+})
 import { restoreRequest } from './requestCopy.js'
 const empty = {
   pickupAddress: '', pickupZonecode: '', pickupContactPhone: '', pickupAt: '', deliveryAddress: '',
