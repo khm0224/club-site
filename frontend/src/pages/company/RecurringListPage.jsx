@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { endRecurring, getRecurring, pauseRecurring, resumeRecurring } from '../../api/recurringApi'
 import { errorMessage } from '../../api/axios'
-import { Empty, FOCUS, Loading, Tabs } from '../../components/common/ui'
+import { Empty, Loading } from '../../components/common/ui'
+import { UnderlineTabs } from '../../components/company/OfficeFilters'
 import { useConfirm } from '../../components/common/useConfirm'
 import RecurringExceptions from '../../components/recurring/RecurringExceptions'
 import OfficeToast from '../../components/company/OfficeToast'
@@ -13,6 +14,7 @@ import { fullDate } from '../../utils/format'
 /*
  * 화주: 정기 배송 목록 (P5-1, /company/recurring) — 사무용 겉모양
  * - 탭: 운행 중 · 일시 중지 · 종료 (기본 = 운행 중, 없으면 다음 탭). 운행 중인 규칙이 종료된 것 사이에 섞이지 않게 상태별로 나눔
+ * - 겉모양은 운송 관리(요청 목록)와 같게: 밑줄 탭(UnderlineTabs) → 흰 판 안 회색 바닥 위에 규칙마다 카드 (올리면 테두리 · 그림자)
  * - 규칙마다 따로 떨어진 카드: 왼쪽 4px 상태색 막대 + 상태 칩(점 + 글자, 색만으로 구분하지 않음)
  *   운행 중 = 초록, 일시 중지 = 주황, 종료 = 회색. (규칙은 운송이 아니라서 운송 6색은 쓰지 않음)
  * - 카드 안: 경로(제목 · 원본 요청) | 반복 요일 7칸(월~일, 도는 날만 진하게) + 상차 시각 크게 | 기간 · 남은 날 · 대수 · 우선 기사 | 관리 단추
@@ -131,15 +133,15 @@ export default function RecurringListPage() {
       ) : (
         <section aria-labelledby="rec-list-h" className={`mt-4 ${ENTER}`} style={enterDelay(1)}>
           <h2 id="rec-list-h" className="sr-only">정기 배송 목록</h2>
-          <Tabs label="정기 배송 상태" idPrefix="rec" panelId="rec-panel" value={shownTab} onChange={setTab}
+          <UnderlineTabs label="정기 배송 상태" idPrefix="rec-tab" panelId="rec-panel" value={shownTab} onChange={setTab}
             items={TABS.map((t) => ({ ...t, count: counts[t.value] }))} />
-          <div id="rec-panel" role="tabpanel" aria-labelledby={`rec-tab-${shownTab}`} className="@container">
+          <div id="rec-panel" role="tabpanel" aria-labelledby={`rec-tab-${shownTab}`} className={`@container mt-4 overflow-hidden ${CARD}`}>
             {list.length === 0 ? (
-              <p className={`${CARD} px-5 py-8 text-center text-[15px] text-gray-600`}>
+              <p className="px-5 py-8 text-center text-[15px] text-gray-600">
                 {shownTab === 'ACTIVE' ? '운행 중인 정기 배송이 없어요.' : shownTab === 'PAUSED' ? '일시 중지한 정기 배송이 없어요.' : '종료한 정기 배송이 없어요.'}
               </p>
             ) : (
-              <ul className="grid gap-3">
+              <ul className="space-y-2 bg-[#F7F8FA] px-3 py-3">
                 {list.map((r) => <RuleCard key={r.recurringId} r={r} busy={busyId === r.recurringId}
                   onPause={() => act(r, pauseRecurring, '일시 중지했어요. 다시 시작하기 전까지 요청이 만들어지지 않아요.')}
                   onResume={() => act(r, resumeRecurring, '다시 시작했어요.', true)}
@@ -163,9 +165,10 @@ function RuleCard({ r, busy, onPause, onResume, onEnd }) {
   const route = r.pickupArea && r.deliveryArea ? `${r.pickupArea} → ${r.deliveryArea}` : ''
   const remain = remainText(r)
   return (
-    <li className={`relative overflow-hidden ${CARD}`}>
+    <li className={`relative overflow-hidden ${CARD} transition-[border-color,box-shadow] duration-(--co-d1) ease-(--co-eio) hover:border-gray-300 hover:shadow-[0_6px_16px_-8px_rgba(16,24,40,0.18)] motion-reduce:transition-none`}>
       <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${tone.bar}`} />
-      <div className="grid gap-x-8 gap-y-4 py-4 pl-6 pr-5 @min-[900px]:grid-cols-[minmax(0,1.3fr)_auto_minmax(0,1fr)_auto] @min-[900px]:items-center">
+      {/* 날짜 예외 위 칸 전체가 [원본 요청 보기] (링크의 after 가 칸을 덮음, 요청 목록 줄과 같은 방식). 관리 단추만 그 위로 올려 따로 눌림 */}
+      <div className="relative grid gap-x-8 gap-y-4 py-4 pl-6 pr-5 transition-colors duration-(--co-d1) hover:bg-gray-50/70 motion-reduce:transition-none @min-[900px]:grid-cols-[minmax(0,1.3fr)_auto_minmax(0,1fr)_auto] @min-[900px]:items-center">
         {/* 경로 */}
         <div className="min-w-0">
           <p className={`inline-flex h-[26px] items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold ${tone.chip}`}>
@@ -174,7 +177,7 @@ function RuleCard({ r, busy, onPause, onResume, onEnd }) {
           </p>
           <p className={`mt-1.5 break-words text-[18px] font-bold leading-7 ${ended ? 'text-gray-700' : 'text-gray-900'}`}>{r.templateTitle}</p>
           {route && route !== r.templateTitle && <p className="text-[14px] leading-5 text-gray-600">{route}</p>}
-          <Link to={`/company/requests/${r.templateShipmentId}`} className={`-ml-1 mt-0.5 inline-flex min-h-10 items-center gap-0.5 rounded-md px-1 text-[14px] font-semibold text-indigo-700 hover:text-indigo-800 hover:underline hover:underline-offset-4 ${FOCUS}`}>
+          <Link to={`/company/requests/${r.templateShipmentId}`} className="-ml-1 mt-0.5 inline-flex min-h-10 items-center gap-0.5 rounded-md px-1 text-[14px] font-semibold text-indigo-700 hover:text-indigo-800 hover:underline hover:underline-offset-4 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-indigo-600">
             원본 요청 보기<OfficeIcon name="right" size={16} />
           </Link>
         </div>
@@ -202,8 +205,9 @@ function RuleCard({ r, busy, onPause, onResume, onEnd }) {
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[15px] leading-6">
           <dt className="text-[14px] text-gray-600">기간</dt>
           <dd className="tabular-nums text-gray-900">
-            {fullDate(r.startDate)} ~ {fullDate(r.endDate)}
-            {remain && <span className={`ml-2 text-[14px] font-semibold ${remain === '오늘 끝' ? 'text-amber-800' : 'text-gray-600'}`}>{remain}</span>}
+            {/* 좁으면 "시작 ~" / "끝" 두 줄로만 나뉘게 (물결표만 따로 떨어지지 않게) */}
+            <span className="whitespace-nowrap">{fullDate(r.startDate)} ~</span> <span className="whitespace-nowrap">{fullDate(r.endDate)}</span>
+            {remain && <span className={`block text-[14px] font-semibold ${remain === '오늘 끝' ? 'text-amber-800' : 'text-gray-600'}`}>{remain}</span>}
           </dd>
           <dt className="text-[14px] text-gray-600">대수</dt>
           <dd className="tabular-nums text-gray-900">{r.vehicleCount}대</dd>
@@ -212,14 +216,14 @@ function RuleCard({ r, busy, onPause, onResume, onEnd }) {
         </dl>
 
         {/* 관리 */}
-        <div className="flex flex-wrap gap-2 empty:hidden @min-[900px]:justify-end">
+        <div className="relative z-[1] flex flex-wrap gap-2 empty:hidden @min-[900px]:justify-end">
           {r.status === 'ACTIVE' && <BusyButton variant="outline" busy={busy} onClick={onPause}>일시 중지</BusyButton>}
           {r.status === 'PAUSED' && <BusyButton variant="primary" busy={busy} onClick={onResume}>다시 시작</BusyButton>}
           {!ended && <button type="button" className={`${officeBtn('danger')} disabled:cursor-not-allowed`} onClick={onEnd} disabled={busy}>종료</button>}
         </div>
       </div>
       {/* P5-3 날짜 예외 (종료된 규칙은 못 정함) */}
-      {!ended && <div className="pl-1"><RecurringExceptions rule={r} /></div>}
+      {!ended && <RecurringExceptions rule={r} />}
     </li>
   )
 }

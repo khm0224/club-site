@@ -6,6 +6,7 @@ import { Tick } from './OfficeParts'
 /*
  * 화주 사무용 거르기 2가지 (요청 목록)
  * - UnderlineTabs: 상태 밑줄 탭 + 건수 알약. 키보드는 공통 Tabs 와 같음 (← → Home End, 고른 탭에만 Tab 멈춤)
+ *   첫 탭은 왼쪽 여백 없이 화면 제목과 같은 선에서 시작. 밑줄은 글자(이름 + 건수) 폭만
  *   밑줄은 요소 하나를 transform(translateX · scaleX) 으로 옮김 → 고른 칸으로 미끄러짐 (200ms)
  * - PeriodSegment: 붙은 단추 묶음 (radiogroup). 칸 폭이 같아 흰 칸 하나가 translateX 로만 미끄러짐
  */
@@ -25,11 +26,12 @@ export function UnderlineTabs({ items, value, onChange, label, idPrefix, panelId
     const bar = barRef.current
     if (!list || !bar) return
     const place = () => {
-      const btn = list.querySelector('[aria-selected="true"]')
-      if (!btn) return
+      // 밑줄은 단추 여백을 뺀 글자(이름 + 건수) 폭에만. 첫 탭은 왼쪽 여백이 없어 제목 왼쪽 끝과 글자 · 밑줄이 맞음
+      const text = list.querySelector('[aria-selected="true"] [data-tab-text]')
+      if (!text) return
       const first = !placed.current
       if (first) bar.style.transition = 'none'
-      bar.style.transform = `translateX(${btn.offsetLeft}px) scaleX(${btn.offsetWidth})`
+      bar.style.transform = `translateX(${text.offsetLeft}px) scaleX(${text.offsetWidth})`
       if (first) {
         void bar.offsetWidth
         bar.style.transition = ''
@@ -69,8 +71,9 @@ export function UnderlineTabs({ items, value, onChange, label, idPrefix, panelId
               aria-selected={on}
               tabIndex={on ? 0 : -1}
               onClick={() => onChange(t.value)}
-              className={`inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-t-md px-3 text-[15px] font-semibold transition-colors duration-(--co-d1) ease-(--co-eio) motion-reduce:transition-none ${FOCUS_IN} ${on ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900'}`}
+              className={`inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-t-md px-3 text-[15px] first:pl-0 font-semibold transition-colors duration-(--co-d1) ease-(--co-eio) motion-reduce:transition-none ${FOCUS_IN} ${on ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900'}`}
             >
+              <span data-tab-text className="inline-flex items-center gap-2">
               {t.label}
               {t.count != null && (
                 <span className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-[7px] text-[14px] font-semibold tabular-nums leading-5 ${t.bad ? 'bg-red-50 text-red-700' : t.hot ? 'bg-amber-100 text-amber-900' : on ? 'bg-indigo-50 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>
@@ -79,6 +82,7 @@ export function UnderlineTabs({ items, value, onChange, label, idPrefix, panelId
                   {t.hot && <span className="sr-only">건, 처리할 일</span>}
                 </span>
               )}
+              </span>
             </button>
           )
         })}

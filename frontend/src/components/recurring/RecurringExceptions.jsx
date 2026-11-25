@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { addRecurringException, deleteRecurringException, getRecurringExceptions } from '../../api/recurringApi'
 import { errorMessage } from '../../api/axios'
-import { Field, FOCUS, Input } from '../common/ui'
+import { Field, FOCUS, FOCUS_IN, Input } from '../common/ui'
 import { NeutralChip, Notice, OfficeIcon } from '../company/OfficeParts'
 import { officeBtn } from '../company/office'
 import { fullDate } from '../../utils/format'
@@ -81,15 +81,17 @@ export default function RecurringExceptions({ rule }) {
 
   const type = TYPES.find((t) => t.value === form.type)
   return (
-    <div className="px-5 pb-2">
+    <div className="border-t border-gray-100">
+      {/* 줄 전체가 펼침 단추 (카드 폭 · 48px). 화살표 · 글자는 카드 본문 왼쪽(24px)에 맞추고 세로 가운데 */}
       <button type="button" onClick={toggle} aria-expanded={open} aria-controls={open ? panelId : undefined}
-        className={`-ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-md px-1 text-[14px] font-semibold text-gray-700 hover:text-gray-900 ${FOCUS}`}>
+        className={`flex min-h-12 w-full items-center gap-1.5 pl-6 pr-5 text-left text-[14px] font-semibold leading-5 text-gray-700 transition-colors duration-(--co-d1) hover:bg-gray-50 hover:text-gray-900 motion-reduce:transition-none ${FOCUS_IN}`}>
         <OfficeIcon name="right" size={16} className={`transition-[rotate] duration-(--co-d2) ease-(--co-eo) motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
-        날짜 예외{items && <span className="tabular-nums">&nbsp;{items.length}건</span>}
+        <span>날짜 예외{items && <span className="tabular-nums">&nbsp;{items.length}건</span>}</span>
       </button>
+      <div className="pl-6 pr-5">
 
       {open && (
-        <div id={panelId} className="mb-2 mt-1">
+        <div id={panelId} className="mb-4">
           <div aria-live="polite">
             {(error || notice) && (
               <div className="mb-4 space-y-2">
@@ -158,6 +160,7 @@ export default function RecurringExceptions({ rule }) {
           </form>
         </div>
       )}
+      </div>
     </div>
   )
 }
