@@ -43,7 +43,21 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	public ResponseEntity<ApiResponse<Void>> handleNotReadable(HttpMessageNotReadableException e) {
+		// 길이를 안 밝힌 요청이 본문 상한을 넘은 경우 (RequestBodyLimitFilter, REPORT 25)
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			if (t instanceof com.bootcamp.backend.common.web.RequestBodyLimitFilter.BodyTooLargeException) {
+				return ResponseEntity.status(413)
+						.body(ApiResponse.fail(com.bootcamp.backend.common.web.RequestBodyLimitFilter.TOO_LARGE));
+			}
+		}
 		return ResponseEntity.badRequest().body(ApiResponse.fail("요청 형식이 올바르지 않습니다."));
+	}
+
+	/** 길이를 안 밝힌 요청이 본문 상한을 넘은 경우 (읽기 도중 그대로 올라온 경우) */
+	@ExceptionHandler(com.bootcamp.backend.common.web.RequestBodyLimitFilter.BodyTooLargeException.class)
+	public ResponseEntity<ApiResponse<Void>> handleTooLarge(
+			com.bootcamp.backend.common.web.RequestBodyLimitFilter.BodyTooLargeException e) {
+		return ResponseEntity.status(413).body(ApiResponse.fail(com.bootcamp.backend.common.web.RequestBodyLimitFilter.TOO_LARGE));
 	}
 
 	/** GET / POST 를 잘못 고른 경우 (예: 로그인을 GET 으로) */

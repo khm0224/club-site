@@ -66,6 +66,8 @@ public class RegistrationQuoteService {
         }
     }
     public record QuoteRequest(UUID routeId, Pricing pricing,
+            @jakarta.validation.constraints.Size(max = ShipmentCreateRequest.MAX_CARGO_ITEMS,
+                message = "화물은 최대 " + ShipmentCreateRequest.MAX_CARGO_ITEMS + "개까지 입력할 수 있습니다.")
             List<@jakarta.validation.constraints.NotNull @jakarta.validation.Valid ShipmentCargoItemRequest> cargoItems) {
         public QuoteRequest(UUID id, Pricing pricing) { this(id, pricing, List.of()); }
     }

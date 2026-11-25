@@ -41,8 +41,8 @@ public record ShipmentStopRequest(
         // 대표 담당자의 연락처. 최대 20자이며 전화번호 형식은 별도 검증 필요
         @NotBlank @Size(max = 20) String contactPhone,
 
-        // 경유지 작업 메모. 예: 도착 30분 전에 연락해 주세요
-        String memo,
+        // 경유지 작업 메모. 예: 도착 30분 전에 연락해 주세요. 상차 · 하차 메모와 같은 500자 (REPORT 25)
+        @Size(max = 500, message = "경유지 메모는 500자 이하로 입력해 주세요.") String memo,
 
         // 이 경유지에 도착할 예정 날짜와 시각. 경유지 순서 검증에 사용
         LocalDateTime scheduledAt

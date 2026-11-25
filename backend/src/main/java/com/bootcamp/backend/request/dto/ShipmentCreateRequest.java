@@ -83,6 +83,8 @@ public class ShipmentCreateRequest {
 	@jakarta.validation.constraints.Pattern(regexp = PHONE_REGEX, message = "담당자 연락처는 010-0000-0000 형식으로 입력해 주세요.")
 	private String pickupContactPhone;
 
+	// 메모 · 화물 설명은 DB 가 text 라 길이가 없어 요청 사항(notes)과 같은 500자로 제한 (REPORT 25)
+	@Size(max = 500, message = "상차지 메모는 500자 이하로 입력해 주세요.")
 	private String pickupMemo;
 
 	// ===== 하차지 =====
@@ -115,6 +117,7 @@ public class ShipmentCreateRequest {
 	@jakarta.validation.constraints.Pattern(regexp = PHONE_REGEX, message = "담당자 연락처는 010-0000-0000 형식으로 입력해 주세요.")
 	private String deliveryContactPhone;
 
+	@Size(max = 500, message = "하차지 메모는 500자 이하로 입력해 주세요.")
 	private String deliveryMemo;
 
 	// 사용자 입력 경유지 목록. 왕복 납품지의 내부 매핑은 입력 검증 이후 별도로 처리합니다.
@@ -122,14 +125,17 @@ public class ShipmentCreateRequest {
 	@Size(max = 1, message = "추가 경유지는 최대 1곳까지 등록할 수 있습니다.")
 	private List<@NotNull @Valid ShipmentStopRequest> stops = List.of();
 	
-	// 화물별 상차 지점과 경유지별 하차 계획
+	// 화물별 상차 지점과 경유지별 하차 계획. 개수에 따라 견적 계산량이 늘어나므로 최대 MAX_CARGO_ITEMS 개 (REPORT 19)
 	@NotNull
+	@Size(max = MAX_CARGO_ITEMS, message = "화물은 최대 " + MAX_CARGO_ITEMS + "개까지 입력할 수 있습니다.")
 	private List<@NotNull @Valid ShipmentCargoItemRequest> cargoItems = List.of();
-	
+	public static final int MAX_CARGO_ITEMS = 50;
+
 	// ===== 화물 =====
 	@NotNull(message = "품목을 선택해 주세요.")
 	private CargoType cargoType;
 
+	@Size(max = 500, message = "화물 설명은 500자 이하로 입력해 주세요.")
 	private String cargoDescription;
 
 	private PackagingType cargoPackagingType;
