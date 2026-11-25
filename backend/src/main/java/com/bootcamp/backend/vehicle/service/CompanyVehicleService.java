@@ -75,7 +75,14 @@ public class CompanyVehicleService {
         return vehicles.findByOwnerCompany_CompanyIdOrderByVehicleIdDesc(company.getCompanyId()).stream()
             .map(this::response).toList();
     }
+    // REPORT 23: 사진 디코딩은 DB 트랜잭션 밖에서 (기사 사진과 같음). 권한은 디코딩 전에 짧은 읽기로 먼저 확인하고, 쓰기 트랜잭션에서 다시 확인
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public Response create(Long userId, Request request) {
+        scheduleTransactions.read(() -> admin(userId));
+        var photo = photos.prepare(request.photoData());
+        return scheduleTransactions.write(() -> create(userId, request, photo));
+    }
+    private Response create(Long userId, Request request, CompanyVehiclePhotoStore.Change photo) {
         var company = admin(userId).getCompany();
         String plate = plate(request.plate());
         if (vehicles.existsByPlateNumber(plate)) throw BusinessException.conflict("이미 등록된 차량 번호입니다.");
@@ -83,10 +90,16 @@ public class CompanyVehicleService {
         vehicle.changeStatus(request.status());
         // Manual entry is not proof of ownership. Keep NOT_APPROVED until the existing verification flow passes.
         vehicles.saveAndFlush(vehicle);
-        photos.save(vehicle.getVehicleId(),request.photoData());
+        photos.store(vehicle.getVehicleId(),photo);
         return response(vehicle);
     }
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public Response update(Long userId, Long id, Request request) {
+        scheduleTransactions.read(() -> admin(userId));
+        var photo = photos.prepare(request.photoData());
+        return scheduleTransactions.write(() -> update(userId, id, request, photo));
+    }
+    private Response update(Long userId, Long id, Request request, CompanyVehiclePhotoStore.Change photo) {
         var company = admin(userId).getCompany();
         var vehicle = vehicles.findByIdForUpdate(id)
             .filter(v -> v.getOwnerType()==OwnerType.COMPANY && v.getOwnerCompany().getCompanyId().equals(company.getCompanyId()))
@@ -99,7 +112,7 @@ public class CompanyVehicleService {
             throw BusinessException.badRequest("승인된 차량의 차종·톤수는 변경할 수 없습니다.");
         vehicle.changeSpec(request.type(),request.tonnage());
         vehicle.changeStatus(request.status());
-        photos.save(vehicle.getVehicleId(),request.photoData());
+        photos.store(vehicle.getVehicleId(),photo);
         return response(vehicle);
     }
     // Temporary company self-approval until platform document review is connected.
