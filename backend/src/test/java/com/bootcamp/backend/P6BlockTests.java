@@ -14,7 +14,8 @@ import com.bootcamp.backend.support.Ver18SpringTest;
 
 /**
  * P6-4 차단 (수정_단순 4-2 B5): 차단 · 해제 · 목록 API + P3 화면에서 서로 안 보이게.
- * API 테스트는 새 회원끼리, 화면 필터 테스트는 시드(화주 이화주 ↔ 기사 김지입, [시드⑤])를 쓰고 끝나면 차단을 원래대로 풂
+ * 차단은 운송으로 엮인 적 있는 상대만 (REPORT 14) → API 테스트는 시드(화주 이화주 ↔ 기사 최직영, [시드②] 배차),
+ * 화면 필터 테스트는 시드(화주 이화주 ↔ 기사 김지입, [시드③] 배차 · [시드⑤] 공개 요청)를 쓰고 끝나면 차단을 원래대로 풂
  */
 class P6BlockTests extends Ver18SpringTest {
 
@@ -23,34 +24,49 @@ class P6BlockTests extends Ver18SpringTest {
 
 	@Test
 	void 차단_목록_해제() throws Exception {
-		User me = newUser("p6-block-me");
-		User other = newUser("p6-block-other");
+		releaseAll("hwaju@test.com", "choi@test.com");
+		String me = login("hwaju@test.com");
+		Long otherId = userId(login("choi@test.com"));
+		try {
+			Res r = post("/api/blocks", "{\"userId\":" + otherId + ",\"reason\":\"  연락이 안 됨  \"}", me);
+			assertEquals(201, r.status(), r.body());
+			assertEquals("연락이 안 됨", field(r.body(), "reason"), "사유는 앞뒤 공백 제거");
 
-		Res r = post("/api/blocks", "{\"userId\":" + other.userId() + ",\"reason\":\"  연락이 안 됨  \"}", me.token());
-		assertEquals(201, r.status(), r.body());
-		assertEquals("연락이 안 됨", field(r.body(), "reason"), "사유는 앞뒤 공백 제거");
+			Res list = get("/api/blocks", me);
+			assertEquals(200, list.status(), list.body());
+			assertEquals(otherId.toString(), field(list.body(), "userId"));
+			assertEquals("최직영", field(list.body(), "name"));
 
-		Res list = get("/api/blocks", me.token());
-		assertEquals(200, list.status(), list.body());
-		assertEquals(other.userId().toString(), field(list.body(), "userId"));
-		assertEquals("P6테스트", field(list.body(), "name"));
+			Res release = delete("/api/blocks/" + otherId, me);
+			assertEquals(200, release.status(), release.body());
+			assertEquals(0, count(get("/api/blocks", me).body(), "\"blockId\""), "풀면 목록에서 빠짐");
 
-		Res release = delete("/api/blocks/" + other.userId(), me.token());
-		assertEquals(200, release.status(), release.body());
-		assertEquals(0, count(get("/api/blocks", me.token()).body(), "\"blockId\""), "풀면 목록에서 빠짐");
+			Res again = delete("/api/blocks/" + otherId, me);
+			assertEquals(404, again.status(), "이미 풀었으면 404");
+			assertEquals("차단한 회원이 아닙니다.", field(again.body(), "message"));
 
-		Res again = delete("/api/blocks/" + other.userId(), me.token());
-		assertEquals(404, again.status(), "이미 풀었으면 404");
-		assertEquals("차단한 회원이 아닙니다.", field(again.body(), "message"));
+			Res reblock = post("/api/blocks", "{\"userId\":" + otherId + "}", me);
+			assertEquals(201, reblock.status(), "푼 뒤 다시 차단 가능 (새 행): " + reblock.body());
+		} finally {
+			releaseAll("hwaju@test.com", "choi@test.com");
+		}
+	}
 
-		Res reblock = post("/api/blocks", "{\"userId\":" + other.userId() + "}", me.token());
-		assertEquals(201, reblock.status(), "푼 뒤 다시 차단 가능 (새 행): " + reblock.body());
+	@Test
+	void 운송으로_엮인_적_없는_회원은_차단할_수_없고_이름도_안_나온다() throws Exception {
+		User stranger = newUser("p6-block-stranger");
+		Long choiId = userId(login("choi@test.com"));
+
+		Res r = post("/api/blocks", "{\"userId\":" + choiId + "}", stranger.token());
+		assertEquals(404, r.status(), r.body());
+		assertEquals("회원을 찾을 수 없습니다.", field(r.body(), "message"), "없는 회원과 같은 답");
+		assertFalse(r.body().contains("최직영"), r.body());
+		assertEquals(0, count(get("/api/blocks", stranger.token()).body(), "\"blockId\""));
 	}
 
 	@Test
 	void 잘못된_차단은_거절() throws Exception {
 		User me = newUser("p6-block-bad");
-		User other = newUser("p6-block-bad-other");
 
 		Res self = post("/api/blocks", "{\"userId\":" + me.userId() + "}", me.token());
 		assertEquals(400, self.status(), self.body());
@@ -63,12 +79,20 @@ class P6BlockTests extends Ver18SpringTest {
 		assertEquals(400, noTarget.status(), noTarget.body());
 		assertEquals("차단할 회원을 선택해 주세요.", field(noTarget.body(), "message"));
 
-		assertEquals(201, post("/api/blocks", "{\"userId\":" + other.userId() + "}", me.token()).status());
-		Res dup = post("/api/blocks", "{\"userId\":" + other.userId() + "}", me.token());
-		assertEquals(409, dup.status(), dup.body());
-		assertEquals("이미 차단한 회원입니다.", field(dup.body(), "message"));
+		releaseAll("hwaju@test.com", "choi@test.com");
+		String shipper = login("hwaju@test.com");
+		String other = login("choi@test.com");
+		Long otherId = userId(other);
+		try {
+			assertEquals(201, post("/api/blocks", "{\"userId\":" + otherId + "}", shipper).status());
+			Res dup = post("/api/blocks", "{\"userId\":" + otherId + "}", shipper);
+			assertEquals(409, dup.status(), dup.body());
+			assertEquals("이미 차단한 회원입니다.", field(dup.body(), "message"));
 
-		assertEquals(0, count(get("/api/blocks", other.token()).body(), "\"blockId\""), "남의 차단 목록은 안 보임");
+			assertEquals(0, count(get("/api/blocks", other).body(), "\"blockId\""), "남의 차단 목록은 안 보임");
+		} finally {
+			releaseAll("hwaju@test.com", "choi@test.com");
+		}
 	}
 
 	@Test
