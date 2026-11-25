@@ -9,12 +9,18 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 /**
- * S1 로그인 실패 횟수 제한. 이메일(소문자) 기준 15분 안에 5번 실패 → 15분 잠금.
- * 가입 안 된 이메일도 똑같이 셈 (계정 존재 여부 노출 방지). 성공하면 초기화.
+ * S1 로그인 실패 횟수 제한. 15분 안에 5번 실패 → 15분 잠금. 성공하면 초기화.
+ * 키: 찾은 계정이 있으면 계정 번호(accountKey, REPORT 21 — 이메일 변형마다 따로 세지 않게),
+ * 가입 안 된 이메일은 그 이메일(소문자)로 똑같이 셈 (계정 존재 여부 노출 방지).
  * 저장은 서버 메모리 (휴대폰 인증번호와 같은 방식, 서버를 다시 켜면 초기화).
  */
 @Component
 public class LoginAttemptLimiter {
+
+	/** 계정 번호 키. 이메일 키와 겹치지 않음 (이메일에는 @ 가 있음) */
+	public static String accountKey(Long userId) {
+		return "user:" + userId;
+	}
 
 	static final int MAX_FAILURES = 5;
 	static final Duration WINDOW = Duration.ofMinutes(15);

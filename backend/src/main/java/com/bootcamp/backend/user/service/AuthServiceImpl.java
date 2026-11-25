@@ -147,17 +147,21 @@ public class AuthServiceImpl implements AuthService {
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public LoginResult login(LoginRequest req) {
 		String email = req.getEmail().trim();
-		// S1: 잠금 중이면 비밀번호가 맞아도 거절 (비밀번호 비교 전에 확인)
-		if (loginAttemptLimiter.isLocked(email)) {
-			throw tooManyAttempts();
-		}
 
 		// 계정은 짧은 읽기 트랜잭션으로 읽고, 비밀번호 비교는 트랜잭션이 끝난 뒤에 (REPORT 18)
 		User found = tx.read(() -> userRepository.findByEmailIgnoreCase(email).orElse(null));
+		// 시도 횟수는 찾은 계정 번호로 셈 (REPORT 21): 대소문자 · 특수 문자 변형으로 같은 계정을 찾아도 한 칸에 모임.
+		// 가입 안 된 이메일은 그 이메일로 셈 (계정 존재 여부가 드러나지 않게 같은 규칙)
+		String attemptKey = found != null ? LoginAttemptLimiter.accountKey(found.getUserId()) : email;
+		// S1: 잠금 중이면 비밀번호가 맞아도 거절 (비밀번호 비교 전에 확인)
+		if (loginAttemptLimiter.isLocked(attemptKey)) {
+			throw tooManyAttempts();
+		}
+
 		User user = found != null && passwordEncoder.matches(req.getPassword(), found.getPasswordHash()) ? found : null;
 		if (user == null) {
 			// 가입 안 된 이메일도 같은 방식으로 셈 → 5번째 실패부터 잠금 문구
-			if (loginAttemptLimiter.recordFailure(email)) {
+			if (loginAttemptLimiter.recordFailure(attemptKey)) {
 				throw tooManyAttempts();
 			}
 			throw new BusinessException(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다.");
@@ -166,7 +170,7 @@ public class AuthServiceImpl implements AuthService {
 		if (!user.isActive()) {
 			throw BusinessException.forbidden("이용할 수 없는 계정입니다.");
 		}
-		loginAttemptLimiter.reset(email);
+		loginAttemptLimiter.reset(attemptKey);
 
 		int tokenVersion = user.getTokenVersion();
 		if (singleSession) {
