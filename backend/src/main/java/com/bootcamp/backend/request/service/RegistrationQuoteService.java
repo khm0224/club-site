@@ -12,16 +12,28 @@ import com.bootcamp.backend.request.service.CargoAllocation.CargoPlan;
 import com.bootcamp.backend.request.entity.*;
 import com.bootcamp.backend.vehicle.entity.VehicleType;
 
-/** Short-lived, process-local quotes. Neither distance nor price comes back from the browser. */
+/**
+ * Short-lived, process-local quotes. Neither distance nor price comes back from the browser.
+ * 경로 · 견적 보관함은 사용자별로 나눠 각자 최대 PER_USER_CACHE 개 (REPORT 17: 남이 가짜 계정으로 채워도 내 견적은 막히지 않음).
+ * 카카오 호출(경로 미리보기 1번, 견적 안의 경유지 일부 길찾기 1번씩)은 사용자당 KAKAO_WINDOW 안에 KAKAO_CALLS 번까지이고,
+ * 보관함 한도와 횟수 한도는 카카오를 부르기 <b>전에</b> 확인함 (REPORT 16: 한도를 넘은 요청이 카카오 사용량을 쓰지 않게).
+ * 카카오를 안 부르는 견적(입력이 바뀔 때마다 다시 묻는 것)은 횟수에 안 셈
+ */
 @Service
 @RequiredArgsConstructor
 public class RegistrationQuoteService {
     private final SavedRequestRouteService routes;
     private final RoadRouteService roads;
     private final Clock clock;
-    private final Map<UUID, RouteSnapshot> routeCache = new HashMap<>();
-    private final Map<UUID, Quote> quoteCache = new HashMap<>();
+    private final Map<Long, Map<UUID, RouteSnapshot>> routeCache = new HashMap<>();
+    private final Map<Long, Map<UUID, Quote>> quoteCache = new HashMap<>();
+    /** 사용자별 최근 카카오 조회 시각 (오래된 것부터) */
+    private final Map<Long, ArrayDeque<Instant>> kakaoCalls = new HashMap<>();
     private static final Duration TTL = Duration.ofMinutes(10);
+    static final int PER_USER_CACHE = 100;
+    static final int KAKAO_CALLS = 30;
+    static final Duration KAKAO_WINDOW = Duration.ofMinutes(10);
+    static final String TOO_MANY_CALLS = "견적 조회가 너무 많아요. 10분 뒤에 다시 시도해 주세요.";
 
     public record RoutePreview(long distanceMeters, List<Long> segmentMeters, UUID routeId, Instant expiresAt) {}
     public record ScheduleRequest(@jakarta.validation.constraints.NotNull UUID routeId,UUID quoteId,
@@ -32,11 +44,11 @@ public class RegistrationQuoteService {
         requireOwner(owner);
         RouteSnapshot route; List<VehiclePlan> vehicles=List.of();
         synchronized(this) {
-            clean(); route=routeCache.get(request.routeId());
+            clean(); route=routeOf(owner,request.routeId());
             if(route==null) throw expired();
             if(!route.owner().equals(owner)) throw BusinessException.forbidden("내 경로만 조회할 수 있습니다.");
             if(request.quoteId()!=null) {
-                var quote=quoteCache.get(request.quoteId());
+                var quote=quoteOf(owner,request.quoteId());
                 if(quote==null) throw expired();
                 if(!quote.route().owner().equals(owner)) throw BusinessException.forbidden("내 견적만 조회할 수 있습니다.");
                 if(!quote.route().equals(route)) throw BusinessException.conflict("경로가 변경됐어요. 견적을 다시 조회해 주세요.");
@@ -72,14 +84,19 @@ public class RegistrationQuoteService {
 
     public RoutePreview preview(Long owner, Long sourceId, List<String> addresses, boolean roundTrip) {
         requireOwner(owner);
+        synchronized (this) {
+            clean();
+            requireRouteRoom(owner);
+            acquireKakaoCall(owner);
+        }
         var resolved = routes.resolve(owner, sourceId, addresses, roundTrip);
         var id = UUID.randomUUID();
         var expires = clock.instant().plus(TTL);
         synchronized (this) {
             clean();
-            if (routeCache.size() >= 10000 || routeCache.values().stream().filter(r -> r.owner().equals(owner)).count() >= 100)
-                throw BusinessException.conflict("조회가 많아요. 잠시 후 다시 시도해 주세요.");
-            routeCache.put(id, new RouteSnapshot(owner, sourceId, normalized(addresses), roundTrip, resolved, expires));
+            requireRouteRoom(owner); // 동시에 보낸 요청이 그사이 채웠을 수 있으므로 한 번 더
+            routeCache.computeIfAbsent(owner, k -> new HashMap<>())
+                .put(id, new RouteSnapshot(owner, sourceId, normalized(addresses), roundTrip, resolved, expires));
         }
         return new RoutePreview(resolved.distance().distanceMeters(), resolved.distance().segmentMeters(), id, expires);
     }
@@ -90,9 +107,10 @@ public class RegistrationQuoteService {
         RouteSnapshot route;
         synchronized (this) {
             clean();
-            route = routeCache.get(request.routeId());
+            route = routeOf(owner, request.routeId());
             if (route == null) throw expired();
             if (!route.owner().equals(owner)) throw BusinessException.forbidden("내 경로만 견적을 낼 수 있습니다.");
+            requireQuoteRoom(owner);
         }
         var p = request.pricing();
         var items = request.cargoItems() == null ? List.<ShipmentCargoItemRequest>of() : request.cargoItems();
@@ -106,16 +124,21 @@ public class RegistrationQuoteService {
                 p.vehicleCount(), p.requiredTonnage(), null, null, null, null, items));
         }
         // Slow directions calls happen outside both the cache lock and any DB transaction.
-        var vehicles = planVehicles(route.route(), route.roundTrip(), allocations, p);
+        // 견적은 경유지 일부만 도는 차량이 있을 때만 카카오를 부름 → 그 호출마다 직전에 횟수 한도 확인 (입력할 때마다 묻는 견적 자체는 안 셈)
+        var vehicles = planVehicles(route.route(), route.roundTrip(), allocations, p, () -> {
+            synchronized (this) {
+                clean();
+                acquireKakaoCall(owner);
+            }
+        });
         var fee = sumFees(vehicles);
         var id = UUID.randomUUID();
         var quote = new Quote(route, p, items.isEmpty() ? null : cargoKey(items), vehicles, fee, route.expiresAt(), false);
         synchronized (this) {
             clean();
             if (!clock.instant().isBefore(route.expiresAt())) throw expired();
-            if (quoteCache.size() >= 10000 || quoteCache.values().stream().filter(q -> q.route().owner().equals(owner)).count() >= 100)
-                throw BusinessException.conflict("견적이 많아요. 잠시 후 다시 시도해 주세요.");
-            quoteCache.put(id, quote);
+            requireQuoteRoom(owner);
+            quoteCache.computeIfAbsent(owner, k -> new HashMap<>()).put(id, quote);
         }
         var previews = new ArrayList<VehiclePreview>();
         for (int i=0; i<vehicles.size(); i++) {
@@ -134,7 +157,7 @@ public class RegistrationQuoteService {
 
     public synchronized Confirmed reserve(Long owner, ShipmentCreateRequest request) {
         clean();
-        var q = quoteCache.get(request.getQuoteId());
+        var q = quoteOf(owner, request.getQuoteId());
         if (q == null) throw expired();
         if (!q.route().owner().equals(owner)) throw BusinessException.forbidden("내 견적만 등록할 수 있습니다.");
         if (q.reserved()) throw BusinessException.conflict("이미 등록 처리 중인 견적입니다.");
@@ -150,32 +173,40 @@ public class RegistrationQuoteService {
                 || !q.pricing().equals(pricing)
                 || (q.cargoKey() != null && !q.cargoKey().equals(cargoKey(request.getCargoItems()))))
             throw BusinessException.conflict("조건이 변경됐어요. 견적을 다시 조회하고 확인해 주세요.");
-        quoteCache.put(request.getQuoteId(), new Quote(q.route(), q.pricing(), q.cargoKey(), q.vehicles(), q.fee(), q.expiresAt(), true));
+        quoteCache.get(owner).put(request.getQuoteId(), new Quote(q.route(), q.pricing(), q.cargoKey(), q.vehicles(), q.fee(), q.expiresAt(), true));
         return new Confirmed(q.route().route(), q.fee(), q.vehicles());
     }
 
-    public synchronized void finish(UUID id, boolean success) {
-        var q = quoteCache.get(id);
+    public synchronized void finish(Long owner, UUID id, boolean success) {
+        var q = quoteOf(owner, id);
         if (q == null) return;
-        if (success || !clock.instant().isBefore(q.expiresAt())) quoteCache.remove(id);
-        else quoteCache.put(id, new Quote(q.route(), q.pricing(), q.cargoKey(), q.vehicles(), q.fee(), q.expiresAt(), false));
+        var mine = quoteCache.get(owner);
+        if (success || !clock.instant().isBefore(q.expiresAt())) mine.remove(id);
+        else mine.put(id, new Quote(q.route(), q.pricing(), q.cargoKey(), q.vehicles(), q.fee(), q.expiresAt(), false));
     }
 
     public List<VehiclePlan> planVehicles(RoadRouteService.AddressRoute original, boolean roundTrip,
             List<CargoPlan> allocations, Pricing p) {
+        return planVehicles(original, roundTrip, allocations, p, () -> {});
+    }
+
+    /** beforeKakao: 카카오 길찾기를 부르기 직전마다 실행 (견적의 횟수 한도 확인) */
+    private List<VehiclePlan> planVehicles(RoadRouteService.AddressRoute original, boolean roundTrip,
+            List<CargoPlan> allocations, Pricing p, Runnable beforeKakao) {
         var routeByStops = new HashMap<List<Integer>, RoadRouteService.AddressRoute>();
         int stopCount = original.points().size()-2;
         var allStops = java.util.stream.IntStream.range(0,stopCount).boxed().toList();
         routeByStops.put(allStops, original);
         // One request-scoped route cache is shared by every candidate. Current UI supports one waypoint.
         var optimized = stopCount <= 1 ? FareAllocationOptimizer.optimize(allocations, p.requiredTonnage(), roundTrip,
-            candidate -> planVehicleRoutes(original, roundTrip, candidate, p, routeByStops).stream()
+            candidate -> planVehicleRoutes(original, roundTrip, candidate, p, routeByStops, beforeKakao).stream()
                 .mapToLong(v -> v.fee().total()).sum()) : allocations;
-        return planVehicleRoutes(original, roundTrip, optimized, p, routeByStops);
+        return planVehicleRoutes(original, roundTrip, optimized, p, routeByStops, beforeKakao);
     }
 
     private List<VehiclePlan> planVehicleRoutes(RoadRouteService.AddressRoute original, boolean roundTrip,
-            List<CargoPlan> allocations, Pricing p, Map<List<Integer>, RoadRouteService.AddressRoute> routeByStops) {
+            List<CargoPlan> allocations, Pricing p, Map<List<Integer>, RoadRouteService.AddressRoute> routeByStops,
+            Runnable beforeKakao) {
         var results = new ArrayList<VehiclePlan>();
         int stopCount = original.points().size()-2;
         for (CargoPlan allocation : allocations) {
@@ -191,6 +222,7 @@ public class RegistrationQuoteService {
                 points.add(original.points().getLast());
                 var itinerary = new ArrayList<>(points);
                 if (roundTrip) itinerary.add(points.getFirst());
+                beforeKakao.run();
                 route = new RoadRouteService.AddressRoute(roads.distance(
                     new RoadRouteService.RouteRequest(itinerary,roundTrip)).getData(),List.copyOf(points));
                 routeByStops.put(key,route);
@@ -220,8 +252,34 @@ public class RegistrationQuoteService {
     }
     private void clean() {
         var now = clock.instant();
-        routeCache.values().removeIf(r -> !now.isBefore(r.expiresAt()));
-        quoteCache.values().removeIf(q -> !q.reserved() && !now.isBefore(q.expiresAt()));
+        routeCache.values().forEach(mine -> mine.values().removeIf(r -> !now.isBefore(r.expiresAt())));
+        routeCache.values().removeIf(Map::isEmpty);
+        quoteCache.values().forEach(mine -> mine.values().removeIf(q -> !q.reserved() && !now.isBefore(q.expiresAt())));
+        quoteCache.values().removeIf(Map::isEmpty);
+        var windowStart = now.minus(KAKAO_WINDOW);
+        kakaoCalls.values().forEach(calls -> { while (!calls.isEmpty() && !calls.peekFirst().isAfter(windowStart)) calls.pollFirst(); });
+        kakaoCalls.values().removeIf(ArrayDeque::isEmpty);
+    }
+    private RouteSnapshot routeOf(Long owner, UUID id) {
+        return id == null ? null : routeCache.getOrDefault(owner, Map.of()).get(id);
+    }
+    private Quote quoteOf(Long owner, UUID id) {
+        return id == null ? null : quoteCache.getOrDefault(owner, Map.of()).get(id);
+    }
+    private void requireRouteRoom(Long owner) {
+        if (routeCache.getOrDefault(owner, Map.of()).size() >= PER_USER_CACHE)
+            throw BusinessException.conflict("조회가 많아요. 잠시 후 다시 시도해 주세요.");
+    }
+    private void requireQuoteRoom(Long owner) {
+        if (quoteCache.getOrDefault(owner, Map.of()).size() >= PER_USER_CACHE)
+            throw BusinessException.conflict("견적이 많아요. 잠시 후 다시 시도해 주세요.");
+    }
+    /** 카카오를 부르기 전에 1번 셈. 최근 KAKAO_WINDOW 안에 KAKAO_CALLS 번을 이미 썼으면 429 (clean() 이 지난 기록을 지움) */
+    private void acquireKakaoCall(Long owner) {
+        var calls = kakaoCalls.computeIfAbsent(owner, k -> new ArrayDeque<>());
+        if (calls.size() >= KAKAO_CALLS)
+            throw new BusinessException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, TOO_MANY_CALLS);
+        calls.addLast(clock.instant());
     }
     private static List<String> normalized(List<String> addresses) {
         if (addresses == null || addresses.stream().anyMatch(Objects::isNull))
