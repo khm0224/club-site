@@ -108,4 +108,32 @@ class P6SettlementTests extends Ver18SpringTest {
 			assertEquals(1, rs.getInt(1));
 		}
 	}
+
+	@Test
+	void 관리자_표시를_DB에서_내리면_옛_토큰으로_정산을_못_보고_로그아웃되지도_않는다() throws Exception {
+		String admin = login("admin@test.com"); // 관리자일 때 받은 토큰
+		assertEquals(200, get("/api/admin/settlements", admin).status());
+		try {
+			setAdmin(false);
+			Res list = get("/api/admin/settlements", admin);
+			assertEquals(403, list.status(), list.body());
+			assertEquals(403, post("/api/admin/settlements/1/confirm", null, admin).status());
+			assertEquals(403, post("/api/admin/settlements/1/pay", null, admin).status());
+			// 토큰 버전은 그대로 → 로그인은 유지
+			Res me = get("/api/users/me", admin);
+			assertEquals(200, me.status(), me.body());
+		} finally {
+			setAdmin(true);
+		}
+		// 다시 관리자로 올리면 같은 토큰으로 바로 쓸 수 있음 (다시 로그인할 필요 없음)
+		assertEquals(200, get("/api/admin/settlements", admin).status());
+	}
+
+	private static void setAdmin(boolean admin) throws java.sql.SQLException {
+		try (var c = Ver18Database.get().getPostgresDatabase().getConnection();
+				var st = c.prepareStatement("update users set is_platform_admin = ? where email = 'admin@test.com'")) {
+			st.setBoolean(1, admin);
+			st.executeUpdate();
+		}
+	}
 }

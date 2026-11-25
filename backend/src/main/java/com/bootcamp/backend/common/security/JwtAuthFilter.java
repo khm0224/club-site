@@ -12,6 +12,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.bootcamp.backend.common.response.ApiResponse;
 import com.bootcamp.backend.user.entity.UserStatus;
+import com.bootcamp.backend.user.entity.UserType;
 import com.bootcamp.backend.user.repository.UserRepository;
 import com.bootcamp.backend.user.repository.UserRepository.TokenState;
 
@@ -31,6 +32,8 @@ import lombok.extern.slf4j.Slf4j;
  * - 토큰이 잘못됐거나 만료됐으면 401 JSON 응답
  * - S5: users 의 token_version · status 를 읽어 토큰 ver 와 다르거나 ACTIVE 가 아니면 401
  *   (로그아웃 · 비밀번호 변경 · 재설정 · 탈퇴 · 새 로그인(app.auth.single-session) 때 버전이 올라가 그 전 토큰이 모두 막힘)
+ * - 권한(ROLE_xxx)은 토큰에 적힌 역할이 아니라 같은 조회에서 읽은 DB 역할 플래그로 정함 → 관리자 표시를 내리면 다음 요청부터 관리자 권한이 빠짐.
+ *   로그아웃시키지 않음 (토큰 버전은 그대로). 연장 토큰에도 DB 역할을 넣음
  * - 로그인 시간 연장: 쿠키 토큰의 남은 시간이 app.jwt.refresh-before-expiry-minutes 보다 적으면 새 토큰 쿠키를 내려 줌 (활동 중이면 계속 이어짐).
  *   단 화면이 X-Client-Idle 로 "한참 입력 없음"이라고 알린 요청은 연장하지 않음
  */
@@ -90,6 +93,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 					loginUser.userId(), loginUser.tokenVersion(), state.getTokenVersion(), request.getMethod(), request.getRequestURI());
 			writeUnauthorized(request, response, fromCookie, "다른 곳에서 로그인했거나 로그아웃 · 계정 보안 변경으로 로그인이 해제되었습니다.", "TOKEN_VERSION_CHANGED");
 			return;
+		}
+
+		UserType currentType = UserType.of(state.isPlatformAdmin(), state.isDriver());
+		if (currentType != loginUser.userType()) {
+			loginUser = new LoginUser(loginUser.userId(), loginUser.email(), currentType, loginUser.tokenVersion());
 		}
 
 		// 로그인 시간 연장: 화면(쿠키)으로 쓰는 중이고 남은 시간이 적으면 쿠키를 새 토큰으로 갈아 끼움 (헤더 토큰 = Postman · 테스트는 그대로).

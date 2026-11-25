@@ -172,10 +172,7 @@ public class User extends BaseTimeEntity {
 	 * 1차 코드 · JWT · 프론트가 쓰던 userType 자리를 그대로 채우기 위한 값 → 최종 응답 모양은 P1 C4 에서 확정
 	 */
 	public UserType getUserType() {
-		if (platformAdmin) {
-			return UserType.ADMIN;
-		}
-		return driver ? UserType.DRIVER : UserType.COMPANY;
+		return UserType.of(platformAdmin, driver);
 	}
 
 	/** 본인인증 성공: 인증한 번호로 phone 을 바꾸고 시각 기록 */
