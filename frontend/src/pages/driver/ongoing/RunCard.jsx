@@ -1,4 +1,5 @@
 import { Plate } from '../../../components/common/ui'
+import VehicleLoanPanel from '../../../components/common/VehicleLoanPanel'
 import ActionPanel from './ActionPanel'
 import InfoPanel from './InfoPanel'
 import { isRound } from './trip'
@@ -22,6 +23,7 @@ export default function RunCard({ d, tg, entry, now, busy, error, ids, onDepart,
           onDepart={onDepart} onArrive={onArrive} onComplete={onComplete} onReload={onReload} />
         <InfoPanel d={d} visits={entry?.visits} tg={tg} busy={busy} onCancel={onCancel} />
       </div>
+      <div className="px-4"><VehicleLoanPanel shipmentId={d.shipmentId} mode="driver" refreshKey={d.status} /></div>
     </article>
   )
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { cancelRequest, confirmRequest, estimateFee, getRequest, getRequestRating, rateDriver } from '../../api/requestApi'
 import RatingPanel from '../../components/common/RatingPanel'
+import VehicleLoanPanel from '../../components/common/VehicleLoanPanel'
 import { errorMessage } from '../../api/axios'
 import { Alert, FOCUS, Loading } from '../../components/common/ui'
 import { ApplicantsCard, DirectAssignCard } from '../../components/company/RequestApplicants'
@@ -310,10 +311,11 @@ function RequestDetail({ id }) {
         <section aria-label="회사 제공 차량" className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-[15px] leading-[22px] text-indigo-950">
           <p className="font-semibold">회사 제공 차량 · <span className="tabular-nums">{data.providedVehicle.plate}</span></p>
           <p className="mt-0.5">{vehicleLabel(data.providedVehicle.type)} · {data.providedVehicle.tonnage}톤 · {data.status === 'CANCELLED' ? '요청 취소로 예약 해제 (이력)'
-            : data.status === 'COMPLETED' ? '예약 종료 (이력)' : data.providedVehicle.active === false ? '미배차 상차 시각 경과로 예약 해제 (이력)' : '이 운송에 예약됨'}</p>
+            : data.providedVehicle.active === false ? '예약 종료 (이력)' : '이 운송에 예약됨 · 차량 반납 상태는 아래에서 확인'}</p>
         </section>
       )}
 
+      {data.vehicleProvisionType !== 'DRIVER_PROVIDED' && <VehicleLoanPanel shipmentId={data.shipmentId} mode="company" refreshKey={data.status} />}
       {wide ? (
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_360px] items-start gap-5">
           {/* 왼쪽: 지금 · 시각 · 경로 · 화물 */}

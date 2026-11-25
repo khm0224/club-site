@@ -80,8 +80,9 @@ public interface ShipmentAssignmentRepository extends JpaRepository<ShipmentAssi
 			Pageable pageable);
 
 	@EntityGraph(attributePaths = { "shipment", "shipment.senderCompany", "vehicle" })
-	List<ShipmentAssignment> findByDriver_DriverIdAndStatusInOrderByAssignedAtAsc(Long driverId,
-			Collection<AssignmentStatus> statuses);
+	@Query("select a from ShipmentAssignment a where a.driver.driverId=:driverId and a.status in :statuses order by a.assignedAt asc,a.shipmentAssignmentId asc")
+	List<ShipmentAssignment> findByDriver_DriverIdAndStatusInOrderByAssignedAtAsc(@Param("driverId") Long driverId,
+			@Param("statuses") Collection<AssignmentStatus> statuses);
 
 	@EntityGraph(attributePaths = { "shipment", "shipment.senderCompany", "vehicle", "driver", "driver.user" })
 	Optional<ShipmentAssignment> findWithAllByShipmentAssignmentId(Long shipmentAssignmentId);

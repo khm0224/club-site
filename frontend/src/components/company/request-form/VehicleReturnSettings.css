@@ -1,0 +1,102 @@
+.vehicle-return-settings {
+  --vehicle-return-label-width: 88px;
+  --vehicle-return-label-gap: 12px;
+  container-type: inline-size;
+}
+
+.vehicle-return-settings .vehicle-return-input {
+  height: 40px;
+  border-color: #c7d2e3;
+  font-size: 14px;
+}
+
+.vehicle-return-inline {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  gap: 8px var(--vehicle-return-label-gap);
+}
+
+.vehicle-return-icon-input {
+  position: relative;
+  min-width: 0;
+}
+
+.vehicle-return-icon-input > svg {
+  position: absolute;
+  left: 10px;
+  top: 12px;
+  pointer-events: none;
+}
+
+.vehicle-return-icon-input .vehicle-return-input {
+  padding-left: 32px;
+}
+
+.vehicle-return-notes {
+  position: relative;
+  min-width: 0;
+}
+
+.vehicle-return-notes textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 80px;
+  min-height: 80px;
+  resize: vertical;
+  border: 1px solid #c7d2e3;
+  border-radius: 8px;
+  background: white;
+  padding: 8px 12px 28px;
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+}
+
+.vehicle-return-notes textarea::placeholder {
+  color: #64748b;
+}
+
+.vehicle-return-notes textarea:focus {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 2px #4f46e5;
+}
+
+.vehicle-return-route {
+  display: grid;
+  gap: 12px;
+}
+
+/* 좁은 화면은 위아래, 데스크톱은 시안처럼 이름표 옆에 입력칸을 둔다. */
+@media (min-width: 640px) {
+  .vehicle-return-inline {
+    grid-template-columns: var(--vehicle-return-label-width) minmax(0, 1fr);
+  }
+
+  .vehicle-return-address-input {
+    margin-left: calc(var(--vehicle-return-label-width) + var(--vehicle-return-label-gap));
+  }
+}
+
+@container (min-width: 840px) {
+  .vehicle-return-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vehicle-return-addresses {
+    border-right: 1px solid #e0e7ff;
+    padding-right: 24px;
+  }
+}
+
+@container (min-width: 900px) {
+  .vehicle-return-route {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .vehicle-return-route-stats {
+    white-space: nowrap;
+  }
+}

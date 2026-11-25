@@ -176,6 +176,8 @@ test('요약 한 줄', () => {
 })
 
 test('서버 오류를 단계 · 견적 · 맨 위로 나눈다', () => {
+  assert.deepEqual(serverErrorStep('반납 기한은 자동 계산된 최소 시각 이전으로 지정할 수 없습니다.'), { kind: 'step', step: 5 })
+  assert.deepEqual(serverErrorStep('차량 인수·반납 주소를 검색해 선택해 주세요.'), { kind: 'step', step: 5 })
   assert.deepEqual(serverErrorStep('조건이 변경됐어요. 견적을 다시 조회하고 확인해 주세요.'), { kind: 'quote' })
   assert.deepEqual(serverErrorStep('견적이 만료됐거나 서버가 재시작됐어요. 견적을 다시 조회하고 확인해 주세요.'), { kind: 'quote' })
   assert.deepEqual(serverErrorStep('차량 계획이 변경됐어요. 견적을 다시 조회해 주세요.'), { kind: 'quote' })

@@ -91,6 +91,8 @@ public class SecurityConfig {
 				.requestMatchers("/api/settlements/**").hasRole("DRIVER")
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				// 운송 요청 · 회사 (B)
+                .requestMatchers(HttpMethod.GET,"/api/requests/*/vehicle-loan").hasAnyRole("COMPANY","DRIVER")
+                .requestMatchers(HttpMethod.POST,"/api/requests/*/vehicle-loan/start","/api/requests/*/vehicle-loan/report").hasRole("DRIVER")
 				.requestMatchers("/api/requests/**").hasRole("COMPANY")
 				// 운송사 ADMIN 의 소속 기사 승인 · 거절 (P3-8). 회사 ADMIN 역할은 서비스에서 확인
 				.requestMatchers("/api/companies/**").hasRole("COMPANY")

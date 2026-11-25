@@ -39,6 +39,7 @@ public class AssignmentCreator {
 	private final StatusHistoryService statusHistoryService;
 	private final EntityManager entityManager;
     private final com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService vehicleReservations;
+    private final com.bootcamp.backend.vehicle.service.CompanyVehicleLoanService vehicleLoans;
 
 	/** initial = PENDING (선정 · 직접 배차 → 기사가 수락 · 거절) 또는 ACCEPTED (정기 제안 수락) */
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -71,6 +72,7 @@ public class AssignmentCreator {
 			default -> throw new IllegalArgumentException("배차는 PENDING 또는 ACCEPTED 로만 만듭니다: " + initial);
 		};
 		assignmentRepository.save(assignment);
+        vehicleLoans.bind(assignment);
 		statusHistoryService.recordShipment(lockedShipment, before, assignedByUserId, null);
 		statusHistoryService.recordAssignment(assignment, null, assignedByUserId, null);
 		return assignment;

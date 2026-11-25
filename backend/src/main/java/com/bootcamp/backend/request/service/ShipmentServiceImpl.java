@@ -81,6 +81,8 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private final StatusHistoryService statusHistoryService;
 	private final RecurringOfferService recurringOfferService;
 	private final RoadRouteService roadRoutes;
+    private final com.bootcamp.backend.vehicle.service.VehicleReturnPlanner returnPlanner;
+    private final com.bootcamp.backend.vehicle.service.CompanyVehicleLoanService vehicleLoans;
     private final SavedRequestRouteService savedRoutes;
     private final RegistrationTransactions registrationTransactions;
     private final RegistrationQuoteService quotes;
@@ -158,9 +160,10 @@ public class ShipmentServiceImpl implements ShipmentService {
             boolean success = false;
             try {
                 ScheduleTiming.apply(req,confirmed.route(),confirmed.vehicles());
+                var returnPlans=returnPlanner.prepare(req,confirmed.vehicles());
                 var result = registrationTransactions.write(() -> {
                     requireRegistrationPermission(userId, req.getSourceShipmentId());
-                    return persistRegistration(userId, req, confirmed.route(), confirmed.vehicles());
+                    return persistRegistration(userId, req, confirmed.route(), confirmed.vehicles(),returnPlans);
                 });
                 success = true;
                 return result;
@@ -182,10 +185,11 @@ public class ShipmentServiceImpl implements ShipmentService {
                 req.getCargoTemperature(), req.isFragile(), req.isUrgent(), req.getVehicleCount()));
 
         ScheduleTiming.apply(req,confirmedRoute,vehicles);
+        var returnPlans=returnPlanner.prepare(req,vehicles);
         return registrationTransactions.write(() -> {
             // API 호출 중 변경된 권한·인증·소유권을 저장 직전에 재검사합니다.
             requireRegistrationPermission(userId, req.getSourceShipmentId());
-            return persistRegistration(userId, req, confirmedRoute, vehicles);
+            return persistRegistration(userId, req, confirmedRoute, vehicles,returnPlans);
         });
     }
 
@@ -208,7 +212,8 @@ public class ShipmentServiceImpl implements ShipmentService {
     }
 
     private ShipmentCreateResponse persistRegistration(Long userId, ShipmentCreateRequest req,
-            RoadRouteService.AddressRoute confirmedRoute, List<RegistrationQuoteService.VehiclePlan> vehicles) {
+            RoadRouteService.AddressRoute confirmedRoute, List<RegistrationQuoteService.VehiclePlan> vehicles,
+            Map<Integer,com.bootcamp.backend.vehicle.service.VehicleReturnPlanner.Preview> returnPlans) {
         User sender = userRepository.getReferenceById(userId);
 		Company company = companyMemberRepository.findFirstByUser_UserIdAndStatus(userId, MemberStatus.ACTIVE)
 				.map(m -> m.getCompany())
@@ -228,7 +233,7 @@ public class ShipmentServiceImpl implements ShipmentService {
         if (vehicles.size() != plans.size()) throw BusinessException.conflict("차량 계획이 변경됐어요. 견적을 다시 조회해 주세요.");
         var latestDelivery=vehicles.stream().map(v -> req.getDeliveryAt()!=null ? req.getDeliveryAt()
             : DeliveryTimeEstimator.estimate(req,v.route(),v.stopIndexes(),v.allocation())).max(Comparator.naturalOrder()).orElse(req.getDeliveryAt());
-        var provided = vehicleReservations.validateAndLock(req,company,latestDelivery);
+        var provided = vehicleReservations.validateAndLock(req,company,latestDelivery,returnPlans);
 		UUID groupId = req.getVehicleCount() > 1 ? UUID.randomUUID() : null;
 		var shipmentIds = new ArrayList<Long>();
 		for (int index = 0; index < plans.size(); index++) {
@@ -240,6 +245,11 @@ public class ShipmentServiceImpl implements ShipmentService {
 			statusHistoryService.recordShipment(shipment, null, userId, null);
             var providedVehicle=provided.get(index+1);
             if(providedVehicle!=null) vehicleReservations.reserve(shipment,providedVehicle,req);
+            if(returnPlans.containsKey(index+1)) {
+                int number=index+1;
+                var selection=req.getProvidedVehicles().stream().filter(s -> s.vehicleNumber()==number).findFirst().orElseThrow();
+                vehicleLoans.save(shipment,providedVehicle,selection.returnSettings(),returnPlans.get(number));
+            }
 			shipmentIds.add(shipment.getShipmentId());
 		}
 		return new ShipmentCreateResponse(shipmentIds.getFirst(), groupId, shipmentIds.size(), List.copyOf(shipmentIds));
@@ -512,6 +522,7 @@ public class ShipmentServiceImpl implements ShipmentService {
             || (assignment!=null && assignment.getPickedUpAt()!=null && at.isBefore(assignment.getPickedUpAt()))
             || stops.stream().anyMatch(s -> s.getScheduledAt()!=null && at.isBefore(s.getScheduledAt())))
             throw BusinessException.badRequest("예상 하차 시각은 상차·경유 이후, 도착·복귀 기한 이내로 입력해 주세요.");
+        vehicleLoans.refreshPlannedTime(id,shipment.getDeliveryAt(),at);
         shipment.changeDeliveryAt(at);
         vehicleReservations.refreshWindow(shipment);
         deliveryEstimates.save(id,estimate==null ? null : estimate.automaticDeliveryAt(),input==null ? "AUTO" : "MANUAL");
@@ -527,6 +538,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 		}
 		ShipmentStatus before = shipment.getStatus();
 		shipment.cancelByRequester();
+		vehicleLoans.cancelUnstarted(shipmentId,userId,reason);
 		statusHistoryService.recordShipment(shipment, before, userId, reason);
 		recurringOfferService.cancelPendingFor(shipmentId); // P5-4: 정기 운송 우선 기사에게 걸려 있던 제안도 같이 닫음
 	}

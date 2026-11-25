@@ -23,8 +23,11 @@ import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 public class CompanyVehicleReservationService {
     // Requested shipments stop occupying a vehicle exactly at pickup time; assigned work keeps its reservation.
     private static final String ACTIVE_RESERVATION = """
-        s.status not in ('CANCELLED','COMPLETED')
-        and (s.status <> 'REQUESTED' or s.pickup_at > ?)
+        (not exists (select 1 from company_vehicle_loans released where released.shipment_id=s.shipment_id
+            and released.status in ('RETURNED','CANCELLED'))
+        and ((s.status not in ('CANCELLED','COMPLETED') and (s.status <> 'REQUESTED' or s.pickup_at > ?))
+            or exists (select 1 from company_vehicle_loans used where used.shipment_id=s.shipment_id
+                and used.status in ('IN_USE','RETURNING','RETURN_PENDING'))))
         """;
     private final JdbcTemplate jdbc;
     private final VehicleRepository vehicles;
@@ -37,9 +40,10 @@ public class CompanyVehicleReservationService {
         if(initializeSchema) new ResourceDatabasePopulator(new ClassPathResource("company-vehicle-reservations.sql")).execute(dataSource);
     }
     public record Selection(int vehicleNumber, Long vehicleId, VehicleProvisionType vehicleProvisionType,
-            Boolean deferVehicleSelection) {
-        public Selection(int vehicleNumber,Long vehicleId) { this(vehicleNumber,vehicleId,null,false); }
-        public Selection(int vehicleNumber,Long vehicleId,VehicleProvisionType policy) { this(vehicleNumber,vehicleId,policy,false); }
+            Boolean deferVehicleSelection, @jakarta.validation.Valid VehicleReturnPlanner.Settings returnSettings) {
+        public Selection(int vehicleNumber,Long vehicleId) { this(vehicleNumber,vehicleId,null,false,null); }
+        public Selection(int vehicleNumber,Long vehicleId,VehicleProvisionType policy) { this(vehicleNumber,vehicleId,policy,false,null); }
+        public Selection(int vehicleNumber,Long vehicleId,VehicleProvisionType policy,Boolean deferred) { this(vehicleNumber,vehicleId,policy,deferred,null); }
         public VehicleProvisionType policy() { return vehicleProvisionType==null ? VehicleProvisionType.COMPANY_PROVIDED : vehicleProvisionType; }
         public boolean deferred() { return Boolean.TRUE.equals(deferVehicleSelection); }
     }
@@ -50,6 +54,11 @@ public class CompanyVehicleReservationService {
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public Map<Integer,Vehicle> validateAndLock(ShipmentCreateRequest req,Company company,LocalDateTime delivery) {
+        return validateAndLock(req,company,delivery,Map.of());
+    }
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Map<Integer,Vehicle> validateAndLock(ShipmentCreateRequest req,Company company,LocalDateTime delivery,
+            Map<Integer,VehicleReturnPlanner.Preview> returns) {
         VehicleRequirements.validate(req.getCargoTemperature(),req.getRequiredVehicleType());
         var selections=req.getProvidedVehicles();
         if (selections==null || selections.isEmpty()) {
@@ -70,6 +79,7 @@ public class CompanyVehicleReservationService {
         }
         var window=window(req);
         if(delivery!=null && delivery.isAfter(window[1])) window[1]=delivery;
+        for(var plan:returns.values()) if(plan.returnDueAt().isAfter(window[1])) window[1]=plan.returnDueAt();
         for(var selection:selections.stream().filter(s -> s.vehicleId()!=null).sorted(Comparator.comparing(Selection::vehicleId)).toList()) {
             var vehicle=vehicles.findByIdForUpdate(selection.vehicleId())
                 .filter(v -> v.getOwnerType()==OwnerType.COMPANY && v.getOwnerCompany().getCompanyId().equals(company.getCompanyId()))
@@ -106,6 +116,9 @@ public class CompanyVehicleReservationService {
             shipment.getShipmentId(),vehicle.getVehicleId(),w[0],w[1]);
     }
     public boolean conflicts(Long vehicleId,LocalDateTime start,LocalDateTime end,Long exclude) {
+        // Actual custody blocks a new departure even when the freight request is already COMPLETED or overdue.
+        if(jdbc.queryForObject("select count(*) from company_vehicle_loans where vehicle_id=? and shipment_id<>? and status in ('IN_USE','RETURNING','RETURN_PENDING')",
+            Long.class,vehicleId,exclude)>0) return true;
         return jdbc.queryForObject("""
             select count(*) from company_vehicle_reservations r join shipments s on s.shipment_id=r.shipment_id
             where r.vehicle_id=? and r.shipment_id<>? and %s
@@ -145,6 +158,7 @@ public class CompanyVehicleReservationService {
             },params.toArray());
     }
     public boolean hasOpenReservation(Long vehicleId) {
+        if(jdbc.queryForObject("select count(*) from company_vehicle_loans where vehicle_id=? and status in ('IN_USE','RETURNING','RETURN_PENDING')",Long.class,vehicleId)>0) return true;
         return jdbc.queryForObject("select count(*) from company_vehicle_reservations r join shipments s on s.shipment_id=r.shipment_id where r.vehicle_id=? and "
             +ACTIVE_RESERVATION,Long.class,vehicleId,LocalDateTime.now(clock))>0;
     }
@@ -154,6 +168,8 @@ public class CompanyVehicleReservationService {
         if(shipment.getDeliveryAt()!=null && shipment.getDeliveryAt().isAfter(end)) end=shipment.getDeliveryAt();
         if(shipment.getDeliveryDueAt()!=null && shipment.getDeliveryDueAt().isAfter(end)) end=shipment.getDeliveryDueAt();
         if(shipment.getTripType()==TripType.ROUND_TRIP && shipment.getDeliveryDueAt()==null) end=end.plusDays(1);
+        var due=jdbc.query("select return_due_at from company_vehicle_loans where shipment_id=? and status not in ('RETURNED','CANCELLED')",(r,n)->r.getObject(1,LocalDateTime.class),shipment.getShipmentId());
+        for(var at:due) if(at!=null && at.isAfter(end)) end=at;
         return new LocalDateTime[]{start,end};
     }
     public boolean isReservedElsewhere(Shipment shipment,Long vehicleId) {

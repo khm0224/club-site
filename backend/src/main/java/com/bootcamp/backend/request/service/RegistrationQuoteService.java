@@ -45,6 +45,25 @@ public class RegistrationQuoteService {
         }
         return ScheduleTiming.calculate(request.pickupAt(),request.stopTimes(),request.deliveryAt(),route.route(),vehicles);
     }
+    public record ReturnContext(String pickupAddress,String deliveryAddress,boolean roundTrip,
+        RoadRouteService.AddressRoute route,LocalDateTime deliveryAt) {}
+    public ReturnContext returnContext(Long owner,UUID quoteId,int vehicleNumber,LocalDateTime pickupAt,
+            List<LocalDateTime> stopTimes,LocalDateTime deliveryAt) {
+        requireOwner(owner);
+        Quote quote;
+        synchronized(this) {
+            clean(); quote=quoteCache.get(quoteId);
+            if(quote==null) throw expired();
+            if(!quote.route().owner().equals(owner)) throw BusinessException.forbidden("내 견적만 조회할 수 있습니다.");
+        }
+        if(vehicleNumber<1 || vehicleNumber>quote.vehicles().size()) throw BusinessException.badRequest("운송 계획을 선택해 주세요.");
+        var timing=ScheduleTiming.calculate(pickupAt,stopTimes,deliveryAt,quote.route().route(),quote.vehicles());
+        var plan=quote.vehicles().get(vehicleNumber-1);
+        var effectiveStops=timing.stops().stream().map(ScheduleTiming.Time::value).toList();
+        var auto=DeliveryTimeEstimator.estimateRoute(pickupAt,plan.stopIndexes().stream().map(effectiveStops::get).toList(),plan.route(),0);
+        var at=deliveryAt==null || deliveryAt.isBefore(auto) ? auto : deliveryAt;
+        return new ReturnContext(quote.route().addresses().getFirst(),quote.route().addresses().getLast(),quote.route().roundTrip(),plan.route(),at);
+    }
     public record Pricing(BigDecimal requiredTonnage, VehicleType requiredVehicleType,
             CargoTemperature cargoTemperature, boolean fragile, boolean urgent, int vehicleCount) {
         public Pricing {

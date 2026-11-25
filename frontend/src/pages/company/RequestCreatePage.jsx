@@ -25,6 +25,9 @@ import { STEP_COUNT, STEP_TITLES, optionSummary, recommendedOption, sameOption, 
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { providedRowsForCount } from '../../utils/providedVehicleSelection'
 import useSchedulePreview from '../../components/company/request-form/useSchedulePreview'
+import { loadPostcode } from '../../utils/postcode'
+import { vehicleReturnPayload, setReturnSettings } from '../../utils/vehicleReturnSettings'
+import useVehicleReturnPreview from '../../components/company/request-form/useVehicleReturnPreview'
 
 // 누르는 순간의 시각 (화면 시계 now 는 10초마다라, 견적 만료 판단은 이걸로)
 const clockNow = () => Date.now()
@@ -48,7 +51,6 @@ const EMPTY = {
 const MAX_STOPS = 1
 const STEPS = Array.from({ length: STEP_COUNT }, (_, i) => i + 1)
 
-let postcodeScript
 
 async function findCoordinates(address) {
   const maps = await loadKakaoMaps()
@@ -59,24 +61,6 @@ async function findCoordinates(address) {
       resolve(status === Status.OK && result ? { lat: Number(result.y), lng: Number(result.x) } : null)
     })
   })
-}
-
-function loadPostcode() {
-  if (window.kakao?.Postcode) return Promise.resolve()
-  postcodeScript ??= new Promise((resolve, reject) => {
-    const script = document.createElement('script')
-    script.src = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js'
-    script.onload = resolve
-    script.onerror = () => {
-      script.remove()
-      reject(new Error('주소 검색을 불러오지 못했습니다.'))
-    }
-    document.head.append(script)
-  }).catch((error) => {
-    postcodeScript = undefined
-    throw error
-  })
-  return postcodeScript
 }
 
 const withItem = (set, n) => new Set(set).add(n)
@@ -364,14 +348,19 @@ function RequestCreateForm() {
   }
   const timing = useSchedulePreview({ routeId: matchedDistance?.routeId, quoteId: currentQuote?.quoteId || null,
     pickupAt: form.pickupAt || null, stopTimes: stopIds.map(id => form[id + 'ScheduledAt'] || null), deliveryAt: null })
-  const providedConditions = { pickupAt: form.pickupAt || null, deliveryAt: form.deliveryAt || timing.data?.delivery?.value || null, deliveryDueAt: form.deliveryDueAt || null,
+  const providedCount = Math.min(requestedProvidedCount, vehicle.count)
+  const providedRows = providedRowsForCount(providedSelection?.rows, providedCount)
+  const returnEstimates = useVehicleReturnPreview({ quoteId: currentQuote?.quoteId, pickupAt: form.pickupAt || null,
+    stopTimes: stopIds.map(id => form[id + 'ScheduledAt'] || null), deliveryAt: form.deliveryAt || null,
+    rows: providedRows, pickupAddress: form.pickupAddress })
+  const reservationDueAt = [form.deliveryDueAt, ...providedRows.map((row, index) => row.returnSettings?.manualReturnDueAt || returnEstimates[index]?.minimumAt)].filter(Boolean).sort().at(-1)
+  const providedConditions = { pickupAt: form.pickupAt || null, deliveryAt: form.deliveryAt || timing.data?.delivery?.value || null, deliveryDueAt: reservationDueAt || null,
     tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY', requiredTonnage: Number(vehicle.tonnage),
     requiredVehicleType: orNull(vehicle.vehicleType), cargoTemperature: orNull(form.cargoTemperature), requiresLift: false }
   const availabilityKey = JSON.stringify(providedConditions)
   const availability = vehicleAvailability?.key === availabilityKey && vehicleAvailability.refresh === availabilityRefresh
     ? vehicleAvailability : null
   const maxProvidedCount = Math.min(vehicle.count, availability?.count ?? 0)
-  const providedCount = Math.min(requestedProvidedCount, vehicle.count)
   useEffect(() => {
     const request = JSON.parse(availabilityKey)
     if (!request.pickupAt) return
@@ -386,7 +375,11 @@ function RequestCreateForm() {
     return () => { active = false }
   }, [availabilityKey, availabilityRefresh])
   const providedSelectionKey = JSON.stringify([quoteKey, providedCount, providedConditions, availabilityRefresh])
-  const providedRows = providedRowsForCount(providedSelection?.rows, providedCount)
+  const changeReturnSettings = (index, patch) => setProvidedSelection(previous => ({
+    ...previous,
+    // 주소·조건 변경으로 필요한 차량 재확인 상태를 반납 입력 때문에 해제하지 않는다.
+    rows: setReturnSettings(providedRowsForCount(previous?.rows, providedCount), index, patch),
+  }))
   const providedNeedsConfirmation = !!providedSelection?.rows.length && providedSelection.key !== providedSelectionKey
   const expiredQuote = currentQuote && new Date(currentQuote.expiresAt).getTime() <= now
   const fee = distanceKm > 0 && currentQuote && !expiredQuote ? currentQuote.fee : null
@@ -414,7 +407,7 @@ function RequestCreateForm() {
   const stepCtx = {
     form, stopIds, cargoItems: activeCargoItems, roundTrip, coordinates, now, distanceKm, distanceError,
     vehicle, optionName, providedCount, providedRows, availability, providedSelection, providedSelectionKey,
-    urgent: urgent || autoUrgent, sharedLoad, timing,
+    urgent: urgent || autoUrgent, sharedLoad, timing, returnEstimates,
   }
   const stepErrors = STEPS.map((n) => validateStep(n, stepCtx, { submit: submitted }))
   const statusOf = (n) => {
@@ -561,7 +554,8 @@ function RequestCreateForm() {
         }
       }
       body.providedVehicleCount = providedCount
-      body.providedVehicles = providedRows.map(({ vehicleNumber, vehicleId, vehicleProvisionType, deferVehicleSelection }) => ({ vehicleNumber, vehicleId, vehicleProvisionType, deferVehicleSelection }))
+      body.providedVehicles = providedRows.map(({ vehicleNumber, vehicleId, vehicleProvisionType, deferVehicleSelection, returnSettings }) => ({ vehicleNumber, vehicleId, vehicleProvisionType, deferVehicleSelection,
+        returnSettings: vehicleReturnPayload(returnSettings, form.pickupAddress) }))
       body.vehicleProvisionType = providedCount > 0 ? 'COMPANY_PROVIDED' : 'DRIVER_PROVIDED'
       const res = await createRequest(body)
       saveRecentAddresses(form.pickupAddress, form.deliveryAddress)
@@ -701,12 +695,13 @@ function RequestCreateForm() {
               onProvidedCount={setProvidedCount} availability={availability} onRecheck={() => setAvailabilityRefresh((n) => n + 1)} errors={errors}
               picker={providedCount > 0 && <ProvidedVehiclePicker key={providedSelectionKey}
                 count={providedCount} plans={currentQuote?.vehicles} conditions={providedConditions}
+                pickupAddress={form.pickupAddress} onReturnChange={changeReturnSettings} returnEstimates={returnEstimates}
                 rows={providedRows} needsConfirmation={providedNeedsConfirmation} selectionError={providedSelection?.error}
                 selectionKey={providedSelectionKey} onChange={setProvidedSelection} />} />
           </StepCard>
 
           <StepCard {...stepProps(6)}>
-            <ConfirmStep form={form} onChange={onChange} onPick={pick} errors={errors} summaries={summaries.slice(0, 5)} />
+            <ConfirmStep form={form} onChange={onChange} onPick={pick} errors={errors} summaries={summaries.slice(0, 5)} providedRows={providedRows} returnEstimates={returnEstimates} />
           </StepCard>
         </div>
 

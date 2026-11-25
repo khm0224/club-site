@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class RequestDeadlineTransition {
+    private final com.bootcamp.backend.vehicle.service.CompanyVehicleLoanService vehicleLoans;
     public static final String REASON = "상차 예정 시각까지 배차가 확정되지 않아 자동 취소되었습니다.";
     private final ShipmentRepository shipments;
     private final ShipmentAssignmentRepository assignments;
@@ -57,6 +58,7 @@ public class RequestDeadlineTransition {
                 "지원한 요청이 마감되었습니다", REASON, shipment.getShipmentId());
         }
         shipment.cancelByRequester();
+        vehicleLoans.cancelUnstarted(shipment.getShipmentId(),null,REASON);
         history.recordShipment(shipment, ShipmentStatus.REQUESTED, null, REASON);
         if (notifyOwner) notifications.send(shipment.getSenderUser().getUserId(), NotificationType.SHIPMENT_STATUS_CHANGED,
             "운송 요청이 자동 취소되었습니다", "요청 " + shipment.getShipmentId() + ": " + REASON, shipment.getShipmentId());

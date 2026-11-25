@@ -32,7 +32,8 @@ class ShipmentDistanceSecurityTest {
         when(roads.fromAddresses(List.of("출발 주소","도착 주소"),false)).thenReturn(route);
         var service = new ShipmentServiceImpl(shipments,mock(ShipmentStopRepository.class),
             mock(ShipmentCargoItemRepository.class),mock(ShipmentAssignmentRepository.class),users,members,
-            mock(StatusHistoryService.class),mock(RecurringOfferService.class),roads,mock(SavedRequestRouteService.class),
+            mock(StatusHistoryService.class),mock(RecurringOfferService.class),roads,
+            new com.bootcamp.backend.vehicle.service.VehicleReturnPlanner(roads),mock(com.bootcamp.backend.vehicle.service.CompanyVehicleLoanService.class),mock(SavedRequestRouteService.class),
             new RegistrationTransactions(), new RegistrationQuoteService(mock(SavedRequestRouteService.class),roads,java.time.Clock.systemUTC()),
             mock(SanctionService.class),mock(com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.class),mock(DeliveryEstimateStore.class));
         var req = new ShipmentCreateRequest();

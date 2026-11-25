@@ -82,6 +82,7 @@ public class TripServiceImpl implements TripService {
 	private final NotificationService notificationService;
 	private final SettlementService settlementService;
 	private final Clock clock;
+    private final com.bootcamp.backend.vehicle.service.CompanyVehicleLoanService vehicleLoans;
 
 	// ===== 기사 =====
 
@@ -89,6 +90,7 @@ public class TripServiceImpl implements TripService {
 	public AssignmentResponse depart(Long userId, Long assignmentId) {
 		ShipmentAssignment assignment = lockMine(userId, assignmentId);
 		changeStatus(assignment, userId, ShipmentAssignment::depart);
+        vehicleLoans.start(assignment);
 
 		Long id = assignment.getShipmentAssignmentId();
 		if (!executionRepository.existsByShipmentAssignment_ShipmentAssignmentId(id)) {

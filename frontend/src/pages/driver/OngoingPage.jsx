@@ -11,6 +11,7 @@ import DaySummary from './ongoing/DaySummary'
 import PendingLink from './ongoing/PendingLink'
 import PendingSection from './ongoing/PendingSection'
 import RunCard from './ongoing/RunCard'
+import { DriverVehicleReturns } from '../../components/common/VehicleLoanPanel'
 import UpdatedLine from './ongoing/UpdatedLine'
 import useVisits from './ongoing/useVisits'
 import { ROLE, isFinal, sortCards, targetOf } from './ongoing/trip'
@@ -360,6 +361,7 @@ export default function OngoingPage() {
       <p role="status" className="sr-only">{statusMsg}</p>
       {/* 처리에 실패했는데 그 카드가 이미 빠진 경우만 여기 (나머지는 카드 안) */}
       <Alert live tone="console" className="mt-4">{pageError}</Alert>
+      <DriverVehicleReturns refreshKey={updatedAt} />
       {!list && (
         <Alert live tone="console" className="mt-4">
           {loadError && (

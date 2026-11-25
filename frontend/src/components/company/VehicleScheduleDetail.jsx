@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import VehicleLoanPanel from '../common/VehicleLoanPanel'
 import { cargoTypeLabel } from '../../utils/format'
 
 const ICONS = {
@@ -26,17 +27,17 @@ const dateLabel = value => {
   return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 (${'일월화수목금토'[date.getDay()]}) ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
-export default function VehicleScheduleDetail({ event, onClose }) {
+export default function VehicleScheduleDetail({ event, onClose, onLoanChanged }) {
   return <aside className="vs-panel" aria-labelledby="vs-panel-title">
-    <header className="vs-panel-heading"><h2 id="vs-panel-title"><Icon name="truck" />운송 상세</h2>{event && <button type="button" onClick={onClose} aria-label="선택한 일정 닫기">×</button>}</header>
+    <header className="vs-panel-heading"><h2 id="vs-panel-title"><Icon name="truck" />{event?.returnEvent ? '차량 반납 상세' : '운송 상세'}</h2>{event && <button type="button" onClick={onClose} aria-label="선택한 일정 닫기">×</button>}</header>
     <div aria-live="polite" aria-atomic="true">
       {!event ? <div className="vs-panel-empty"><span><Icon name="calendar" /></span><strong>일정을 선택해 주세요</strong><p>시간표나 목록에서 일정을 선택하면<br />상세 정보를 확인할 수 있어요.</p></div> : <>
         <span className={`vs-badge vs-${event.tone}`}>{event.status}</span>
         <Fields rows={[
           ['file', '요청 번호', event.requestNo],
           ['pin', '운송 구간', `${event.from} → ${event.to}`],
-          ['calendar', '상차 예정', dateLabel(event.pickupAt)],
-          ['calendar', '하차 예정', <span>{dateLabel(event.deliveryAt)}{event.deliveryTimeSource && <small className="vs-estimate-source">{event.deliveryTimeSource === 'AUTO' ? '자동 계산' : '직접 지정'}</small>}</span>],
+          ['calendar', event.returnEvent ? '복귀 시작' : '상차 예정', dateLabel(event.returnEvent ? event.startAt : event.pickupAt)],
+          ['calendar', event.returnEvent ? '반납 기한' : '하차 예정', <span>{dateLabel(event.returnEvent ? event.vehicleReturnDueAt : event.deliveryAt)}{!event.returnEvent && event.deliveryTimeSource && <small className="vs-estimate-source">{event.deliveryTimeSource === 'AUTO' ? '자동 계산' : '직접 지정'}</small>}</span>],
           ...(event.deliveryDueAt ? [['clock', '하차 기한', dateLabel(event.deliveryDueAt)]] : []),
           ...(event.pickedUpAt ? [['check', '실제 상차', dateLabel(event.pickedUpAt)]] : []),
           ...(event.deliveredAt ? [['check', '실제 하차', dateLabel(event.deliveredAt)]] : []),
@@ -49,6 +50,7 @@ export default function VehicleScheduleDetail({ event, onClose }) {
             ['clock', '배차 등록 시각', event.assignedAt ? dateLabel(event.assignedAt) : '미배차'],
             ['check', '기사 수락 시각', event.acceptedAt ? dateLabel(event.acceptedAt) : '미확정'],
           ]} /></div>
+          {event.vehicleLoanStatus && <VehicleLoanPanel key={event.shipmentId} shipmentId={event.shipmentId} mode="company" onChanged={onLoanChanged} />}
           {event.canViewRequest && <Link className="vs-panel-link" to={`/company/requests/${event.shipmentId}`}>운송 요청 상세 보기</Link>}
       </>}
     </div>

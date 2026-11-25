@@ -26,6 +26,7 @@ public class CompanyVehicleService {
     private final CompanyVehicleReservationService reservations;
     private final CompanyVehiclePhotoStore photos;
     private final CompanyVehicleScheduleStore schedules;
+    private final CompanyVehicleLoanService loans;
     private final com.bootcamp.backend.request.service.RegistrationTransactions scheduleTransactions;
     private final com.bootcamp.backend.request.service.LegacyDeliveryEstimateService legacyEstimates;
 
@@ -137,6 +138,10 @@ public class CompanyVehicleService {
         // Actual use takes precedence over a later reservation. Standing vehicle assignments are unrelated.
         var job=jobs.findFirstByVehicle_VehicleIdAndStatusInOrderByAssignedAtDesc(vehicle.getVehicleId(),
             EnumSet.of(AssignmentStatus.DEPARTED,AssignmentStatus.PICKED_UP,AssignmentStatus.DELIVERED)).orElse(null);
+        if(job!=null && job.getStatus()==AssignmentStatus.DELIVERED) {
+            var loan=loans.find(job.getShipment().getShipmentId());
+            if(loan!=null && loan.status().equals("RETURNED")) job=null;
+        }
         if (job==null) job=jobs.findFirstByVehicle_VehicleIdAndStatusInOrderByAssignedAtDesc(vehicle.getVehicleId(),
             EnumSet.of(AssignmentStatus.ACCEPTED)).orElse(null);
         if (job==null) job=jobs.findFirstByVehicle_VehicleIdAndStatusInOrderByAssignedAtDesc(vehicle.getVehicleId(),
@@ -145,8 +150,10 @@ public class CompanyVehicleService {
         String status=vehicle.getStatus().name();
         if(job==null && reserved) status="RESERVED";
         if (job!=null) status=(job.getStatus()==AssignmentStatus.PENDING || job.getStatus()==AssignmentStatus.ACCEPTED) ? "BOOKED" : "IN_USE";
+        String custodyDriver=loans.custodyDriver(vehicle.getVehicleId());
+        if(custodyDriver!=null) status="IN_USE";
         return new Response(vehicle.getVehicleId(),vehicle.getPlateNumber(),vehicle.getVehicleType(),vehicle.getTonnage(),status,
-            job!=null && job.getStatus()!=AssignmentStatus.PENDING ? job.getDriver().getUser().getName() : "",
+            custodyDriver!=null ? custodyDriver : job!=null && job.getStatus()!=AssignmentStatus.PENDING ? job.getDriver().getUser().getName() : "",
             job!=null || reserved,vehicle.getVerificationStatus().name(),photos.url(vehicle.getVehicleId()));
     }
 }

@@ -7,6 +7,7 @@ import { PACKAGING_TYPES, PAYMENT_METHODS, TRIP_TYPES, num, temperatureLabel } f
 import { requestVehicleLabel, requestVehicleOptions, vehicleTypeForTemperature } from './vehicleConditions.js'
 import { totalWeightKg, unloadPlan, vehicleAdvice } from './cargoPlan.js'
 import { providedRegistrationError } from './providedVehicleSelection.js'
+import { returnSettingsError } from './vehicleReturnSettings.js'
 
 export const STEP_COUNT = 6
 export const STEP_TITLES = ['어디서 어디로', '무엇을', '언제', '차량 구성', '기사 · 회사 차량', '확인 · 등록']
@@ -209,7 +210,9 @@ function vehicleErrors(ctx) {
 
 function providedErrors(ctx) {
   const message = providedRegistrationError(ctx.providedCount, ctx.providedRows, ctx.availability, ctx.providedSelection, ctx.providedSelectionKey)
-  return message ? [{ key: 'provided', message }] : []
+  if (message) return [{ key: 'provided', message }]
+  const returns = ctx.returnEstimates ? returnSettingsError(ctx.providedRows, ctx.form.pickupAddress, ctx.returnEstimates) : ''
+  return returns ? [{ key: 'provided', message: returns }] : []
 }
 
 function confirmErrors(ctx) {
@@ -294,6 +297,7 @@ const STEP_ERRORS = [
 ]
 export function serverErrorStep(message = '') {
   if (QUOTE_ERRORS.some((part) => message.includes(part))) return { kind: 'quote' }
+  if (['반납 기한', '인수·반납 주소', '인수·반납 조건'].some(part => message.includes(part))) return { kind: 'step', step: 5 }
   if (RESERVATION_ERRORS.some((part) => message.includes(part))) return { kind: 'step', step: 5, recheckVehicles: true }
   const hit = STEP_ERRORS.find(([, parts]) => parts.some((part) => message.includes(part)))
   return hit ? { kind: 'step', step: hit[0] } : null

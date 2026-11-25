@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { FOCUS, Field, Input, Segment, Textarea } from '../../common/ui'
-import { PAYMENT_METHODS, TONNAGES, num, won } from '../../../utils/format'
+import { PAYMENT_METHODS, TONNAGES, fullDateTime, num, won } from '../../../utils/format'
+import { resolveReturnSettings } from '../../../utils/vehicleReturnSettings'
 import { requestVehicleLabel, requestVehicleOptions } from '../../../utils/vehicleConditions'
 import { NOTES_MAX, STEP_TITLES, TITLE_MAX, priceDiffText } from '../../../utils/requestSteps'
 import { EASE_COLOR, officeBtn } from '../office'
@@ -260,7 +261,7 @@ export function ProvidedStep({ form, vehicleCount, providedCount, maxProvidedCou
 }
 
 /** 6단계 확인 · 등록: 이 건 이름 · 결제 방식 · 제외 화물 동의 · 요청 사항 · 1 ~ 5단계 요약 */
-export function ConfirmStep({ form, onChange, onPick, errors, summaries }) {
+export function ConfirmStep({ form, onChange, onPick, errors, summaries, providedRows = [], returnEstimates = [] }) {
   const consentErrorId = useId()
   const consentError = errors?.get('excludedCargoConfirmed')
   return (
@@ -295,6 +296,20 @@ export function ConfirmStep({ form, onChange, onPick, errors, summaries }) {
           ))}
         </dl>
       </section>
+      {providedRows.length > 0 && <section aria-label="차량 인수·반납 조건" className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+        <h3 className="text-[15px] font-bold text-gray-900">차량 인수·반납 조건</h3>
+        <div className="mt-2 divide-y divide-indigo-100">{providedRows.map((row, index) => {
+          const settings = resolveReturnSettings(row.returnSettings, form.pickupAddress)
+          return <div key={index} className="space-y-1 py-3 text-[14px] leading-6 text-gray-700">
+            <p className="font-semibold text-gray-900">{row.vehicleNumber || index + 1}번 운송 계획 · {row.plate || '차량 나중 지정'}</p>
+            <p>인수: {[settings.handoverAddress, settings.handoverDetailAddress].filter(Boolean).join(' · ') || '주소 미입력'}</p>
+            <p>반납: {[settings.returnAddress, settings.returnDetailAddress].filter(Boolean).join(' · ') || '주소 미입력'}</p>
+            <p>반납 기한: {settings.manualReturnDueAt ? `${fullDateTime(settings.manualReturnDueAt)} · 직접 지정` : returnEstimates[index]?.minimumAt ? `${fullDateTime(returnEstimates[index].minimumAt)} · 자동 계산` : '계산 대기'}</p>
+            {row.vehicleProvisionType === 'OPTIONAL' && <p>회사 차량을 선택한 경우에만 적용</p>}
+          </div>
+        })}</div>
+        <p className="mt-2 text-[14px] font-medium text-indigo-700">별도 반납 운행비는 지급되지 않습니다. 회사의 반납 확인 전까지 차량 사용 상태가 유지됩니다.</p>
+      </section>}
     </>
   )
 }

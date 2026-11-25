@@ -82,6 +82,7 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 	private final EntityManager entityManager;
 	private final Clock clock;
     private final com.bootcamp.backend.request.service.RequestDeadlineTransition requestDeadline;
+    private final com.bootcamp.backend.vehicle.service.CompanyVehicleLoanService vehicleLoans;
 
 	/** endAndReopen 이 끝낸 배차 · 다시 연 요청 행 + 다시 공개됐는지 (상차 시각 전이면 공개, M1) */
 	private record Ended(ShipmentAssignment assignment, Shipment shipment, boolean reopenedToDrivers) {
@@ -276,6 +277,7 @@ public class AssignmentDecisionServiceImpl implements AssignmentDecisionService 
 		AssignmentStatus assignmentBefore = assignment.getStatus();
 		ShipmentStatus shipmentBefore = shipment.getStatus();
 		end.accept(assignment);
+        vehicleLoans.detach(assignmentId);
 		if (application != null) {
 			application.cancel(now);
 		}

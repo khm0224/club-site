@@ -9,8 +9,9 @@ import Collapse, { Chevron } from '../detail/Collapse'
 import { DEFER_VEHICLE, providedRowsError, setProvidedVehicle } from '../../../utils/providedVehicleSelection'
 import { Key, Notice } from './formParts'
 import { NOTE } from './formStyles'
+import VehicleReturnSettings from './VehicleReturnSettings'
 
-export default function ProvidedVehiclePicker({ count, plans, conditions, selectionKey, rows, needsConfirmation, selectionError, onChange }) {
+export default function ProvidedVehiclePicker({ count, plans, conditions, selectionKey, rows, needsConfirmation, selectionError, onChange, pickupAddress, onReturnChange, returnEstimates }) {
   const [vehicles, setVehicles] = useState(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -87,6 +88,10 @@ export default function ProvidedVehiclePicker({ count, plans, conditions, select
           <p className={`mt-1.5 ${NOTE}`}>{row.vehicleProvisionType === 'OPTIONAL' ? '기사가 본인 차량 또는 회사 차량을 선택할 수 있어요.' : '기사는 회사에서 제공한 차량을 사용해야 해요.'}</p>
         </div>
         </div>
+        <VehicleReturnSettings value={row.returnSettings} pickupAddress={pickupAddress}
+          estimate={returnEstimates?.[i]}
+          originAddress={plans.find(plan => plan.vehicleNumber === row.vehicleNumber)?.addresses?.at(-1)}
+          optional={row.vehicleProvisionType === 'OPTIONAL'} onChange={patch => onReturnChange(i, patch)} />
       </div>)}</div>
       </>}
     {selectionError && <Notice tone="error" role="alert" className="mt-3">{selectionError}</Notice>}

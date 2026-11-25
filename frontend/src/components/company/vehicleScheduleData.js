@@ -26,6 +26,21 @@ export function occursOn(event, day) {
   if (event.unknownEnd) return start < shift(day, 1) && (start >= day || !event.closed)
   return start < shift(day, 1) && (new Date(event.endAt) > day || start >= day)
 }
+
+export function returnScheduleEntry(row, now = Date.now()) {
+  if (!row.vehicleLoanStatus || row.vehicleLoanStatus === 'CANCELLED' || row.shipmentStatus === 'CANCELLED') return null
+  const startAt = row.vehicleReturnStartedAt || row.vehicleReturnWorkEndsAt || row.deliveredAt || row.deliveryAt
+  if (!startAt) return null
+  const states = { RESERVED: '차량 반납 예정', IN_USE: '차량 반납 대기', RETURNING: '차량 복귀 중', RETURN_PENDING: '반납 확인 대기', RETURNED: '차량 반납 완료' }
+  const confirmed = row.vehicleLoanStatus === 'RETURNED'
+  const overdue = !confirmed && ['IN_USE', 'RETURNING', 'RETURN_PENDING'].includes(row.vehicleLoanStatus) && Date.parse(row.vehicleReturnDueAt) < now
+  const endAt = overdue ? null : row.vehicleReturnedAt || row.vehicleReturnDueAt
+  return { ...scheduleEntry(row), id: `return-${row.shipmentId}`, returnEvent: true,
+    status: states[row.vehicleLoanStatus], tone: confirmed ? 'green' : 'orange', startAt, endAt,
+    date: startAt.slice(0, 10),
+    from: row.vehicleReturnFromAddress || row.deliveryAddress,
+    to: row.vehicleReturnAddress, unknownEnd: !endAt, closed: confirmed }
+}
 export function daySegments(events, day) {
   const next = shift(day, 1)
   const segments = events.filter(event => occursOn(event, day)).map(event => {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getCompanyVehicleSchedule } from '../../api/companyVehicleApi'
 import { errorMessage } from '../../api/axios'
-import { dateKey, shift, timeLabel, scheduleEntry, occursOn, daySegments, scheduleRangeLabel } from './vehicleScheduleData'
+import { dateKey, shift, timeLabel, scheduleEntry, returnScheduleEntry, occursOn, daySegments, scheduleRangeLabel } from './vehicleScheduleData'
 import './VehicleSchedule.css'
 import VehicleScheduleDetail from './VehicleScheduleDetail'
 
@@ -9,9 +9,9 @@ const HOUR_HEIGHT = 24
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 const fullDate = date => `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 (${WEEKDAYS[date.getDay()]})`
 const rangeLabel = scheduleRangeLabel
-const FILTERS = ['전체 일정', '운송 예약됨', '수락 대기', '배차됨', '배차 확정', '출발', '운송 중', '하차 완료', '완료', '취소', '거절']
+const FILTERS = ['전체 일정', '운송 예약됨', '수락 대기', '배차됨', '배차 확정', '출발', '운송 중', '하차 완료', '완료', '차량 반납 예정', '차량 반납 대기', '차량 복귀 중', '반납 확인 대기', '차량 반납 완료', '취소', '거절']
 function EventContent({ event, continued = false }) {
-  return <><strong>{continued ? '이전 날부터 · ' : ''}{rangeLabel(event)}</strong><span>{event.from} →<br />{event.to}</span><span className={`vs-badge vs-${event.tone}`}>{event.status}</span>{!event.deliveredAt && event.deliveryTimeSource && <small className="vs-event-source">{event.deliveryTimeSource === 'AUTO' ? '하차 자동 계산' : '하차 직접 지정'}</small>}</>
+  return <><strong>{continued ? '이전 날부터 · ' : ''}{rangeLabel(event)}</strong><span>{event.from} →<br />{event.to}</span><span className={`vs-badge vs-${event.tone}`}>{event.status}</span>{!event.returnEvent && !event.deliveredAt && event.deliveryTimeSource && <small className="vs-event-source">{event.deliveryTimeSource === 'AUTO' ? '하차 자동 계산' : '하차 직접 지정'}</small>}</>
 }
 
 export default function VehicleSchedule({ vehicleInfo, vehicleId }) {
@@ -37,7 +37,10 @@ export default function VehicleSchedule({ vehicleInfo, vehicleId }) {
   useEffect(() => {
     const controller = new AbortController()
     getCompanyVehicleSchedule(vehicleId, { from, to }, controller.signal).then(response => {
-      if (!controller.signal.aborted) setResult({ key: queryKey, events: response.data.map(scheduleEntry), error: '' })
+      if (!controller.signal.aborted) setResult({ key: queryKey, events: response.data.flatMap(row => {
+        const returning = returnScheduleEntry(row)
+        return [scheduleEntry(row), ...(returning ? [returning] : [])]
+      }), error: '' })
     }).catch(error => {
       if (!controller.signal.aborted) setResult({ key: queryKey, events: [], error: errorMessage(error) })
     })
@@ -69,5 +72,5 @@ export default function VehicleSchedule({ vehicleInfo, vehicleId }) {
       {view === 'month' && <div className="vs-scroll"><div className="vs-month">{['월', '화', '수', '목', '금', '토', '일'].map(day => <div className="vs-month-label" key={day}>{day}</div>)}{monthDays.map(date => <div key={dateKey(date)} className={`vs-month-day ${date.getMonth() !== anchor.getMonth() ? 'outside' : ''} ${dateKey(date) === dateKey(now) ? 'is-today' : ''}`}><span>{date.getDate()}</span>{filtered.filter(event => occursOn(event, date)).map(event => <button key={event.id} type="button" className={`vs-badge vs-${event.tone}`} aria-pressed={selected?.id === event.id} onClick={() => setSelected(event)}>{event.date !== dateKey(date) ? '계속 · ' : ''}{rangeLabel(event)} · {event.status}</button>)}</div>)}</div></div>}
     </>}
     <p className="vs-footnote">등록 일정이 없는 시간도 배차 가능을 의미하지 않습니다. 점선 일정은 종료 미정입니다. 기존 요청의 위치 정보가 없거나 경로 조회에 실패하면 예상 시각을 계산할 수 없습니다.</p>
-  </section></div><VehicleScheduleDetail event={loading ? null : selected} onClose={() => setSelected(null)} /></div></div>
+  </section></div><VehicleScheduleDetail event={loading ? null : result.events.find(event => event.id === selected?.id) || selected} onClose={() => setSelected(null)} onLoanChanged={() => setRetry(value => value + 1)} /></div></div>
 }
