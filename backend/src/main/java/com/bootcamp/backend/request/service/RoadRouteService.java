@@ -30,7 +30,9 @@ public class RoadRouteService {
     }
     public record Point(double lat, double lng) {}
     public record RouteRequest(List<Point> points, boolean roundTrip) {}
-    public record Distance(long distanceMeters, List<Long> segmentMeters) {}
+    public record Distance(long distanceMeters, List<Long> segmentMeters, List<Long> segmentSeconds) {
+        public Distance(long meters, List<Long> segments) { this(meters,segments,List.of()); }
+    }
 
     public ApiResponse<Distance> distance(RouteRequest body) {
         var points = body.points();
@@ -45,10 +47,15 @@ public class RoadRouteService {
         if (key.isBlank()) throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE,
             "백엔드에 KAKAO_REST_API_KEY를 설정하고 서버를 재시작해 주세요.");
         var distances = new ArrayList<Long>();
+        var seconds = new ArrayList<Long>();
         int end = body.roundTrip() ? points.size() - 1 : points.size();
-        distances.addAll(find(points.subList(0, end)));
-        if (body.roundTrip()) distances.addAll(find(List.of(points.get(end - 1), points.getFirst())));
-        return ApiResponse.ok(new Distance(distances.stream().mapToLong(Long::longValue).sum(), distances));
+        var outbound=find(points.subList(0,end));
+        distances.addAll(outbound.segmentMeters()); seconds.addAll(outbound.segmentSeconds());
+        if (body.roundTrip()) {
+            var back=find(List.of(points.get(end-1),points.getFirst()));
+            distances.addAll(back.segmentMeters()); seconds.addAll(back.segmentSeconds());
+        }
+        return ApiResponse.ok(new Distance(distances.stream().mapToLong(Long::longValue).sum(), distances,seconds));
     }
     public record AddressRoute(Distance distance, List<Point> points) {
         public java.math.BigDecimal km() {
@@ -89,7 +96,7 @@ public class RoadRouteService {
         }
     }
     private String coordinate(Point p) { return p.lng() + "," + p.lat(); }
-    private List<Long> find(List<Point> points) {
+    private Distance find(List<Point> points) {
         String url = "https://apis-navi.kakaomobility.com/v1/directions?priority=RECOMMEND&summary=false&alternatives=false"
             + "&origin=" + coordinate(points.getFirst()) + "&destination=" + coordinate(points.getLast());
         if (points.size() > 2) url += "&waypoints=" + URLEncoder.encode(coordinate(points.get(1)), StandardCharsets.UTF_8);
@@ -103,13 +110,17 @@ public class RoadRouteService {
             if (route.path("result_code").asInt(-1) != 0)
                 throw BusinessException.badRequest("선택한 주소를 연결하는 자동차 경로를 찾지 못했어요.");
             var segments = new ArrayList<Long>();
+            var seconds = new ArrayList<Long>();
             for (var section : route.path("sections")) {
                 long meters = section.path("distance").asLong(-1);
                 if (meters < 0) throw new IllegalStateException();
+                long duration = section.path("duration").asLong(-1);
+                if(duration < 0) throw new IllegalStateException();
                 segments.add(meters);
+                seconds.add(duration);
             }
             if (segments.size() != points.size() - 1) throw new IllegalStateException();
-            return segments;
+            return new Distance(segments.stream().mapToLong(Long::longValue).sum(),segments,seconds);
         } catch (BusinessException e) { throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

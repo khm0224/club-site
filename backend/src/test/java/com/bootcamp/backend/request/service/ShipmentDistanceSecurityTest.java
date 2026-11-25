@@ -34,7 +34,7 @@ class ShipmentDistanceSecurityTest {
             mock(ShipmentCargoItemRepository.class),mock(ShipmentAssignmentRepository.class),users,members,
             mock(StatusHistoryService.class),mock(RecurringOfferService.class),roads,mock(SavedRequestRouteService.class),
             new RegistrationTransactions(), new RegistrationQuoteService(mock(SavedRequestRouteService.class),roads,java.time.Clock.systemUTC()),
-            mock(SanctionService.class),mock(com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.class));
+            mock(SanctionService.class),mock(com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.class),mock(DeliveryEstimateStore.class));
         var req = new ShipmentCreateRequest();
         Map<String,Object> fields = new HashMap<>();
         fields.put("pickupAddress","출발 주소"); fields.put("deliveryAddress","도착 주소");
@@ -44,6 +44,7 @@ class ShipmentDistanceSecurityTest {
             fields.put(prefix+"Lat",BigDecimal.ONE); fields.put(prefix+"Lng",BigDecimal.ONE);
         }
         fields.put("distanceKm",BigDecimal.ONE);
+        fields.put("pickupAt",java.time.LocalDateTime.now().plusDays(2));
         fields.put("requiredTonnage",BigDecimal.ONE);
         fields.put("cargoPackagingType",PackagingType.values()[0]);
         fields.put("cargoQuantity",1);

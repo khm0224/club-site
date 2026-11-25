@@ -40,6 +40,11 @@ public class ShipmentCreateRequest {
 
     private Long sourceShipmentId;
     private java.util.UUID quoteId;
+    public void resolveStopTimes(List<LocalDateTime> values) {
+        var resolved=new java.util.ArrayList<ShipmentStopRequest>();
+        for(int i=0;i<stops.size();i++) resolved.add(stops.get(i).withScheduledAt(values.get(i)));
+        stops=List.copyOf(resolved);
+    }
 
 	@Size(max = 255, message = "공고 제목은 255자 이하로 입력해 주세요.")
 	private String title;

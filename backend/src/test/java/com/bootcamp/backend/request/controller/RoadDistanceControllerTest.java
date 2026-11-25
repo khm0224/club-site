@@ -16,10 +16,10 @@ class RoadDistanceControllerTest {
         when(response.statusCode()).thenReturn(200);
         when(response.body()).thenReturn(
             """ 
-            {"routes":[{"result_code":0,"sections":[{"distance":12000},{"distance":23000}]}]}
+            {"routes":[{"result_code":0,"sections":[{"distance":12000,"duration":900},{"distance":23000,"duration":1800}]}]}
             """,
             """
-            {"routes":[{"result_code":0,"sections":[{"distance":40000}]}]}
+            {"routes":[{"result_code":0,"sections":[{"distance":40000,"duration":2700}]}]}
             """);
         when(client.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
         var service = new RoadRouteService("test",new ObjectMapper(),client);
@@ -27,6 +27,7 @@ class RoadDistanceControllerTest {
         var result = service.distance(new RoadRouteService.RouteRequest(List.of(a,via,b,a),true)).getData();
         assertEquals(75000,result.distanceMeters());
         assertEquals(List.of(12000L,23000L,40000L),result.segmentMeters());
+        assertEquals(List.of(900L,1800L,2700L),result.segmentSeconds());
         var requests = org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
         verify(client,times(2)).send(requests.capture(),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
         assertTrue(requests.getAllValues().getFirst().uri().toString().contains("waypoints="));

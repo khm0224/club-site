@@ -6,6 +6,7 @@ import { EASE_COLOR, officeBtn } from '../office'
 import { QuoteStatus, VehiclePlanList } from './QuotePanel'
 import { CheckRow, CountStepper, FieldError, Key, Notice, StepError } from './formParts'
 import { NOTE, SELECT, fieldError } from './formStyles'
+import ScheduleTimeField from './ScheduleTimeField'
 
 /* 운송 요청 등록 3 ~ 6단계 안쪽. 상태 · 검사는 페이지가 가지고, 여기는 그리기와 바꾸기 호출만 */
 
@@ -19,7 +20,7 @@ const localMin = (plusMinutes) => {
 }
 
 /** 3단계 언제: 상차 희망 시각 · 도착/복귀 기한 · 경유 예정 시각 · 긴급 */
-export function ScheduleStep({ form, onChange, stopIds, roundTrip, urgent, autoUrgent, onUrgent, errors }) {
+export function ScheduleStep({ form, onChange, stopIds, roundTrip, urgent, autoUrgent, onUrgent, errors, timing, onReloadTiming }) {
   const urgentNoteId = useId()
   const autoNoteId = useId()
   return (
@@ -28,15 +29,17 @@ export function ScheduleStep({ form, onChange, stopIds, roundTrip, urgent, autoU
         <Field skin="office" label="상차 희망 시각" required hint="지금부터 1시간 이후로 골라 주세요." {...fieldError(errors, 'pickupAt')}>
           <Input name="pickupAt" data-field="pickupAt" type="datetime-local" min={localMin(60)} value={form.pickupAt} onChange={onChange} required />
         </Field>
-        <Field skin="office" label={roundTrip ? '복귀 기한' : '도착 기한'} {...fieldError(errors, 'deliveryDueAt')}>
+        {stopIds.map((id, index) => <ScheduleTimeField key={id} name={id + 'ScheduledAt'} label={`경유지 ${index + 1} 예정 시각`}
+          value={form[id + 'ScheduledAt'] || ''} automatic={timing?.data?.stops[index]?.value} minimum={timing?.data?.stops[index]?.minimumAt}
+          loading={timing?.loading} onChange={onChange} error={errors.get(id + 'ScheduledAt')} />)}
+        <ScheduleTimeField name="deliveryAt" label={roundTrip ? '납품지 예상 하차 시각' : '예상 하차 시각'}
+          value={form.deliveryAt || ''} automatic={timing?.data?.delivery?.value} minimum={timing?.data?.delivery?.minimumAt}
+          loading={timing?.loading} onChange={onChange} error={errors.get('deliveryAt')} />
+        {roundTrip && <Field skin="office" label="복귀 기한" {...fieldError(errors, 'deliveryDueAt')}>
           <Input name="deliveryDueAt" data-field="deliveryDueAt" type="datetime-local" value={form.deliveryDueAt} onChange={onChange} />
-        </Field>
-        {stopIds.map((id, index) => (
-          <Field key={id} skin="office" label={`경유지 ${index + 1} 경유 예정 시각`} required {...fieldError(errors, id + 'ScheduledAt')}>
-            <Input name={id + 'ScheduledAt'} data-field={id + 'ScheduledAt'} type="datetime-local" value={form[id + 'ScheduledAt'] ?? ''} onChange={onChange} required />
-          </Field>
-        ))}
+        </Field>}
       </div>
+      {timing?.error && <div className="mt-3 flex flex-wrap items-center gap-3"><Notice tone="error">예상 시간 계산 실패: {timing.error}</Notice><button type="button" className={officeBtn('outline')} onClick={onReloadTiming}>경로·견적 다시 조회</button></div>}
       {/* 설명은 라벨 밖에 두고 aria-describedby 로 이어 이름은 "긴급 운송"만 */}
       {autoUrgent && <CheckRow checked disabled noteId={autoNoteId}
         note="상차까지 12시간 이내라 자동으로 긴급 모집해요. 자동 전환으로 운송비가 추가되지는 않아요.">긴급 모집 (자동)</CheckRow>}

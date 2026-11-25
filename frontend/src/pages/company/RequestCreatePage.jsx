@@ -23,6 +23,7 @@ import { saveRecentAddresses } from '../../utils/recentAddress'
 import { STEP_COUNT, STEP_TITLES, optionSummary, recommendedOption, sameOption, serverErrorStep, stepSummary, validateStep, vehicleOptionErrors } from '../../utils/requestSteps'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { providedRowsForCount } from '../../utils/providedVehicleSelection'
+import useSchedulePreview from '../../components/company/request-form/useSchedulePreview'
 
 // 누르는 순간의 시각 (화면 시계 now 는 10초마다라, 견적 만료 판단은 이걸로)
 const clockNow = () => Date.now()
@@ -38,7 +39,7 @@ const EMPTY = {
   deliveryContactName: '', deliveryContactPhone: '',
   cargoType: CARGO_TYPES[0].value, cargoDescription: '', cargoTemperature: '',
   requiredVehicleType: '', requiredTonnage: '1',
-  distanceKm: '', pickupAt: '', deliveryDueAt: '', notes: '',
+  distanceKm: '', pickupAt: '', deliveryAt: '', deliveryDueAt: '', notes: '',
   paymentMethod: '', excludedCargoConfirmed: false,
   // 이 건 이름 (선택, 40자). 서버 ShipmentCreateRequest.title — 기사 화면에도 보임
   title: '',
@@ -225,7 +226,7 @@ function RequestCreateForm() {
   const nextStopId = useRef((restored?.stopIds.length ?? 0) + 1)
   const changeTripType = (value) => {
     setRoundTrip(value)
-    setForm((previous) => ({ ...previous, distanceKm: '' }))
+    setForm((previous) => ({ ...previous, distanceKm: '', ...(value ? {} : { deliveryDueAt: '' }) }))
   }
 
   const addStop = () => {
@@ -356,7 +357,9 @@ function RequestCreateForm() {
       setRefetch((previous) => ({ ...previous, [kind]: previous[kind] + 1 }))
     }
   }
-  const providedConditions = { pickupAt: form.pickupAt || null, deliveryAt: null, deliveryDueAt: form.deliveryDueAt || null,
+  const timing = useSchedulePreview({ routeId: matchedDistance?.routeId, quoteId: currentQuote?.quoteId || null,
+    pickupAt: form.pickupAt || null, stopTimes: stopIds.map(id => form[id + 'ScheduledAt'] || null), deliveryAt: null })
+  const providedConditions = { pickupAt: form.pickupAt || null, deliveryAt: form.deliveryAt || timing.data?.delivery?.value || null, deliveryDueAt: form.deliveryDueAt || null,
     tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY', requiredTonnage: Number(vehicle.tonnage),
     requiredVehicleType: orNull(vehicle.vehicleType), requiresLift: false }
   const availabilityKey = JSON.stringify(providedConditions)
@@ -406,7 +409,7 @@ function RequestCreateForm() {
   const stepCtx = {
     form, stopIds, cargoItems: activeCargoItems, roundTrip, coordinates, now, distanceKm, distanceError,
     vehicle, optionName, providedCount, providedRows, availability, providedSelection, providedSelectionKey,
-    urgent: urgent || autoUrgent, sharedLoad,
+    urgent: urgent || autoUrgent, sharedLoad, timing,
   }
   const stepErrors = STEPS.map((n) => validateStep(n, stepCtx, { submit: submitted }))
   const statusOf = (n) => {
@@ -513,7 +516,7 @@ function RequestCreateForm() {
         lng: point?.lng,
         contactName: form[id + 'ContactName']?.trim(),
         contactPhone: form[id + 'ContactPhone'],
-        scheduledAt: form[id + 'ScheduledAt'],
+        scheduledAt: form[id + 'ScheduledAt'] || null,
       }
     })
     setLoading(true)
@@ -674,7 +677,7 @@ function RequestCreateForm() {
           </StepCard>
 
           <StepCard {...stepProps(3)}>
-            <ScheduleStep form={form} onChange={onChange} stopIds={stopIds} roundTrip={roundTrip} urgent={urgent} autoUrgent={autoUrgent} onUrgent={setUrgent} errors={errors} />
+            <ScheduleStep form={form} onChange={onChange} stopIds={stopIds} roundTrip={roundTrip} urgent={urgent} autoUrgent={autoUrgent} onUrgent={setUrgent} errors={errors} timing={timing} onReloadTiming={reloadQuote} />
           </StepCard>
 
           <StepCard {...stepProps(4)}>

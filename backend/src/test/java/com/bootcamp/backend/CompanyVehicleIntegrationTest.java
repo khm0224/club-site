@@ -7,6 +7,20 @@ import com.bootcamp.backend.support.*;
 
 class CompanyVehicleIntegrationTest extends Ver18SpringTest {
     private static final String API="/api/companies/me/vehicles";
+    @Test void vehicleScheduleEnforcesOwnershipAndRangeAndReturnsAnEmptyCalendar() throws Exception {
+        String token=login("hwaju@test.com");
+        Res created=post(API,body("경기80바9133","AVAILABLE","null"),token);
+        assertEquals(201,created.status(),created.body());
+        String id=field(created.body(),"id");
+        String path=API+"/"+id+"/schedule?from=2030-01-01&to=2030-01-08";
+        Res empty=get(path,token);
+        assertEquals(200,empty.status(),empty.body());
+        assertTrue(empty.body().contains("\"data\":[]"),empty.body());
+        assertEquals(403,get(path,login("choi@test.com")).status());
+        assertEquals(404,get(API+"/"+number("select vehicle_id from vehicles where plate_number='경기12바3456'")+"/schedule?from=2030-01-01&to=2030-01-08",token).status());
+        assertEquals(400,get(API+"/"+id+"/schedule?from=2030-01-08&to=2030-01-01",token).status());
+        assertEquals(400,get(API+"/"+id+"/schedule?from=2030-01-01&to=2031-01-01",token).status());
+    }
     String body(String plate, String status, String member) {
         return "{\"plate\":\""+plate+"\",\"type\":\"CARGO\",\"tonnage\":2.5,\"status\":\""+status+"\",\"driverMemberId\":"+member+"}";
     }

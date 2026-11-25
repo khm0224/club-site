@@ -122,19 +122,32 @@ function scheduleErrors(ctx) {
   const errors = []
   const pickup = time(form.pickupAt)
   const due = time(form.deliveryDueAt)
+  const deliveryValue = form.deliveryAt || ctx.timing?.data?.delivery?.value
+  const delivery = time(deliveryValue)
+  if (ctx.timing) {
+    if (!ctx.timing.data) errors.push({ key: 'deliveryAt', message: ctx.timing.error || '상차 시각과 경로를 확인하고 예상 시간 계산을 기다려 주세요.' })
+    const minimum = ctx.timing.data?.delivery?.minimumAt
+    if (form.deliveryAt && minimum && delivery < time(minimum)) errors.push({ key: 'deliveryAt', message: `자동 계산 시각 ${minimum.replace('T', ' ').slice(0, 16)} 이전으로 지정할 수 없어요.` })
+  }
+  if (form.deliveryAt && (!Number.isFinite(delivery) || delivery < pickup || (form.deliveryDueAt && delivery > due)))
+    errors.push({ key: 'deliveryAt', message: '예상 하차 시각은 상차 이후, 도착·복귀 기한 이내로 입력해 주세요.' })
   if (!form.pickupAt) errors.push({ key: 'pickupAt', message: '상차 희망 시각을 입력해 주세요.' })
   // 서버(DB chk_shipment_pickup_lead)와 같은 기준
   else if (pickup < now + 3600000) errors.push({ key: 'pickupAt', message: '상차 희망 시각은 지금부터 1시간 이후로 골라 주세요.' })
   if (form.pickupAt && form.deliveryDueAt && due < pickup) errors.push({ key: 'deliveryDueAt', message: '도착 희망 시각은 상차 희망 시각 이후여야 합니다.' })
   let previous = pickup
-  for (const id of stopIds) {
+  for (const [index, id] of stopIds.entries()) {
     const key = id + 'ScheduledAt'
-    const at = time(form[key])
-    if (!form[key]) errors.push({ key, message: '경유 예정 시각을 입력해 주세요.' })
+    const auto = ctx.timing?.data?.stops[index]
+    const value = form[key] || auto?.value
+    const at = time(value)
+    if (form[key] && auto?.minimumAt && at < time(auto.minimumAt)) errors.push({ key, message: `자동 계산 시각 ${auto.minimumAt.replace('T', ' ').slice(0, 16)} 이전으로 지정할 수 없어요.` })
+    else if (!value) errors.push({ key, message: '경유 예정 시각을 입력해 주세요.' })
     else if (Number.isFinite(previous) && !(at > previous)) errors.push({ key, message: '경유지 예정 시각은 직전 지점의 시각보다 늦어야 합니다.' })
-    else if (Number.isFinite(due) && at > due) errors.push({ key, message: '경유지 예정 시각은 최종 도착 예정 시각이나 기한을 넘을 수 없습니다.' })
-    if (form[key]) previous = at
+    else if ((Number.isFinite(due) && at > due) || (form.deliveryAt && at > delivery)) errors.push({ key, message: '경유지 예정 시각은 최종 도착 예정 시각이나 기한을 넘을 수 없습니다.' })
+    if (value) previous = at
   }
+  if (ctx.timing?.data && form.deliveryDueAt && delivery > due) errors.push({ key: 'deliveryDueAt', message: '복귀 기한은 예상 하차 시각 이후로 입력해 주세요.' })
   return errors
 }
 
@@ -245,7 +258,8 @@ export function stepSummary(n, ctx) {
   if (n === 3) {
     return [
       form.pickupAt ? `상차 ${shortDateTime(form.pickupAt)}` : '상차 시각 미입력',
-      ...ctx.stopIds.map((id, i) => (form[id + 'ScheduledAt'] ? `경유 ${i + 1} ${shortDateTime(form[id + 'ScheduledAt'])}` : null)),
+      form.deliveryAt ? `예상 하차 ${shortDateTime(form.deliveryAt)} (직접 지정)` : ctx.timing?.data?.delivery?.value ? `예상 하차 ${shortDateTime(ctx.timing.data.delivery.value)} (자동)` : '예상 하차 자동 계산',
+      ...ctx.stopIds.map((id, i) => { const at = form[id + 'ScheduledAt'] || ctx.timing?.data?.stops[i]?.value; return at ? `경유 ${i + 1} ${shortDateTime(at)}${form[id + 'ScheduledAt'] ? '' : ' (자동)'}` : null }),
       form.deliveryDueAt ? `${ctx.roundTrip ? '복귀' : '도착'} 기한 ${shortDateTime(form.deliveryDueAt)}` : null,
       ctx.urgent ? '긴급' : null,
     ].filter(Boolean).join(' · ')
@@ -271,7 +285,7 @@ const RESERVATION_ERRORS = ['다른 운송에서 예약한 차량입니다', '�
 const STEP_ERRORS = [
   [1, ['주소 검색으로 주소를 선택', '추가 경유지는 최대', '거리를 입력', '거리를 확인']],
   [2, ['포장 단위는 같아야', '화물의 상차 지점이 경로에 없습니다', '저장 한도를 초과', '왕복 운송은 화물별', '품목을 선택', '온도를 선택', '화물 무게를 확인', '포장 형태와 수량']],
-  [3, ['상차 희망 시각', '도착 희망 시각', '경유지 예정 시각', '납품 예정 시각']],
+  [3, ['상차 희망 시각', '도착 희망 시각', '경유지 예정 시각', '납품 예정 시각', '예상 하차 시각']],
   [4, ['최대 동시 적재량이 요청 차량의 적재 한도를 초과', '모집 기사 수', '모집할 수 있는 기사 수', '필요 톤수']],
   [6, ['결제 방식', '요청 사항은', '공고 제목은']],
 ]

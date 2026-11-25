@@ -34,6 +34,31 @@ const withStop = (over = {}, formOver = {}) => ctx({
 })
 const keys = (errors) => errors.map((e) => e.key)
 const msg = (errors, key) => errors.find((e) => e.key === key)?.message
+const previewTiming = {
+  data: { stops: [{ minimumAt: at(5), value: at(5) }], delivery: { minimumAt: at(8), value: at(8) } },
+  loading: false, error: '', ready: true,
+}
+test('경유·하차 자동 시각으로 진행하고 직접 입력은 자동 최소 시각 이전이면 차단한다', () => {
+  const automatic = withStop({ timing: previewTiming }, { stop1ScheduledAt: '', deliveryAt: '' })
+  assert.deepEqual(validateStep(3, automatic), [])
+  assert.ok(keys(validateStep(3, withStop({ timing: previewTiming }, { stop1ScheduledAt: at(4) }))).includes('stop1ScheduledAt'))
+  assert.ok(keys(validateStep(3, withStop({ timing: previewTiming }, { deliveryAt: at(7) }))).includes('deliveryAt'))
+  assert.deepEqual(validateStep(3, withStop({ timing: previewTiming }, { deliveryAt: at(9) })), [])
+})
+test('계산 중에는 다음 단계로 넘어갈 수 없으며 계산값을 요약에 표시한다', () => {
+  assert.ok(keys(validateStep(3, withStop({ timing: { data: null, loading: true } }))).includes('deliveryAt'))
+  const summary = stepSummary(3, withStop({ timing: previewTiming }, { stop1ScheduledAt: '', deliveryAt: '' }))
+  assert.match(summary, /예상 하차/)
+  assert.match(summary, /자동/)
+})
+
+test('예상 하차 시각은 비워둘 수 있고 직접 지정 시 상차·경유·기한 순서를 검사한다', () => {
+  assert.deepEqual(validateStep(3, ctx({ form: { ...FORM, deliveryAt: '' } })), [])
+  assert.ok(keys(validateStep(3, ctx({ form: { ...FORM, deliveryAt: at(2) } }))).includes('deliveryAt'))
+  assert.ok(keys(validateStep(3, ctx({ form: { ...FORM, deliveryAt: at(11) } }))).includes('deliveryAt'))
+  assert.deepEqual(validateStep(3, ctx({ form: { ...FORM, deliveryAt: at(7) } })), [])
+  assert.ok(keys(validateStep(3, withStop({}, { deliveryAt: at(4) }))).includes('stop1ScheduledAt'))
+})
 
 test('완성된 입력은 모든 단계를 통과한다', () => {
   for (let n = 1; n <= STEP_COUNT; n++) assert.deepEqual(validateStep(n, ctx()), [], `step ${n}`)

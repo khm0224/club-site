@@ -4,7 +4,7 @@ import { phoneFormat } from './format.js'
 export function restoreRequest(c, empty) {
   const form = { ...empty }
   for (const key of Object.keys(empty)) {
-    if (['pickupAt', 'deliveryDueAt', 'distanceKm', 'excludedCargoConfirmed'].includes(key)) continue
+    if (['pickupAt', 'deliveryAt', 'deliveryDueAt', 'distanceKm', 'excludedCargoConfirmed'].includes(key)) continue
     if (c[key] != null) form[key] = typeof empty[key] === 'boolean' ? c[key] : String(c[key])
   }
   const coordinates = {}

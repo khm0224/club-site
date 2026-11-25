@@ -86,6 +86,7 @@ public class ShipmentServiceImpl implements ShipmentService {
     private final RegistrationQuoteService quotes;
 	private final SanctionService sanctionService;
     private final com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService vehicleReservations;
+    private final DeliveryEstimateStore deliveryEstimates;
 
 	@Override
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -129,6 +130,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 		
 		for (ShipmentStopRequest stop : req.getStops()) {
 		    LocalDateTime scheduledAt = stop.scheduledAt();
+            if(scheduledAt==null) continue;
 
 		    if (!scheduledAt.isAfter(previousAt)) {
 		        throw BusinessException.badRequest(
@@ -153,6 +155,7 @@ public class ShipmentServiceImpl implements ShipmentService {
             var confirmed = quotes.reserve(userId, req);
             boolean success = false;
             try {
+                ScheduleTiming.apply(req,confirmed.route(),confirmed.vehicles());
                 var result = registrationTransactions.write(() -> {
                     requireRegistrationPermission(userId, req.getSourceShipmentId());
                     return persistRegistration(userId, req, confirmed.route(), confirmed.vehicles());
@@ -176,6 +179,7 @@ public class ShipmentServiceImpl implements ShipmentService {
             new RegistrationQuoteService.Pricing(req.getRequiredTonnage(), req.getRequiredVehicleType(),
                 req.getCargoTemperature(), req.isFragile(), req.isUrgent(), req.getVehicleCount()));
 
+        ScheduleTiming.apply(req,confirmedRoute,vehicles);
         return registrationTransactions.write(() -> {
             // API 호출 중 변경된 권한·인증·소유권을 저장 직전에 재검사합니다.
             requireRegistrationPermission(userId, req.getSourceShipmentId());
@@ -220,7 +224,9 @@ public class ShipmentServiceImpl implements ShipmentService {
 
 		List<CargoPlan> plans = allocateForRegistration(req);
         if (vehicles.size() != plans.size()) throw BusinessException.conflict("차량 계획이 변경됐어요. 견적을 다시 조회해 주세요.");
-        var provided = vehicleReservations.validateAndLock(req,company);
+        var latestDelivery=vehicles.stream().map(v -> req.getDeliveryAt()!=null ? req.getDeliveryAt()
+            : DeliveryTimeEstimator.estimate(req,v.route(),v.stopIndexes(),v.allocation())).max(Comparator.naturalOrder()).orElse(req.getDeliveryAt());
+        var provided = vehicleReservations.validateAndLock(req,company,latestDelivery);
 		UUID groupId = req.getVehicleCount() > 1 ? UUID.randomUUID() : null;
 		var shipmentIds = new ArrayList<Long>();
 		for (int index = 0; index < plans.size(); index++) {
@@ -259,6 +265,13 @@ public class ShipmentServiceImpl implements ShipmentService {
 	private Shipment saveVehicleRequest(ShipmentCreateRequest req, User sender, Company company, int fare,
 			UUID groupId, CargoPlan cargoPlan, int vehicleIndex, RoadRouteService.AddressRoute confirmedRoute,
             RoadRouteService.AddressRoute originalRoute) {
+        var selectedStops=new ArrayList<Integer>();
+        for(int i=0;i<req.getStops().size();i++)
+            if(cargoPlan==null || cargoPlan.stopTypes().get(i)!=null) selectedStops.add(i);
+        var automaticDelivery=DeliveryTimeEstimator.estimate(req,confirmedRoute,selectedStops,cargoPlan);
+        var delivery=req.getDeliveryAt()!=null ? req.getDeliveryAt() : automaticDelivery;
+        if(req.getDeliveryDueAt()!=null && delivery.isAfter(req.getDeliveryDueAt()))
+            throw BusinessException.badRequest("예상 하차 시각이 도착·복귀 기한보다 늦습니다. 예상 하차 시각이나 기한을 확인해 주세요.");
 		Shipment shipment = Shipment.builder()
 				.tripType(req.getTripType())
 				.groupId(groupId)
@@ -316,7 +329,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 				.requiresLift(req.isRequiresLift())
 				.requiresDriverLoading(req.isRequiresDriverLoading())
 				.pickupAt(req.getPickupAt())
-				.deliveryAt(req.getDeliveryAt())
+				.deliveryAt(delivery)
 				.deliveryDueAt(req.getDeliveryDueAt())
 				.estimatedFare(BigDecimal.valueOf(fare))
 				.vatIncluded(req.isVatIncluded())
@@ -329,6 +342,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 			shipment.changeMaxOnboardWeight(cargoPlan.maxOnboardKg());
 		}
 		shipmentRepository.save(shipment);
+		deliveryEstimates.save(shipment.getShipmentId(),automaticDelivery,req.getDeliveryAt()==null ? "AUTO" : "MANUAL");
 		
 		// 입력 순번→차량별 경유지 ID를 연결합니다. 배분된 작업이 없는 경유지는 이 차량에서 제외합니다.
 		// 거리·운임은 차량별 경유지로 산출합니다. 방문 순서는 입력 순서를 유지합니다.
@@ -475,9 +489,32 @@ public class ShipmentServiceImpl implements ShipmentService {
 		return ShipmentDetailResponse.of(shipment, assignment,
 				shipmentStopRepository.findByShipment_ShipmentIdOrderBySeqAsc(shipmentId),
 				shipmentCargoItemRepository.findByShipment_ShipmentIdOrderByCargoItemIdAsc(shipmentId), group, confirmedCount,
-                vehicleReservations.forShipment(shipmentId).orElse(null));
+                vehicleReservations.forShipment(shipmentId).orElse(null),deliveryEstimates.find(shipmentId));
 	}
 
+    @Override
+    public ShipmentDetailResponse updateDeliveryTime(Long userId,Long id,LocalDateTime input) {
+        var shipment=shipmentRepository.findByIdForUpdate(id)
+            .orElseThrow(() -> BusinessException.notFound("요청을 찾을 수 없습니다."));
+        if(!shipment.isOwnedBy(userId)) throw BusinessException.forbidden("내 요청의 예상 하차 시각만 수정할 수 있습니다.");
+        if(!java.util.EnumSet.of(ShipmentStatus.REQUESTED,ShipmentStatus.ASSIGNED,ShipmentStatus.PICKED_UP).contains(shipment.getStatus()))
+            throw BusinessException.conflict("하차 완료·완료·취소된 요청의 예상 시각은 수정할 수 없습니다.");
+        var estimate=deliveryEstimates.find(id);
+        var at=input!=null ? input : estimate==null ? null : estimate.automaticDeliveryAt();
+        if(at==null) throw BusinessException.badRequest("이전 요청에는 자동 계산값이 없습니다. 예상 하차 시각을 직접 입력해 주세요.");
+        if(estimate!=null && estimate.automaticDeliveryAt()!=null && at.isBefore(estimate.automaticDeliveryAt()))
+            throw BusinessException.badRequest("예상 하차 시각은 자동 계산 시각 "+estimate.automaticDeliveryAt()+" 이전으로 지정할 수 없습니다.");
+        var stops=shipmentStopRepository.findByShipment_ShipmentIdOrderBySeqAsc(id);
+        var assignment=assignmentRepository.findFirstByShipment_ShipmentIdAndStatusNotInOrderByShipmentAssignmentIdDesc(id,ShipmentAssignment.CLOSED_WITHOUT_RUN).orElse(null);
+        if(at.isBefore(shipment.getPickupAt()) || (shipment.getDeliveryDueAt()!=null && at.isAfter(shipment.getDeliveryDueAt()))
+            || (assignment!=null && assignment.getPickedUpAt()!=null && at.isBefore(assignment.getPickedUpAt()))
+            || stops.stream().anyMatch(s -> s.getScheduledAt()!=null && at.isBefore(s.getScheduledAt())))
+            throw BusinessException.badRequest("예상 하차 시각은 상차·경유 이후, 도착·복귀 기한 이내로 입력해 주세요.");
+        shipment.changeDeliveryAt(at);
+        vehicleReservations.refreshWindow(shipment);
+        deliveryEstimates.save(id,estimate==null ? null : estimate.automaticDeliveryAt(),input==null ? "AUTO" : "MANUAL");
+        return getDetail(userId,id);
+    }
 	/** 화주 취소: REQUESTED 일 때만 → CANCELLED (행은 지우지 않음) + 이력 (사유 필수) */
 	@Override
 	public void cancel(Long userId, Long shipmentId, String reason) {

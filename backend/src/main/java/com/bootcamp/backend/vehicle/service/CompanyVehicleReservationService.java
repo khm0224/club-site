@@ -46,6 +46,10 @@ public class CompanyVehicleReservationService {
     public record Reserved(Long vehicleId,String plate,VehicleType type,java.math.BigDecimal tonnage,boolean active) {}
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public Map<Integer,Vehicle> validateAndLock(ShipmentCreateRequest req,Company company) {
+        return validateAndLock(req,company,req.getDeliveryAt());
+    }
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Map<Integer,Vehicle> validateAndLock(ShipmentCreateRequest req,Company company,LocalDateTime delivery) {
         var selections=req.getProvidedVehicles();
         if (selections==null || selections.isEmpty()) {
             if (req.getProvidedVehicleCount()!=null && req.getProvidedVehicleCount()>0)
@@ -64,6 +68,7 @@ public class CompanyVehicleReservationService {
             result.put(selection.vehicleNumber(),null);
         }
         var window=window(req);
+        if(delivery!=null && delivery.isAfter(window[1])) window[1]=delivery;
         for(var selection:selections.stream().filter(s -> s.vehicleId()!=null).sorted(Comparator.comparing(Selection::vehicleId)).toList()) {
             var vehicle=vehicles.findByIdForUpdate(selection.vehicleId())
                 .filter(v -> v.getOwnerType()==OwnerType.COMPANY && v.getOwnerCompany().getCompanyId().equals(company.getCompanyId()))
@@ -95,7 +100,7 @@ public class CompanyVehicleReservationService {
         return new LocalDateTime[]{start,end};
     }
     public void reserve(Shipment shipment,Vehicle vehicle,ShipmentCreateRequest req) {
-        var w=window(req);
+        var w=window(shipment);
         jdbc.update("insert into company_vehicle_reservations(shipment_id,vehicle_id,starts_at,ends_at) values (?,?,?,?)",
             shipment.getShipmentId(),vehicle.getVehicleId(),w[0],w[1]);
     }
@@ -105,6 +110,17 @@ public class CompanyVehicleReservationService {
             where r.vehicle_id=? and r.shipment_id<>? and %s
             and r.starts_at < ? and r.ends_at > ?
             """.formatted(ACTIVE_RESERVATION),Long.class,vehicleId,exclude,LocalDateTime.now(clock),end,start)>0;
+    }
+    public void refreshWindow(Shipment shipment) {
+        var reserved=forShipment(shipment.getShipmentId());
+        if(reserved.isEmpty()) return;
+        var id=reserved.get().vehicleId();
+        vehicles.findByIdForUpdate(id).orElseThrow(() -> BusinessException.notFound("차량을 찾을 수 없습니다."));
+        var w=window(shipment);
+        if(conflicts(id,w[0],w[1],shipment.getShipmentId())
+            || !jobs.findVehicleIdsBookedBetween(List.of(id),ShipmentAssignment.IN_PROGRESS,shipment.getShipmentId(),w[0],w[1]).isEmpty())
+            throw BusinessException.conflict("변경한 예상 시간에 다른 차량 일정이 겹칩니다.");
+        jdbc.update("update company_vehicle_reservations set starts_at=?,ends_at=? where shipment_id=?",w[0],w[1],shipment.getShipmentId());
     }
     public Optional<Reserved> forShipment(Long shipmentId) {
         return Optional.ofNullable(forShipments(List.of(shipmentId)).get(shipmentId));

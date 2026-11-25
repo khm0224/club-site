@@ -479,6 +479,7 @@ public class Shipment {
 		status = ShipmentStatus.CANCELLED;
 	}
 
+    public void changeDeliveryAt(LocalDateTime at) { this.deliveryAt=at; }
 	public boolean isOwnedBy(Long userId) {
 		return senderUser.getUserId().equals(userId);
 	}
