@@ -467,9 +467,12 @@ class P5OfferTests extends P5TestBase {
 		String driverId = one("select d.driver_id from drivers d join users u on u.user_id = d.user_id where u.email = '" + driverEmail + "'");
 		Res r = post("/api/recurring", "{\"templateShipmentId\":" + template + ",\"repeatDays\":[\"" + dow(d) + "\"],\"pickupTime\":\"09:00\","
 				+ "\"startDate\":\"" + today.plusDays(1) + "\",\"endDate\":\"" + today.plusDays(30) + "\",\"vehicleCount\":" + count
-				+ ",\"preferredDriverId\":" + driverId + ",\"excludedCargoConfirmed\":true}", login("hwaju@test.com"));
+				+ ",\"excludedCargoConfirmed\":true}", login("hwaju@test.com"));
 		assertEquals(201, r.status(), r.body());
-		return field(r.body(), "recurringId");
+		String rule = field(r.body(), "recurringId");
+		// 제안 동작만 보는 테스트라 우선 기사는 DB 에 바로 넣음 (지정 규칙(원본 기사 · 소속 기사, REPORT 15)은 P5RuleTests 에서 봄)
+		execute("update recurring_shipments set preferred_driver_id = " + driverId + " where recurring_id = " + rule);
+		return rule;
 	}
 
 	private static String shipmentOfSlot(String rule, int slot) throws Exception {

@@ -77,10 +77,10 @@ class P5RuleTests extends Ver18SpringTest {
 	@Test
 	void 우선_기사를_정하고_수정하고_비울_수_있다() throws Exception {
 		String token = login("hwaju@test.com");
-		long driverId = Long.parseLong(rows("select d.driver_id from drivers d join users u on u.user_id = d.user_id"
-				+ " where u.email = 'choi@test.com'").get(0));
+		long driverId = driverId("choi@test.com");
 
-		Res ok = create(token, templateId(), "[\"MON\"]", "08:30", today.plusDays(1), today.plusDays(30), 2, driverId, true);
+		// 원본 운송([시드②])을 맡은 기사 → 우선 기사로 정할 수 있음 (REPORT 15)
+		Res ok = create(token, seed2TemplateId(), "[\"MON\"]", "08:30", today.plusDays(1), today.plusDays(30), 2, driverId, true);
 		assertEquals(201, ok.status(), ok.body());
 		String id = field(ok.body(), "recurringId");
 		assertEquals(String.valueOf(driverId), field(ok.body(), "preferredDriverId"));
@@ -187,6 +187,66 @@ class P5RuleTests extends Ver18SpringTest {
 
 	private static List<String> ruleCount() throws SQLException {
 		return rows("select count(*) from recurring_shipments");
+	}
+
+	@Test
+	void 우선_기사는_원본_운송의_기사나_우리_회사_소속_기사만_정할_수_있다() throws Exception {
+		String token = login("hwaju@test.com");
+		long choi = driverId("choi@test.com");
+		long kim = driverId("kim@test.com");
+		List<String> before = ruleCount();
+		String notAllowed = "우선 배정할 수 있는 기사가 아닙니다.";
+
+		// 새로 복사한 요청은 아무도 맡지 않았고, 두 기사 모두 이화주물산 소속이 아님
+		// ([시드①] 은 다른 테스트가 배차를 만들 수 있어서 복사본을 씀)
+		long fresh = freshTemplateId();
+		assertBad(create(token, fresh, "[\"MON\"]", "09:00", today.plusDays(1), today.plusDays(30), null, choi, true), notAllowed);
+		// [시드②] 를 맡은 기사는 최직영 → 김지입은 안 됨
+		assertBad(create(token, seed2TemplateId(), "[\"MON\"]", "09:00", today.plusDays(1), today.plusDays(30), null, kim, true), notAllowed);
+		assertEquals(before, ruleCount(), "검사에 걸리면 아무것도 안 만들어짐");
+
+		// 수정으로 바꾸려 해도 같음
+		Res ok = create(token, fresh, "[\"MON\"]", "09:00", today.plusDays(1), today.plusDays(30), null, null, true);
+		assertEquals(201, ok.status(), ok.body());
+		String id = field(ok.body(), "recurringId");
+		Res changed = patch("/api/recurring/" + id, "{\"repeatDays\":[\"MON\"],\"pickupTime\":\"09:00\",\"startDate\":\""
+				+ today.plusDays(1) + "\",\"endDate\":\"" + today.plusDays(30) + "\",\"preferredDriverId\":" + choi + "}", token);
+		assertEquals(400, changed.status(), changed.body());
+		assertEquals(notAllowed, field(changed.body(), "message"));
+
+		// 김지입이 이화주물산 소속(ACTIVE)이 되면 원본과 상관없이 정할 수 있음
+		String member = rows("insert into company_members (user_id, company_id, affiliation_type, status, requested_at, approved_at, joined_at)"
+				+ " select u.user_id, c.company_id, 'DIRECT', 'ACTIVE', localtimestamp, localtimestamp, localtimestamp"
+				+ " from users u, companies c where u.email = 'kim@test.com' and c.business_number = '4567890121'"
+				+ " returning company_member_id").get(0);
+		try {
+			Res own = create(token, fresh, "[\"MON\"]", "09:00", today.plusDays(1), today.plusDays(30), null, kim, true);
+			assertEquals(201, own.status(), own.body());
+			assertEquals(String.valueOf(kim), field(own.body(), "preferredDriverId"));
+		} finally {
+			rows("update recurring_shipments set preferred_driver_id = null where preferred_driver_id = " + kim + " returning 1");
+			rows("delete from company_members where company_member_id = " + member + " returning 1");
+		}
+	}
+
+	private static long driverId(String email) throws SQLException {
+		return Long.parseLong(rows("select d.driver_id from drivers d join users u on u.user_id = d.user_id"
+				+ " where u.email = '" + email + "'").get(0));
+	}
+
+	/** [시드①] 행을 그대로 복사한 hwaju 의 새 요청 (배차 · 지원 없음). 공개 목록에 안 끼게 CANCELLED (P5TestBase 틀 복사본과 같음) */
+	private static long freshTemplateId() throws SQLException {
+		String cols = String.join(", ", rows("select column_name from information_schema.columns"
+				+ " where table_name = 'shipments' and column_name <> 'shipment_id' order by ordinal_position"));
+		String id = rows("insert into shipments (" + cols + ") select " + cols
+				+ " from shipments where title like '[시드①]%' order by shipment_id limit 1 returning shipment_id").get(0);
+		rows("update shipments set title = '[P5R 틀 복사본]', status = 'CANCELLED' where shipment_id = " + id + " returning 1");
+		return Long.parseLong(id);
+	}
+
+	/** 시드 ② 최직영이 맡은(ACCEPTED) 요청 (hwaju) */
+	private static long seed2TemplateId() throws SQLException {
+		return Long.parseLong(rows("select shipment_id from shipments where title like '[시드②]%'").get(0));
 	}
 
 	/** 시드 ① 배차 대기 요청 (hwaju) */

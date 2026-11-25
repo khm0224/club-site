@@ -6,6 +6,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bootcamp.backend.assignment.entity.ShipmentAssignment;
+import com.bootcamp.backend.assignment.repository.ShipmentAssignmentRepository;
 import com.bootcamp.backend.common.exception.BusinessException;
 import com.bootcamp.backend.report.service.SanctionService;
 import com.bootcamp.backend.common.policy.PolicyVersions;
@@ -17,7 +19,9 @@ import com.bootcamp.backend.recurring.repository.RecurringShipmentRepository;
 import com.bootcamp.backend.request.entity.Shipment;
 import com.bootcamp.backend.request.repository.ShipmentRepository;
 import com.bootcamp.backend.user.entity.Driver;
+import com.bootcamp.backend.user.entity.MemberStatus;
 import com.bootcamp.backend.user.entity.UserStatus;
+import com.bootcamp.backend.user.repository.CompanyMemberRepository;
 import com.bootcamp.backend.user.repository.DriverRepository;
 import com.bootcamp.backend.user.repository.UserRepository;
 
@@ -41,6 +45,8 @@ public class RecurringService {
 	private final SanctionService sanctionService;
 	private final DriverRepository driverRepository;
 	private final UserRepository userRepository;
+	private final ShipmentAssignmentRepository assignmentRepository;
+	private final CompanyMemberRepository companyMemberRepository;
 
 	@Transactional(readOnly = true)
 	public List<RecurringResponse> list(Long userId) {
@@ -64,7 +70,7 @@ public class RecurringService {
 		String days = RecurringDays.normalize(req.repeatDays());
 		int count = vehicleCount(req.vehicleCount());
 		checkPeriod(req.startDate(), req.endDate(), true);
-		Driver preferred = preferredDriver(req.preferredDriverId());
+		Driver preferred = preferredDriver(template, req.preferredDriverId());
 
 		RecurringShipment rule = RecurringShipment.create(template, days, req.pickupTime(), req.startDate(),
 				req.endDate(), count, preferred, userRepository.getReferenceById(userId), PolicyVersions.EXCLUDED_CARGO);
@@ -81,7 +87,7 @@ public class RecurringService {
 		int count = vehicleCount(req.vehicleCount());
 		// 시작일을 그대로 두면(이미 시작한 규칙) 과거여도 됨, 옮기는 날짜는 오늘 이후여야 함
 		checkPeriod(req.startDate(), req.endDate(), !req.startDate().equals(rule.getStartDate()));
-		Driver preferred = preferredDriver(req.preferredDriverId());
+		Driver preferred = preferredDriver(rule.getTemplateShipment(), req.preferredDriverId());
 		rule.changeSchedule(days, req.pickupTime(), req.startDate(), req.endDate(), count, preferred);
 		return RecurringResponse.from(rule);
 	}
@@ -153,15 +159,31 @@ public class RecurringService {
 		}
 	}
 
-	/** 우선 배정 기사: 없으면 null(바로 공개). 인증이 끝난 활동 중인 기사만 */
-	private Driver preferredDriver(Long driverId) {
+	/**
+	 * 우선 배정 기사: 없으면 null(바로 공개). 인증이 끝난 활동 중인 기사 중
+	 * 원본 운송을 맡았던 기사(거절 · 취소 배차 제외)이거나 요청 회사의 소속(ACTIVE) 기사만 (REPORT 15).
+	 * 아무 기사 번호나 넣어 이름을 알아내지 못하게, 안 되는 이유는 모두 같은 400
+	 */
+	private Driver preferredDriver(Shipment template, Long driverId) {
 		if (driverId == null) {
 			return null;
 		}
 		Driver driver = driverRepository.findById(driverId).orElse(null);
-		if (driver == null || !driver.isApproved() || driver.getUser().getStatus() != UserStatus.ACTIVE) {
+		if (driver == null || !driver.isApproved() || driver.getUser().getStatus() != UserStatus.ACTIVE
+				|| !(drove(template, driver) || ourDriver(template, driver))) {
 			throw BusinessException.badRequest("우선 배정할 수 있는 기사가 아닙니다.");
 		}
 		return driver;
+	}
+
+	private boolean drove(Shipment template, Driver driver) {
+		return assignmentRepository.existsByShipment_ShipmentIdAndDriver_DriverIdAndStatusNotIn(template.getShipmentId(),
+				driver.getDriverId(), ShipmentAssignment.CLOSED_WITHOUT_RUN);
+	}
+
+	private boolean ourDriver(Shipment template, Driver driver) {
+		return template.getSenderCompany() != null && companyMemberRepository
+				.findCompanyIds(driver.getUser().getUserId(), MemberStatus.ACTIVE)
+				.contains(template.getSenderCompany().getCompanyId());
 	}
 }
