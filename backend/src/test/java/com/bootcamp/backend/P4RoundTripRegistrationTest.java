@@ -11,6 +11,33 @@ import com.bootcamp.backend.support.Ver18SpringTest;
 
 /** 등록 API와 실제 저장 내용을 검증합니다. RETURN 운행은 다음 단계에서 구현합니다. */
 class P4RoundTripRegistrationTest extends Ver18SpringTest {
+    @Test void missingWaypointAndDeliveryTimesAreCalculatedAndEarlierManualTimesAreRejected() throws Exception {
+        String token=login("hwaju@test.com");
+        String automatic=request(true,"ONE_WAY",1,cargo("자동 시간",0,2,200,"[{\"stopSeq\":1,\"quantity\":1}]"))
+            .replace("\"scheduledAt\":\"2099-01-01T12:00:00\"","\"scheduledAt\":null")
+            .replace("\"deliveryAt\":\"2099-01-01T18:00:00\"","\"deliveryAt\":null");
+        Res created=post("/api/requests",automatic,token);
+        assertEquals(201,created.status(),created.body());
+        Res detail=get("/api/requests/"+field(created.body(),"shipmentId"),token);
+        assertTrue(detail.body().contains("\"scheduledAt\":\"2099-01-01T11:00:00\""),detail.body());
+        assertTrue(detail.body().contains("\"deliveryAt\":\"2099-01-01T13:00:00\""),detail.body());
+        assertEquals(400,post("/api/requests",automatic.replace("\"scheduledAt\":null","\"scheduledAt\":\"2099-01-01T10:30:00\""),token).status());
+        assertEquals(400,post("/api/requests",automatic.replace("\"deliveryAt\":null","\"deliveryAt\":\"2099-01-01T12:00:00\""),token).status());
+    }
+    @Test void schedulePreviewUsesOwnedCachedRouteAndUpdatesMinimumsAfterWaypointChanges() throws Exception {
+        String token=login("hwaju@test.com");
+        Res route=post("/api/requests/road-distance","{\"addresses\":[\"출발\",\"경유\",\"도착\"],\"roundTrip\":false}",token);
+        assertEquals(200,route.status(),route.body());
+        String body="{\"routeId\":\""+field(route.body(),"routeId")+"\",\"pickupAt\":\"2099-01-01T09:00:00\",\"stopTimes\":[null]}";
+        Res automatic=post("/api/requests/schedule-preview",body,token);
+        assertEquals(200,automatic.status(),automatic.body());
+        assertTrue(automatic.body().contains("2099-01-01T11:00:00"),automatic.body());
+        assertTrue(automatic.body().contains("2099-01-01T13:00:00"),automatic.body());
+        Res later=post("/api/requests/schedule-preview",body.replace("[null]","[\"2099-01-01T15:00:00\"]"),token);
+        assertEquals(200,later.status(),later.body());
+        assertTrue(later.body().contains("2099-01-01T17:00:00"),later.body());
+        assertEquals(403,post("/api/requests/schedule-preview",body,login("choi@test.com")).status());
+    }
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.bootcamp.backend.request.service.RoadRouteService roads;
     @org.junit.jupiter.api.BeforeEach
@@ -36,7 +63,7 @@ class P4RoundTripRegistrationTest extends Ver18SpringTest {
         String stops = stop ? """
                 [{"address":"경기 수원시 영통구 광교로 145","zonecode":"16229","sido":"경기","sigungu":"수원시 영통구",
                   "lat":37.2954,"lng":127.0461,"contactName":"경유 담당자","contactPhone":"010-4000-0003",
-                  "scheduledAt":"2099-01-01T10:00:00"}]
+                  "scheduledAt":"2099-01-01T12:00:00"}]
                 """ : "[]";
         return """
                 {"tripType":"%s","vehicleCount":%d,
@@ -45,7 +72,7 @@ class P4RoundTripRegistrationTest extends Ver18SpringTest {
                  "pickupAt":"2099-01-01T09:00:00",
                  "deliveryAddress":"서울 성동구 성수이로 50","deliveryZonecode":"04790","deliverySido":"서울","deliverySigungu":"성동구",
                  "deliveryLat":37.5446,"deliveryLng":127.0557,"deliveryContactName":"납품 담당자","deliveryContactPhone":"010-4000-0002",
-                 "deliveryAt":"2099-01-01T11:00:00","deliveryDueAt":"2099-01-01T13:00:00",
+                 "deliveryAt":"2099-01-01T18:00:00","deliveryDueAt":"2099-01-01T20:00:00",
                  "cargoType":"GENERAL_GOODS","cargoTemperature":"AMBIENT","excludedCargoConfirmed":true,
                  "requiredVehicleType":"CARGO","requiredTonnage":5,"distanceKm":100,"paymentMethod":"RECEIPT",
                  "stops":%s,"cargoItems":[%s]}
@@ -169,7 +196,7 @@ class P4RoundTripRegistrationTest extends Ver18SpringTest {
         Res empty = post("/api/requests", request(false, "ROUND_TRIP", 1, ""), token);
         assertEquals(400, empty.status(), empty.body());
         Res due = post("/api/requests", request(false, "ROUND_TRIP", 1, cargo("납품품", 0, 1, 100, "[]"))
-                .replace("2099-01-01T13:00:00", "2099-01-01T10:30:00"), token);
+                .replace("2099-01-01T20:00:00", "2099-01-01T10:30:00"), token);
         assertEquals(400, due.status(), due.body());
     }
 

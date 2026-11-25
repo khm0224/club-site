@@ -24,6 +24,27 @@ public class RegistrationQuoteService {
     private static final Duration TTL = Duration.ofMinutes(10);
 
     public record RoutePreview(long distanceMeters, List<Long> segmentMeters, UUID routeId, Instant expiresAt) {}
+    public record ScheduleRequest(@jakarta.validation.constraints.NotNull UUID routeId,UUID quoteId,
+        @jakarta.validation.constraints.NotNull LocalDateTime pickupAt,
+        @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Size(max=1) List<LocalDateTime> stopTimes,
+        LocalDateTime deliveryAt) {}
+    public ScheduleTiming.Preview schedule(Long owner,ScheduleRequest request) {
+        requireOwner(owner);
+        RouteSnapshot route; List<VehiclePlan> vehicles=List.of();
+        synchronized(this) {
+            clean(); route=routeCache.get(request.routeId());
+            if(route==null) throw expired();
+            if(!route.owner().equals(owner)) throw BusinessException.forbidden("내 경로만 조회할 수 있습니다.");
+            if(request.quoteId()!=null) {
+                var quote=quoteCache.get(request.quoteId());
+                if(quote==null) throw expired();
+                if(!quote.route().owner().equals(owner)) throw BusinessException.forbidden("내 견적만 조회할 수 있습니다.");
+                if(!quote.route().equals(route)) throw BusinessException.conflict("경로가 변경됐어요. 견적을 다시 조회해 주세요.");
+                vehicles=quote.vehicles();
+            }
+        }
+        return ScheduleTiming.calculate(request.pickupAt(),request.stopTimes(),request.deliveryAt(),route.route(),vehicles);
+    }
     public record Pricing(BigDecimal requiredTonnage, VehicleType requiredVehicleType,
             CargoTemperature cargoTemperature, boolean fragile, boolean urgent, int vehicleCount) {
         public Pricing {

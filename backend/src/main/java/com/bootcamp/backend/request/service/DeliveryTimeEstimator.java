@@ -18,18 +18,8 @@ public final class DeliveryTimeEstimator {
             RoadRouteService.AddressRoute route,int position) {
         LocalDateTime at=position>0 && position<=waypointTimes.size() && waypointTimes.get(position-1)!=null
             ? waypointTimes.get(position-1) : pickupAt;
-        var times=route.distance().segmentSeconds();
         for(int i=position;i<route.points().size()-1;i++) {
-            long seconds;
-            if(i<times.size()) seconds=times.get(i);
-            else {
-                // Compatibility with distance-only saved/test routes: conservative 50 km/h.
-                var meters=route.distance().segmentMeters();
-                long distance=meters.size()>=route.points().size()-1 ? meters.get(i)
-                    : route.distance().distanceMeters()/(route.points().size()-1);
-                seconds=(long)Math.ceil(distance*3600.0/50000);
-            }
-            at=at.plusSeconds(seconds);
+            at=at.plusSeconds(segmentSeconds(route,i));
             if(i<waypointTimes.size()) {
                 var scheduled=waypointTimes.get(i);
                 if(scheduled!=null && scheduled.isAfter(at)) at=scheduled;
@@ -38,5 +28,12 @@ public final class DeliveryTimeEstimator {
         // Round upwards to whole minutes so the form and persisted value agree.
         at=at.plusHours(1);
         return at.getSecond()==0 && at.getNano()==0 ? at : at.plusMinutes(1).withSecond(0).withNano(0);
+    }
+    public static long segmentSeconds(RoadRouteService.AddressRoute route,int i) {
+        var times=route.distance().segmentSeconds();
+        if(i<times.size()) return times.get(i);
+        var meters=route.distance().segmentMeters();
+        long distance=meters.size()>=route.points().size()-1 ? meters.get(i) : route.distance().distanceMeters()/(route.points().size()-1);
+        return (long)Math.ceil(distance*3600.0/50000);
     }
 }

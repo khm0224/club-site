@@ -130,6 +130,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 		
 		for (ShipmentStopRequest stop : req.getStops()) {
 		    LocalDateTime scheduledAt = stop.scheduledAt();
+            if(scheduledAt==null) continue;
 
 		    if (!scheduledAt.isAfter(previousAt)) {
 		        throw BusinessException.badRequest(
@@ -154,6 +155,7 @@ public class ShipmentServiceImpl implements ShipmentService {
             var confirmed = quotes.reserve(userId, req);
             boolean success = false;
             try {
+                ScheduleTiming.apply(req,confirmed.route(),confirmed.vehicles());
                 var result = registrationTransactions.write(() -> {
                     requireRegistrationPermission(userId, req.getSourceShipmentId());
                     return persistRegistration(userId, req, confirmed.route(), confirmed.vehicles());
@@ -177,6 +179,7 @@ public class ShipmentServiceImpl implements ShipmentService {
             new RegistrationQuoteService.Pricing(req.getRequiredTonnage(), req.getRequiredVehicleType(),
                 req.getCargoTemperature(), req.isFragile(), req.isUrgent(), req.getVehicleCount()));
 
+        ScheduleTiming.apply(req,confirmedRoute,vehicles);
         return registrationTransactions.write(() -> {
             // API 호출 중 변경된 권한·인증·소유권을 저장 직전에 재검사합니다.
             requireRegistrationPermission(userId, req.getSourceShipmentId());
@@ -499,6 +502,8 @@ public class ShipmentServiceImpl implements ShipmentService {
         var estimate=deliveryEstimates.find(id);
         var at=input!=null ? input : estimate==null ? null : estimate.automaticDeliveryAt();
         if(at==null) throw BusinessException.badRequest("이전 요청에는 자동 계산값이 없습니다. 예상 하차 시각을 직접 입력해 주세요.");
+        if(estimate!=null && estimate.automaticDeliveryAt()!=null && at.isBefore(estimate.automaticDeliveryAt()))
+            throw BusinessException.badRequest("예상 하차 시각은 자동 계산 시각 "+estimate.automaticDeliveryAt()+" 이전으로 지정할 수 없습니다.");
         var stops=shipmentStopRepository.findByShipment_ShipmentIdOrderBySeqAsc(id);
         var assignment=assignmentRepository.findFirstByShipment_ShipmentIdAndStatusNotInOrderByShipmentAssignmentIdDesc(id,ShipmentAssignment.CLOSED_WITHOUT_RUN).orElse(null);
         if(at.isBefore(shipment.getPickupAt()) || (shipment.getDeliveryDueAt()!=null && at.isAfter(shipment.getDeliveryDueAt()))

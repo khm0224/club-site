@@ -14,6 +14,18 @@ import com.bootcamp.backend.support.Ver18SpringTest;
 
 /** 실제 API로 지원·선정·수락부터 복귀·화주 확인까지 검증합니다. */
 class P4RoundTripOperationTest extends Ver18SpringTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.bootcamp.backend.request.service.RoadRouteService roads;
+    @org.junit.jupiter.api.BeforeEach void routes() {
+        org.mockito.Mockito.when(roads.fromAddresses(org.mockito.ArgumentMatchers.anyList(),org.mockito.ArgumentMatchers.anyBoolean()))
+            .thenAnswer(inv -> {
+                List<String> addresses=inv.getArgument(0);
+                var points=java.util.stream.IntStream.range(0,addresses.size())
+                    .mapToObj(i -> new com.bootcamp.backend.request.service.RoadRouteService.Point(37.5+i*.01,127)).toList();
+                return new com.bootcamp.backend.request.service.RoadRouteService.AddressRoute(
+                    new com.bootcamp.backend.request.service.RoadRouteService.Distance(100000,List.of(100000L)),points);
+            });
+    }
 
     @Test
     void 빈차도_복귀와_확인자입력_후에만_완료된다() throws Exception {
@@ -59,7 +71,7 @@ class P4RoundTripOperationTest extends Ver18SpringTest {
         String returnPart = part(visits.body(), origin);
         assertTrue(returnPart.contains("\"visitRole\":\"RETURN\""), returnPart);
         assertTrue(returnPart.contains("경기 평택시 포승읍 평택항로 100"), returnPart);
-        assertTrue(returnPart.contains("2099-01-01T13:00:00"), returnPart);
+        assertTrue(returnPart.contains("2099-01-01T20:00:00"), returnPart);
         assertFalse(part(visits.body(), pickup).contains("C-A"), visits.body());
         assertFalse(part(visits.body(), delivery).contains("B-A"), visits.body());
         assertEquals(recovery, part(visits.body(), delivery).contains("C-A"));

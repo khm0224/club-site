@@ -45,8 +45,11 @@ public record ShipmentStopRequest(
         String memo,
 
         // 이 경유지에 도착할 예정 날짜와 시각. 경유지 순서 검증에 사용
-        @NotNull LocalDateTime scheduledAt
+        LocalDateTime scheduledAt
         ) {
+    public ShipmentStopRequest withScheduledAt(LocalDateTime at) {
+        return new ShipmentStopRequest(stopType,address,detailAddress,zonecode,sido,sigungu,lat,lng,contactName,contactPhone,memo,at);
+    }
 
 //	public LocalDateTime scheduledAt() {
 //		// TODO Auto-generated method stub

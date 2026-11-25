@@ -45,7 +45,7 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
     @Test void deliveryEstimateIsAutomaticUnlessProvidedAndEditsReachVehicleCalendar() throws Exception {
         long vehicle=car(true,"CARGO",true);
         String token=login("hwaju@test.com");
-        String automatic=body(vehicle).replace("\"deliveryAt\":\"2099-01-01T11:00:00\"","\"deliveryAt\":null");
+        String automatic=body(vehicle).replace("\"deliveryAt\":\"2099-01-01T18:00:00\"","\"deliveryAt\":null");
         Res created=post("/api/requests",automatic,token);
         assertEquals(201,created.status(),created.body());
         long shipment=scalar("select shipment_id from company_vehicle_reservations where vehicle_id="+vehicle);
@@ -76,11 +76,11 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         long explicitId=scalar("select shipment_id from company_vehicle_reservations where vehicle_id="+secondVehicle);
         selectedPlans.add(explicitId);
         Res saved=get("/api/requests/"+explicitId,token);
-        assertTrue(saved.body().contains("\"deliveryAt\":\"2099-01-01T11:00:00\""),saved.body());
+        assertTrue(saved.body().contains("\"deliveryAt\":\"2099-01-01T18:00:00\""),saved.body());
         assertTrue(saved.body().contains("\"source\":\"MANUAL\""),saved.body());
         long impossibleVehicle=car(true,"CARGO",true);
-        String impossible=body(impossibleVehicle).replace("\"deliveryAt\":\"2099-01-01T11:00:00\"","\"deliveryAt\":null")
-            .replace("\"deliveryDueAt\":\"2099-01-01T13:00:00\"","\"deliveryDueAt\":\"2099-01-01T11:00:00\"");
+        String impossible=body(impossibleVehicle).replace("\"deliveryAt\":\"2099-01-01T18:00:00\"","\"deliveryAt\":null")
+            .replace("\"deliveryDueAt\":\"2099-01-01T20:00:00\"","\"deliveryDueAt\":\"2099-01-01T11:00:00\"");
         assertEquals(400,post("/api/requests",impossible,token).status());
         assertEquals(0,scalar("select count(*) from company_vehicle_reservations where vehicle_id="+impossibleVehicle));
     }
@@ -382,8 +382,8 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         assertNotNull(companyVehicles.update(owner,vehicle,update));
         String newBody=body(vehicle)
                 .replace("2099-01-01T09:00:00",java.time.LocalDateTime.now().plusHours(4).toString())
-                .replace("2099-01-01T11:00:00",java.time.LocalDateTime.now().plusHours(6).toString())
-                .replace("2099-01-01T13:00:00",java.time.LocalDateTime.now().plusHours(8).toString());
+                .replace("2099-01-01T18:00:00",java.time.LocalDateTime.now().plusHours(6).toString())
+                .replace("2099-01-01T20:00:00",java.time.LocalDateTime.now().plusHours(8).toString());
         String token=login("hwaju@test.com");
         Res available=post("/api/companies/me/vehicles/available",newBody,token);
         assertEquals(200,available.status(),available.body());

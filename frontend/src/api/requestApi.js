@@ -17,3 +17,4 @@ export const rateDriver = (id, body) => api.post(`/api/requests/${id}/rating`, b
 
 export const getRoadDistance = (body) => api.post('/api/requests/road-distance', body)
 export const getRegistrationQuote = (body) => api.post('/api/requests/quotes', body)
+export const getSchedulePreview = (body, signal) => api.post('/api/requests/schedule-preview', body, { signal })

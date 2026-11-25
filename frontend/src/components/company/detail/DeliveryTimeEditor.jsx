@@ -24,7 +24,7 @@ export default function DeliveryTimeEditor({ data, onSaved }) {
       {['REQUESTED', 'ASSIGNED', 'PICKED_UP'].includes(data.status) && !editing && <button type="button" className={officeBtn('outline')} onClick={() => { setValue(data.deliveryAt?.slice(0, 16) || ''); setError(''); setEditing(true) }}>시간 수정</button>}
     </div>
     {editing && <form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); save(false) }}>
-      <input aria-label="예상 하차 시각" type="datetime-local" required min={data.pickupAt?.slice(0, 16)} max={data.deliveryDueAt?.slice(0, 16)} value={value} onChange={e => setValue(e.target.value)} disabled={busy} className="min-h-10 rounded-md border border-gray-300 bg-white px-2 text-[14px]" />
+      <input aria-label="예상 하차 시각" type="datetime-local" required min={(data.deliveryEstimate?.automaticDeliveryAt || data.pickupAt)?.slice(0, 16)} max={data.deliveryDueAt?.slice(0, 16)} value={value} onChange={e => setValue(e.target.value)} disabled={busy} className="min-h-10 rounded-md border border-gray-300 bg-white px-2 text-[14px]" />
       <button type="submit" disabled={busy} className={officeBtn('primary')}>저장</button>
       {data.deliveryEstimate?.automaticDeliveryAt && <button type="button" disabled={busy} className={officeBtn('outline')} onClick={() => save(true)}>자동 계산값 사용</button>}
       <button type="button" disabled={busy} className={officeBtn('outline')} onClick={() => { setEditing(false); setError('') }}>취소</button>
