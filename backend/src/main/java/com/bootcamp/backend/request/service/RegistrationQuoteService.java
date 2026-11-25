@@ -64,7 +64,7 @@ public class RegistrationQuoteService {
         requireOwner(owner);
         Quote quote;
         synchronized(this) {
-            clean(); quote=quoteCache.get(quoteId);
+            clean(); quote=quoteOf(owner,quoteId);
             if(quote==null) throw expired();
             if(!quote.route().owner().equals(owner)) throw BusinessException.forbidden("내 견적만 조회할 수 있습니다.");
         }
