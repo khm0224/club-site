@@ -202,7 +202,7 @@ Table vehicles {
   owner_company_id bigint
 
   plate_number varchar(20) [not null, unique]
-  vehicle_type varchar(30) [not null, note: 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER / REFRIGERATED_WING_BODY / FREEZER_WING_BODY']
+  vehicle_type varchar(30) [not null, note: 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER / REFRIGERATED_WING_BODY / FREEZER_WING_BODY / DUAL_TEMP_BOX / DUAL_TEMP_WING_BODY']
 
   tonnage decimal(5,2) [not null, note: '톤 단위']
   cargo_length_cm decimal(8,2)
@@ -221,7 +221,7 @@ Table vehicles {
 
   checks {
     `owner_type IN ('USER', 'COMPANY')` [name: 'chk_vehicles_owner_type']
-    `vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER', 'REFRIGERATED_WING_BODY', 'FREEZER_WING_BODY')` [name: 'chk_vehicles_vehicle_type']
+    `vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER', 'REFRIGERATED_WING_BODY', 'FREEZER_WING_BODY', 'DUAL_TEMP_BOX', 'DUAL_TEMP_WING_BODY')` [name: 'chk_vehicles_vehicle_type']
     `status IN ('AVAILABLE', 'MAINTENANCE', 'INACTIVE')` [name: 'chk_vehicles_status']
     `((owner_type = 'USER' AND owner_user_id IS NOT NULL AND owner_company_id IS NULL) OR (owner_type = 'COMPANY' AND owner_company_id IS NOT NULL AND owner_user_id IS NULL))` [name: 'chk_vehicle_owner']
     `tonnage > 0` [name: 'chk_vehicle_tonnage']

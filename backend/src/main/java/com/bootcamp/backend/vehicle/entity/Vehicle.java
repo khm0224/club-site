@@ -168,13 +168,19 @@ public class Vehicle {
 		this.verifiedByUser = approver;
 	}
 
+	public void requireReapproval() {
+		this.verificationStatus = VerificationStatus.NOT_APPROVED;
+		this.verifiedAt = null;
+		this.verifiedByUser = null;
+	}
+
 	public void changeStatus(VehicleStatus status) {
 		this.status = status;
 	}
 
 	/**
 	 * 요청 조건을 만족하는 운행 가능(AVAILABLE) 차량인지 (P3-2 ①②③). 저장소 조회 없는 순수 검사.
-	 * 무관(null)은 운송 온도 조건 안에서 허용. 상온 BOX → WING_BODY 대체만 유지하며 냉장·냉동은 서로 대체하지 않는다.
+	 * 무관(null)은 운송 온도 조건 안에서 허용. 전용 차량 간 대체는 금지하고 같은 형태의 겸용 차량만 양쪽 저온 요청에 허용한다.
 	 * 톤수 ≥ 요청 톤수, 리프트 필요 → has_lift. 승인 여부는 호출하는 쪽(EligibilityService)이 봅니다.
 	 */
 	public boolean canCarry(VehicleType requiredType, BigDecimal requiredTonnage, boolean requiresLift) {
@@ -201,6 +207,8 @@ public class Vehicle {
 		}
 		return switch (requiredType) {
 			case BOX -> vehicleType == VehicleType.WING_BODY;
+			case REFRIGERATED, FREEZER -> vehicleType == VehicleType.DUAL_TEMP_BOX;
+			case REFRIGERATED_WING_BODY, FREEZER_WING_BODY -> vehicleType == VehicleType.DUAL_TEMP_WING_BODY;
 			default -> false;
 		};
 	}

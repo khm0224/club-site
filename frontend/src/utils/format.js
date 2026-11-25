@@ -60,6 +60,8 @@ export const VEHICLE_TYPES = [
   { value: 'REFRIGERATED_WING_BODY', label: '냉장 윙바디', hint: '냉장 운송용, 옆면이 날개처럼 열림' },
   { value: 'FREEZER', label: '냉동탑차', hint: '냉동 운송용 탑차' },
   { value: 'FREEZER_WING_BODY', label: '냉동 윙바디', hint: '냉동 운송용, 옆면이 날개처럼 열림' },
+  { value: 'DUAL_TEMP_BOX', label: '냉장·냉동 겸용 탑차', hint: '요청별 냉장·냉동 온도 조절 가능' },
+  { value: 'DUAL_TEMP_WING_BODY', label: '냉장·냉동 겸용 윙바디', hint: '요청별 냉장·냉동 온도 조절 가능, 옆면 개방' },
 ]
 // 요청의 차종은 null = 무관
 export const vehicleLabel = (v) => (v == null ? '무관' : labelOf(VEHICLE_TYPES)(v))

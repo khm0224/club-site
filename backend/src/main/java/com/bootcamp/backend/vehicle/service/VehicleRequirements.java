@@ -9,9 +9,12 @@ public final class VehicleRequirements {
     private VehicleRequirements() {}
 
     public static void validate(CargoTemperature temperature, VehicleType type) {
+        if (type != null && type.isDualTemperature()) {
+            throw BusinessException.badRequest("운송 요청은 운송 온도에 맞는 차종을 선택해 주세요. 겸용은 실제 차량 등록에만 사용합니다.");
+        }
         // 무관은 온도 조건 안에서 차량을 고르므로 허용한다.
         if (type != null && !type.supportsTemperature(temperature)) {
-            throw BusinessException.badRequest("운송 온도에 맞는 차종을 선택해 주세요. 냉장·냉동 차량은 서로 대체할 수 없습니다.");
+            throw BusinessException.badRequest("운송 온도에 맞는 차종을 선택해 주세요. 냉장·냉동 전용 차량은 서로 대체할 수 없습니다.");
         }
     }
 }

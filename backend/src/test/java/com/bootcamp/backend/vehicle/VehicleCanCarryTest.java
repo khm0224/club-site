@@ -31,10 +31,12 @@ class VehicleCanCarryTest {
 			VehicleType.CARGO, EnumSet.of(VehicleType.CARGO),
 			VehicleType.BOX, EnumSet.of(VehicleType.BOX, VehicleType.WING_BODY),
 			VehicleType.WING_BODY, EnumSet.of(VehicleType.WING_BODY),
-			VehicleType.REFRIGERATED, EnumSet.of(VehicleType.REFRIGERATED),
-			VehicleType.FREEZER, EnumSet.of(VehicleType.FREEZER),
-			VehicleType.REFRIGERATED_WING_BODY, EnumSet.of(VehicleType.REFRIGERATED_WING_BODY),
-			VehicleType.FREEZER_WING_BODY, EnumSet.of(VehicleType.FREEZER_WING_BODY));
+			VehicleType.REFRIGERATED, EnumSet.of(VehicleType.REFRIGERATED, VehicleType.DUAL_TEMP_BOX),
+			VehicleType.FREEZER, EnumSet.of(VehicleType.FREEZER, VehicleType.DUAL_TEMP_BOX),
+			VehicleType.REFRIGERATED_WING_BODY, EnumSet.of(VehicleType.REFRIGERATED_WING_BODY, VehicleType.DUAL_TEMP_WING_BODY),
+			VehicleType.FREEZER_WING_BODY, EnumSet.of(VehicleType.FREEZER_WING_BODY, VehicleType.DUAL_TEMP_WING_BODY),
+			VehicleType.DUAL_TEMP_BOX, EnumSet.of(VehicleType.DUAL_TEMP_BOX),
+			VehicleType.DUAL_TEMP_WING_BODY, EnumSet.of(VehicleType.DUAL_TEMP_WING_BODY));
 
 	static Stream<Arguments> matrix() {
 		Stream.Builder<Arguments> b = Stream.builder();
@@ -57,8 +59,8 @@ class VehicleCanCarryTest {
 		Stream.Builder<Arguments> cases = Stream.builder();
 		for (CargoTemperature temperature : CargoTemperature.values()) {
 			Set<VehicleType> allowed = switch (temperature) {
-				case CHILLED -> EnumSet.of(VehicleType.REFRIGERATED, VehicleType.REFRIGERATED_WING_BODY);
-				case FROZEN -> EnumSet.of(VehicleType.FREEZER, VehicleType.FREEZER_WING_BODY);
+				case CHILLED -> EnumSet.of(VehicleType.REFRIGERATED, VehicleType.REFRIGERATED_WING_BODY, VehicleType.DUAL_TEMP_BOX, VehicleType.DUAL_TEMP_WING_BODY);
+				case FROZEN -> EnumSet.of(VehicleType.FREEZER, VehicleType.FREEZER_WING_BODY, VehicleType.DUAL_TEMP_BOX, VehicleType.DUAL_TEMP_WING_BODY);
 				case AMBIENT -> EnumSet.allOf(VehicleType.class);
 			};
 			for (VehicleType actual : VehicleType.values()) {

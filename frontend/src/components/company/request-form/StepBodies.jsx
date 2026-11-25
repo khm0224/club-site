@@ -193,7 +193,7 @@ export function VehicleStep({ form, mine, recommended, same, useRecommended, bas
           <Segment label="필요 차종" value={form.requiredVehicleType} onChange={onMineType} options={requestVehicleOptions(form.cargoTemperature)}
             labelClassName="text-[14px] font-medium text-gray-700"
             className={`[&>[role=radiogroup]]:grid-flow-row ${form.cargoTemperature === 'CHILLED' || form.cargoTemperature === 'FROZEN' ? '[&>[role=radiogroup]]:grid-cols-3' : '[&>[role=radiogroup]]:grid-cols-2'} sm:[&>[role=radiogroup]]:grid-flow-col sm:[&>[role=radiogroup]]:grid-cols-none`} />
-          {['CHILLED', 'FROZEN'].includes(form.cargoTemperature) && <p className={`mt-2 ${NOTE}`}>차종 무관을 골라도 선택한 운송 온도에 맞는 차량만 사용할 수 있어요. 냉장·냉동 차량은 서로 대체하지 않아요.</p>}
+          {['CHILLED', 'FROZEN'].includes(form.cargoTemperature) && <p className={`mt-2 ${NOTE}`}>차종 무관을 골라도 선택한 온도에 맞는 전용 차량 또는 냉장·냉동 조절 가능 차량만 사용할 수 있어요.</p>}
           <FieldError>{typeError}</FieldError>
         </div>
         <div data-field="requiredTonnage">

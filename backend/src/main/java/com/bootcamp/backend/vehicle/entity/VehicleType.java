@@ -10,7 +10,9 @@ public enum VehicleType {
 	REFRIGERATED("냉장탑차"),
 	FREEZER("냉동탑차"),
 	REFRIGERATED_WING_BODY("냉장 윙바디"),
-	FREEZER_WING_BODY("냉동 윙바디");
+	FREEZER_WING_BODY("냉동 윙바디"),
+	DUAL_TEMP_BOX("냉장·냉동 겸용 탑차"),
+	DUAL_TEMP_WING_BODY("냉장·냉동 겸용 윙바디");
 
 	private final String label;
 
@@ -24,12 +26,25 @@ public enum VehicleType {
 
 	public boolean isTemperatureControlled() {
 		return this == REFRIGERATED || this == FREEZER
-				|| this == REFRIGERATED_WING_BODY || this == FREEZER_WING_BODY;
+				|| this == REFRIGERATED_WING_BODY || this == FREEZER_WING_BODY || isDualTemperature();
 	}
 
-	/** 냉장·냉동은 서로 대체하지 않는다. 상온 및 온도 없는 기존 조회는 종전 허용 범위를 유지한다. */
+	public boolean isDualTemperature() {
+		return this == DUAL_TEMP_BOX || this == DUAL_TEMP_WING_BODY;
+	}
+
+	public VehicleType bodyType() {
+		return switch (this) {
+			case CARGO -> CARGO;
+			case BOX, REFRIGERATED, FREEZER, DUAL_TEMP_BOX -> BOX;
+			case WING_BODY, REFRIGERATED_WING_BODY, FREEZER_WING_BODY, DUAL_TEMP_WING_BODY -> WING_BODY;
+		};
+	}
+
+	/** 전용 차량은 서로 대체하지 않으며 겸용 차량만 냉장·냉동 모두 허용한다. */
 	public boolean supportsTemperature(CargoTemperature temperature) {
 		if (temperature == null || temperature == CargoTemperature.AMBIENT) return true;
+		if (isDualTemperature()) return true;
 		return switch (temperature) {
 			case CHILLED -> this == REFRIGERATED || this == REFRIGERATED_WING_BODY;
 			case FROZEN -> this == FREEZER || this == FREEZER_WING_BODY;

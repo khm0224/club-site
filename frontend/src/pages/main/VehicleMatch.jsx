@@ -28,8 +28,11 @@ const TYPES = VEHICLE_TYPES.filter(v => MARK[v.value]).map((v) => ({ ...v, mark:
 const N = TYPES.length
 const label = (t) => VEHICLE_TYPES.find((v) => v.value === t)?.label ?? t
 
-// 냉장·냉동 차량은 서로 대체하지 않는다.
-const SUBSTITUTES = { BOX: ['WING_BODY'] }
+// 전용 차량 간 대체는 금지하고 같은 차체의 겸용 차량은 양쪽 온도에 허용한다.
+const SUBSTITUTES = {
+  BOX: ['WING_BODY'], REFRIGERATED: ['DUAL_TEMP_BOX'], FREEZER: ['DUAL_TEMP_BOX'],
+  REFRIGERATED_WING_BODY: ['DUAL_TEMP_WING_BODY'], FREEZER_WING_BODY: ['DUAL_TEMP_WING_BODY'],
+}
 const canTake = (t) => [t, ...(SUBSTITUTES[t] ?? [])].map(label).join(' · ')
 // 가운데에서 몇 칸 떨어졌는지 (-2 ~ 2, 원형)
 const offsetOf = (i, cur) => ((((i - cur) % N) + N + 2) % N) - 2

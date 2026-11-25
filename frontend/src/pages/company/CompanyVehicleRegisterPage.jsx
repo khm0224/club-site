@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { Dropdown, Field, Input } from '../../components/common/ui'
-import { VEHICLE_TYPES } from '../../utils/format'
+import { VEHICLE_BODY_TYPES, registrationVehicleType, vehicleRegistrationSpec, vehicleTemperatureOptions } from '../../utils/vehicleConditions'
 import { createCompanyVehicle, updateCompanyVehicle } from '../../api/companyVehicleApi'
 import { API_SERVER, errorMessage } from '../../api/axios'
 import { CARD, ENTER, INVALID_PLACEHOLDER, enterDelay, officeBtn } from '../../components/company/office'
@@ -37,7 +37,7 @@ function validate(form) {
   return errors
 }
 // 서버 문구가 어느 칸 이야기인지
-const serverField = message => (/사진/.test(message) ? 'photo' : /차번|차량 ?번호/.test(message) ? 'plate' : /차종|톤수/.test(message) ? 'tonnage' : 'form')
+const serverField = message => (/사진/.test(message) ? 'photo' : /차번|차량 ?번호/.test(message) ? 'plate' : /차종|온도/.test(message) ? 'type' : /톤수/.test(message) ? 'tonnage' : 'form')
 
 export default function CompanyVehicleRegisterPage() {
   const { vehicles, reflectVehicle } = useOutletContext()
@@ -47,6 +47,8 @@ export default function CompanyVehicleRegisterPage() {
   const original = id ? vehicles.find(v => String(v.id) === id) : null
   const locked = !!original?.busy
   const [form, setForm] = useState(() => ({ ...(original ?? EMPTY) }))
+  const spec = vehicleRegistrationSpec(form.type)
+  const temperatureChanged = original?.verificationStatus === 'APPROVED' && original.type !== form.type
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const [photoData, setPhotoData] = useState(null)
@@ -54,7 +56,11 @@ export default function CompanyVehicleRegisterPage() {
   const readerRef = useRef(null)
   useEffect(() => () => readerRef.current?.abort(), [])
   const setError = (key, message) => setErrors(e => ({ ...e, [key]: message }))
-  const focusField = key => formRef.current?.querySelector(`[data-field="${key}"]`)?.focus()
+  const focusField = key => {
+    const field = formRef.current?.querySelector(`[data-field="${key}"]`)
+    const target = field?.querySelector('button') ?? field
+    target?.focus()
+  }
 
   const selectPhoto = event => {
     const file = event.target.files?.[0]
@@ -117,9 +123,17 @@ export default function CompanyVehicleRegisterPage() {
                   <Input data-field="plate" autoFocus required readOnly={!!id} maxLength={20} placeholder="예: 경기80바1234" value={form.plate}
                     className="text-[15px] read-only:bg-gray-50 read-only:text-gray-700" onChange={e => change('plate', e.target.value)} />
                 </Field>
-                <Field skin="office" label="차종" required>
-                  <Dropdown value={form.type} onChange={v => change('type', v)} options={VEHICLE_TYPES} buttonClassName={`${SELECT} w-full text-[15px]`} />
-                </Field>
+                <fieldset disabled={busy || locked || original?.verificationStatus === 'APPROVED'} className="min-w-0">
+                  <Field skin="office" label="차종" required hint={original?.verificationStatus === 'APPROVED' ? '승인된 차량의 차체 형태는 변경할 수 없어요.' : undefined}>
+                    <Dropdown value={spec.body} onChange={body => change('type', registrationVehicleType(body, spec.temperature))} options={VEHICLE_BODY_TYPES} buttonClassName={`${SELECT} w-full text-[15px]`} />
+                  </Field>
+                </fieldset>
+                <fieldset disabled={busy || locked} className="min-w-0" data-field="type" tabIndex={-1}>
+                  <Field skin="office" label="운송 가능 온도" required error={errors.type}
+                    hint={spec.body === 'CARGO' ? '카고는 상온 전용으로 등록해요.' : '조절 가능 차량은 운송 요청에 따라 냉장 또는 냉동으로 설정해요.'}>
+                    <Dropdown value={spec.temperature} onChange={mode => change('type', registrationVehicleType(spec.body, mode))} options={vehicleTemperatureOptions(spec.body)} buttonClassName={`${SELECT} w-full text-[15px]`} />
+                  </Field>
+                </fieldset>
                 <Field skin="office" label="최대 적재량 (t)" required error={errors.tonnage} hint="0.01~99.99 t, 소수점 둘째 자리까지">
                   <Input data-field="tonnage" required type="number" inputMode="decimal" min="0.01" max="99.99" step="0.01" placeholder="예: 2.5" value={form.tonnage}
                     className="text-[15px] tabular-nums" onChange={e => change('tonnage', e.target.value)} />
@@ -128,6 +142,7 @@ export default function CompanyVehicleRegisterPage() {
                   <Dropdown value={form.status} onChange={v => change('status', v)} options={STATE_OPTIONS} buttonClassName={`${SELECT} w-full text-[15px]`} />
                 </Field>
               </div>
+              {temperatureChanged && <Notice tone="warn" className="mt-3">운송 가능 온도를 변경하면 미승인 상태로 전환돼요. 변경한 기능을 확인한 뒤 차량 승인을 다시 받아 주세요.</Notice>}
             </div>
 
             <section aria-labelledby="vehicle-photo-title" className="border-t border-gray-200 px-5 py-5 sm:px-6">

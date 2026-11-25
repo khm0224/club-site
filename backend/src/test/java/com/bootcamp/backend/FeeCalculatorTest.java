@@ -27,7 +27,7 @@ class FeeCalculatorTest {
 
 	@Test
 	void 냉장냉동_윙바디는_저온차종_3만원과_온도_2만원을_한번씩만_가산한다() {
-		for (VehicleType type : new VehicleType[]{VehicleType.REFRIGERATED_WING_BODY, VehicleType.FREEZER_WING_BODY}) {
+		for (VehicleType type : new VehicleType[]{VehicleType.REFRIGERATED_WING_BODY, VehicleType.FREEZER_WING_BODY, VehicleType.DUAL_TEMP_BOX, VehicleType.DUAL_TEMP_WING_BODY}) {
 			CargoTemperature temperature = type == VehicleType.REFRIGERATED_WING_BODY ? CargoTemperature.CHILLED : CargoTemperature.FROZEN;
 			Breakdown result = FeeCalculator.breakdown(new BigDecimal("10"), BigDecimal.ONE, type, temperature, false);
 			assertEquals(30_000, result.vehicleFee());

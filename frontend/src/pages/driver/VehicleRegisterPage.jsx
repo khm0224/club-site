@@ -12,6 +12,7 @@ import { EMPTY_DETAILS, detailsBody } from '../../components/driver/vehicleDetai
 import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { useLayoutMe } from '../../components/verification/useLayoutMe'
 import { TONNAGES, VEHICLE_TYPES, isCommercialPlate } from '../../utils/format'
+import { VEHICLE_BODY_TYPES, registrationVehicleType, vehicleRegistrationSpec, vehicleTemperatureOptions } from '../../utils/vehicleConditions'
 
 /*
  * 기사: 차량 등록 (/driver/vehicles/new) — 차량 · 내 정보 화면에서 [+ 차량 등록]으로 들어옴
@@ -36,18 +37,18 @@ const SPEC_MISMATCH = '차종 또는 톤수가 등록 정보와 다릅니다.'
 const PLATE_WORDS = ['차량 번호', '차량번호', '자가용 차량', '명의', '운송사의 차량', '수탁 차주', '지입 차량', '운행 중인 차량']
 
 // 고르는 칸: FilterBar 와 같은 모양 (48px 네모 · 1px 검정 · 고른 칸 검정 바탕 흰 글자). 키보드는 useRadioKeys (옮기면 바로 고름)
-const CHOICE = `h-12 min-w-0 whitespace-nowrap rounded-none border border-neutral-900 px-1 text-[16px] leading-6 tabular-nums transition-colors motion-reduce:transition-none ${FOCUS}`
+const CHOICE = `h-12 min-w-0 rounded-none border border-neutral-900 px-1 text-[16px] leading-6 tabular-nums transition-colors motion-reduce:transition-none ${FOCUS}`
 const CHOICE_ON = 'bg-neutral-900 font-extrabold text-white'
 const CHOICE_OFF = 'bg-white font-bold text-neutral-900 hover:bg-neutral-100'
 const LABEL = 'text-[17px] font-extrabold leading-6 text-neutral-900'
 
-function ChoiceGrid({ labelId, options, value, onChange, cols, keys }) {
+function ChoiceGrid({ labelId, options, value, onChange, cols, keys, wrap = false }) {
   return (
     <div role="radiogroup" aria-labelledby={labelId} {...keys.groupProps} className={`mt-2 grid gap-2 ${cols}`}>
       {options.map((o, i) => {
         const on = value === o.value
         return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} {...keys.itemProps(i)} onClick={() => onChange(o.value)} className={`${CHOICE} ${on ? CHOICE_ON : CHOICE_OFF}`}>
+          <button key={o.value} type="button" role="radio" aria-checked={on} {...keys.itemProps(i)} onClick={() => onChange(o.value)} className={`${CHOICE} ${wrap ? 'whitespace-normal leading-5' : 'whitespace-nowrap'} ${on ? CHOICE_ON : CHOICE_OFF}`}>
             {o.label}
           </button>
         )
@@ -67,8 +68,13 @@ export default function VehicleRegisterPage() {
   const typeRef = useRef(null)
   const hintId = useId()
   const editForm = (patch) => { setForm((f) => ({ ...f, ...patch })); setPlateErr(''); setServerErr('') }
+  const spec = vehicleRegistrationSpec(form.vehicleType)
+  const temperatureOptions = vehicleTemperatureOptions(spec.body)
+  const changeBody = body => editForm({ vehicleType: registrationVehicleType(body, spec.temperature) })
+  const changeTemperature = mode => editForm({ vehicleType: registrationVehicleType(spec.body, mode) })
   const tonKeys = useRadioKeys({ values: TONNAGES, value: form.tonnage, onChange: (t) => editForm({ tonnage: t }) })
-  const typeKeys = useRadioKeys({ values: VEHICLE_TYPES.map((t) => t.value), value: form.vehicleType, onChange: (t) => editForm({ vehicleType: t }) })
+  const typeKeys = useRadioKeys({ values: VEHICLE_BODY_TYPES.map(type => type.value), value: spec.body, onChange: changeBody })
+  const temperatureKeys = useRadioKeys({ values: temperatureOptions.map(mode => mode.value), value: spec.temperature, onChange: changeTemperature })
 
   // 문구를 칸에 붙인 뒤(aria-describedby 연결까지 끝난 다음) 칸에 포커스
   const showPlateError = (msg) => {
@@ -151,7 +157,10 @@ export default function VehicleRegisterPage() {
 
         <div ref={typeRef}>
           <p id="type-label" className={LABEL}>차종</p>
-          <ChoiceGrid labelId="type-label" options={VEHICLE_TYPES} value={form.vehicleType} onChange={(t) => editForm({ vehicleType: t })} cols="grid-cols-2 sm:grid-cols-3" keys={typeKeys} />
+          <ChoiceGrid labelId="type-label" options={VEHICLE_BODY_TYPES} value={spec.body} onChange={changeBody} cols="grid-cols-3" keys={typeKeys} />
+          <p id="temperature-label" className={`mt-5 ${LABEL}`}>운송 가능 온도</p>
+          <ChoiceGrid labelId="temperature-label" options={temperatureOptions} value={spec.temperature} onChange={changeTemperature} cols={spec.body === 'CARGO' ? 'grid-cols-1' : 'grid-cols-2'} keys={temperatureKeys} wrap />
+          <p className="mt-2 text-[15px] leading-6 text-neutral-600">{spec.body === 'CARGO' ? '카고는 상온 전용으로 등록해요.' : '조절 가능 차량은 요청별로 냉장 또는 냉동 온도로 운행해요.'}</p>
         </div>
 
         <div>

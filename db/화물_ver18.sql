@@ -167,7 +167,7 @@ CREATE TABLE "vehicles" (
   "created_at" timestamp NOT NULL,
   "updated_at" timestamp,
   CONSTRAINT "chk_vehicles_owner_type" CHECK (owner_type IN ('USER', 'COMPANY')),
-  CONSTRAINT "chk_vehicles_vehicle_type" CHECK (vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER', 'REFRIGERATED_WING_BODY', 'FREEZER_WING_BODY')),
+  CONSTRAINT "chk_vehicles_vehicle_type" CHECK (vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER', 'REFRIGERATED_WING_BODY', 'FREEZER_WING_BODY', 'DUAL_TEMP_BOX', 'DUAL_TEMP_WING_BODY')),
   CONSTRAINT "chk_vehicles_status" CHECK (status IN ('AVAILABLE', 'MAINTENANCE', 'INACTIVE')),
   CONSTRAINT "chk_vehicle_owner" CHECK (((owner_type = 'USER' AND owner_user_id IS NOT NULL AND owner_company_id IS NULL) OR (owner_type = 'COMPANY' AND owner_company_id IS NOT NULL AND owner_user_id IS NULL))),
   CONSTRAINT "chk_vehicle_tonnage" CHECK (tonnage > 0),
@@ -811,7 +811,7 @@ COMMENT ON COLUMN "driver_applications"."status" IS 'DRAFT / PENDING / APPROVED 
 
 COMMENT ON COLUMN "vehicles"."owner_type" IS 'USER / COMPANY';
 
-COMMENT ON COLUMN "vehicles"."vehicle_type" IS 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER / REFRIGERATED_WING_BODY / FREEZER_WING_BODY';
+COMMENT ON COLUMN "vehicles"."vehicle_type" IS 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER / REFRIGERATED_WING_BODY / FREEZER_WING_BODY / DUAL_TEMP_BOX / DUAL_TEMP_WING_BODY';
 
 COMMENT ON COLUMN "vehicles"."tonnage" IS '톤 단위';
 

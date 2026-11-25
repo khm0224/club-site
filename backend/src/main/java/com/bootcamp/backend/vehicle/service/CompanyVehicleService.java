@@ -96,8 +96,10 @@ public class CompanyVehicleService {
             throw BusinessException.conflict("배차 진행 중인 차량은 정보를 변경할 수 없습니다.");
         if (!vehicle.getPlateNumber().equals(plate(request.plate())))
             throw BusinessException.badRequest("등록된 차번은 변경할 수 없습니다. 다른 차량은 새로 등록해 주세요.");
-        if (vehicle.isApproved() && (vehicle.getVehicleType()!=request.type() || vehicle.getTonnage().compareTo(request.tonnage())!=0))
+        if (vehicle.isApproved() && (vehicle.getVehicleType().bodyType()!=request.type().bodyType() || vehicle.getTonnage().compareTo(request.tonnage())!=0))
             throw BusinessException.badRequest("승인된 차량의 차종·톤수는 변경할 수 없습니다.");
+        // 같은 차체에서 온도 기능을 수정하면 실제 장비 확인을 위해 기존 승인을 해제한다.
+        if (vehicle.isApproved() && vehicle.getVehicleType()!=request.type()) vehicle.requireReapproval();
         vehicle.changeSpec(request.type(),request.tonnage());
         vehicle.changeStatus(request.status());
         photos.save(vehicle.getVehicleId(),request.photoData());
