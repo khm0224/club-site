@@ -16,23 +16,33 @@ export const PROFILE_MSG = {
   // 번호나 이름이 바뀌면 서버가 본인인증을 초기화 (명의자 이름 = 회원 이름을 확인한 것이라)
   savedReverify: '내 정보가 수정되었습니다. 이름이나 연락처가 바뀌어서 본인인증을 다시 해야 해요.',
   reverifyHint: '바꾸면 본인인증을 다시 해야 해요.',
-  // 이메일(로그인 아이디)을 바꿀 때만 현재 비밀번호 확인 (서버 UserServiceImpl.updateMe 와 같은 문구)
+  // 이메일 · 이름 · 연락처 중 하나라도 바꾸면 현재 비밀번호 확인 (서버 UserServiceImpl.updateMe 와 같은 문구)
   passwordEmpty: '이메일을 바꾸려면 현재 비밀번호를 입력해 주세요.',
-  passwordHint: '로그인 아이디가 바뀌므로 현재 비밀번호를 한 번 더 확인해요.',
+  passwordEmptyInfo: '이름이나 연락처를 바꾸려면 현재 비밀번호를 입력해 주세요.',
+  passwordHint: '계정 정보가 바뀌므로 현재 비밀번호를 한 번 더 확인해요.',
+}
+
+// 저장하려는 값이 지금 내 정보와 다른지. changed 면 현재 비밀번호 칸이 필요함
+export function profileChange(me, { name, email, phone }) {
+  const emailChanged = email !== (me.email ?? '')
+  const changed = emailChanged || name !== (me.name ?? '') || phone !== (me.phone ?? '')
+  return { changed, emailChanged }
 }
 
 // 화면 순서대로 검사 (객체 순서 = 칸 순서 → 첫 오류 칸에 포커스)
-// needPassword: 이메일을 바꾸는 중이면 true → 이메일 바로 아래 현재 비밀번호 칸도 검사
-export function validateProfile({ name, email, phone, currentPassword }, { needPassword = false } = {}) {
+// needPassword: 무엇이든 바꾸는 중이면 true → 맨 아래 현재 비밀번호 칸도 검사. emailChanged 면 이메일 문구로
+export function validateProfile({ name, email, phone, currentPassword }, { needPassword = false, emailChanged = false } = {}) {
   const errs = {}
   if (!name) errs.name = PROFILE_MSG.nameEmpty
   else if (name.length > 100) errs.name = PROFILE_MSG.nameLong
   if (!email) errs.email = PROFILE_MSG.emailEmpty
   else if (email.length > 255) errs.email = PROFILE_MSG.emailLong
   else if (!EMAIL_RE.test(email)) errs.email = PROFILE_MSG.emailFormat
-  if (needPassword && !currentPassword) errs.currentPassword = PROFILE_MSG.passwordEmpty
   if (!phone) errs.phone = PROFILE_MSG.phoneEmpty
   else if (!PHONE_RE.test(phone)) errs.phone = PROFILE_MSG.phoneFormat
+  if (needPassword && !currentPassword) {
+    errs.currentPassword = emailChanged ? PROFILE_MSG.passwordEmpty : PROFILE_MSG.passwordEmptyInfo
+  }
   return errs
 }
 

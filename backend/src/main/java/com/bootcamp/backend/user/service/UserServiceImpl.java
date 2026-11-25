@@ -59,7 +59,8 @@ public class UserServiceImpl implements UserService {
 	 * 내 정보 수정 (4-3): 이름 · 이메일(로그인 아이디) · 연락처.
 	 * 이메일은 다른 회원과 겹치면 409. 번호나 이름이 바뀌면 본인인증 초기화 (User#changeProfile).
 	 * 인증이 끝난 기사는 이름을 못 바꿈: 면허 · 화물운송 자격을 그 이름으로 확인했으므로 (바꾸려면 고객센터)
-	 * 이메일(로그인 아이디)을 바꿀 때만 현재 비밀번호 확인 (보안 14-9): 로그인된 화면만으로 계정을 가져가지 못하게
+	 * 이메일(로그인 아이디) · 이름 · 연락처 중 하나라도 바꾸면 현재 비밀번호 확인 (보안 14-9, REPORT 9):
+	 * 로그인된 화면만으로 연락처 · 이름을 바꾼 뒤 비밀번호 찾기로 계정을 가져가지 못하게. 바뀐 게 없으면 비밀번호 없이 저장
 	 */
 	@Override
 	public UserResponse updateMe(Long userId, MyInfoUpdateRequest req) {
@@ -67,26 +68,33 @@ public class UserServiceImpl implements UserService {
 				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
 
 		String email = req.getEmail().trim();
-		if (!email.equalsIgnoreCase(user.getEmail())) {
+		boolean emailChanged = !email.equalsIgnoreCase(user.getEmail());
+		if (emailChanged) {
 			if (User.isReservedEmail(email)) {
 				throw BusinessException.badRequest("사용할 수 없는 이메일입니다.");
 			}
 			if (userRepository.existsByEmailIgnoreCase(email)) {
 				throw BusinessException.conflict("이미 사용 중인 이메일입니다.");
 			}
+		}
+
+		String name = req.getName() == null ? user.getName() : req.getName().trim();
+		boolean nameChanged = !name.equals(user.getName());
+		if (nameChanged && driverRepository.findByUser_UserId(userId).filter(Driver::isApproved).isPresent()) {
+			throw BusinessException.badRequest("기사 인증이 끝난 뒤에는 이름을 바꿀 수 없습니다. 고객센터로 문의해 주세요.");
+		}
+
+		String phone = blankToNull(req.getPhone());
+		boolean phoneChanged = !java.util.Objects.equals(phone, user.getPhone());
+		if (emailChanged || nameChanged || phoneChanged) {
 			if (req.getCurrentPassword() == null || req.getCurrentPassword().isEmpty()) {
-				throw BusinessException.badRequest("이메일을 바꾸려면 현재 비밀번호를 입력해 주세요.");
+				throw BusinessException.badRequest(emailChanged ? "이메일을 바꾸려면 현재 비밀번호를 입력해 주세요."
+						: "이름이나 연락처를 바꾸려면 현재 비밀번호를 입력해 주세요.");
 			}
 			passwordCheck.confirm(user, req.getCurrentPassword(), "현재 비밀번호가 올바르지 않습니다.");
 		}
 
-		String name = req.getName() == null ? user.getName() : req.getName().trim();
-		if (!name.equals(user.getName())
-				&& driverRepository.findByUser_UserId(userId).filter(Driver::isApproved).isPresent()) {
-			throw BusinessException.badRequest("기사 인증이 끝난 뒤에는 이름을 바꿀 수 없습니다. 고객센터로 문의해 주세요.");
-		}
-
-		user.changeProfile(name, email, blankToNull(req.getPhone()));
+		user.changeProfile(name, email, phone);
 		return getMe(userId);
 	}
 

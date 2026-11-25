@@ -56,7 +56,7 @@ class P1CookieTests extends Ver18SpringTest {
 	void 쿠키로_로그인한_요청은_CSRF_헤더가_없으면_403() throws Exception {
 		String email = signup("p1-cookie-csrf");
 		String token = accessToken(loginRes(email));
-		String body = "{\"email\":\"" + email + "\",\"phone\":\"010-1234-5678\"}";
+		String body = "{\"email\":\"" + email + "\",\"phone\":\"010-1234-5678\",\"currentPassword\":\"password123\"}";
 
 		// 처음 받는 응답에 XSRF-TOKEN 쿠키 (화면 스크립트가 읽어야 하므로 httpOnly 아님)
 		Res first = request("GET", "/api/users/me", null, "Cookie", "access_token=" + token);
