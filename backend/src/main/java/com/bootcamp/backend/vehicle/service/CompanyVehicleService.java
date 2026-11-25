@@ -24,6 +24,18 @@ public class CompanyVehicleService {
     private final ShipmentAssignmentRepository jobs;
     private final CompanyVehicleReservationService reservations;
     private final CompanyVehiclePhotoStore photos;
+    private final CompanyVehicleScheduleStore schedules;
+
+    @Transactional(readOnly=true)
+    public List<CompanyVehicleScheduleStore.Entry> schedule(Long userId, Long id, java.time.LocalDate from, java.time.LocalDate to) {
+        var company=admin(userId).getCompany();
+        vehicles.findById(id)
+            .filter(v -> v.getOwnerType()==OwnerType.COMPANY && v.getOwnerCompany().getCompanyId().equals(company.getCompanyId()))
+            .orElseThrow(() -> BusinessException.notFound("회사 차량을 찾을 수 없습니다."));
+        if(from==null || to==null || !to.isAfter(from) || java.time.temporal.ChronoUnit.DAYS.between(from,to)>62)
+            throw BusinessException.badRequest("조회 기간은 1일 이상 62일 이내로 지정해 주세요.");
+        return schedules.find(id,company.getCompanyId(),from.atStartOfDay(),to.atStartOfDay());
+    }
 
     @Transactional(readOnly=true)
     public List<Response> available(Long userId,com.bootcamp.backend.request.dto.ShipmentCreateRequest req) {

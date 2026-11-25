@@ -11,6 +11,46 @@ import com.bootcamp.backend.request.service.RoadRouteService;
 
 class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
     private final Set<Long> selectedPlans=new HashSet<>();
+    @Test void calendarCombinesReservationAndAssignmentAndFindsNightTransportAcrossDays() throws Exception {
+        long vehicle=car(true,"CARGO",true);
+        Res created=post("/api/requests",body(vehicle),login("hwaju@test.com"));
+        assertEquals(201,created.status(),created.body());
+        long shipment=scalar("select shipment_id from company_vehicle_reservations where vehicle_id="+vehicle);
+        selectedPlans.add(shipment);
+        executeSql("update shipments set pickup_at='2030-05-10 23:30',delivery_at='2030-05-11 02:15',delivery_due_at=null where shipment_id="+shipment);
+        long user=scalar("select user_id from users where email='hwaju@test.com'");
+        var from=java.time.LocalDate.of(2030,5,11);
+        var reserved=companyVehicles.schedule(user,vehicle,from,from.plusDays(1));
+        assertEquals(1,reserved.size());
+        assertNull(reserved.getFirst().assignmentStatus());
+        assertEquals(30,reserved.getFirst().pickupAt().getMinute());
+        assertEquals(15,reserved.getFirst().deliveryAt().getMinute());
+        executeSql("""
+            insert into shipment_assignments(shipment_id,driver_id,vehicle_id,assigned_by_user_id,status,assigned_at,accepted_at)
+            select s.shipment_id,d.driver_id,%s,s.created_by_user_id,'ACCEPTED',localtimestamp,localtimestamp
+            from shipments s,drivers d join users u on u.user_id=d.user_id
+            where s.shipment_id=%s and u.email='choi@test.com'
+            """.formatted(vehicle,shipment));
+        try {
+            var assigned=companyVehicles.schedule(user,vehicle,from,from.plusDays(1));
+            assertEquals(1,assigned.size(),"Reservation and assignment must not duplicate a transport");
+            assertEquals("ACCEPTED",assigned.getFirst().assignmentStatus());
+            assertNotNull(assigned.getFirst().driver());
+            assertTrue(assigned.getFirst().canViewRequest());
+            executeSql("update shipments set delivery_at=null where shipment_id="+shipment);
+            var unknown=companyVehicles.schedule(user,vehicle,from.plusDays(1),from.plusDays(2));
+            assertEquals(1,unknown.size());
+            assertNull(unknown.getFirst().deliveryAt());
+            executeSql("update shipment_assignments set picked_up_at='2030-05-10 23:45',delivered_at='2030-05-11 03:20',status='COMPLETED',ended_at='2030-05-11 03:30' where shipment_id="+shipment);
+            var completed=companyVehicles.schedule(user,vehicle,from,from.plusDays(1));
+            assertEquals(1,completed.size());
+            assertEquals(45,completed.getFirst().pickedUpAt().getMinute());
+            assertEquals(20,completed.getFirst().deliveredAt().getMinute());
+            assertTrue(companyVehicles.schedule(user,vehicle,from.plusDays(1),from.plusDays(2)).isEmpty());
+        } finally {
+            executeSql("update shipment_assignments set status='CANCELLED',ended_at=localtimestamp where shipment_id="+shipment);
+        }
+    }
     @AfterEach void closeSelectedTestPlans() throws Exception {
         for(long id:selectedPlans) {
             executeSql("update shipment_assignments set status='CANCELLED',ended_at=localtimestamp,cancellation_reason='test cleanup' where shipment_id="+id+" and status='PENDING'");

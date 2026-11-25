@@ -19,7 +19,7 @@ export default function CompanyVehicleDetailPage() {
     <OfficeHead back={{ to: VEHICLE_PATH, label: '회사 차량 목록' }} title="차량 상세 정보" desc="등록된 차량 정보와 현재 사용 상태를 확인해요." className={ENTER} style={enterDelay(0)} />
     <div className={`mt-5 ${ENTER}`} style={enterDelay(1)}>
       {!vehicle ? <Notice tone="error">차량 정보를 찾을 수 없어요. 회사 차량 목록에서 다시 선택해 주세요.</Notice> : (
-        <VehicleSchedule key={id} vehicleInfo={<div className="max-w-5xl"><section aria-labelledby="veh-detail-h" className={`@container w-full ${CARD}`}>
+        <VehicleSchedule key={id} vehicleId={id} vehicleInfo={<div className="max-w-5xl"><section aria-labelledby="veh-detail-h" className={`@container w-full ${CARD}`}>
           <div className={`grid items-center gap-4 px-5 py-4 sm:px-6 ${vehicle.imageUrl ? '@min-[560px]:grid-cols-[minmax(0,32%)_minmax(0,1fr)] @min-[560px]:gap-5 @min-[900px]:grid-cols-[280px_minmax(0,1fr)] @min-[900px]:gap-6' : ''}`}>
             {vehicle.imageUrl && (
               <img src={`${API_SERVER}${vehicle.imageUrl}`} alt={`${vehicle.plate} 차량 사진`} className="h-44 w-full max-w-[280px] rounded-lg border border-gray-200 bg-gray-50 object-contain" />

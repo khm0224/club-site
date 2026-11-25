@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom'
+import { cargoTypeLabel } from '../../utils/format'
+
 const ICONS = {
   truck: 'M1 4h13v12H1z M14 8h4l4 4v4h-8 M7 18a2 2 0 1 0-4 0 2 2 0 0 0 4 0 M20 18a2 2 0 1 0-4 0 2 2 0 0 0 4 0',
   file: 'M6 2h8l4 4v16H6z M14 2v5h4 M9 12h6 M9 16h6',
@@ -18,42 +21,35 @@ function Fields({ rows }) {
 }
 
 const dateLabel = value => {
+  if (!value) return '미정'
   const date = new Date(value)
   return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 (${'일월화수목금토'[date.getDay()]}) ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
-const eventTime = (event, hour) => dateLabel(`${event.date}T${String(hour).padStart(2, '0')}:00`)
 
 export default function VehicleScheduleDetail({ event, onClose }) {
-  const maintenance = event?.status === '정비'
-  const completed = event?.status === '완료'
   return <aside className="vs-panel" aria-labelledby="vs-panel-title">
-    <header className="vs-panel-heading"><h2 id="vs-panel-title"><Icon name={maintenance ? 'calendar' : 'truck'} />{maintenance ? '정비 상세' : '운송 상세'}</h2>{event && <button type="button" onClick={onClose} aria-label="선택한 일정 닫기">×</button>}</header>
+    <header className="vs-panel-heading"><h2 id="vs-panel-title"><Icon name="truck" />운송 상세</h2>{event && <button type="button" onClick={onClose} aria-label="선택한 일정 닫기">×</button>}</header>
     <div aria-live="polite" aria-atomic="true">
       {!event ? <div className="vs-panel-empty"><span><Icon name="calendar" /></span><strong>일정을 선택해 주세요</strong><p>시간표나 목록에서 일정을 선택하면<br />상세 정보를 확인할 수 있어요.</p></div> : <>
         <span className={`vs-badge vs-${event.tone}`}>{event.status}</span>
-        <Fields rows={maintenance ? [
-          ['calendar', '정비 시작', eventTime(event, event.start)],
-          ['calendar', '종료 예정', eventTime(event, event.end)],
-          ['pin', '정비 장소', event.servicePlace],
-          ['file', '정비 사유', event.to],
-          ['check', '점검 내용', event.note],
-        ] : [
+        <Fields rows={[
           ['file', '요청 번호', event.requestNo],
           ['pin', '운송 구간', `${event.from} → ${event.to}`],
-          ['calendar', completed ? '실제 상차' : '상차 예정', eventTime(event, event.start)],
-          ['calendar', completed ? '실제 하차' : '하차 예정', eventTime(event, event.end)],
+          ['calendar', '상차 예정', dateLabel(event.pickupAt)],
+          ['calendar', '하차 예정', dateLabel(event.deliveryAt)],
+          ...(event.deliveryDueAt ? [['clock', '하차 기한', dateLabel(event.deliveryDueAt)]] : []),
+          ...(event.pickedUpAt ? [['check', '실제 상차', dateLabel(event.pickedUpAt)]] : []),
+          ...(event.deliveredAt ? [['check', '실제 하차', dateLabel(event.deliveredAt)]] : []),
           ['user', '담당 기사', event.driver],
-          ['box', '화물', event.cargo],
-          ['box', '화물 중량', event.weight],
+          ['box', '화물', event.cargoDescription || cargoTypeLabel(event.cargoType)],
+          ['box', '화물 중량', event.cargoWeightKg == null ? '미정' : `${Number(event.cargoWeightKg).toLocaleString()} kg`],
         ]} />
-        {!maintenance && <>
           <div className="vs-panel-history"><Fields rows={[
-            ['clock', '요청 접수 시각', dateLabel(event.receivedAt)],
-            ['check', '배차 확정 시각', event.confirmedAt ? dateLabel(event.confirmedAt) : '미확정'],
+            ['clock', '요청 접수 시각', dateLabel(event.requestedAt)],
+            ['clock', '배차 등록 시각', event.assignedAt ? dateLabel(event.assignedAt) : '미배차'],
+            ['check', '기사 수락 시각', event.acceptedAt ? dateLabel(event.acceptedAt) : '미확정'],
           ]} /></div>
-          <button type="button" className="vs-panel-link" disabled title="프런트 미리보기로, 운송 요청 상세 페이지 연결은 추후 진행합니다.">운송 요청 상세 보기</button>
-        </>}
-        <p className="vs-panel-note">예시 데이터{maintenance ? ' · 실제 정비 일정과 무관해요.' : ' · 운송 요청 상세 연결 예정'}</p>
+          {event.canViewRequest && <Link className="vs-panel-link" to={`/company/requests/${event.shipmentId}`}>운송 요청 상세 보기</Link>}
       </>}
     </div>
   </aside>

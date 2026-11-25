@@ -16,6 +16,13 @@ import com.bootcamp.backend.vehicle.service.CompanyVehicleService.*;
 @RequiredArgsConstructor
 public class CompanyVehicleController {
     private final CompanyVehicleService service;
+    @GetMapping("/{id}/schedule")
+    public ApiResponse<List<com.bootcamp.backend.vehicle.service.CompanyVehicleScheduleStore.Entry>> schedule(
+            @AuthenticationPrincipal LoginUser user, @PathVariable("id") Long id,
+            @RequestParam("from") @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam("to") @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+        return ApiResponse.ok(service.schedule(user.userId(),id,from,to));
+    }
     @GetMapping("/{id}/image") public org.springframework.http.ResponseEntity<byte[]> image(@AuthenticationPrincipal LoginUser user,
             @PathVariable("id") Long id) {
         var image=service.photo(user.userId(),id);
