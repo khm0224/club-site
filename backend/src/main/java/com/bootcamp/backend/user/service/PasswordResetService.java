@@ -93,7 +93,7 @@ public class PasswordResetService {
 				.orElseThrow(() -> BusinessException.forbidden("이용할 수 없는 계정입니다."));
 		user.changePassword(passwordEncoder.encode(newPassword));
 		// 로그인 실패로 잠겨 있었어도 새 비밀번호로 바로 로그인할 수 있게
-		loginAttemptLimiter.reset(user.getEmail());
+		loginAttemptLimiter.reset(LoginAttemptLimiter.accountKey(user.getUserId()));
 	}
 
 	private static String key(String email, String phone) {

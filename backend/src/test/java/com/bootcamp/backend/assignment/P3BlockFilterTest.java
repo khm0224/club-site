@@ -122,6 +122,7 @@ class P3BlockFilterTest extends Ver18SpringTest {
 	@Test
 	void 차단_관계인_기사는_직접_배차_후보에서_빠지고_풀면_다시_보인다() {
 		long s = shipment();
+		pastRejectedApp(cd1); // 차단은 운송으로 엮인 적 있는 상대만 (REPORT 14)
 		assertEquals(List.of(cd1.driverId(), cd2.driverId()), assignableIds(s));
 
 		blockService.block(admin, new BlockRequest(cd1.userId(), null));
@@ -134,6 +135,7 @@ class P3BlockFilterTest extends Ver18SpringTest {
 	@Test
 	void 차단_관계인_기사에게_직접_배차하면_400_아무것도_안_바뀐다() {
 		long s = shipment();
+		pastRejectedApp(cd1);
 		blockService.block(cd1.userId(), new BlockRequest(admin, null));
 		flushClear();
 
@@ -214,6 +216,34 @@ class P3BlockFilterTest extends Ver18SpringTest {
 				insert into shipment_applications (shipment_id, driver_id, status, applied_at)
 				values (?, ?, 'PENDING', ?) returning shipment_application_id""", Long.class, shipmentId, d.driverId(),
 				now().minusHours(2).plusMinutes(SEQ.incrementAndGet()));
+	}
+
+	/** 다른 요청에 지원했다가 거절된 기록 → 화주(admin)와 운송으로 엮인 적 있는 사이 */
+	private void pastRejectedApp(Driver d) {
+		jdbc.update("""
+				insert into shipment_applications (shipment_id, driver_id, status, applied_at)
+				values (?, ?, 'REJECTED', ?)""", shipment(), d.driverId(), now().minusDays(1));
+	}
+
+	@Test
+	void 운송으로_엮인_적_없는_회원은_차단할_수_없고_없는_회원과_같은_404() {
+		long s = shipment();
+		app(s, d1);
+		// d2 는 이 화주와 엮인 적 없음
+		assertError(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다.",
+				() -> blockService.block(admin, new BlockRequest(d2.userId(), null)));
+		assertError(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다.",
+				() -> blockService.block(d2.userId(), new BlockRequest(admin, null)));
+		// 같은 회사 담당자라도 운송으로 엮인 적 없으면 같음
+		assertError(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다.",
+				() -> blockService.block(admin, new BlockRequest(dispatcher, null)));
+		assertEquals(0, jdbc.queryForObject("select count(*) from user_blocks where blocker_user_id in (?, ?)",
+				Integer.class, admin, d2.userId()));
+
+		// 지원한 기사(d1)와는 양쪽 다 차단 가능
+		blockService.block(admin, new BlockRequest(d1.userId(), null));
+		blockService.release(admin, d1.userId());
+		blockService.block(d1.userId(), new BlockRequest(admin, null));
 	}
 
 	private long driverUser(String prefix) {

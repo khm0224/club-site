@@ -220,7 +220,8 @@ class ReportSuspensionTest extends ReportTestBase {
 			jdbc.update("update users set is_platform_admin = false where email = 'admin@test.com'");
 			Res stale = post("/api/admin/sanctions/" + other + "/revoke", "{\"reason\":\"취소\"}", admin);
 			assertEquals(403, stale.status(), stale.body());
-			assertEquals("관리자만 할 수 있습니다.", field(stale.body(), "message"));
+			// 권한이 DB 역할로 정해져 URL 규칙(/api/admin/**)에서 먼저 막힘
+			assertEquals("권한이 없습니다.", field(stale.body(), "message"));
 		} finally {
 			jdbc.update("update users set is_platform_admin = true where email = 'admin@test.com'");
 		}

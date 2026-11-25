@@ -234,7 +234,10 @@ class ReportAdminTest extends ReportTestBase {
 			jdbc.update("update users set is_platform_admin = false where email = 'admin@test.com'");
 			Res review = post(url + "/review", null, admin);
 			assertEquals(403, review.status(), review.body());
-			assertEquals("관리자만 할 수 있습니다.", field(review.body(), "message"));
+			// 권한은 토큰의 역할이 아니라 DB 역할로 정해져서 URL 규칙(/api/admin/**)에서 먼저 막힘
+			assertEquals("권한이 없습니다.", field(review.body(), "message"));
+			// 로그아웃되지는 않음 (같은 토큰으로 내 정보는 그대로 조회)
+			assertEquals(200, get("/api/users/me", admin).status());
 			assertEquals(403, post(url + "/dismiss", "{\"memo\":\"기각합니다\"}", admin).status());
 			assertEquals(403, post(url + "/sanction", "{\"sanctionType\":\"WARNING\",\"reason\":\"경고합니다 사유예요\"}", admin).status());
 			assertEquals("RECEIVED", jdbc.queryForObject("select status from reports where report_id = ?", String.class, Long.parseLong(id)));

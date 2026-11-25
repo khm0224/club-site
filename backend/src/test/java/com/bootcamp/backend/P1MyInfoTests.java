@@ -26,7 +26,7 @@ class P1MyInfoTests extends Ver18SpringTest {
 		assertEquals("박화주", field(noName.body(), "name"));
 		assertEquals("true", field(noName.body(), "phoneVerified"));
 
-		Res changed = update(token, "박화주", email, "010-7777-0001");
+		Res changed = updatePw(token, "박화주", email, "010-7777-0001");
 		assertEquals(200, changed.status(), changed.body());
 		assertEquals("010-7777-0001", field(changed.body(), "phone"));
 		assertEquals("false", field(changed.body(), "phoneVerified"), "번호가 바뀌면 다시 본인인증");
@@ -38,7 +38,7 @@ class P1MyInfoTests extends Ver18SpringTest {
 		String token = login(email);
 
 		// 연락처를 바꾸면 인증이 풀림 (명의 번호 6666 → 6665)
-		Res changed = update(token, "박화주", email, "010-6666-6665");
+		Res changed = updatePw(token, "박화주", email, "010-6666-6665");
 		assertEquals(200, changed.status(), changed.body());
 		assertEquals("false", field(changed.body(), "phoneVerified"));
 
@@ -57,7 +57,7 @@ class P1MyInfoTests extends Ver18SpringTest {
 
 		// 연락처를 명의 번호로 되돌리면 그 번호는 "내 번호"라서 더 이상 번호 불일치로 막히지 않음.
 		// (방금 인증번호를 받았으므로 재요청 60초 대기 429 가 나오지만, 그건 번호 확인을 통과한 뒤의 규칙)
-		assertEquals(200, update(token, "박화주", email, PHONE).status());
+		assertEquals(200, updatePw(token, "박화주", email, PHONE).status());
 		Res back = post("/api/verifications/phone/request", "{\"phone\":\"" + PHONE + "\"}", token);
 		assertEquals(429, back.status(), back.body());
 		assertEquals("60초 후에 다시 요청할 수 있습니다.", field(back.body(), "message"));
@@ -72,7 +72,7 @@ class P1MyInfoTests extends Ver18SpringTest {
 		assertEquals(400, blank.status(), blank.body());
 		assertEquals("이름을 입력해 주세요.", field(blank.body(), "message"));
 
-		Res renamed = update(token, "김개명", email, PHONE);
+		Res renamed = updatePw(token, "김개명", email, PHONE);
 		assertEquals(200, renamed.status(), renamed.body());
 		assertEquals("김개명", field(renamed.body(), "name"));
 		assertEquals("false", field(renamed.body(), "phoneVerified"), "인증한 이름과 달라지면 다시 본인인증");
@@ -143,6 +143,39 @@ class P1MyInfoTests extends Ver18SpringTest {
 		assertEquals(200, ok.status(), ok.body());
 		assertEquals(next, field(ok.body(), "email"));
 		assertEquals(200, update(token, "박화주", next, PHONE).status(), "이메일이 그대로면 비밀번호 없이 저장");
+	}
+
+	@Test
+	void 이름이나_연락처를_바꾸려면_현재_비밀번호가_필요하다() throws Exception {
+		String email = phoneVerifiedUser("p1-me-pw");
+		String token = login(email);
+		String noPw = "이름이나 연락처를 바꾸려면 현재 비밀번호를 입력해 주세요.";
+
+		Res phone = update(token, "박화주", email, "010-7777-0002");
+		assertEquals(400, phone.status(), phone.body());
+		assertEquals(noPw, field(phone.body(), "message"));
+		Res name = update(token, "김개명", email, PHONE);
+		assertEquals(400, name.status(), name.body());
+		assertEquals(noPw, field(name.body(), "message"));
+
+		Res wrong = patch("/api/users/me", "{\"name\":\"박화주\",\"email\":\"" + email
+				+ "\",\"phone\":\"010-7777-0002\",\"currentPassword\":\"wrong-password\"}", token);
+		assertEquals(400, wrong.status(), wrong.body());
+		assertEquals("현재 비밀번호가 올바르지 않습니다.", field(wrong.body(), "message"));
+
+		String me = get("/api/users/me", token).body();
+		assertEquals(PHONE, field(me, "phone"), "거절되면 연락처 그대로");
+		assertEquals("박화주", field(me, "name"));
+		assertEquals("true", field(me, "phoneVerified"));
+
+		Res ok = updatePw(token, "박화주", email, "010-7777-0002");
+		assertEquals(200, ok.status(), ok.body());
+		assertEquals("010-7777-0002", field(ok.body(), "phone"));
+	}
+
+	private Res updatePw(String token, String name, String email, String phone) throws Exception {
+		return patch("/api/users/me", "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"phone\":\"" + phone
+				+ "\",\"currentPassword\":\"password123\"}", token);
 	}
 
 	private Res updateWithPassword(String token, String email, String currentPassword) throws Exception {

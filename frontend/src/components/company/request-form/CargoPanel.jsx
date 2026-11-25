@@ -12,6 +12,8 @@ import { NOTE, SELECT, SELECT_BASE, fieldError } from './formStyles'
  * places: [[id, 이름], …] (상차지 · 경유지 · 최종 하차지) · errors: Map(data-field 키 → 문구)
  */
 const PACKAGING_OPTIONS = [{ value: '', label: '포장 형태 선택' }, ...PACKAGING_TYPES]
+// 서버 ShipmentCreateRequest.MAX_CARGO_ITEMS 와 같은 값 (화물 줄 최대 개수)
+const MAX_CARGO_ITEMS = 50
 // 화물 줄 안의 좁은 칸 (본문 폭이 600px 안팎이라 "경유지 1"이 잘리지 않게 안쪽 여백을 줄임)
 const ROW_SELECT = `w-full ${SELECT_BASE} px-2.5`
 // 넓은 화면의 화물 줄 칸: 화물명 / 포장 / 수량 / 총 무게 / (싣는 곳) / 삭제
@@ -27,6 +29,7 @@ const topic = (word) => {
 export default function CargoPanel({ form, onChange, onPick, cargoItems, stopIds, places, roundTrip = false, onChangeCargo, onAddCargo, onRemoveCargo, errors }) {
   const baseId = useId()
   const hasStops = stopIds.length > 0 || roundTrip
+  const cargoFull = cargoItems.length >= MAX_CARGO_ITEMS
   const placeName = Object.fromEntries(places)
   const itemName = (item) => item.name.trim() || `화물 ${cargoItems.indexOf(item) + 1}`
   // Field 밖 칸: aria-invalid · aria-describedby · 오류 줄
@@ -48,7 +51,7 @@ export default function CargoPanel({ form, onChange, onPick, cargoItems, stopIds
           </Field>
           {form.cargoType === 'OTHER' && (
             <Field skin="office" label="화물 설명" required {...fieldError(errors, 'cargoDescription')}>
-              <Input name="cargoDescription" data-field="cargoDescription" value={form.cargoDescription} onChange={onChange} required placeholder="예) 행사 전시 장비" />
+              <Input name="cargoDescription" data-field="cargoDescription" value={form.cargoDescription} onChange={onChange} required maxLength={500} placeholder="예) 행사 전시 장비" />
             </Field>
           )}
         </div>
@@ -166,9 +169,10 @@ export default function CargoPanel({ form, onChange, onPick, cargoItems, stopIds
       </div>
       <StepError field="cargo">{errors?.get('cargo')}</StepError>
       {stopIds.map((stopId) => <StepError key={stopId} field={`stopWork.${stopId}`}>{errors?.get(`stopWork.${stopId}`)}</StepError>)}
-      <div className="flex flex-wrap gap-3">
-        <button type="button" className={officeBtn('outline')} onClick={() => onAddCargo('pickup')}><span aria-hidden="true">+</span> 납품 화물 추가</button>
-        {roundTrip && <button type="button" className={officeBtn('outline')} onClick={() => onAddCargo('delivery')}><span aria-hidden="true">+</span> 회수 품목 추가</button>}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className={`${officeBtn('outline')} disabled:cursor-not-allowed disabled:opacity-50`} disabled={cargoFull} onClick={() => onAddCargo('pickup')}><span aria-hidden="true">+</span> 납품 화물 추가</button>
+        {roundTrip && <button type="button" className={`${officeBtn('outline')} disabled:cursor-not-allowed disabled:opacity-50`} disabled={cargoFull} onClick={() => onAddCargo('delivery')}><span aria-hidden="true">+</span> 회수 품목 추가</button>}
+        {cargoFull && <p className={NOTE}>화물은 최대 {MAX_CARGO_ITEMS}개까지 입력할 수 있어요.</p>}
       </div>
 
       <PointTable cargoItems={cargoItems} stopIds={stopIds} placeName={placeName} itemName={itemName} roundTrip={roundTrip} />

@@ -8,5 +8,13 @@ package com.bootcamp.backend.user.entity;
 public enum UserType {
 	COMPANY, // 화주 (회사 담당자 · 개인 화주)
 	DRIVER, // 기사
-	ADMIN // 플랫폼 관리자
+	ADMIN; // 플랫폼 관리자
+
+	/** 역할 플래그 → 화면 역할. 관리자 > 기사 > 화주 (User#getUserType · JwtAuthFilter 가 같이 씀) */
+	public static UserType of(boolean platformAdmin, boolean driver) {
+		if (platformAdmin) {
+			return ADMIN;
+		}
+		return driver ? DRIVER : COMPANY;
+	}
 }

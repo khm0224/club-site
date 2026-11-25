@@ -23,6 +23,7 @@ import com.bootcamp.backend.request.entity.ShipmentStatus;
 
 import com.bootcamp.backend.user.entity.Driver;
 import com.bootcamp.backend.user.entity.UserStatus;
+import com.bootcamp.backend.user.service.UserBlockService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +52,7 @@ public class RecurringOfferService {
 	private final RecurringShipmentOfferRepository offerRepository;
 	private final NotificationService notificationService;
 	private final EligibilityService eligibilityService;
+	private final UserBlockService userBlockService;
 
 	/** 자동 생성이 요청을 만든 직후 호출 (순번 1). 우선 기사가 없거나 쓸 수 없으면 아무것도 안 함 → 바로 공개 */
 	public void offerIfPreferred(RecurringShipment rule, Shipment shipment) {
@@ -60,6 +62,12 @@ public class RecurringOfferService {
 		}
 		if (driver.getUser().getStatus() != UserStatus.ACTIVE) { // 계정 상태는 정기 쪽만의 조건 (기사 인증은 아래 P3-2 검사가 봄)
 			log.info("정기 배송 {} 우선 기사를 쓸 수 없어 제안 없이 공개", rule.getRecurringId());
+			return;
+		}
+		// 화주와 우선 기사 사이에 차단(어느 쪽이든)이 있으면 제안을 보내지 않음 (REPORT 20): 주소 · 운임이 담긴 알림이 가지 않게.
+		// 요청은 차단 필터가 걸린 일반 목록으로 공개되므로 그 기사에게는 보이지 않음
+		if (userBlockService.isBlockedBetween(shipment.getSenderUser().getUserId(), driver.getUser().getUserId())) {
+			log.info("정기 배송 {} 화주와 우선 기사가 차단 관계라 제안 없이 공개", rule.getRecurringId());
 			return;
 		}
 		// 우선 기사가 실제로 수락할 수 있을 때만 제안 (못 하는데 제안을 걸면 다른 기사에게도 최대 24시간 숨겨짐).

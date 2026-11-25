@@ -38,9 +38,13 @@ public class CompanyVerificationServiceImpl implements CompanyVerificationServic
 	private final CompanyMemberRepository companyMemberRepository;
 	private final UserRepository userRepository;
 	private final BusinessVerifier businessVerifier;
+	private final CompanyVerificationLimiter limiter;
 
 	@Override
 	public VerificationResultResponse verify(Long userId, CompanyVerificationRequest req) {
+		// 0. 실패를 여러 번 했으면 잠금 (REPORT 7). 회사 행을 잠그기 전에 확인
+		limiter.checkNotLocked(userId);
+
 		// 1. 내 ACTIVE 소속 회사 id 만 (엔티티를 미리 불러오지 않음)
 		Long companyId = companyMemberRepository.findCompanyIds(userId, MemberStatus.ACTIVE).stream()
 				.findFirst()
@@ -80,8 +84,11 @@ public class CompanyVerificationServiceImpl implements CompanyVerificationServic
 		if (!business.passed()) {
 			// 9. 실패: 상태는 NOT_APPROVED 그대로, 소속은 아무도 안 바뀜
 			company.reject(BUSINESS_LABEL + ": " + business.message());
+			// 실패 결과 · 문구는 그대로 돌려주고 횟수만 셈 (5번째 실패 다음 시도부터 429)
+			limiter.recordFailure(userId);
 			return new VerificationResultResponse(null, ApplicationStatus.REJECTED, null, checks);
 		}
+		limiter.reset(userId);
 
 		// 8. 통과: 회사명을 registry 이름으로, 인증 못 한 다른 담당자는 내보냄 (기사 소속은 그대로)
 		var registered = businessVerifier.find(company.getBusinessNumber());

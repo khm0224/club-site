@@ -168,7 +168,7 @@ public class ShipmentServiceImpl implements ShipmentService {
                 success = true;
                 return result;
             } finally {
-                quotes.finish(req.getQuoteId(), success);
+                quotes.finish(userId, req.getQuoteId(), success);
             }
         }
 

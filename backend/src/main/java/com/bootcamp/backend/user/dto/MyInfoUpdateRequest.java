@@ -29,6 +29,6 @@ public class MyInfoUpdateRequest {
 	@Pattern(regexp = "^01\\d-\\d{3,4}-\\d{4}$", message = "연락처는 010-1234-5678 형식으로 입력해 주세요.")
 	private String phone;
 
-	/** 이메일을 바꿀 때만 필요한 현재 비밀번호 (보안 14-9). 이름 · 연락처만 바꾸면 보내지 않아도 됨 */
+	/** 이메일 · 이름 · 연락처 중 하나라도 바꿀 때 필요한 현재 비밀번호 (보안 14-9, REPORT 9). 바뀐 게 없으면 보내지 않아도 됨 */
 	private String currentPassword;
 }

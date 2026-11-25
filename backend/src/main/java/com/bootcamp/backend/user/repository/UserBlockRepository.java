@@ -29,4 +29,20 @@ public interface UserBlockRepository extends JpaRepository<UserBlock, Long> {
 			    or (ub.blockerUser.userId = :userB and ub.blockedUser.userId = :userA))
 			""")
 	boolean existsActiveBetween(@Param("userA") Long userA, @Param("userB") Long userB);
+
+	/**
+	 * 두 사람이 운송으로 엮인 적이 있는지 (REPORT 14): 한쪽이 요청을 낸(보낸 사람 · 작성자) 운송에
+	 * 다른 쪽이 기사로 지원했거나 배차된 적이 있음. 상태는 상관없음 (취소 · 거절 · 완료 포함). 방향 상관없음
+	 */
+	@Query(value = """
+			select exists (
+			  select 1 from shipments s
+			  join drivers d on d.user_id in (:userA, :userB)
+			  where ((s.sender_user_id = :userA or s.created_by_user_id = :userA) and d.user_id = :userB
+			      or (s.sender_user_id = :userB or s.created_by_user_id = :userB) and d.user_id = :userA)
+			    and (exists (select 1 from shipment_applications a where a.shipment_id = s.shipment_id and a.driver_id = d.driver_id)
+			      or exists (select 1 from shipment_assignments x where x.shipment_id = s.shipment_id and x.driver_id = d.driver_id))
+			)
+			""", nativeQuery = true)
+	boolean existsShipmentBetween(@Param("userA") Long userA, @Param("userB") Long userB);
 }

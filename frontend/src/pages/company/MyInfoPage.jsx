@@ -8,7 +8,7 @@ import { errorMessage } from '../../api/axios'
 import { updateUser } from '../../store/userSlice'
 import PasswordChangeSection from '../../components/account/PasswordChangeSection'
 import WithdrawSection from '../../components/account/WithdrawSection'
-import { PROFILE_MSG, profileFieldOf, savedMessage, validateProfile } from '../../components/account/profileForm'
+import { PROFILE_MSG, profileChange, profileFieldOf, savedMessage, validateProfile } from '../../components/account/profileForm'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { Field, Input, Loading } from '../../components/common/ui'
 import { UnderlineTabs } from '../../components/company/OfficeFilters'
@@ -30,7 +30,7 @@ const SUPPORT_PHONE = null
  * 그 밖의 저장 성공은 오른쪽 아래 알림
  * 불러오기: 내 정보 · 인증 정보를 따로. 인증 정보만 실패하면 인증 탭 안에서만 오류 + 다시 불러오기
  * 포커스: 수정 → 이름 칸, 취소 · 저장 끝 → "수정" 버튼 (body 로 떨어지지 않게)
- * 데이터: getMe() / getMyVerification() / updateMe({ name, email, phone }). 폼 검사는 components/account/profileForm.js
+ * 데이터: getMe() / getMyVerification() / updateMe({ name, email, phone, currentPassword }). 폼 검사는 components/account/profileForm.js
  */
 // 인증 상태 칩: 화주가 할 일이 있는 상태(미승인 · 거절)만 주황 글자
 const ATTENTION = new Set(['NOT_SUBMITTED', 'NOT_APPROVED', 'REJECTED'])
@@ -139,17 +139,17 @@ export default function MyInfoPage() {
     const formEl = e.currentTarget
     setError('')
     const next = { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() }
-    // 이메일(로그인 아이디)을 바꿀 때만 현재 비밀번호 확인 (보안 14-9, 서버도 확인)
-    const needPassword = next.email !== (me.email ?? '')
-    const errs = validateProfile({ ...next, currentPassword: form.currentPassword }, { needPassword })
+    // 이름 · 이메일 · 연락처 중 하나라도 바꾸면 현재 비밀번호 확인 (보안 14-9 · REPORT 9, 서버도 확인)
+    const { changed, emailChanged } = profileChange(me, next)
+    const errs = validateProfile({ ...next, currentPassword: form.currentPassword }, { needPassword: changed, emailChanged })
     if (Object.keys(errs).length) return showFieldErrors(formEl, errs)
 
     // 바뀐 게 없으면 요청 없이 닫기만
-    if (next.name === (me.name ?? '') && next.email === (me.email ?? '') && next.phone === (me.phone ?? '')) return closeEdit()
+    if (!changed) return closeEdit()
 
     setSaving(true)
     try {
-      const res = await updateMe(needPassword ? { ...next, currentPassword: form.currentPassword } : next)
+      const res = await updateMe({ ...next, currentPassword: form.currentPassword })
       dispatch(updateUser({ email: res.data.email, name: res.data.name })) // 사이드바 이름 · 이메일도 바로 바뀌게
       const reverify = me.phoneVerified && !res.data.phoneVerified
       const msg = savedMessage(me, res.data)
@@ -253,14 +253,14 @@ export default function MyInfoPage() {
                 <Field skin="office" label="이메일 (로그인 아이디)" required error={fieldErrors.email}>
                   <Input name="email" type="email" value={form.email} onChange={onChange} required maxLength={255} autoComplete="email" />
                 </Field>
-                {form.email.trim() !== (me.email ?? '') && (
+                <Field skin="office" label="연락처" required error={fieldErrors.phone}>
+                  <Input name="phone" value={form.phone} onChange={onChange} placeholder="010-1234-5678" inputMode="numeric" required />
+                </Field>
+                {profileChange(me, { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() }).changed && (
                   <Field skin="office" label="현재 비밀번호" required hint={PROFILE_MSG.passwordHint} error={fieldErrors.currentPassword}>
                     <Input name="currentPassword" type="password" value={form.currentPassword} onChange={onChange} required autoComplete="current-password" />
                   </Field>
                 )}
-                <Field skin="office" label="연락처" required error={fieldErrors.phone}>
-                  <Input name="phone" value={form.phone} onChange={onChange} placeholder="010-1234-5678" inputMode="numeric" required />
-                </Field>
                 <div className="pt-1">
                   <div aria-live="polite">{willReset && <Notice tone="warn" className="mb-4">이름이나 연락처를 바꾸면 본인인증을 다시 해야 해요.</Notice>}</div>
                   <div className="flex justify-end gap-2">

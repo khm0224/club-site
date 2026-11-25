@@ -17,7 +17,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	boolean existsByEmailIgnoreCase(String email);
 
-	/** JwtAuthFilter 가 요청마다 부름 → 엔티티 대신 칸 2개만 읽음 (S5) */
+	/** JwtAuthFilter 가 요청마다 부름 → 엔티티 대신 필요한 칸만 읽음 (S5). 역할 플래그도 읽어 권한을 토큰이 아닌 DB 값으로 정함 */
 	Optional<TokenState> findTokenStateByUserId(Long userId);
 
 	/**
@@ -32,5 +32,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 		int getTokenVersion();
 
 		UserStatus getStatus();
+
+		boolean isPlatformAdmin();
+
+		boolean isDriver();
 	}
 }

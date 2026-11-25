@@ -37,13 +37,17 @@ public class UserBlockService {
 	private final UserRepository userRepository;
 	private final Clock clock;
 
-	/** 차단하기. 자기 자신 400, 없는 회원 404, 이미 차단 중 409 (동시에 두 번 눌러 ux_user_block_active 에 걸려도 409) */
+	/**
+	 * 차단하기. 자기 자신 400, 없는 회원 404, 이미 차단 중 409 (동시에 두 번 눌러 ux_user_block_active 에 걸려도 409).
+	 * 나와 운송으로 엮인 적 없는 회원도 없는 회원과 같은 404 (REPORT 14): 아무 번호나 넣어 실명을 알아내지 못하게
+	 */
 	public BlockResponse block(Long blockerUserId, BlockRequest req) {
 		Long targetId = req.userId();
 		if (blockerUserId.equals(targetId)) {
 			throw BusinessException.badRequest(SELF);
 		}
 		User target = userRepository.findById(targetId)
+				.filter(u -> userBlockRepository.existsShipmentBetween(blockerUserId, targetId))
 				.orElseThrow(() -> BusinessException.notFound(USER_NOT_FOUND));
 		if (userBlockRepository.findByBlockerUser_UserIdAndBlockedUser_UserIdAndReleasedAtIsNull(blockerUserId,
 				targetId).isPresent()) {
