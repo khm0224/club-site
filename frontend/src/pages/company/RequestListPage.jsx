@@ -191,7 +191,8 @@ export default function RequestListPage() {
       <header className={`flex flex-wrap items-end justify-between gap-3 ${ENTER}`} style={enterDelay(0)}>
         <h1 ref={headingRef} tabIndex={-1} className={`flex items-baseline gap-3 rounded-md text-[24px] font-bold leading-8 text-gray-900 ${FOCUS}`}>
           {STATUS_TITLE[status] ?? '전체 요청'}
-          {data && <span className="text-[16px] font-semibold tabular-nums text-gray-600">{num(total)}건</span>}
+          {/* 건수: 줄 높이를 글자 높이로(leading-none). 제목 줄 높이(32px) 그대로 두어 건수가 들어올 때 제목이 위로 밀리지 않게 */}
+          {data && <span className="text-[16px] font-semibold leading-none tabular-nums text-gray-600">{num(total)}건</span>}
         </h1>
         {/* 인증 전 · 본인인증만 풀림이면 사이드바와 같은 잠긴 모양 (회색 + 자물쇠). 가는 곳은 그대로 등록 화면 (거기서 인증 안내) */}
         <Link to="/company/requests/new" className={officeBtn(locked ? 'locked' : 'primary', 'lg')}>

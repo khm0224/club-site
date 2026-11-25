@@ -193,7 +193,8 @@ export function OfficeHead({ title, count, desc, note, right, back, headingRef, 
         <div className="min-w-0">
           <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`flex flex-wrap items-baseline gap-x-3 rounded-md text-[24px] font-bold leading-8 text-gray-900 ${FOCUS}`}>
             {title}
-            {count != null && <span className="text-[16px] font-semibold tabular-nums text-gray-600">{count}</span>}
+            {/* leading-none: 건수가 들어와도 제목 줄 높이가 그대로 (요청 목록 머리와 같음) */}
+            {count != null && <span className="text-[16px] font-semibold leading-none tabular-nums text-gray-600">{count}</span>}
           </h1>
           {desc && <p className="mt-1 text-[15px] leading-6 text-gray-600">{desc}</p>}
           {note && <p className="mt-0.5 text-[14px] leading-5 text-gray-600">{note}</p>}
