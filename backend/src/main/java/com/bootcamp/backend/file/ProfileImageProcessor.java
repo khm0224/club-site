@@ -31,9 +31,36 @@ import com.bootcamp.backend.common.exception.BusinessException;
  * 4. 큰 사진은 처음부터 줄여서 읽음 (서버 메모리 보호)
  * 5. 휴대폰 사진의 회전 정보(EXIF Orientation)대로 바로 세움
  * 6. 긴 변 512px 로 줄여 새로 그린 JPEG 한 장 → 촬영 위치 등 메타 정보 · 숨은 내용이 모두 사라짐. 원본은 버림
+ * 7. 시간 한도 (REPORT 24): 처리는 전용 작업 스레드(최대 WORKERS 개)에서 하고 요청은 TIME_LIMIT 만 기다림.
+ *    넘으면 400 으로 끝내고, 읽던 쪽은 진행 알림 때마다 마감을 확인해 스스로 멈춤 (스캔이 아주 많은 프로그레시브 JPEG 등)
  */
 @Component
 public class ProfileImageProcessor {
+
+	/** 사진 하나 처리 시간 한도 */
+	public static final java.time.Duration TIME_LIMIT = java.time.Duration.ofSeconds(5);
+	static final int WORKERS = 2;
+	public static final String TOO_SLOW = "사진을 처리하는 데 시간이 너무 오래 걸립니다. 다른 사진으로 올려 주세요.";
+	public static final String BUSY = "사진을 처리하는 요청이 많습니다. 잠시 후 다시 시도해 주세요.";
+
+	private final java.time.Duration timeLimit;
+	private final java.util.concurrent.ExecutorService workers;
+
+	public ProfileImageProcessor() {
+		this(TIME_LIMIT);
+	}
+
+	/** 테스트에서 한도를 줄이려고 */
+	ProfileImageProcessor(java.time.Duration timeLimit) {
+		this.timeLimit = timeLimit;
+		var count = new java.util.concurrent.atomic.AtomicInteger();
+		this.workers = new java.util.concurrent.ThreadPoolExecutor(WORKERS, WORKERS, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+				new java.util.concurrent.ArrayBlockingQueue<>(WORKERS * 4), r -> {
+					Thread t = new Thread(r, "image-decode-" + count.incrementAndGet());
+					t.setDaemon(true);
+					return t;
+				});
+	}
 
 	public static final int MAX_BYTES = 10 * 1024 * 1024;
 	public static final int TARGET_LONG_SIDE = 512;
@@ -59,14 +86,45 @@ public class ProfileImageProcessor {
 		if (input.length > MAX_BYTES) {
 			throw BusinessException.badRequest(TOO_LARGE);
 		}
-		BufferedImage image = readSmall(input);
-		image = applyOrientation(image, ExifOrientation.read(input));
-		BufferedImage resized = resize(image);
-		return new Processed(writeJpeg(resized), "jpg", "image/jpeg", resized.getWidth(), resized.getHeight());
+		long deadline = System.nanoTime() + timeLimit.toNanos();
+		java.util.concurrent.Future<Processed> job;
+		try {
+			job = workers.submit(() -> {
+				BufferedImage image = readSmall(input, deadline);
+				image = applyOrientation(image, ExifOrientation.read(input));
+				BufferedImage resized = resize(image);
+				return new Processed(writeJpeg(resized), "jpg", "image/jpeg", resized.getWidth(), resized.getHeight());
+			});
+		} catch (java.util.concurrent.RejectedExecutionException e) {
+			throw new BusinessException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, BUSY);
+		}
+		try {
+			return job.get(Math.max(0, deadline - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS);
+		} catch (java.util.concurrent.TimeoutException e) {
+			job.cancel(true); // 읽는 쪽은 마감 · 중단 표시를 보고 멈춤
+			throw BusinessException.badRequest(TOO_SLOW);
+		} catch (InterruptedException e) {
+			job.cancel(true);
+			Thread.currentThread().interrupt();
+			throw BusinessException.badRequest(TOO_SLOW);
+		} catch (java.util.concurrent.ExecutionException e) {
+			if (e.getCause() instanceof BusinessException be) {
+				throw be;
+			}
+			if (e.getCause() instanceof RuntimeException re) {
+				throw re;
+			}
+			throw new IllegalStateException(e.getCause());
+		}
 	}
 
-	/** 형식 확인 → 픽셀 수 확인 → 줄여 읽기 */
-	private static BufferedImage readSmall(byte[] input) {
+	@jakarta.annotation.PreDestroy
+	void shutdown() {
+		workers.shutdownNow();
+	}
+
+	/** 형식 확인 → 픽셀 수 확인 → 줄여 읽기. 마감(nanoTime)이 지나거나 작업이 취소되면 읽기를 멈추고 TOO_SLOW */
+	private static BufferedImage readSmall(byte[] input, long deadline) {
 		try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(input))) {
 			Iterator<ImageReader> readers = in == null ? null : ImageIO.getImageReaders(in);
 			if (readers == null || !readers.hasNext()) {
@@ -88,7 +146,13 @@ public class ProfileImageProcessor {
 				// 긴 변이 목표의 2배를 넘으면 건너뛰며 읽음 (예: 4000px → 4칸마다 1칸 = 1000px). 품질은 아래 줄이기에서 맞춤
 				int step = Math.max(1, Math.max(w, h) / (TARGET_LONG_SIDE * 2));
 				param.setSourceSubsampling(step, step, 0, 0);
+				// 읽는 스레드 안에서 받는 진행 알림마다 마감을 확인 → 넘었으면 같은 스레드에서 abort (JPEG 읽기는 다른 스레드의 abort 를 받지 않음)
+				var aborted = new java.util.concurrent.atomic.AtomicBoolean();
+				reader.addIIOReadProgressListener(new DeadlineListener(deadline, aborted));
 				BufferedImage image = reader.read(0, param);
+				if (aborted.get() || System.nanoTime() > deadline || Thread.currentThread().isInterrupted()) {
+					throw BusinessException.badRequest(TOO_SLOW);
+				}
 				if (image == null) {
 					throw BusinessException.badRequest(UNREADABLE);
 				}
@@ -102,6 +166,28 @@ public class ProfileImageProcessor {
 			// 깨진 파일, 자바가 못 읽는 JPEG(CMYK 등)
 			throw BusinessException.badRequest(UNREADABLE);
 		}
+	}
+
+	/** 진행 알림을 받을 때마다 마감 · 취소를 확인해 읽기를 멈춤 */
+	private record DeadlineListener(long deadline, java.util.concurrent.atomic.AtomicBoolean aborted)
+			implements javax.imageio.event.IIOReadProgressListener {
+
+		private void check(ImageReader source) {
+			if (!aborted.get() && (System.nanoTime() > deadline || Thread.currentThread().isInterrupted())) {
+				aborted.set(true);
+				source.abort();
+			}
+		}
+
+		@Override public void sequenceStarted(ImageReader source, int minIndex) { check(source); }
+		@Override public void sequenceComplete(ImageReader source) { }
+		@Override public void imageStarted(ImageReader source, int imageIndex) { check(source); }
+		@Override public void imageProgress(ImageReader source, float percentageDone) { check(source); }
+		@Override public void imageComplete(ImageReader source) { }
+		@Override public void thumbnailStarted(ImageReader source, int imageIndex, int thumbnailIndex) { check(source); }
+		@Override public void thumbnailProgress(ImageReader source, float percentageDone) { check(source); }
+		@Override public void thumbnailComplete(ImageReader source) { }
+		@Override public void readAborted(ImageReader source) { aborted.set(true); }
 	}
 
 	/** 긴 변 512px (작은 사진은 키우지 않음). 투명 PNG 는 흰 바탕에 그림 */

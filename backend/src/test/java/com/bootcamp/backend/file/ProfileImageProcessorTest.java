@@ -129,6 +129,29 @@ class ProfileImageProcessorTest {
 		assertEquals(src, ProfileImageProcessor.applyOrientation(src, 99), "모르는 값이면 그대로");
 	}
 
+	@Test
+	void 처리가_시간_한도를_넘으면_400으로_끝낸다() throws Exception {
+		// REPORT 24: 한도를 아주 짧게 둔 처리기로 큰 무늬 사진 → 기다리지 않고 바로 400
+		BufferedImage img = new BufferedImage(1400, 1400, BufferedImage.TYPE_INT_RGB); // 무늬 PNG 약 6MB (10MB 한도 안)
+		var random = new java.util.Random(1);
+		for (int y = 0; y < img.getHeight(); y++) {
+			for (int x = 0; x < img.getWidth(); x++) {
+				img.setRGB(x, y, random.nextInt());
+			}
+		}
+		byte[] noisy = encode(img, "png");
+		var slow = new ProfileImageProcessor(java.time.Duration.ofMillis(1));
+		long started = System.nanoTime();
+		BusinessException e = assertThrows(BusinessException.class, () -> slow.process(noisy));
+		assertEquals(HttpStatus.BAD_REQUEST, e.getStatus());
+		assertEquals(ProfileImageProcessor.TOO_SLOW, e.getMessage());
+		assertTrue(System.nanoTime() - started < java.time.Duration.ofSeconds(2).toNanos(), "한도가 지나면 바로 돌아옴");
+		slow.shutdown();
+
+		// 보통 한도에서는 같은 사진도 그대로 처리
+		assertEquals(512, processor.process(noisy).width());
+	}
+
 	// ===== 도우미 =====
 
 	private void assertBad(String message, byte[] input) {
