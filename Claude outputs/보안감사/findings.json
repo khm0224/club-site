@@ -1,0 +1,2213 @@
+[
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/common-security/committed-default-jwt-key-forges-any-principal",
+  "title": "Committed default JWT signing key plus claim-derived role lets anyone with the source forge an admin session for any active user",
+  "description": "JwtProvider signs and verifies HS tokens with app.jwt.secret, which falls back to a literal committed at application.properties:36 when JWT_SECRET is unset (backend/.env is only optionally imported, line 72). JwtAuthFilter binds a token to the DB only by status ACTIVE and an integer ver, and builds ROLE_<userType> from the token claim, not from the DB row it already loads. ver starts at 0 and only increments (each login bumps it when single-session is on), so it is a small guessable integer; a mismatch just returns 401 with no lockout. With the default key an attacker mints {sub:<userId>, userType:ADMIN, ver:n} and gets ROLE_ADMIN on /api/admin/settlements (fare change, confirm, pay, hold, cancel), which has no DB admin re-check, and can impersonate any active user on all other endpoints. Report/sanction mutations are not reachable this way for non-admin subjects because AdminGuard re-reads is_platform_admin; forging the sub of the real admin account would pass that too. The owner's doc (docs/보안/비밀값_교체.md:22) states the same risk.",
+  "claimed_root_cause": "The signing key source falls back to a repository literal instead of failing closed, and JwtAuthFilter derives authority from the userType claim even though it already loads the user's row; ver is predictable and unthrottled.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtAuthFilter.java",
+    "line": 66,
+    "scope": "JwtAuthFilter.doFilterInternal",
+    "description": "Token taken from Authorization: Bearer header (preferred) or access_token cookie; any unauthenticated client can send a Bearer header"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/resources/application.properties",
+    "line": 36,
+    "scope": "app.jwt.secret",
+    "description": "Signing key defaults to a committed literal when JWT_SECRET is unset (value not reproduced)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtProvider.java",
+    "line": 89,
+    "scope": "JwtProvider.parse",
+    "description": "Signature verified only against that key; sub, userType and ver claims are then trusted (lines 93-97)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtAuthFilter.java",
+    "line": 88,
+    "scope": "JwtAuthFilter.doFilterInternal",
+    "description": "Only DB status (line 84) and token_version are compared; a wrong ver gives 401 with no throttling"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtAuthFilter.java",
+    "line": 112,
+    "scope": "JwtAuthFilter.doFilterInternal",
+    "description": "Authority ROLE_<userType> built from the token claim"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/config/SecurityConfig.java",
+    "line": 92,
+    "scope": "SecurityConfig.filterChain",
+    "description": "/api/admin/** gated only by hasRole(ADMIN)"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/settlement/controller/AdminSettlementController.java",
+    "line": 40,
+    "scope": "AdminSettlementController.changeFare",
+    "description": "POST /api/admin/settlements/{id}/fare changes fare with no principal parameter or DB admin re-check (confirm line 46, pay line 51 likewise)"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 36,
+    "description": "app.jwt.secret has an in-repo default; comment at lines 34-35 says it is temporary and must be removed before deployment"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtProvider.java",
+    "line": 34,
+    "description": "HMAC key derived directly from the property bytes; only a 32-byte length check (line 31), no rejection of the committed default"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/User.java",
+    "line": 114,
+    "description": "token_version initialised to 0; only incremented thereafter (line 125)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 151,
+    "description": "Each login bumps token_version by one, so ver approximates the login count and stays a small integer"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/report/service/AdminGuard.java",
+    "line": 26,
+    "description": "Only report/sanction mutations re-check is_platform_admin and status in the DB"
+   },
+   {
+    "file": "docs/보안/비밀값_교체.md",
+    "line": 22,
+    "description": "Owner doc confirms the JWT_SECRET default is a committed temporary key and that knowing it allows minting admin tokens"
+   },
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 72,
+    "description": "backend/.env import is optional, so a missing env file silently falls back to the committed key"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Whether any deployed or shared-DB-backed instance runs without JWT_SECRET (on the committed default) is not source-visible; no deployment config exists in the repository",
+   "Who can read the repository or its history is not source-visible (owner doc line 20 says the remote is private)"
+  ],
+  "validation_plan": {
+   "local": "Ver18SpringTest-based test under backend/src/test/java/com/bootcamp/backend/common/security/ with no JWT_SECRET set: construct a JwtProvider from the resolved default app.jwt.secret, mint a token for a seed COMPANY user id with userType=ADMIN and that user's current token_version (read via JdbcTemplate), send POST /api/admin/settlements/{seedSettlementId}/fare with a Bearer header and a valid fareAmount on a PENDING dummy settlement, and assert 2xx (vulnerable) versus 401/403 after the fix (no default key, and authority derived from the DB row).",
+   "deployment": "Owner confirms every running instance sets JWT_SECRET to a unique high-entropy value distinct from the committed default (for example by checking startup fails without it after the fix), and rotates the key if any instance ever ran on the default."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/config/committed-remote-db-credentials-default",
+  "title": "Remote Supabase DB URL, user and password committed as config defaults",
+  "description": "spring.datasource.url, username and password default to a remote Supabase pooler and its credentials in the current tree and in git history. The owner doc says these are the real values and that rotation has not happened. Anyone with repository, history, archive or screen-share access can connect directly to the shared DB, read personal data and password hashes, set is_platform_admin, or change settlement amounts, bypassing every application control. Any instance started without DB_* variables or backend/.env also connects silently to that shared DB. The owner doc records the remote as private, which narrows but does not remove the audience.",
+  "claimed_root_cause": "Live credentials used as property-placeholder defaults (application.properties:7-9) instead of required environment values that fail closed.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/resources/application.properties",
+    "line": 7,
+    "scope": "spring.datasource.url",
+    "description": "Default points to a remote Supabase pooler host (value not reproduced)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/resources/application.properties",
+    "line": 8,
+    "scope": "spring.datasource.username",
+    "description": "Committed default DB user (value not reproduced)"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/resources/application.properties",
+    "line": 9,
+    "scope": "spring.datasource.password",
+    "description": "Committed default DB password (value not reproduced)"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "docs/보안/비밀값_교체.md",
+    "line": 21,
+    "description": "Owner doc states the DB_URL/DB_USERNAME/DB_PASSWORD defaults hold real values, also present in older commits"
+   },
+   {
+    "file": "docs/보안/비밀값_교체.md",
+    "line": 20,
+    "description": "Owner doc records the remote repository as private (checked 2026-11-19), so exposure depends on who has access"
+   },
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 5,
+    "description": "Comment acknowledges the defaults must be removed before deployment"
+   },
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 72,
+    "description": "backend/.env import is optional, so missing env values fall back to the committed credentials instead of failing"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Whether the committed password is still valid on the Supabase project, and who can read the repository or its history, are not source-visible; the audit must not test the live credential"
+  ],
+  "validation_plan": {
+   "local": "Spring Boot property-resolution test (no datasource connection) that loads application.properties with no DB_* variables and no backend/.env and asserts the resolved spring.datasource.password and url are non-empty and point to a non-local host (fail-open fallback); after the fix, expect a placeholder resolution failure at startup.",
+   "deployment": "Owner checks in the Supabase dashboard whether the database password was reset after the commit that introduced it, rotates it if not, reviews Supabase connection logs for unknown clients, and confirms repository visibility and collaborator list."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/db/public-tables-without-rls-data-api-path",
+  "title": "27 public-schema tables on the shared Supabase project have no RLS and no grant revocation",
+  "description": "The schema (29 tables) enables RLS only on reports and user_sanctions. The other 27 public tables, including users (password_hash, phone, is_platform_admin), settlements and shipments, have no RLS, and the repository contains no REVOKE, GRANT or ALTER DEFAULT PRIVILEGES statement. If the shared Supabase project's Data API exposes the public schema and the anon/authenticated roles keep Supabase's default table privileges, anyone holding the project's anon/publishable key could read or modify these rows over PostgREST without the DB password, for example setting users.is_platform_admin, which AdminGuard trusts. No anon/publishable key, Supabase client or Data API usage exists anywhere in the repository or its history markers checked, so the set of lower-trust key holders is not established from source. The secret rotation runbook covers only the DB password and JWT_SECRET.",
+  "claimed_root_cause": "Tables are created through the Supabase SQL Editor (which applies Supabase's default anon/authenticated privileges) without ENABLE ROW LEVEL SECURITY or REVOKE; the app's JDBC owner role bypasses RLS, so nothing in the app enforces or tests RLS.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "docs/테스트/postman테스트.md",
+    "line": 16,
+    "scope": "Schema provisioning on a Supabase project (the Data API entrypoint itself is outside the repository)",
+    "description": "The schema SQL is applied through the Supabase SQL Editor, so tables are owned by postgres under Supabase default privileges; the actual lower-trust entrypoint would be the project's PostgREST Data API, which is not source-visible"
+   },
+   {
+    "kind": "propagation",
+    "file": "db/화물_ver19.sql",
+    "line": 17,
+    "scope": "CREATE TABLE users",
+    "description": "password_hash (:20), phone (:22) and is_platform_admin (:26) are in public with no RLS"
+   },
+   {
+    "kind": "propagation",
+    "file": "db/화물_ver19.sql",
+    "line": 1275,
+    "scope": "RLS state",
+    "description": "Comment records the RLS state observed on the shared DB; only reports and user_sanctions get RLS (:1276-1277), with no policies"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/report/service/AdminGuard.java",
+    "line": 26,
+    "scope": "AdminGuard.requireAdmin",
+    "description": "Admin authority for report/sanction actions comes from users.is_platform_admin, which a Data API write could change"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "db/화물_ver19.sql",
+    "line": 7,
+    "description": "Header states 29 tables; header line :11 notes RLS on, no policy, only for reports/sanctions"
+   },
+   {
+    "file": "db/ver18_to_ver19.sql",
+    "line": 71,
+    "description": "The migration enables RLS on reports and user_sanctions only (:71-72); no policy, REVOKE or GRANT anywhere in db/"
+   },
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 8,
+    "description": "The DB_USERNAME default reveals the Supabase project ref (value not reproduced); the anon key is not derivable from it"
+   },
+   {
+    "file": "docs/보안/비밀값_교체.md",
+    "line": 39,
+    "description": "The runbook rotates only the DB password (:39) and JWT_SECRET (:40); Supabase API keys are not mentioned"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Not visible in source: whether the project's Data API is enabled and exposes the public schema",
+   "Not visible in source: whether anon/authenticated still hold the default table privileges on public in the shared project",
+   "Not visible in source: who holds the anon/publishable key; it is not committed and no client in the repository uses it, so a lower-trust caller is not established"
+  ],
+  "validation_plan": {
+   "local": "In a sandbox, against a local or embedded Postgres with dummy roles anon and authenticated, apply ALTER DEFAULT PRIVILEGES equivalent to Supabase's defaults for the postgres owner, then apply db/화물_ver19.sql. Under SET ROLE anon, show that SELECT on users and UPDATE of users.is_platform_admin succeed, while reports and user_sanctions return zero rows.",
+   "deployment": "The project owner opens the Supabase Dashboard Security Advisor (lint rls_disabled_in_public) and Settings > Data API exposed schemas, runs SELECT grantee, privilege_type, table_name FROM information_schema.role_table_grants WHERE table_schema='public' AND grantee IN ('anon','authenticated'), and lists where the anon/publishable key has been distributed. Do not probe the REST endpoint."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/db/seed-platform-admin-known-password",
+  "title": "Seed platform-admin account with a password published in the repo",
+  "description": "The seed SQL (ver18 and ver19) creates admin@test.com with is_platform_admin=true and status ACTIVE. The plaintext behind its BCrypt hash is named in the seed comment and exported as DEMO_PASSWORD in frontend source (rendered on the login page in dev builds). The owner doc says the shared DB's seed accounts use that published password. Anyone who has read the repo can log in through POST /api/auth/login as platform admin on any server backed by that DB and use all /api/admin/** routes, including AdminGuard-protected report/sanction actions, since the DB flag is genuinely set.",
+  "claimed_root_cause": "Seed/demo credentials, including a platform-admin account, are loaded into a shared, long-lived database instead of only throwaway local databases.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/controller/AuthController.java",
+    "line": 61,
+    "scope": "AuthController.login",
+    "description": "Unauthenticated POST /api/auth/login with admin@test.com and the published password"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 132,
+    "scope": "AuthServiceImpl.login",
+    "description": "BCrypt match against the seed hash succeeds for the published plaintext"
+   },
+   {
+    "kind": "propagation",
+    "file": "db/화물_ver18_seed.sql",
+    "line": 37,
+    "scope": "users seed",
+    "description": "admin@test.com inserted with is_platform_admin=true, ACTIVE"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 154,
+    "scope": "AuthServiceImpl.login",
+    "description": "Token issued with userType ADMIN derived from the DB flag"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/config/SecurityConfig.java",
+    "line": 92,
+    "scope": "SecurityConfig.filterChain",
+    "description": "Logged-in admin gets /api/admin/** (settlements, reports, sanctions, recurring generation)"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "frontend/src/components/auth/demoAccounts.js",
+    "line": 8,
+    "description": "DEMO_PASSWORD plaintext committed (value not reproduced); shown on LoginPage when import.meta.env.DEV (LoginPage.jsx:49)"
+   },
+   {
+    "file": "db/화물_ver18_seed.sql",
+    "line": 27,
+    "description": "Comment names the plaintext behind the seed BCrypt hashes (value not reproduced)"
+   },
+   {
+    "file": "db/화물_ver19_seed.sql",
+    "line": 38,
+    "description": "Same admin row with is_platform_admin=true in the ver19 seed"
+   },
+   {
+    "file": "docs/보안/비밀값_교체.md",
+    "line": 23,
+    "description": "Owner doc states the shared DB's seed admin and test accounts use the published password"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Whether the shared Supabase DB or any deployed DB still contains admin@test.com with the seed hash, and which servers reachable by others use that DB, is not source-visible; the audit must not log in to any shared instance"
+  ],
+  "validation_plan": {
+   "local": "Ver18SpringTest on the embedded Postgres loaded with db/화물_ver18_seed.sql: POST /api/auth/login with admin@test.com and DEMO_PASSWORD, expect 200 with userType ADMIN, then GET /api/admin/settlements with the issued cookie and expect 200.",
+   "deployment": "Owner runs a read-only query on the shared/deployed DB for is_platform_admin=true users whose password_hash equals the seed hash (or whose email is admin@test.com), then changes the password or removes the account and bumps token_version."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/file/profileimageprocessor-unbounded-jpeg-scan-decode-work",
+  "title": "Image upload decode work not bounded by scan count or time (progressive JPEG amplification)",
+  "description": "ProfileImageProcessor caps the input size (10MB for driver uploads, 5MB for vehicle photoData) and the declared header dimensions (at most 20000 per side, at most 1e8 pixels). It then calls reader.read(0, param) with only setSourceSubsampling applied. It sets no progressive-pass bound (setSourceProgressivePasses), no scan-count pre-check, and no decode deadline or bounded executor. For progressive JPEGs, the JDK JPEGImageReader (bundled libjpeg) may allocate a whole-image coefficient buffer proportional to the declared pixel count, and may run a full-image output pass per scan. Source subsampling may not reduce the per-scanline libjpeg work. A small file declaring about 1e8 pixels with many tiny scans could therefore make one request do roughly scans x pixels of CPU work and hold hundreds of MB of native memory. Any self-registered DRIVER (POST /api/drivers/me/profile-image, free signup) can reach it, and so can an approved-company ADMIN via vehicle photoData. Concurrent requests would compete for the shared CPU, request threads, and process memory serving all users. Whether this amplification actually occurs is decoder behavior that cannot be seen in the repository.",
+  "claimed_root_cause": "The processor bounds only transfer size and declared dimensions; it does not bound progressive scan/pass count, does not set a progressive pass range, has no decode deadline or concurrency limit, and MAX_PIXELS (1e8) permits very large per-pass and buffer work for a small compressed input.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/controller/DriverProfileImageController.java",
+    "line": 32,
+    "scope": "POST /api/drivers/me/profile-image",
+    "description": "Authenticated DRIVER (SecurityConfig:82) uploads a multipart file; also reachable through CompanyVehiclePhotoStore.save:32 for company ADMINs"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/DriverProfileImageService.java",
+    "line": 50,
+    "scope": "DriverProfileImageService.upload",
+    "description": "Raw bytes (up to 10MB) passed to processor.process before any DB work"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/file/ProfileImageProcessor.java",
+    "line": 84,
+    "scope": "ProfileImageProcessor.readSmall",
+    "description": "Only header width/height checked against MAX_SIDE/MAX_PIXELS"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/file/ProfileImageProcessor.java",
+    "line": 87,
+    "scope": "ProfileImageProcessor.readSmall",
+    "description": "Default ImageReadParam: progressive pass range left unbounded; only source subsampling set at line 90"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/file/ProfileImageProcessor.java",
+    "line": 91,
+    "scope": "ProfileImageProcessor.readSmall",
+    "description": "reader.read decodes the full stream (all scans) on the request thread with no deadline"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/file/ProfileImageProcessor.java",
+    "line": 42,
+    "description": "MAX_PIXELS = 100_000_000L is the only work bound besides byte size"
+   },
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 20,
+    "description": "spring.servlet.multipart.max-file-size=10MB"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/config/SecurityConfig.java",
+    "line": 82,
+    "description": "/api/drivers/** requires only ROLE_DRIVER"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 101,
+    "description": "signupDriver creates DRIVER principals with no verification or throttle"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehiclePhotoStore.java",
+    "line": 32,
+    "description": "Same processor used for company vehicle photoData (5MB cap)"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Whether the deployed JDK's JPEGImageReader performs one full output pass per progressive scan, whether source subsampling reduces libjpeg work, whether it tolerates thousands of tiny scans, and how much native memory it allocates for a 1e8-pixel progressive image are library behaviors not visible in repository source",
+   "Deployed request timeouts, container CPU/memory limits, Tomcat thread counts, and proxy body/time caps are not in the repository"
+  ],
+  "validation_plan": {
+   "local": "In a sandbox with CPU, memory, and wall-clock limits and no network, add a test beside the ProfileImageProcessor tests: generate a small progressive JPEG (for example 2048x2048, then a header declaring about 10000x10000), splice in K duplicated minimal AC-refinement scans before EOI for K=1,10,100,1000, keep the file size near constant, attach an IIOReadUpdateListener pass counter, and measure processor.process wall time and RSS under assertTimeoutPreemptively. Time growing linearly in K, or large native RSS at constant file size, confirms the amplification. Regression after a fix: bound passes (setSourceProgressivePasses(0,1) or a pre-scan that counts SOS markers), lower MAX_PIXELS, and run decoding in a bounded executor with a deadline.",
+   "deployment": "Owner checks the effective JDK version, container CPU/memory limits, Tomcat max threads, and proxy request-time and body-size limits to judge blast radius. Read-only inspection; do not upload crafted images to production."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/recurring/preferred-driver-unbound",
+  "title": "Recurring preferredDriverId accepts any platform driver and echoes the driver's name",
+  "description": "A COMPANY user who owns a verified template (for create) or any existing rule of their own (for PATCH) can set preferredDriverId to any driverId. The server accepts every approved driver whose account is ACTIVE. The response returns preferredDriverName, and an invalid id gives 400 instead of 200. Because driver_id is a sequential IDENTITY column, the shipper can walk driverIds to list the real names of all approved active drivers. The same binding also makes each generated run send a RECURRING_OFFER notification and offer to an unrelated driver, provided EligibilityService passes. The UI only offers the template's assigned driver, and the sibling direct-assignment path limits driverId to the company's own active drivers.",
+  "claimed_root_cause": "RecurringService.preferredDriver() looks the driver up by raw id with driverRepository.findById. It checks only isApproved and ACTIVE status. Nothing ties the driver to the template's assignment, to the caller, or to the caller's company. RecurringResponse.from then returns the bound driver's users.name to the caller.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/controller/RecurringController.java",
+    "line": 57,
+    "scope": "RecurringController.update",
+    "description": "PATCH /api/recurring/{recurringId} (hasRole COMPANY) with a caller-chosen preferredDriverId in RecurringUpdateRequest"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/service/RecurringService.java",
+    "line": 84,
+    "scope": "RecurringService.update",
+    "description": "After myRule() locks the rule and checks isOwnedBy (lines 122-128), calls preferredDriver(req.preferredDriverId())"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/service/RecurringService.java",
+    "line": 161,
+    "scope": "RecurringService.preferredDriver",
+    "description": "driverRepository.findById(driverId); line 162 checks only isApproved and that the user is ACTIVE"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/service/RecurringService.java",
+    "line": 85,
+    "scope": "RecurringService.update",
+    "description": "rule.changeSchedule(..., preferred) binds the arbitrary driver to the rule"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/dto/RecurringResponse.java",
+    "line": 28,
+    "scope": "RecurringResponse.from",
+    "description": "Returns preferredDriver.getUser().getName() to the shipper"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/service/RecurringService.java",
+    "line": 162,
+    "description": "Only approved and ACTIVE checks; nothing about relationship, company or assignment"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/service/RecurringService.java",
+    "line": 67,
+    "description": "create() uses the same unbound preferredDriver() lookup"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/Driver.java",
+    "line": 40,
+    "description": "driverId is an IDENTITY-generated value, and db/화물_ver19.sql line 45 makes it GENERATED ALWAYS AS IDENTITY, so ids can be enumerated in order"
+   },
+   {
+    "file": "frontend/src/pages/company/RecurringCreatePage.jsx",
+    "line": 115,
+    "description": "UI sends only the template's assigned driver.driverId, or null"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/DirectAssignmentServiceImpl.java",
+    "line": 93,
+    "description": "Sibling path binds driverId to the sender company's active drivers (findActiveDriverUserId) or rejects with NOT_OUR_DRIVER"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/service/RecurringOfferService.java",
+    "line": 80,
+    "description": "Each generated run's slot-1 shipment sends a RECURRING_OFFER notification to the bound driver when eligibility passes"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Product owner must confirm that driver names are not meant to be a platform-wide directory for shippers, and that shippers are not meant to name any platform driver as a recurring preferred driver"
+  ],
+  "validation_plan": {
+   "local": "Ver18SpringTest under backend/src/test/java/com/bootcamp/backend/recurring/. Act as a seed COMPANY shipper S with a verified template shipment. POST /api/recurring with preferredDriverId=null, then PATCH /api/recurring/{id} with preferredDriverId set to a seed approved ACTIVE driver D who has no assignment, application or company link with S. Today this should return 200 with data.preferredDriverName equal to D's name; the expected result is 400. Also PATCH with a non-existent driverId and expect 400, which shows the existence oracle. Then run generation for a date where D is eligible and assert that a RecurringShipmentOffer and a RECURRING_OFFER notification exist for D.",
+   "deployment": "The owner checks two things. First, whether production driver_id values are dense and sequential. Second, whether any other shipper-facing endpoint already shows every approved driver's name; if one does, the name-disclosure part of this finding loses weight but the unsolicited-offer part remains."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/recurring/preferred-offer-ignores-user-block",
+  "title": "Recurring preferred-driver offers bypass the two-way user block",
+  "description": "UserBlockService says a block applies both ways. The recurring flow never checks blocks. It does not check when a preferred driver is bound (RecurringService.preferredDriver), and it does not check when offerIfPreferred creates the offer on each run, because EligibilityService does not consult blocks. So a driver D who blocked shipper S, or whom S blocked, can still be named, or stay bound from before the block. Every run then creates a pending offer to D, sends D a RECURRING_OFFER notification, and lists the offer, with S's full pickup and delivery addresses and fare, under GET /api/offers/me. Only accept is blocked, at RecurringOfferAcceptance line 77. Every other path that puts a shipment in front of a driver filters on isBlockedBetween.",
+  "claimed_root_cause": "isBlockedBetween is missing from RecurringService.preferredDriver() and from RecurringOfferService.offerIfPreferred(). Every sibling path that shows a request to a driver or binds one calls it: the open listing, application review, direct assignment and its candidate list, accept, and offer acceptance.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/controller/RecurringController.java",
+    "line": 50,
+    "scope": "RecurringController.create",
+    "description": "POST /api/recurring (hasRole COMPANY), with a blocked driver as preferredDriverId. PATCH at line 57 works the same way."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/service/RecurringService.java",
+    "line": 157,
+    "scope": "RecurringService.preferredDriver",
+    "description": "Only approved and ACTIVE checks; no isBlockedBetween"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/service/RecurringRunCreator.java",
+    "line": 99,
+    "scope": "RecurringRunCreator.create",
+    "description": "Each run's slot-1 shipment calls offerIfPreferred(rule, shipment)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/service/RecurringOfferService.java",
+    "line": 68,
+    "scope": "RecurringOfferService.offerIfPreferred",
+    "description": "Gate is only ACTIVE status plus EligibilityService.evaluate, which never calls UserBlockService; line 79 saves the offer"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/service/RecurringOfferService.java",
+    "line": 80,
+    "scope": "RecurringOfferService.offerIfPreferred",
+    "description": "Sends a RECURRING_OFFER notification to the blocked driver; GET /api/offers/me (myOffers, line 133) lists the offer"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserBlockService.java",
+    "line": 22,
+    "description": "Stated contract: a block applies both ways, and requests and applications between the two people are hidden from each other"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/RecurringOfferAcceptance.java",
+    "line": 77,
+    "description": "Block enforced only at accept time"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/DirectAssignmentServiceImpl.java",
+    "line": 106,
+    "description": "Sibling direct assignment rejects blocked drivers"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/ApplicationServiceImpl.java",
+    "line": 96,
+    "description": "Driver-facing open listing filters out shipments from blocked senders"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/recurring/dto/RecurringOfferResponse.java",
+    "line": 17,
+    "description": "Offer listing returns full pickup and delivery addresses and the estimated fare"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)"
+  ],
+  "validation_plan": {
+   "local": "Ver18SpringTest under backend/src/test/java/com/bootcamp/backend/recurring/. Driver D sends POST /api/blocks {userId:S}. Shipper S then sends POST /api/recurring with preferredDriverId=D.driverId; it should be rejected with 400 but is expected to return 201 today. Run generation for a date where D passes EligibilityService. Assert that no RecurringShipmentOffer and no RECURRING_OFFER notification exist for D, and that GET /api/offers/me as D returns an empty list. Repeat with the block created after the binding."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/request/global-quote-route-cache-cap-shared-across-tenants",
+  "title": "Sybil accounts can fill the shared 10000-entry quote cache and block other shippers' quote step",
+  "description": "quoteCache and routeCache are process-wide HashMaps with a global cap of 10000 entries and a per-owner cap of 100. A single-vehicle quote with no cargo items makes no Kakao call: allocations is singletonList(null), FareAllocationOptimizer returns the baseline early, and planVehicleRoutes finds the all-stops key already seeded with the cached route. About 100 free personal accounts, each doing 1 preview and 100 quotes, fill the global quote cache; every other shipper's quote() then returns 409 until the entries expire (quote expiry equals the route's 10-minute TTL), and the attacker can refill continuously at low cost (about 100 previews per 10 minutes). Correction to the hunter's wording: the backend does not strictly require a quote. ShipmentServiceImpl accepts a null quoteId and computes the route server-side. But the shipped RequestCreatePage refuses to submit without a valid quote, so the normal UI registration flow is blocked for all shippers while API-level creation stays possible.",
+  "claimed_root_cause": "The global cache cap is shared across all tenants with no per-tenant reservation, the per-owner limit is keyed on userId, and account creation is free and unthrottled, so the global cap can be consumed by many cheap identities.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/controller/RoadDistanceController.java",
+    "line": 19,
+    "scope": "POST /api/requests/quotes",
+    "description": "ROLE_COMPANY endpoint (SecurityConfig:94); any requester, verified or not"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 165,
+    "scope": "RegistrationQuoteService.planVehicleRoutes",
+    "description": "For allocation null the key is all stops, which planVehicles seeded with the original route (line 148), so no roads.distance call is made"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 95,
+    "scope": "RegistrationQuoteService.quote",
+    "description": "Cap is quoteCache.size() >= 10000 (global, all tenants) or >= 100 per owner"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 96,
+    "scope": "RegistrationQuoteService.quote",
+    "description": "Once the global count is reached, every other owner gets 409 and no quote is stored"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/FareAllocationOptimizer.java",
+    "line": 18,
+    "description": "Baseline containing null (single-vehicle, no items) returns immediately with no cost evaluation"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 24,
+    "description": "TTL of 10 minutes; quote expiresAt is the route's expiresAt (line 91), clean() evicts only expired unreserved entries (line 203)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 93,
+    "description": "Unthrottled, unverified personal signup creates COMPANY principals"
+   },
+   {
+    "file": "frontend/src/pages/company/RequestCreatePage.jsx",
+    "line": 493,
+    "description": "Shipped UI blocks submission without a valid current quote, so quote 409 blocks UI registration"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/ShipmentServiceImpl.java",
+    "line": 152,
+    "description": "Mitigating fact: quoteId is optional; when null, creation recomputes the route via roadRoutes.fromAddresses (line 172), so direct API creation is not blocked"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Whether a deployed proxy or WAF throttles /api/auth/signup/personal, /api/auth/login, or /api/requests/quotes per IP (which would raise the cost of creating and driving about 100 accounts) is not source-visible"
+  ],
+  "validation_plan": {
+   "local": "In a sandbox, unit-test RegistrationQuoteService with a mocked SavedRequestRouteService returning a fixed 2-point AddressRoute, a mocked RoadRouteService, and a fixed Clock: for owners 1..100 call preview() once and quote() 100 times each with Pricing(vehicleCount=1) and no cargo items; then owner 101 calls preview() (succeeds) and quote(), asserting a 409; verify(roads, never()).distance(...). Advance the clock 10 minutes and assert owner 101's quote succeeds (recovery).",
+   "deployment": "Owner checks for upstream per-IP or per-account rate limits on /api/auth/signup/personal and /api/requests/quotes and whether signup has any bot control. Read-only config review; no production load."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/request/kakao-calls-before-route-quote-cap",
+  "title": "Kakao geocode and directions calls run before the route and quote caps",
+  "description": "Any authenticated COMPANY principal, including a free, unverified personal signup (email is not verified, no captcha, no throttle), can call POST /api/requests/road-distance repeatedly. preview() calls routes.resolve() first; with sourceShipmentId null this does 2-3 Kakao Local geocode calls plus 1-2 Kakao Mobility directions calls, and only afterwards checks the 10000-global / 100-per-owner route cap. So a caller over the cap still spends operator Kakao quota on every request, and nothing (rate limit, verification check, per-principal budget) bounds how often a principal may call. quote() has the same order: planVehicles() (which can issue an extra directions call for multi-vehicle plans) runs before the cap at line 95. Unlike request creation, preview/quote do not require phone or company verification (only requireOwner). If the operator's Kakao quota is exhausted, Kakao returns 429/errors and every shipper's route lookup and registration fails until the quota resets.",
+  "claimed_root_cause": "RegistrationQuoteService.preview checks the per-owner/global cap (line 59) only after the paid upstream calls in routes.resolve (line 54), and quote() checks its cap (line 95) after planVehicles (line 88); there is no per-principal rate limit or verification requirement on these endpoints, and account creation is free.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/controller/RoadDistanceController.java",
+    "line": 13,
+    "scope": "POST /api/requests/road-distance",
+    "description": "Authenticated endpoint (SecurityConfig:94 requires ROLE_COMPANY); passes caller-supplied addresses to preview()"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 54,
+    "scope": "RegistrationQuoteService.preview",
+    "description": "routes.resolve() runs before any cap or throttle; only requireOwner (non-null user id) precedes it"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/SavedRequestRouteService.java",
+    "line": 20,
+    "scope": "SavedRequestRouteService.resolve",
+    "description": "With sourceId null, delegates directly to roads.fromAddresses"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RoadRouteService.java",
+    "line": 64,
+    "scope": "RoadRouteService.fromAddresses",
+    "description": "One Kakao geocode HTTP call per address (2-3), then distance() issues 1-2 Kakao directions calls (lines 49-50)"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 59,
+    "scope": "RegistrationQuoteService.preview",
+    "description": "Route cap (10000 global / 100 per owner) is evaluated only after the paid calls have already been made; rejection does not refund or prevent spend"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 88,
+    "description": "quote(): planVehicles (which may call roads.distance at line 173 for a stop subset not already cached) runs before the quote cap at line 95"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 93,
+    "description": "signupPersonal creates a requester (COMPANY) account with only an email-uniqueness check; no verification or throttle"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/config/SecurityConfig.java",
+    "line": 94,
+    "description": "/api/requests/** needs only ROLE_COMPANY; no verification gate or rate-limit filter in the chain"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/ShipmentServiceImpl.java",
+    "line": 186,
+    "description": "Comparable baseline: request creation calls requireRegistrationPermission (verification + suspension) before Kakao calls, but preview/quote have no such gate"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RoadRouteService.java",
+    "line": 101,
+    "description": "Kakao 429 is surfaced as a 502 to the caller, so quota exhaustion fails route lookup for all users"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Operator's Kakao Local/Mobility daily quota, billing mode (free tier vs. paid overage), and any upstream gateway or WAF rate limit on /api/requests/road-distance are not source-visible; these decide whether the effect is shared outage or cost"
+  ],
+  "validation_plan": {
+   "local": "In a sandbox, unit-test RegistrationQuoteService with Mockito mocks of SavedRequestRouteService and a fixed Clock: call preview(1L, null, [\"A\",\"B\"], false) 101 times; assert the 101st throws a 409 BusinessException and verify(routes, times(101)).resolve(...) (spend continues past the cap). Optionally wire a real RoadRouteService with a stub HttpClient counting send() calls to show 3 upstream calls per over-cap request. No real Kakao key or network.",
+   "deployment": "Owner checks the Kakao developer console for the app's daily quota and billing mode for Local address search and Mobility directions, and whether a reverse proxy/WAF in front of the backend rate-limits POST /api/requests/road-distance and /api/requests/quotes per user or IP. Read-only console/config inspection; do not load-test production."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/request/unbounded-cargo-items-optimizer-restore-cpu",
+  "title": "Unbounded cargoItems list drives O(V^2*L) CPU in the fare optimizer per quote request",
+  "description": "Any authenticated COMPANY account (self-registration via /api/auth/** is open, and the quote path checks only that the caller is logged in and owns the routeId) can first POST /api/requests/road-distance with two addresses (one Kakao route lookup, cached for 10 minutes), then repeatedly POST /api/requests/quotes with vehicleCount up to 100 and an unbounded cargoItems array. With L items of quantity 1, CargoAllocation puts each row on exactly one vehicle, so in FareAllocationOptimizer.improve() almost every (row, from, to) iteration calls restore() (an L x V int copy) and then hits the available==0 skip, which does not count toward MAX_EVALUATIONS. About 2000/(2(V-1)) rows are processed before the evaluation cap, i.e. roughly 1000*V restores (about 1e5 for V=100), each copying L*V ints, so total work is about 1000*V^2*L int copies (about 1.1e11 for L=11k, a roughly 1 MB body) plus 2000 evaluate() calls that are each O(L*V). With stopCount=0 every candidate's stop key equals the pre-seeded route key, so no extra Kakao calls happen and the cost is pure request-thread CPU. The per-owner/global quote cache cap is checked only after this work, so repeated requests are not throttled. The registration path (POST /api/requests, phone-verified or approved shipper) reaches the same planVehicles call.",
+  "claimed_root_cause": "No aggregate cardinality bound on cargoItems (QuoteRequest at RegistrationQuoteService:36 and ShipmentCreateRequest:122 have element-level validation only, no @Size) and no app-wide request body or Jackson document limit; the optimizer's work limit counts evaluate()/enumerate() calls, not restore() copies, and restore() runs before the zero-availability skip.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/controller/RoadDistanceController.java",
+    "line": 19,
+    "scope": "POST /api/requests/quotes",
+    "description": "@Valid @RequestBody QuoteRequest; URL rule /api/requests/** hasRole COMPANY (SecurityConfig:94); service only requires a non-null user and route ownership"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 36,
+    "scope": "QuoteRequest.cargoItems",
+    "description": "List<@NotNull @Valid ShipmentCargoItemRequest> with no @Size on the list; Pricing caps vehicleCount at 100 (:30)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 83,
+    "scope": "quote()",
+    "description": "CargoAllocation.allocate builds one row per item; distributeCargo (CargoAllocation:113-129) places a quantity-1 row on a single vehicle, rotating across up to 100 vehicles"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 150,
+    "scope": "planVehicles()",
+    "description": "FareAllocationOptimizer.optimize runs when stopCount<=1; with 2 addresses the only stop key is the pre-seeded empty list (:148), so the cost function never calls Kakao"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/FareAllocationOptimizer.java",
+    "line": 81,
+    "scope": "Search.improve()",
+    "description": "restore() runs before the available==0 continue (:83); each restore copies L rows of V ints (:142-144) and is not counted by exhausted()"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/FareAllocationOptimizer.java",
+    "line": 13,
+    "description": "MAX_EVALUATIONS=2000 and MAX_NODES=20000 (:14); exhausted() (:55) counts only evaluate() and enumerate() calls"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/FareAllocationOptimizer.java",
+    "line": 46,
+    "description": "counts = new int[L][V] with L = total allocated rows; enumeration path (:21) only for total quantity <=12 and <=3 vehicles, so large requests always use improve()"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/RegistrationQuoteService.java",
+    "line": 95,
+    "description": "The per-owner (100) and global (10000) quote cap is checked after planVehicles has already done the work, so it does not throttle repeated requests"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/dto/ShipmentCreateRequest.java",
+    "line": 122,
+    "description": "The same unbounded list on the create path reaches quotes.planVehicles at ShipmentServiceImpl:175 after requireRegistrationPermission (:148)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/dto/ShipmentCargoItemRequest.java",
+    "line": 22,
+    "description": "Per-item bounds only (quantity positive, weight >= 0.01, unloads @Size(max=3) at :30); nothing bounds the number of items"
+   },
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 19,
+    "description": "Only multipart limits are configured (:19-21); no server.tomcat.* or Jackson stream constraint, and WebConfig/SecurityConfig add no body-size filter"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Deployed reverse-proxy body-size limit (if any), request timeout, and JVM core count/thread pool are not visible in the repository, so the real per-request CPU cost and concurrency impact cannot be bounded from source"
+  ],
+  "validation_plan": {
+   "local": "In a sandbox, extend backend/src/test/java/com/bootcamp/backend/request/service/FareAllocationOptimizerTest.java: build the baseline with CargoAllocation.allocate (ONE_WAY, stopCount=0, vehicleCount=100, tonnage 25, L=500/1000/2000 items of quantity 1 and weight 0.01, pickupSeq 0, no unloads) and a constant cost function; instrument or time optimize() under a strict timeout and record that wall time grows roughly linearly with L while evaluations stay <=2000. Then add a Ver18SpringTest HTTP test with Kakao mocked: POST /api/requests/road-distance with two addresses, then POST /api/requests/quotes with 5000 cargoItems and vehicleCount=100, and show it is accepted (200) rather than rejected with 400, recording elapsed time.",
+   "deployment": "The owner checks the reverse proxy's maximum request body size (e.g. client_max_body_size) and request timeout in front of :8080, and the JVM CPU allocation and Tomcat thread count; no requests to deployed endpoints are needed."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/request/unbounded-shipment-free-text-persisted-per-vehicle",
+  "title": "Unbounded shipment memo/description text is persisted once per recruited vehicle in the shared DB",
+  "description": "pickupMemo, deliveryMemo and cargoDescription (and the per-stop memo in ShipmentStopRequest) have no length bound in the DTO, entity or DB (text columns), while the neighbouring notes field is capped at 500 characters. One POST /api/requests by a phone-verified personal shipper or approved-company member with vehicleCount up to 100 writes each string into one shipments row per vehicle. A body of S bytes therefore stores up to about 100x its free text in the shared Supabase DB, limited only by Jackson's default 100M-char string limit and JVM heap, and the data persists until an operator deletes it. The open-shipment list served to every driver (AcceptServiceImpl:114 via ShipmentSummary) includes pickupMemo and deliveryMemo, so the stored text is also re-serialized to other users. Phone verification is mock-backed, so any self-registered personal shipper can become eligible; there is no per-user creation rate limit, only the suspension check.",
+  "claimed_root_cause": "No @Size on the free-text DTO fields and no app-wide body cap, combined with per-vehicle duplication of the request text in persistRegistration/saveVehicleRequest.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/controller/ShipmentController.java",
+    "line": 45,
+    "scope": "POST /api/requests",
+    "description": "@PostMapping create(...) with @Valid @RequestBody ShipmentCreateRequest (:48); /api/requests/** requires ROLE_COMPANY"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/dto/ShipmentCreateRequest.java",
+    "line": 81,
+    "scope": "pickupMemo / deliveryMemo(:113) / cargoDescription(:128)",
+    "description": "No @Size on these fields (notes has @Size(max=500) at :205); vehicleCount allowed up to 100 (:157)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/ShipmentServiceImpl.java",
+    "line": 226,
+    "scope": "persistRegistration()",
+    "description": "Loops once per vehicle plan and calls saveVehicleRequest for each"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/ShipmentServiceImpl.java",
+    "line": 287,
+    "scope": "saveVehicleRequest()",
+    "description": "Copies pickupMemo, deliveryMemo (:298) and cargoDescription (:300) into each Shipment, saved at :331"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/entity/Shipment.java",
+    "line": 143,
+    "description": "pickupMemo, deliveryMemo (:179) and cargoDescription (:189) are columnDefinition text with no length"
+   },
+   {
+    "file": "db/화물_ver19.sql",
+    "line": 279,
+    "description": "pickup_memo, delivery_memo (:290) and cargo_description (:292) are text with no length CHECK (only the OTHER-requires-description CHECK at :346)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/service/ShipmentServiceImpl.java",
+    "line": 186,
+    "description": "requireRegistrationPermission (called at :148, :157, :181) is the strongest gate: approved company or phone-verified personal shipper, not suspended; there is no per-user creation rate limit"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/request/dto/ShipmentStopRequest.java",
+    "line": 45,
+    "description": "Per-stop memo is also unbounded and copied per vehicle (ShipmentServiceImpl:355)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/AcceptServiceImpl.java",
+    "line": 114,
+    "description": "Driver open list maps each representative Shipment through ShipmentListItem/ShipmentSummary, which carries pickupMemo and deliveryMemo (ShipmentSummary:74), so stored text is re-sent to other users"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Supabase plan storage quota and behaviour when it is exceeded, any proxy body cap, JVM heap size, and TOAST compression of the attacker's data are deployment facts not visible in source"
+  ],
+  "validation_plan": {
+   "local": "In a sandbox, add a Ver18SpringTest HTTP test under backend/src/test/java/com/bootcamp/backend/ with a seeded phone-verified personal shipper and mocked Kakao. POST /api/requests with vehicleCount=3, cargoQuantity>=3 and a pickupMemo of 100k random characters. Assert 201 and that 3 shipments rows each have length(pickup_memo)=100000; then GET the driver open list as a seeded driver and record the response size.",
+   "deployment": "The owner checks the Supabase plan storage limit and its read-only/over-quota behaviour, the proxy request body limit, and the JVM heap setting; no probing of deployed endpoints."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/settlement/admin-role-from-token-claim-without-db-recheck",
+  "title": "Demoted platform admin keeps ROLE_ADMIN on settlement and other admin routes because the role comes from the token claim and sliding refresh re-mints it",
+  "description": "ROLE_ADMIN comes from the JWT userType claim. is_platform_admin has no application code path to change it (DB-only), so revoking it is a direct DB edit that does not bump token_version. JwtAuthFilter loads only status and token_version from the DB, and JwtProvider.check re-mints a fresh 120-minute token copying the old userType whenever under 60 minutes remain on a cookie request without X-Client-Idle: 1 (a client-controlled header). Settlement fare change/confirm/pay/hold/cancel, recurring generation and admin read endpoints check only the URL role; only report/sanction mutations call AdminGuard, whose javadoc names exactly this threat. A demoted admin who sends a request at least hourly keeps changing fares and marking settlements PAID with no end; without any refresh the window is still up to 120 minutes.",
+  "claimed_root_cause": "JwtAuthFilter grants authority from the token claim instead of the DB row it already reads; admin settlement and recurring paths lack an AdminGuard-equivalent DB re-check; JwtProvider.check builds the renewed token from the old claims and there is no absolute session lifetime.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtAuthFilter.java",
+    "line": 66,
+    "scope": "JwtAuthFilter.doFilterInternal",
+    "description": "Cookie token issued while the user was admin is accepted"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtAuthFilter.java",
+    "line": 98,
+    "scope": "JwtAuthFilter.doFilterInternal",
+    "description": "Refresh allowed for any cookie request that omits X-Client-Idle: 1 (line 97)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtProvider.java",
+    "line": 76,
+    "scope": "JwtProvider.check",
+    "description": "New token minted with userType and ver copied from the old claims, not from the DB"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtAuthFilter.java",
+    "line": 112,
+    "scope": "JwtAuthFilter.doFilterInternal",
+    "description": "Authority is ROLE_ + token userType; DB read at lines 83-93 covers status and token_version only"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/config/SecurityConfig.java",
+    "line": 92,
+    "scope": "SecurityConfig.filterChain",
+    "description": "Only gate for /api/admin/** is hasRole(ADMIN)"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/settlement/service/SettlementServiceImpl.java",
+    "line": 113,
+    "scope": "SettlementServiceImpl.pay",
+    "description": "Settlement marked PAID with no DB admin check (changeFare at line 99 likewise recalculates fare and payout)"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/User.java",
+    "line": 174,
+    "description": "userType computed from DB flags only when a token is first issued (login), not per request"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/User.java",
+    "line": 69,
+    "description": "platformAdmin field has no setter or mutator in application code; revocation is a raw DB change that does not touch token_version"
+   },
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 39,
+    "description": "refresh-before-expiry-minutes=60 with access-token-minutes=120 (line 37)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/report/service/AdminGuard.java",
+    "line": 14,
+    "description": "Javadoc acknowledges that a demoted admin's old token stays valid and applies the DB re-check only to report/sanction actions"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/settlement/controller/AdminSettlementController.java",
+    "line": 51,
+    "description": "pay endpoint takes no principal and performs no admin re-check"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Whether operators increment users.token_version when clearing is_platform_admin is an operational procedure not visible in source"
+  ],
+  "validation_plan": {
+   "local": "Ver18SpringTest: log in as the seed admin to obtain the access_token cookie, then via JdbcTemplate set is_platform_admin=false without changing token_version; (a) send GET /api/admin/settlements with the cookie and assert 200 (vulnerable); (b) with a cookie token whose expiry is under 60 minutes away (mint via JwtProvider with a short-lived test clock or reduced access-token-minutes) and no X-Client-Idle header, assert a renewed Set-Cookie whose userType is still ADMIN and that POST /api/admin/settlements/{dummyId}/hold with a reason on a dummy settlement succeeds. After the fix expect 403.",
+   "deployment": "Owner confirms the admin (and driver) flag revocation procedure also increments users.token_version, or that no admin has ever been demoted without it."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/settlement/shipper-provided-vehicle-makes-shipper-payee",
+  "title": "Shipper-provided company vehicle makes the shipper company the payee of an outside driver's settlement",
+  "description": "A shipper company can post a COMPANY_PROVIDED (or OPTIONAL) request. For such requests, EligibilityService builds the vehicle pool from the sender company's own vehicles and never requires the driver to be a member of that company. When the shipper selects an outside driver, AssignmentCreator sets carrierCompany to the vehicle's owner company, which is the shipper. The member lookup returns null, but the carrier is kept. On completion, Settlement.pending copies carrierCompany into payeeCompany. As a result, the outside driver's payout (fare minus commission) is labelled payable to the shipper company that paid the fare. The admin settlements page and the driver's settlements page show it as '<shipper company name> 앞으로 지급'.",
+  "claimed_root_cause": "AssignmentCreator derives carrierCompany from vehicle ownership alone. When the driver has no ACTIVE membership in that company, it sets member=null but keeps carrier=owner company. Settlement payee copies carrier without checking that it is a carrier the driver works for or the driver's own business.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/ApplicationReviewServiceImpl.java",
+    "line": 196,
+    "scope": "select application",
+    "description": "Shipper selects an outside driver's COMPANY_PROVIDED application; calls AssignmentCreator.create"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/EligibilityService.java",
+    "line": 155,
+    "scope": "pickVehicle",
+    "description": "Vehicle pool for COMPANY_PROVIDED/OPTIONAL is the sender company's vehicles; no driver membership is required anywhere in evaluate/pickVehicle"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleReservationService.java",
+    "line": 157,
+    "scope": "finalizeVehicle",
+    "description": "Company usage is accepted when the vehicle owner equals the shipment's sender company"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/AssignmentCreator.java",
+    "line": 56,
+    "scope": "create",
+    "description": "carrier = vehicle owner company (the shipper); the member lookup at 57-60 yields null for a non-member driver, but carrier is kept"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/TripServiceImpl.java",
+    "line": 179,
+    "scope": "confirm completion",
+    "description": "Shipper completion confirmation creates the settlement from the assignment"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/settlement/entity/Settlement.java",
+    "line": 104,
+    "scope": "Settlement.pending",
+    "description": "payeeCompany = assignment.carrierCompany, i.e. the shipper company; driverPayoutAmount is attributed to it"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/settlement/entity/Settlement.java",
+    "line": 59,
+    "description": "Intended payee: carrier (운송사) or the driver's own business; NULL = driver personally"
+   },
+   {
+    "file": "db/화물_ver19.sql",
+    "line": 996,
+    "description": "Same payee definition in the schema comment; no CHECK enforces it"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/AssignmentCreator.java",
+    "line": 31,
+    "description": "Design comment: company vehicle = that company plus the driver's ACTIVE membership in it; the code does not require the membership"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/settlement/dto/SettlementResponse.java",
+    "line": 40,
+    "description": "payeeName (company name) is the only payee identity shown to the admin (AdminSettlementsPage.jsx:132) and the driver (SettlementsPage.jsx:81 '... 앞으로 지급'); there are no bank details in the code, so how the payout is executed is outside the repository"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "The product owner must confirm the intended payee when a shipper lends its own vehicle to a non-member driver (the source documents only a carrier or the driver's own business), and whether payouts are actually executed against payee_company_id, which happens outside the repository"
+  ],
+  "validation_plan": {
+   "local": "Inside an approved sandbox, add a Ver18SpringTest-based HTTP test under backend/src/test/java/com/bootcamp/backend/, modelled on CompanyVehicleReservationIntegrationTest.deferredMandatoryCompanyVehicleIsAssignedAndReservedAtSelection. Shipper hwaju@test.com creates a COMPANY_PROVIDED request with its own approved vehicle. Driver choi@test.com, who is not a member of the shipper company, applies and is selected. Run depart/pickup/deliver and the shipper's confirmation. Then assert that settlements.payee_company_id equals the shipper's company_id and that shipment_assignments.company_member_id is NULL.",
+   "deployment": "The owner confirms with finance/ops whether payouts are executed against payeeName/payee_company_id. If they are, the owner runs a read-only query for existing settlements where payee_company_id = shipments.sender_company_id and the assignment's company_member_id is NULL."
+  }
+ },
+ {
+  "verdict": "rejected",
+  "fingerprint": "club-site/user/attempt-limiter-check-then-act-race",
+  "title": "Login, password-reset code and current-password attempt limits are check-then-act and can be exceeded with parallel requests",
+  "description": "The lock state is read before the credential is evaluated and the failure is recorded afterwards, so requests already past the lock check when the 5th failure is recorded are still evaluated. However, every affected check runs inside a @Transactional method, and the repository's only datasource configuration caps the Hikari pool at 2 connections. A request cannot reach the lock check until it holds a connection, so at most 2 evaluations are in flight per path, and the overrun is at most 1 extra guess per lock window (6 instead of 5 per 15 minutes for login and current-password, 6 instead of 5 per hour per reset key).",
+  "claimed_root_cause": "LoginAttemptLimiter/PhoneCodeLimiter/PasswordCheck expose separate check and record calls. Callers check, run slow verification, then record, with no atomic reservation of an attempt slot.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/controller/AuthController.java",
+    "line": 61,
+    "scope": "POST /api/auth/login",
+    "description": "Unauthenticated login"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 123,
+    "scope": "AuthServiceImpl.login",
+    "description": "@Transactional: a pooled DB connection is acquired at transaction begin, before the method body and its lock check run"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 127,
+    "scope": "AuthServiceImpl.login",
+    "description": "Lock checked once, before password evaluation (pure read, LoginAttemptLimiter:45-48)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 132,
+    "scope": "AuthServiceImpl.login",
+    "description": "BCrypt compare runs with no attempt slot reserved"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 136,
+    "scope": "AuthServiceImpl.login",
+    "description": "Failure recorded atomically (ConcurrentHashMap.compute) only after the compare"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 154,
+    "scope": "AuthServiceImpl.login",
+    "description": "Token issued for a correct guess that was already in flight when the lock was set"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 27,
+    "description": "spring.datasource.hikari.maximum-pool-size=2 (commented as a Supabase limit). This is the only datasource pool setting in the repository."
+   },
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 31,
+    "description": "open-in-view=false, so connections are bound only to service transactions"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/LoginAttemptLimiter.java",
+    "line": 45,
+    "description": "isLocked is a pure read. The lock is set only in recordFailure (51-62) via atomic compute."
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/PasswordResetService.java",
+    "line": 69,
+    "description": "Reset confirm is @Transactional. checkNotLocked at 72, compare at 81, recordWrong at 82."
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/PhoneCodeLimiter.java",
+    "line": 86,
+    "description": "checkNotLocked is separate from recordWrong (94-105)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/PasswordCheck.java",
+    "line": 31,
+    "description": "isLocked at 31, BCrypt at 34, recordFailure at 35"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserServiceImpl.java",
+    "line": 26,
+    "description": "Class-level @Transactional covers updateMe and changePassword, which call PasswordCheck"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/WithdrawalService.java",
+    "line": 43,
+    "description": "withdraw is @Transactional and calls PasswordCheck at 47"
+   }
+  ],
+  "reason": "The check-then-act pattern is real, but a visible control bounds it to no meaningful impact. Login (AuthServiceImpl:123), reset confirm (PasswordResetService:69) and every PasswordCheck caller (UserServiceImpl:26, WithdrawalService:43) do the lock check inside a Spring transaction. Each transaction takes one of only 2 Hikari connections (application.properties:27) before the method body runs, so at most 2 evaluations can be in flight per path. The worst case is 1 extra guess per lock window, which does not materially weaken the 5-attempt limit for an 8+ character password or a 6-digit code. A larger burst would need a deployment that overrides the pool size, and nothing in the repository shows one. That would be a new candidate, not this one. Only source inspection was done; no code was executed."
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/user/block-create-discloses-arbitrary-user-name",
+  "title": "POST /api/blocks returns the real name of any user id, so any member can list everyone's names",
+  "description": "Any logged-in user, COMPANY or DRIVER and with no relationship needed, can send POST /api/blocks {userId:N}. The endpoint is covered by anyRequest().authenticated(). The 201 response contains the target's users.name. DELETE /api/blocks/N undoes the block, so walking the sequential user_id values lists every member's name, shows whether an id exists (201 vs 404), and shows whether the account was withdrawn, since withdrawal sets the name to a fixed placeholder. The frontend never calls /api/blocks. Commit 14-2 removed a similar look-up-by-id address.",
+  "claimed_root_cause": "UserBlockService.block accepts any existing userId without requiring a prior relationship such as a shared shipment, application or assignment. It then builds the response from the blocked User entity, including name.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/controller/BlockController.java",
+    "line": 42,
+    "scope": "BlockController.block",
+    "description": "POST /api/blocks; any authenticated principal (SecurityConfig line 105, anyRequest().authenticated()); the body userId is chosen by the caller"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserBlockService.java",
+    "line": 46,
+    "scope": "UserBlockService.block",
+    "description": "Loads the target by id; the only checks are self (400), not found (404) and duplicate (409); there is no relationship check"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserBlockService.java",
+    "line": 53,
+    "scope": "UserBlockService.block",
+    "description": "Saves the block row and returns BlockResponse.from(saved)"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/dto/BlockResponse.java",
+    "line": 11,
+    "scope": "BlockResponse.from",
+    "description": "Response includes blockedUser.getName()"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserBlockService.java",
+    "line": 59,
+    "description": "release() lets the caller undo each probe, so enumeration leaves no active blocks"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserBlockService.java",
+    "line": 68,
+    "description": "getMine (GET /api/blocks) also lists the names of blocked users"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/User.java",
+    "line": 160,
+    "description": "Withdrawal replaces the name with a fixed placeholder, which reveals withdrawal status"
+   },
+   {
+    "file": "db/화물_ver19.sql",
+    "line": 18,
+    "description": "user_id is GENERATED ALWAYS AS IDENTITY, so ids are sequential and easy to walk"
+   },
+   {
+    "file": "backend/src/test/java/com/bootcamp/backend/P6BlockTests.java",
+    "line": 36,
+    "description": "Existing test blocks an unrelated freshly signed-up user and asserts that GET /api/blocks returns that user's name"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Owner must confirm that users.name of unrelated members counts as protected personal data in this product (architecture section 1 lists names as protected)"
+  ],
+  "validation_plan": {
+   "local": "In backend/src/test/java/com/bootcamp/backend/P6BlockTests.java (Ver18SpringTest), sign up two unrelated dummy users A and B, where B is created by newUser and named 'P6테스트', with no shared shipment. As A, send POST /api/blocks {userId:B} and expect 201 with data.name == 'P6테스트'. Then send DELETE /api/blocks/B and expect 200. Also POST with a non-existent id and expect 404, which shows the existence oracle. After the fix, which should either require a relationship or drop name from the create response, the first call should return 404 or a response without the name."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/user/limiter-key-casefold-mismatch",
+  "title": "Attempt-limiter keys use Java lowercase while account lookup uses SQL upper(), so spelling variants of one email get separate attempt budgets",
+  "description": "The login and reset limiters key on email.trim().toLowerCase(Locale.ROOT), but the account is found with findByEmailIgnoreCase, which Spring Data JPA turns into upper(email) = upper(?) in SQL. U+017F (long s) and U+0131 (dotless i) are unchanged by Java lowercase. If the database's ctype maps them to ASCII S/I in upper(), each spelling variant of an email that contains s or i resolves to the same account but has its own 5-attempt counter, and a correct password under any variant logs in. LoginRequest has only @NotBlank, so any variant string is accepted. The password-reset key (PasswordResetService:100) has the same mismatch, so each variant also gets its own request and wrong-code budget, and a real reset code is issued under the variant key because the lookup still matches the user. PasswordCheck keys on userId and is not affected.",
+  "claimed_root_cause": "Rate-limit key canonicalization (Java toLowerCase(ROOT)) differs from identity lookup canonicalization (SQL upper() under the database ctype). The limiter is keyed on the raw submitted string, not on the resolved account.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/controller/AuthController.java",
+    "line": 61,
+    "scope": "POST /api/auth/login",
+    "description": "Unauthenticated login. Email is constrained only by @NotBlank (LoginRequest:11)."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 127,
+    "scope": "AuthServiceImpl.login",
+    "description": "Lock looked up under the variant key"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/LoginAttemptLimiter.java",
+    "line": 69,
+    "scope": "LoginAttemptLimiter.key",
+    "description": "Key = trim + toLowerCase(Locale.ROOT). U+017F and U+0131 stay distinct from s and i."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/repository/UserRepository.java",
+    "line": 16,
+    "scope": "UserRepository.findByEmailIgnoreCase",
+    "description": "Derived IgnoreCase query compares upper() in SQL under the database ctype"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 136,
+    "scope": "AuthServiceImpl.login",
+    "description": "Failure counted under the variant key while the canonical key's lock is never consulted. A correct password under a variant reaches token issue at 154."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/dto/LoginRequest.java",
+    "line": 11,
+    "description": "Login email has @NotBlank only, no format or normalization constraint"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/PasswordResetService.java",
+    "line": 100,
+    "description": "Reset limiter and pending key use the same Java lowercase. The lookup at 53 uses findByEmailIgnoreCase."
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/dto/PasswordResetRequest.java",
+    "line": 10,
+    "description": "@Email on the reset email. Hibernate Validator's email check permits non-ASCII local-part characters."
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/LoginAttemptLimiter.java",
+    "line": 12,
+    "description": "Stated design: limit per lowercased email, 5 failures in 15 minutes"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Whether PostgreSQL upper() maps U+017F/U+0131 to ASCII S/I depends on the deployed database's LC_CTYPE / collation provider (a plain C ctype changes only ASCII), which the source does not show",
+   "The exact SQL that the Spring Data JPA / Hibernate version in use generates for the IgnoreCase derived query must be confirmed as upper(column) = upper(?)"
+  ],
+  "validation_plan": {
+   "local": "In a sandbox, write a Ver18SpringTest LoginLimiterCaseFoldTest. Seed a dummy user 'tester@example.com'. Send 5 wrong-password logins and expect 429 on the 5th. Then send a wrong login as 'te\\u017Fter@example.com' and expect 401, not 429, if the bypass exists. Send the correct password with the variant and expect 200 with a cookie. First record SHOW lc_ctype and SELECT upper(U&'\\017F'), upper(U&'\\0131') on the embedded Postgres, and log the SQL generated for findByEmailIgnoreCase.",
+   "deployment": "The owner runs these read-only queries on the production database: SHOW lc_ctype; SELECT datcollate, datctype, datlocprovider FROM pg_database WHERE datname = current_database(); SELECT upper(U&'\\017F'), upper(U&'\\0131'). If they return 'S' and 'I', the variant budgets apply in production."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/user/login-email-unbounded-limiter-key-retention",
+  "title": "Unauthenticated login keeps arbitrarily large attacker emails in limiter memory with no eviction below 10,000 entries",
+  "description": "POST /api/auth/login is permitAll and binds LoginRequest, whose email has only @NotBlank (no @Size/@Email). For an email with no DB match, AuthServiceImpl.login calls LoginAttemptLimiter.recordFailure(email), which stores the full trimmed/lowercased email string as a ConcurrentHashMap key. Entries are only purged when the map holds more than 10,000 entries, and then only entries older than their 15-minute window/lock. Below 10,000 entries nothing is ever removed, and above it every entry younger than 15 minutes stays. There is no per-key size cap or byte budget. No JSON body limit is configured in the repository: application.properties sets only multipart caps, Tomcat's form-post limit does not apply to JSON bodies, and the bundled jackson-core 3.1.7 defaults StreamReadConstraints.DEFAULT_MAX_STRING_LEN to 100,000,000 chars with DEFAULT_MAX_DOC_LEN = -1 (unlimited). So a modest number of anonymous requests with large unique emails can keep their full size in the shared JVM heap until restart, which affects every user.",
+  "claimed_root_cause": "LoginRequest.email has no length or format bound (sibling PasswordResetRequest uses @Email @Size(max = 255)). LoginAttemptLimiter keys on the raw caller-chosen email and evicts only by a count threshold plus staleness. It has no per-key size limit, no byte budget, and no time-based sweep.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/controller/AuthController.java",
+    "line": 62,
+    "scope": "AuthController.login",
+    "description": "Unauthenticated JSON body bound to LoginRequest with @Valid (/api/auth/** permitAll at SecurityConfig.java:72)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/dto/LoginRequest.java",
+    "line": 11,
+    "scope": "LoginRequest.email",
+    "description": "Only @NotBlank; no length bound"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 136,
+    "scope": "AuthServiceImpl.login",
+    "description": "Unknown email (no DB match at 131) leads to recordFailure(email); the only prior step is trim() at 125, with no length check"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/LoginAttemptLimiter.java",
+    "line": 53,
+    "scope": "LoginAttemptLimiter.recordFailure",
+    "description": "attempts.compute(key(email), ...) inserts an entry whose key is the full email; key() at 68-69 only trims and lowercases"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/LoginAttemptLimiter.java",
+    "line": 58,
+    "scope": "LoginAttemptLimiter.recordFailure",
+    "description": "Stale entries are removed only when attempts.size() > 10,000 (and then only stale ones), so large keys are retained in heap"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/dto/LoginRequest.java",
+    "line": 11,
+    "description": "email: @NotBlank only"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/dto/PasswordResetRequest.java",
+    "line": 11,
+    "description": "Sibling DTO bounds email with @Email (line 10) and @Size(max = 255); the login DTO does not"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/LoginAttemptLimiter.java",
+    "line": 23,
+    "description": "PURGE_THRESHOLD = 10_000 counts entries, not bytes"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/LoginAttemptLimiter.java",
+    "line": 64,
+    "description": "reset(email) only runs on a successful login (AuthServiceImpl:145), which never happens for a fabricated email"
+   },
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 20,
+    "description": "Only multipart size caps are set (lines 20-21). No JSON body or Jackson read constraint is configured, and the bundled jackson-core 3.1.7 defaults to a 100,000,000-char max string length and no document-length limit"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Deployed reverse-proxy/gateway request-body limit (e.g. client_max_body_size) and JVM max heap are not in the repository. They set the per-request size and how many requests exhaust the heap, not whether entries are retained",
+   "Whether the remote Postgres or a pooler rejects a very large bound text parameter in findByEmailIgnoreCase. A DB error would throw before recordFailure and stop that request's retention"
+  ],
+  "validation_plan": {
+   "local": "Inside an approved sandbox, add a Ver18SpringTest-based test under backend/src/test/java/com/bootcamp/backend/ (alongside P1AuthTests). Send POST /api/auth/login three times with JSON {email: 'a'*1_000_000 + '<n>@x.test', password: 'x'}, using a different n each time, and expect 401 each time. Then read the LoginAttemptLimiter bean's private attempts map by reflection and assert it holds 3 entries with key lengths of about 1,000,000 chars. A plain unit test in user/service/LoginAttemptLimiterTest.java, using the package-private Clock constructor, can also show that recordFailure keeps a 1 MB key after the clock moves 1 hour forward while the size stays below 10,000.",
+   "deployment": "The owner checks the proxy/ingress max request body size and the backend JVM -Xmx. Then the owner confirms, using a single request with a dummy address, that a POST /api/auth/login with an email over 255 chars is rejected before it reaches Spring. The fix is @Email @Size(max=255) on LoginRequest.email plus TTL- and size-bounded eviction in LoginAttemptLimiter."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/user/preauth-bcrypt-holds-scarce-db-connection",
+  "title": "Unauthenticated signup and login run BCrypt while holding one of only two DB pool connections",
+  "description": "AuthServiceImpl is @Transactional at class level. With JPA/Hibernate defaults (no provider_disables_autocommit setting in application.properties), the transaction takes a pooled JDBC connection when it begins and keeps it until commit. Unauthenticated signup (/api/auth/signup/personal, /company, /driver) runs existsByEmailIgnoreCase, then BCrypt encode at default cost, then the INSERT, all inside that one transaction. Login runs findByEmailIgnoreCase and then BCrypt matches the same way, but only for existing emails, and each email is capped by the 5-failures-per-15-minutes limiter. The Hikari pool is hard-coded to 2 connections. Signup has no rate limit, and each signup also stores a persistent user row. So a low, steady rate of anonymous signups (roughly the BCrypt time per request across two connections) can keep both connections busy. Every authenticated request then waits, because JwtAuthFilter loads the token state from the DB on each request.",
+  "claimed_root_cause": "CPU-bound BCrypt work runs inside a DB transaction that already holds a pooled connection. This happens on unauthenticated endpoints with no request-rate gate, while the shared pool is set to 2 connections.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/controller/AuthController.java",
+    "line": 50,
+    "scope": "AuthController.signupPersonal",
+    "description": "Unauthenticated POST /api/auth/signup/personal (/api/auth/** permitAll at SecurityConfig.java:72), no rate limit"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 41,
+    "scope": "AuthServiceImpl (class)",
+    "description": "Class-level @Transactional, so the whole signup runs in one transaction that holds a pooled connection from begin to commit"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 198,
+    "scope": "AuthServiceImpl.checkEmailNotUsed",
+    "description": "existsByEmailIgnoreCase query runs on the transaction's connection"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 170,
+    "scope": "AuthServiceImpl.newUser",
+    "description": "passwordEncoder.encode (BCrypt at default cost, SecurityConfig.java:56) runs while that connection is held, before the INSERT at 95"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/resources/application.properties",
+    "line": 27,
+    "scope": "spring.datasource.hikari.maximum-pool-size",
+    "description": "Shared pool of 2 connections is used by every request, including JwtAuthFilter's per-request token-state lookup (JwtAuthFilter.java:83)"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 27,
+    "description": "maximum-pool-size=2 is hard-coded (comment notes a Supabase limit); no connection-timeout or autocommit override is set"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/config/SecurityConfig.java",
+    "line": 56,
+    "description": "new BCryptPasswordEncoder() at default cost"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 132,
+    "description": "Login variant: BCrypt matches runs inside the @Transactional login (123) after the findByEmailIgnoreCase query. It runs only for existing emails, and each email is capped at 5 tries per 15 minutes, but this repeats across many known or enumerable emails"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtAuthFilter.java",
+    "line": 83,
+    "description": "Every authenticated request needs a DB connection (findTokenStateByUserId), so pool saturation affects all users"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Deployed pool size (an environment override of spring.datasource.hikari.maximum-pool-size), any upstream per-IP rate limit, and BCrypt cost/CPU on the deployment host are not in the repository and decide the request rate needed"
+  ],
+  "validation_plan": {
+   "local": "Inside an approved sandbox, add a Ver18SpringTest-based test under backend/src/test/java/com/bootcamp/backend/. Wrap PasswordEncoder with a test bean whose encode blocks on a CountDownLatch. Start 2 concurrent POST /api/auth/signup/personal requests with dummy emails and assert that HikariPoolMXBean.getActiveConnections() == 2 while both are blocked in encode. Then send an authenticated GET /api/users/me with a short spring.datasource.hikari.connection-timeout set in the test properties, and assert that it fails or waits until the latch is released. This uses a deterministic latch, not a load test.",
+   "deployment": "The owner checks the effective Hikari maximum pool size and connection-timeout in the deployed environment, and whether the proxy rate-limits /api/auth/signup/* and /api/auth/login per client. The fix is to hash the password before the transaction starts (or use a non-transactional facade) and add a per-client rate limit to signup."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/user/recovery-phone-change-without-step-up",
+  "title": "Session-only change of the recovery phone bypasses the email-change step-up and enables password-reset account takeover",
+  "description": "Commit 14-9 requires the current password to change the login email, with the stated goal that a logged-in screen alone cannot take the account. The phone number, which is the only password-reset factor, and the name, which phone verification compares against the phone's registered owner, can be changed with the session alone and with no notification. A holder of a victim shipper's (or unapproved driver's) session can PATCH /api/users/me with the same email, their own name and their own phone. They then pass phone verification for that phone, because the owner name now matches. Finally they use the unauthenticated password reset with the victim's email and the new phone. If the reset code is delivered to users.phone, they set a new password, and changePassword invalidates the victim's tokens. Approved drivers cannot rename (UserServiceImpl:84-86), which limits that variant. In the code as shipped, the reset code is only written to the server log, so the last step depends on a real SMS channel.",
+  "claimed_root_cause": "UserServiceImpl.updateMe applies PasswordCheck only when the email differs. Phone and name changes, which control PasswordResetService eligibility (email + verified phone), have no step-up and no notification.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/controller/UserController.java",
+    "line": 48,
+    "scope": "PATCH /api/users/me",
+    "description": "Same email, new name and phone, no currentPassword"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserServiceImpl.java",
+    "line": 70,
+    "scope": "UserServiceImpl.updateMe",
+    "description": "Password confirmation exists only in the email-changed branch (77-80)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserServiceImpl.java",
+    "line": 89,
+    "scope": "UserServiceImpl.updateMe",
+    "description": "changeProfile stores the new name and phone. Verification is cleared (User:196-199) but no step-up or notification happens."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/PhoneVerificationServiceImpl.java",
+    "line": 97,
+    "scope": "PhoneVerificationServiceImpl.confirm",
+    "description": "Attacker verifies the new phone. The owner-name check at 94 passes because the account name was changed to match."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/PasswordResetService.java",
+    "line": 56,
+    "scope": "PasswordResetService.request",
+    "description": "Reset matches the victim's email + verified attacker phone and issues a code"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/PasswordResetService.java",
+    "line": 94,
+    "scope": "PasswordResetService.confirm",
+    "description": "Victim's password is replaced and changePassword invalidates all tokens (User:145-148)"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserServiceImpl.java",
+    "line": 62,
+    "description": "Stated intent: password check on email change so that a logged-in screen alone cannot take the account"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/dto/MyInfoUpdateRequest.java",
+    "line": 32,
+    "description": "currentPassword documented as not needed when only name or phone changes"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserServiceImpl.java",
+    "line": 84,
+    "description": "Only approved drivers are blocked from renaming"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/PasswordResetService.java",
+    "line": 55,
+    "description": "Reset requires only active + phone verified + phone digits match. No other factor is involved."
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/PasswordResetService.java",
+    "line": 65,
+    "description": "The reset code is currently only written to the server log (simulated SMS)"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "The final step needs the reset code to reach the attacker's phone. The source only logs it (PasswordResetService:65), so end-to-end takeover depends on a deployed SMS channel that sends to users.phone.",
+   "With the shipped MockVerifiers, a 'phone the attacker controls' must be a MockRegistry entry. With a real identity verifier, the attacker's real name must match the phone's real owner, which the attacker can satisfy by renaming the account.",
+   "Approved drivers cannot rename, so the scope is shippers and unapproved drivers. The precondition is possession of the victim's live session (the same threat model 14-9 addresses)."
+  ],
+  "validation_plan": {
+   "local": "In a sandbox, write a Ver18SpringTest RecoveryFactorStepUpTest. With only dummy user A's cookie and CSRF token, PATCH /api/users/me {name: <registry owner name of P>, email: A.email, phone: P} without currentPassword and expect 200. POST /api/verifications/phone/request, then /phone/confirm with data.demoCode, and expect phoneVerified true. Unauthenticated, POST /api/auth/password-reset/request {A.email, P}. Capture the code with a test log appender. POST /password-reset/confirm and expect 200. Assert that A's old cookie now gets 401 on GET /api/users/me.",
+   "deployment": "The owner confirms whether production sends the password-reset code by SMS to users.phone, and whether any notification goes to the old phone or email on a profile phone or name change."
+  }
+ },
+ {
+  "verdict": "rejected",
+  "fingerprint": "club-site/vehicle/company-photo-survives-plate-takeover",
+  "title": "Company vehicle photo survives plate takeover and is served to the new owner company",
+  "description": "A company A admin can manually register a NOT_APPROVED company vehicle (any plate) with a photo, stored in company_vehicle_photos keyed only by vehicle_id. When a driver whose registry check passes for that plate registers it, VehicleServiceImpl.register takes over the existing NOT_APPROVED row and changes its owner, possibly to company B, the registry-verified owner via the driver's affiliation. The photo row is not cleared, so company B's admin can list and download the image company A uploaded.",
+  "claimed_root_cause": "company_vehicle_photos is managed outside the JPA lifecycle and keyed only by vehicle_id. VehicleServiceImpl's takeover/reverify path changes owner_type/owner_company without deleting or re-scoping the photo, while CompanyVehicleService authorizes photo reads only by the current owner.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/controller/CompanyVehicleController.java",
+    "line": 35,
+    "scope": "CompanyVehicleController create",
+    "description": "Company A admin POSTs /api/companies/me/vehicles with a manually entered plate and photoData"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 59,
+    "scope": "CompanyVehicleService.create",
+    "description": "Vehicle saved NOT_APPROVED; photo stored for its vehicle_id"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehiclePhotoStore.java",
+    "line": 33,
+    "scope": "CompanyVehiclePhotoStore.save",
+    "description": "Re-encoded image upserted, keyed only by vehicle_id (company-vehicle-photos.sql:2); no owner column"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/VehicleServiceImpl.java",
+    "line": 70,
+    "scope": "VehicleServiceImpl.register",
+    "description": "Existing row with the same plate is locked; it is taken over only if NOT_APPROVED (72) and not in progress (75), and only after the registry/ownership-rule check (82)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/VehicleServiceImpl.java",
+    "line": 190,
+    "scope": "VehicleServiceImpl.applyOwner",
+    "description": "Owner changed to the driver's registry-verified carrier company B; the photo row is untouched"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 92,
+    "scope": "CompanyVehicleService.photo",
+    "description": "Company B admin passes the current-owner check (90) and receives the image A uploaded; imageUrl is also listed at 120"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 57,
+    "description": "Manual company entry is explicitly not proof of ownership; A's row is an unverified claim on a plate whose registry owner turns out to be B"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehiclePhotoStore.java",
+    "line": 32,
+    "description": "Every stored photo is decoded and re-encoded by ProfileImageProcessor (ImageIO re-encode to JPEG, ProfileImageProcessor.java:65,129), so no original file, EXIF/GPS or active content is carried over"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehiclePhotoStore.java",
+    "line": 25,
+    "description": "The new owner can delete the image (empty photoData via update, CompanyVehicleService:75), so a planted image is trivially removable"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 90,
+    "description": "Photo reads stay limited to an ADMIN of the current owner company; when takeover goes to a USER owner, the photo is not served to anyone"
+   }
+  ],
+  "reason": "The stale copy is real, but it has no meaningful cross-boundary impact. The only data that crosses is a re-encoded, metadata-stripped image that company A voluntarily attached to an unverified manual claim on a plate. Takeover only happens after the registry check shows the plate belongs to the driver's carrier company B, so what B receives is A's picture of B's own registered vehicle. The planted image carries no executable content (it is re-encoded as JPEG/PNG) and is shown only in B's own admin vehicle list. B can delete it through the existing update path. A takeover to a driver USER exposes it to no one. No private personal data, credential, financial state or authorization decision depends on the photo. The owner-sensitivity blocker in the hunter record is a product question about a low-value image, not a decisive security fact. Clearing the photo on owner change is a lifecycle hardening item."
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/vehicle/company-self-approve-unverified-plate",
+  "title": "Company admin can self-approve an unverified plate and lock out the real owner",
+  "description": "An ACTIVE ADMIN of an approved company can POST /api/companies/me/vehicles with any well-formed plate not yet in the database, along with any type and tonnage. No VehicleVerifier or ownership rule runs, and the vehicle is saved NOT_APPROVED. The same admin then calls POST /api/companies/me/vehicles/{id}/approve, which sets it to APPROVED. The frontend calls this from CompanyVehiclesPage. A driver who really owns the plate, or a driver of the carrier that really owns it, gets 409 from POST /api/vehicles, because the driver path refuses an existing APPROVED plate. A NOT_APPROVED company row would instead be taken over. Plates are globally unique, so the real owner cannot register the vehicle at all. The company also gets an APPROVED vehicle whose type and tonnage were never checked, and it can offer that vehicle as a provided vehicle on its own requests.",
+  "claimed_root_cause": "CompanyVehicleService.approve() is a self-approval shortcut, commented as temporary until platform document review exists. It promotes a manually entered company vehicle to APPROVED without the registry check and ownership rule that the driver path requires, and VehicleServiceImpl.register treats an APPROVED plate as final ownership.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/controller/CompanyVehicleController.java",
+    "line": 34,
+    "scope": "CompanyVehicleController.create",
+    "description": "POST /api/companies/me/vehicles with an arbitrary plate, type and tonnage"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 54,
+    "scope": "CompanyVehicleService.create",
+    "description": "Only the plate format and that the plate is not already in the database are checked; the vehicle is saved NOT_APPROVED (line 58)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/controller/CompanyVehicleController.java",
+    "line": 37,
+    "scope": "CompanyVehicleController.approve",
+    "description": "POST /api/companies/me/vehicles/{id}/approve by the same admin"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 84,
+    "scope": "CompanyVehicleService.approve",
+    "description": "vehicle.approve(...) runs with no VehicleVerifier and no VehicleOwnershipRule"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/VehicleServiceImpl.java",
+    "line": 73,
+    "scope": "VehicleServiceImpl.register",
+    "description": "The real owner's registration of the plate fails with 409 because the existing row is APPROVED (line 72)"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 57,
+    "description": "Code says manual entry is not proof of ownership and the vehicle should stay NOT_APPROVED until verification passes"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 78,
+    "description": "approve() is marked as temporary company self-approval until platform document review is connected"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 98,
+    "description": "The only gate is being an ACTIVE ADMIN of an approved company"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/VehicleServiceImpl.java",
+    "line": 155,
+    "description": "The driver path requires VehicleVerifier, plus the ownership rule at line 174"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/VehicleServiceImpl.java",
+    "line": 69,
+    "description": "A NOT_APPROVED existing plate would be taken over by a verified driver, so the self-approval is what decides the lockout"
+   },
+   {
+    "file": "frontend/src/pages/company/CompanyVehiclesPage.jsx",
+    "line": 67,
+    "description": "The frontend calls the approve endpoint"
+   },
+   {
+    "file": "db/화물_ver19.sql",
+    "line": 156,
+    "description": "plate_number is UNIQUE NOT NULL"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)"
+  ],
+  "validation_plan": {
+   "local": "In a Ver18SpringTest under backend/src/test/java/com/bootcamp/backend/vehicle/ with dummy data: as the ADMIN of an approved dummy company, POST /api/companies/me/vehicles with a plate that the MockRegistry assigns to a dummy approved driver (own name) or to a different dummy carrier, then POST /{id}/approve and assert verificationStatus APPROVED; then, as that dummy driver, POST /api/vehicles with the same plate and matching registry type and tonnage, and assert 409. Stop there.",
+   "deployment": "The owner confirms whether company self-approval is enabled in production. As a read-only check, they list company-owned vehicles approved by a company member (verified_by_user_id set, owner_type COMPANY) whose plate's registry owner is not that company."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/vehicle/photo-decode-inside-db-transaction",
+  "title": "Company vehicle photo decoded while holding one of two DB pool connections",
+  "description": "CompanyVehicleService is @Transactional at class level. create() runs saveAndFlush and then photos.save. update() takes a SELECT ... FOR UPDATE lock on the vehicle row and then calls photos.save. So in both paths CompanyVehiclePhotoStore.save runs ProfileImageProcessor.process on up to 5MB of caller-supplied base64 image data while the request holds a JDBC connection. The Hikari pool has maximum-pool-size=2. Two concurrent slow decodes by one approved-company ADMIN can hold the whole pool. Every other DB-backed request then waits for a connection, including JwtAuthFilter's per-request token-state lookup, so authenticated traffic for all users stalls or fails at the Hikari connection timeout. The row lock is only on the attacker's own vehicle, so the shared effect comes from the pool. The driver-photo sibling decodes before taking any connection for exactly this reason, and open-in-view is false, so the sibling really avoids the pool. How long the pool is held depends on decode time per input (see the progressive-JPEG candidate) and on the deployed pool size.",
+  "claimed_root_cause": "The image decode sits inside the vehicle create/update transaction instead of before it, unlike the sibling control in DriverProfileImageService, and the connection pool has only 2 connections.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/controller/CompanyVehicleController.java",
+    "line": 41,
+    "scope": "PUT /api/companies/me/vehicles/{id} (also POST at line 33)",
+    "description": "Company member sends JSON with photoData (@Size max 7,000,000 chars); service requires ACTIVE ADMIN of an approved company (CompanyVehicleService:96-98)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 19,
+    "scope": "CompanyVehicleService",
+    "description": "Class-level @Transactional: a connection is bound for the whole create/update call"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 64,
+    "scope": "CompanyVehicleService.update",
+    "description": "findByIdForUpdate executes inside the transaction, so a connection and row lock are held from here"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 75,
+    "scope": "CompanyVehicleService.update",
+    "description": "photos.save called inside the still-open transaction"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehiclePhotoStore.java",
+    "line": 32,
+    "scope": "CompanyVehiclePhotoStore.save",
+    "description": "processor.process decodes the image while the pooled connection is held"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 27,
+    "description": "spring.datasource.hikari.maximum-pool-size=2"
+   },
+   {
+    "file": "backend/src/main/resources/application.properties",
+    "line": 31,
+    "description": "spring.jpa.open-in-view=false, so connections are bound only within transactions; confirms the sibling path holds none during decode"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/DriverProfileImageService.java",
+    "line": 24,
+    "description": "Sibling documents decoding before acquiring a DB connection because the pool has only 2 connections"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/DriverProfileImageService.java",
+    "line": 50,
+    "description": "Sibling runs processor.process outside any transaction"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/CompanyVehicleService.java",
+    "line": 59,
+    "description": "create path also decodes inside the transaction, after saveAndFlush at line 58"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/common/security/JwtAuthFilter.java",
+    "line": 83,
+    "description": "Every authenticated request does a DB lookup (findTokenStateByUserId), so pool exhaustion affects all users"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Deployed pool size and Hikari connection-timeout may be overridden by environment variables; not visible in the repository",
+   "Per-request decode duration for crafted inputs depends on JDK decoder behavior, which decides how long the pool can be held per request"
+  ],
+  "validation_plan": {
+   "local": "In a sandbox, write a Ver18SpringTest-based test under backend/src/test/java/com/bootcamp/backend/vehicle/. Replace ProfileImageProcessor with a @MockitoBean that blocks on a CountDownLatch. Start two concurrent PUT /api/companies/me/vehicles/{id} requests with small valid photoData as an approved-company ADMIN dummy. While the latches are held, assert that an unrelated authenticated GET (for example /api/users/me as a second dummy user) does not complete within a short timeout. Release the latches and confirm recovery. Repeat against POST /api/drivers/me/profile-image to show the sibling does not block.",
+   "deployment": "Owner confirms the effective Hikari maximum-pool-size and connection-timeout in the deployed environment (environment variables or secrets manager). Read-only config inspection."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/verification/carrier-affiliation-auto-active-name-roster",
+  "title": "Driver becomes an ACTIVE carrier affiliate without carrier approval, matched to the roster by name only",
+  "description": "POST /api/verifications/driver (DRIVER role) takes a carrier business number. When all checks pass, it immediately saves an ACTIVE DRIVER membership in that carrier. The only carrier-side check is that the driver's real-name string, with whitespace removed, appears on the carrier's directDrivers or consignees roster. The carrier ADMIN never consents: the PENDING approve/reject flow exists but nothing creates PENDING rows. That name is tied to the driver's phone identity, and license and freight certificate must also match it, so an attacker must be a different licensed person whose name matches a roster entry (a homonym). An ACTIVE affiliation lets the driver register the carrier's still-unregistered company-owned DIRECT vehicles, which are then assigned to them. It also makes the carrier the settlement company on trips with those vehicles. Separately, if no row exists for the carrier number, the driver path creates an APPROVED carrier row with no ADMIN. After that, company signup for that number is refused, so the carrier cannot get an account to manage its drivers.",
+  "claimed_root_cause": "Affiliation is auto-approved: CompanyMember.driverAffiliation goes through activeNow, which sets ACTIVE. The carrier roster binding uses only the person's display name, not a unique identifier (license or certificate number, contract) or the carrier's own approval.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/controller/VerificationController.java",
+    "line": 61,
+    "scope": "VerificationController.applyDriver",
+    "description": "An authenticated DRIVER submits carrierBusinessNumber and affiliationType"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/DriverVerificationServiceImpl.java",
+    "line": 103,
+    "scope": "DriverVerificationServiceImpl.apply",
+    "description": "The carrier check gets only the number, affiliation type and the user's real name"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/verifier/MockVerifiers.java",
+    "line": 182,
+    "scope": "MockVerifiers.verify (CarrierVerifier)",
+    "description": "The roster is matched only by name equality after whitespace is removed (Names.same)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/DriverVerificationServiceImpl.java",
+    "line": 124,
+    "scope": "DriverVerificationServiceImpl.apply",
+    "description": "findOrCreateVerifiedCompany reuses the existing row, or creates an APPROVED carrier row with no ADMIN (line 188)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/DriverVerificationServiceImpl.java",
+    "line": 126,
+    "scope": "DriverVerificationServiceImpl.apply",
+    "description": "Saves the driverAffiliation membership"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/CompanyMember.java",
+    "line": 104,
+    "scope": "CompanyMember.activeNow",
+    "description": "Membership status is set to ACTIVE with no carrier approval (approvedByUser stays null)"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/CompanyMember.java",
+    "line": 91,
+    "description": "driverAffiliation is documented as system auto-approval"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/CompanyMemberService.java",
+    "line": 22,
+    "description": "Comment says PENDING affiliation requests are out of scope; driver verification goes straight to ACTIVE, so the carrier approve/reject flow is never reached"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/verifier/CarrierVerifier.java",
+    "line": 5,
+    "description": "Says the real check would be carrier approval or a consignment contract, and that no public API exists"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/PhoneVerificationServiceImpl.java",
+    "line": 94,
+    "description": "Limiting control: the account name must equal the phone owner's name, so the attacker must truly share the roster name"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/DriverVerificationServiceImpl.java",
+    "line": 140,
+    "description": "Limiting control: the license must be valid under the real name and not used by another approved driver (the freight certificate is checked the same way at line 150)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/rule/VehicleOwnershipRule.java",
+    "line": 68,
+    "description": "An ACTIVE affiliation authorizes registering that carrier's company-owned vehicle"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/vehicle/service/VehicleServiceImpl.java",
+    "line": 215,
+    "description": "A registered company car is assigned to the affiliated driver"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/Company.java",
+    "line": 132,
+    "description": "A carrier row created by the driver path is APPROVED with no ADMIN member"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 68,
+    "description": "Company signup is refused for an APPROVED number"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "CarrierVerifier is a mock. The source does not show what a production carrier check would bind (a contract document, a license or certificate number, or the carrier's confirmation), and that decides whether a same-name collision can be exploited"
+  ],
+  "validation_plan": {
+   "local": "In a Ver18SpringTest under backend/src/test/java/com/bootcamp/backend/verification/service/ with dummy registry data: (1) give a MockRegistry carrier C a directDrivers entry named N, plus a dummy phone, license and freight certificate under N that belong to a second dummy person, not the intended roster member; (2) sign up, phone-verify and POST /api/verifications/driver as DIRECT with C's number; assert APPROVED and an ACTIVE company_members row for C with approved_by_user_id null; (3) POST /api/vehicles with a registry vehicle owned by C with no consignee and assert it is accepted and assigned to that driver; (4) if C had no prior row, assert company signup with C's number returns 409. Stop there.",
+   "deployment": "The owner confirms the intended production proof of carrier affiliation, and whether carrier ADMIN approval (PENDING to ACTIVE) is required before an affiliation becomes ACTIVE."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/verification/company-ownership-by-registry-knowledge",
+  "title": "Company ownership goes to whoever first submits the business's registry facts, evicting other staff",
+  "description": "Anyone can sign up with POST /api/auth/signup/company using another business's valid registration number. If an unverified (NOT_APPROVED) row already exists for that number, the account joins it as an ACTIVE ADMIN+REQUESTER. A COMPANY account that has passed phone verification can then call POST /api/verifications/company. The only ownership proof is the registry's representative name and opening date, both printed on the business registration certificate. Phone verification ties the applicant to the applicant's own name, never to the representative, and the code comment says the applicant does not need to be the representative. The first account to pass gets the company: it becomes APPROVED, every other ACTIVE ADMIN/REQUESTER/DISPATCHER member is set to LEFT, and new company signups with that number get 409. If the number is also a registry carrier, drivers who later verify with it are attached as ACTIVE DRIVER members of the attacker-held row. The attacker ADMIN can then list their name, email and phone through GET /api/companies/me/members?status=ACTIVE. The attacker needs a COMPANY account with phone verification in the attacker's own name, plus the target's number, representative name and opening date. Only businesses not yet verified on the platform can be taken.",
+  "claimed_root_cause": "CompanyVerificationServiceImpl.verify grants ownership on knowledge of three semi-public registry values (business number, representative name, opening date) through BusinessVerifier.verifyAuthenticity. Nothing ties the applicant's verified identity to the representative, and there is no document, possession or out-of-band check. Ownership is first-come and evicts every other shipper-side member.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/controller/AuthController.java",
+    "line": 44,
+    "scope": "AuthController.signupCompany",
+    "description": "Unauthenticated POST /api/auth/signup/company with an arbitrary valid business number"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 87,
+    "scope": "AuthServiceImpl.signupCompany",
+    "description": "The account is attached as ACTIVE ADMIN+REQUESTER to the new or existing NOT_APPROVED row for that number, with no proof of relation"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/controller/VerificationController.java",
+    "line": 68,
+    "scope": "VerificationController.verifyCompany",
+    "description": "POST /api/verifications/company (COMPANY role) passes the representative name and opening date taken from the request"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/CompanyVerificationServiceImpl.java",
+    "line": 75,
+    "scope": "CompanyVerificationServiceImpl.verify",
+    "description": "Ownership is gated only by verifyAuthenticity(number, representativeName, openDate). Phone verification at line 62 is required but is not compared to the representative"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/CompanyVerificationServiceImpl.java",
+    "line": 98,
+    "scope": "CompanyVerificationServiceImpl.verify",
+    "description": "Company is APPROVED (line 88) and every other ACTIVE ADMIN/REQUESTER/DISPATCHER member is set to LEFT"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/DriverVerificationServiceImpl.java",
+    "line": 126,
+    "scope": "DriverVerificationServiceImpl.apply",
+    "description": "Drivers who later affiliate with this carrier number reuse the existing attacker-held row (findOrCreateVerifiedCompany, line 185) and become ACTIVE DRIVER members"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/CompanyMemberService.java",
+    "line": 37,
+    "scope": "CompanyMemberService.list",
+    "description": "The attacker, as ADMIN of the approved company, lists DRIVER members; CompanyMemberResponse lines 16-17 return name, email and phone"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/CompanyVerificationServiceImpl.java",
+    "line": 74,
+    "description": "Comment says the applicant does not need to be the representative"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/verifier/MockVerifiers.java",
+    "line": 146,
+    "description": "verifyAuthenticity compares only the registry representative name (line 146) and opening date (line 149), after the business status check"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/PhoneVerificationServiceImpl.java",
+    "line": 94,
+    "description": "Phone verification ties the phone owner to the account's own name only; nothing ties it to the company representative"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/CompanyVerificationServiceImpl.java",
+    "line": 96,
+    "description": "Every shipper-side member except the verifier is selected for eviction"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 68,
+    "description": "Once the company is APPROVED, signup with that number is refused (409), which locks out the real business"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/dto/CompanyMemberResponse.java",
+    "line": 16,
+    "description": "The member listing returns the driver's name, email and phone"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "The BusinessVerifier in the repository is a mock (MockVerifiers). The source does not show whether a production verifier or an operator review adds a document check or ties the applicant to the representative, and the intended KYB assurance level is a decision for the product owner"
+  ],
+  "validation_plan": {
+   "local": "In a Ver18SpringTest under backend/src/test/java/com/bootcamp/backend/verification/service/ with dummy registry data: (1) sign up account A as COMPANY with a registry business number X that also has a MockRegistry carriers entry; (2) sign up account B as COMPANY with the same X, and phone-verify B under B's own registry name, which differs from X's representative; (3) as B, POST /api/verifications/company with X's registry representative name and opening date; assert status APPROVED, A's company_members row LEFT, and a new company signup with X returning 409; (4) phone-verify and driver-verify a dummy driver on X's directDrivers roster, then as B GET /api/companies/me/members?status=ACTIVE and assert the driver's email and phone are returned. Stop there.",
+   "deployment": "The owner confirms whether production company verification requires a document (for example a registration certificate upload with review), a representative identity match, or operator approval before ownership is granted, and whether the mock BusinessVerifier is used in production."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/verification/company-registry-check-unlimited-attempts-field-oracle",
+  "title": "Company business verification has no attempt limit and reveals which field is wrong",
+  "description": "A COMPANY user who signed up with someone else's not-yet-approved business number (AuthServiceImpl:67-69 refuses only approved numbers and otherwise just adds an ADMIN/REQUESTER membership to the existing row) and passed mock phone verification can call POST /api/verifications/company without limit. Each call stores the guessed open date (and representative name only if sent), runs verifyAuthenticity, and returns 200 REJECTED with a field-specific message: representative-name mismatch is reported before open-date mismatch. If the attacker omits representativeName, the value the legitimate member stored at signup is reused, so only the open date (tens of thousands of candidates) must be enumerated. GET /api/verifications/me also returns the stored representativeName, openDate and last rejection reason to any ACTIVE member. Success approves the company to the attacker, renames it from the registry, and makes the other unverified ADMIN/REQUESTER/DISPATCHER members LEFT and clears the contact (CompanyVerificationServiceImpl:88-101). This differs from the peer company-ownership-by-registry-knowledge candidate: the missing control here is attempt limiting plus a per-field oracle.",
+  "claimed_root_cause": "verify() records each failure only as a rejection reason (Company.reject) with no counter, lockout or limiter, and verifyAuthenticity returns field-specific failure messages to the caller; the only limiters in the codebase cover login and current-password checks.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/controller/VerificationController.java",
+    "line": 67,
+    "scope": "POST /api/verifications/company",
+    "description": "ROLE_COMPANY (SecurityConfig:77); returns 200 even when rejected (:66 comment, :70)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/CompanyVerificationServiceImpl.java",
+    "line": 72,
+    "scope": "verify()",
+    "description": "Stores the guessed openDate and optional representativeName, then calls verifyAuthenticity (:75) with the stored values"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/verifier/MockVerifiers.java",
+    "line": 146,
+    "scope": "verifyAuthenticity()",
+    "description": "Distinct messages for a representative-name mismatch (:147) and an open-date mismatch (:150)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/CompanyVerificationServiceImpl.java",
+    "line": 82,
+    "scope": "verify() failure",
+    "description": "company.reject only sets the reason and returns the check message; retrying is unlimited"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/CompanyVerificationServiceImpl.java",
+    "line": 88,
+    "scope": "verify() success",
+    "description": "company.approve, then the other ACTIVE ADMIN/REQUESTER/DISPATCHER members leave (:98) and the contact is cleared (:100)"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 68,
+    "description": "Signup refuses only approved business numbers; an existing unapproved row gets an added owner membership (:87)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/Company.java",
+    "line": 158,
+    "description": "reject() keeps NOT_APPROVED and has no attempt state"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/Company.java",
+    "line": 140,
+    "description": "applyVerificationInput keeps the previously stored representative name when the request omits it, so only the open date must be guessed"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/MyVerificationServiceImpl.java",
+    "line": 95,
+    "description": "GET /api/verifications/me returns the stored representativeName and openDate (:96) and the rejection reason (:97) to any ACTIVE member"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/verifier/MockVerifiers.java",
+    "line": 36,
+    "description": "The only BusinessVerifier implementation (in-memory MockRegistry), so no external registry rate limit applies"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Whether a real registry adapter or an edge/gateway rate limit will be deployed is not visible in source"
+  ],
+  "validation_plan": {
+   "local": "In a sandbox, add a Ver18SpringTest HTTP test under backend/src/test/java/com/bootcamp/backend/. Seed an unapproved company whose business number exists in the mock registry with two ACTIVE members, and phone-verify the second (attacker) member. Send 20 POST /api/verifications/company calls with wrong open dates and no representativeName and assert each returns 200 REJECTED with the open-date message and no 429. Then send the correct date and assert APPROVED and that the first member is LEFT.",
+   "deployment": "The owner confirms whether any gateway or proxy rate limit covers /api/verifications/company and whether a real registry adapter (with its own limits and non-field-specific responses) replaces MockVerifiers in deployment."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/verification/driver-own-business-reuses-unverified-company-row",
+  "title": "Driver's verified own-business link reuses an unverified company row administered by another account",
+  "description": "Anyone can call unauthenticated POST /api/auth/signup/company with any checksum-valid business number. If no row exists, this creates a NOT_APPROVED company row with the caller-chosen company name, representative, phone and address, plus an ACTIVE ADMIN+REQUESTER membership. If a NOT_APPROVED row already exists, the caller joins it. Later, the real registry owner may pass driver verification with that number as their own business. checkOwnBusiness then deliberately ignores other members of a NOT_APPROVED row, and findOrCreateVerifiedCompany reuses the existing row with only markCarrier(). The row stays NOT_APPROVED, keeps the squatter's name and contact details, keeps the squatter's ADMIN membership, and stays open for more signups, because only APPROVED rows reject them. If no row existed, the same driver path would instead create an APPROVED row with the registry name and no members. All own-vehicle assignments of that driver then carry this row as carrier, and their settlements list it, with the squatter-chosen name, as payee. The sibling company-verification approval renames the row to the registry name, evicts unverified ADMIN/REQUESTER/DISPATCHER members and clears the contact details. The driver path does none of this, so a squatter who later passes company verification (representative name + open date only) becomes sole ADMIN of the driver's own-business row.",
+  "claimed_root_cause": "DriverVerificationServiceImpl.findOrCreateVerifiedCompany reuses an existing NOT_APPROVED row without approving it, renaming it to the registry name, evicting unverified shipper members or clearing their contact details, and checkOwnBusiness deliberately ignores memberships of NOT_APPROVED rows. The sibling CompanyVerificationServiceImpl performs exactly those steps on approval.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/controller/AuthController.java",
+    "line": 44,
+    "scope": "AuthController.signupCompany",
+    "description": "Unauthenticated POST /api/auth/signup/company (/api/auth/** permitAll at SecurityConfig.java:72)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 68,
+    "scope": "AuthServiceImpl.signupCompany",
+    "description": "Only APPROVED rows are rejected; any checksum-valid number can be pre-created or joined"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 87,
+    "scope": "AuthServiceImpl.signupCompany",
+    "description": "Creates the row (name/representative/phone/address from the request at 76-81) or joins the existing one, with an ADMIN+REQUESTER ACTIVE membership"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/DriverVerificationServiceImpl.java",
+    "line": 172,
+    "scope": "checkOwnBusiness",
+    "description": "Other ACTIVE members only block when the existing row is APPROVED; the squatter row passes"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/DriverVerificationServiceImpl.java",
+    "line": 185,
+    "scope": "findOrCreateVerifiedCompany",
+    "description": "Existing row returned as-is (only markCarrier at 191), keeping NOT_APPROVED status, the squatter's name and contact details, and ADMIN members"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/DriverVerificationServiceImpl.java",
+    "line": 128,
+    "scope": "apply",
+    "description": "driver.approve links independentBusinessCompany to that row"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/assignment/service/AssignmentCreator.java",
+    "line": 62,
+    "scope": "create",
+    "description": "Own-vehicle assignments use the driver's independentBusinessCompany as carrier"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/settlement/entity/Settlement.java",
+    "line": 104,
+    "scope": "Settlement.pending",
+    "description": "payeeCompany = squatter-administered row; payeeName (SettlementResponse:40) shows the squatter-chosen company name"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/CompanyVerificationServiceImpl.java",
+    "line": 88,
+    "description": "Sibling approval path renames the row to the registry name and (92-100) evicts unverified ADMIN/REQUESTER/DISPATCHER members and clears the contact details; the driver path does none of this"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/AuthServiceImpl.java",
+    "line": 85,
+    "description": "Joining an existing NOT_APPROVED row changes nothing on it, so the first squatter's name and contact details persist; because the reused row stays NOT_APPROVED, more accounts can keep joining it as ADMIN after the driver links it"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/DriverVerificationServiceImpl.java",
+    "line": 159,
+    "description": "Comment states the intent: an unverified squatter row must not block the real owner; it does not say that the squatter keeps control"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/entity/Company.java",
+    "line": 121,
+    "description": "When no row exists, the driver path creates an APPROVED row with the registry name and no members (ofVerifiedCarrier); the reuse path leaves the same verified owner in a different, weaker state"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/CompanyMemberService.java",
+    "line": 64,
+    "description": "While the row stays NOT_APPROVED, the squatter ADMIN's member-management powers are gated (CompanyVehicleService.java:98 likewise)"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "The squatter ADMIN's downstream powers over the row before approval are limited (CompanyMemberService:64 and CompanyVehicleService:98 require APPROVED), and no endpoint exposes settlements by payee company. The concrete harm therefore depends on facts outside the repository: whether ops executes payouts or contacts the payee using the company row's name/phone/address, and whether the squatter can pass company verification, which needs only the representative name and open date (CompanyVerificationServiceImpl:75-76, the already-open registry-knowledge candidate)"
+  ],
+  "validation_plan": {
+   "local": "Inside an approved sandbox, add a Ver18SpringTest-based HTTP test under backend/src/test/java/com/bootcamp/backend/, modelled on P3DriverTypeTest. POST /api/auth/signup/company with a mock-registry business number owned by a driver fixture and companyName 'squatter'. The driver fixture whose registry name owns that number then phone-verifies and POSTs /api/verifications/driver INDIVIDUAL with that number as its own business. Assert that drivers.independent_business_company_id equals the squatter row, companies.verification_status = 'NOT_APPROVED', company_name = 'squatter', and an ACTIVE ADMIN company_members row of the squatter still exists. Optionally complete an own-vehicle trip and assert that settlements.payee_company_id is that row.",
+   "deployment": "The owner runs a read-only query for drivers whose independent_business_company_id points to a NOT_APPROVED company with ACTIVE non-driver members, and confirms with ops whether payouts or payee contact use the company row's name/phone/address."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "club-site/verification/phone-code-returned-to-requester",
+  "title": "Phone verification returns the code to the requester, so possession of the phone is never proven",
+  "description": "POST /api/verifications/phone/request returns the 6-digit code in the response (demoCode), and the UI displays it with a fill button. The code is returned by PhoneVerificationServiceImpl itself, whichever IdentityVerifier is wired in. The only remaining gate is that the account name equals the registered owner name for the phone, and the name is freely editable for shipping customers and unapproved drivers. So any authenticated user who knows a phone number and its owner's name can mark that phone as verified without possessing it. A verified phone gates personal shipment creation (ShipmentServiceImpl:192), company verification (CompanyVerificationServiceImpl:62, which assigns company ownership to the first verifier), driver verification (DriverVerificationServiceImpl:63), driver eligibility (EligibilityService:83) and password-reset eligibility. In the shipped build the identity source is MockRegistry and the code is labelled demo-only, so real-world impact depends on whether a deployment uses real identity data while this service still returns the code.",
+  "claimed_root_cause": "PhoneVerificationServiceImpl.requestCode puts the generated code into PhoneCodeResponse instead of delivering it out of band, independently of the IdentityVerifier implementation.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/controller/VerificationController.java",
+    "line": 39,
+    "scope": "POST /api/verifications/phone/request",
+    "description": "Any authenticated user requests a code"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/PhoneVerificationServiceImpl.java",
+    "line": 56,
+    "scope": "PhoneVerificationServiceImpl.requestCode",
+    "description": "Only identity check: registered owner name equals the user's editable name (whitespace-insensitive, Names.same)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/PhoneVerificationServiceImpl.java",
+    "line": 62,
+    "scope": "PhoneVerificationServiceImpl.requestCode",
+    "description": "Generated code returned in the HTTP response"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/PhoneVerificationServiceImpl.java",
+    "line": 97,
+    "scope": "PhoneVerificationServiceImpl.confirm",
+    "description": "user.verifyPhone records verified ownership"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/dto/PhoneCodeResponse.java",
+    "line": 7,
+    "description": "demoCode field, documented as demo-only (lines 3-6)"
+   },
+   {
+    "file": "frontend/src/components/verification/VerifyParts.jsx",
+    "line": 472,
+    "description": "UI renders sent.demoCode with a fill button, labelled 시연용 (demo)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/UserServiceImpl.java",
+    "line": 89,
+    "description": "Name and phone are editable without step-up (approved drivers excepted, 84-86)"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/verifier/MockVerifiers.java",
+    "line": 48,
+    "description": "The shipped IdentityVerifier looks up names in MockRegistry. A real verifier is meant to be added with @Primary (line 33), which would not remove demoCode."
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/verification/service/CompanyVerificationServiceImpl.java",
+    "line": 62,
+    "description": "Company verification requires a verified phone"
+   },
+   {
+    "file": "backend/src/main/java/com/bootcamp/backend/user/service/PasswordResetService.java",
+    "line": 25,
+    "description": "The reset flow deliberately keeps its code out of the response, which shows the intended property"
+   }
+  ],
+  "blockers": [
+   "Local reproduction blocked: no OS-enforced sandbox available in this run (no target code was executed)",
+   "Whether a deployed build uses real identity data (a non-mock IdentityVerifier) while PhoneVerificationServiceImpl still returns demoCode is a deployment fact. With the shipped MockRegistry the registry is fictional, so the source alone cannot show impact on a real person."
+  ],
+  "validation_plan": {
+   "local": "In a sandbox, write a Ver18SpringTest PhoneOwnershipProofTest. A dummy shipper PATCHes /api/users/me to the MockRegistry owner name of phone P and sets phone P. POST /api/verifications/phone/request and assert data.demoCode is present. POST /phone/confirm with it and expect 200. Then GET /api/users/me shows the phone as verified.",
+   "deployment": "The owner checks which IdentityVerifier bean is active in production and whether the production response of /api/verifications/phone/request contains a demoCode field. Use a dummy account and the owner's own number only."
+  }
+ }
+]

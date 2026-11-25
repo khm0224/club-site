@@ -37,15 +37,14 @@ public class WithdrawalService {
 	private final OpenWorkService openWorkService;
 	private final PasswordEncoder passwordEncoder;
 	private final DriverProfileImageService driverProfileImageService;
+	private final PasswordCheck passwordCheck;
 
 	/** 비밀번호가 틀리면 400 (401 이면 화면이 로그인으로 튕김, S3 와 같은 이유) */
 	@Transactional
 	public void withdraw(Long userId, String password) {
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> BusinessException.notFound("회원 정보를 찾을 수 없습니다."));
-		if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-			throw BusinessException.badRequest("비밀번호가 올바르지 않습니다.");
-		}
+		passwordCheck.confirm(user, password, "비밀번호가 올바르지 않습니다.");
 
 		// 역할 플래그와 상관없이 실제 기록으로 판단 (역할을 나중에 바꾼 회원도 빠짐없이)
 		switch (openWorkService.blocker(userId)) {

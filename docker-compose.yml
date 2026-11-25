@@ -11,7 +11,8 @@ services:
     image: postgres:16
     container_name: hwamul-ver18-postgres
     ports:
-      - "5432:5432"
+      # 내 컴퓨터에서만 접속 (보안 14-14). "5432:5432" 로 두면 같은 와이파이의 다른 기기도 hwamul/hwamul 로 DB 에 붙을 수 있음
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_DB: hwamul_ver18
       POSTGRES_USER: hwamul

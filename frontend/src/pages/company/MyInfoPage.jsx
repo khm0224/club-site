@@ -51,7 +51,7 @@ export default function MyInfoPage() {
   const [reverifyNotice, setReverifyNotice] = useState(false) // 저장 뒤 본인인증이 풀림
   const [toast, setToast] = useState(null)
   const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', phone: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', currentPassword: '' })
   const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const editBtnRef = useRef(null)
@@ -94,7 +94,7 @@ export default function MyInfoPage() {
   // 수정 시작: 지금 값으로 폼 채우고 첫 칸(이름)으로
   const startEdit = () => {
     flushSync(() => {
-      setForm({ name: me.name ?? '', email: me.email ?? '', phone: me.phone ?? '' })
+      setForm({ name: me.name ?? '', email: me.email ?? '', phone: me.phone ?? '', currentPassword: '' })
       setFieldErrors({})
       setError('')
       setReverifyNotice(false)
@@ -139,7 +139,9 @@ export default function MyInfoPage() {
     const formEl = e.currentTarget
     setError('')
     const next = { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() }
-    const errs = validateProfile(next)
+    // 이메일(로그인 아이디)을 바꿀 때만 현재 비밀번호 확인 (보안 14-9, 서버도 확인)
+    const needPassword = next.email !== (me.email ?? '')
+    const errs = validateProfile({ ...next, currentPassword: form.currentPassword }, { needPassword })
     if (Object.keys(errs).length) return showFieldErrors(formEl, errs)
 
     // 바뀐 게 없으면 요청 없이 닫기만
@@ -147,7 +149,7 @@ export default function MyInfoPage() {
 
     setSaving(true)
     try {
-      const res = await updateMe(next)
+      const res = await updateMe(needPassword ? { ...next, currentPassword: form.currentPassword } : next)
       dispatch(updateUser({ email: res.data.email, name: res.data.name })) // 사이드바 이름 · 이메일도 바로 바뀌게
       const reverify = me.phoneVerified && !res.data.phoneVerified
       const msg = savedMessage(me, res.data)
@@ -251,6 +253,11 @@ export default function MyInfoPage() {
                 <Field skin="office" label="이메일 (로그인 아이디)" required error={fieldErrors.email}>
                   <Input name="email" type="email" value={form.email} onChange={onChange} required maxLength={255} autoComplete="email" />
                 </Field>
+                {form.email.trim() !== (me.email ?? '') && (
+                  <Field skin="office" label="현재 비밀번호" required hint={PROFILE_MSG.passwordHint} error={fieldErrors.currentPassword}>
+                    <Input name="currentPassword" type="password" value={form.currentPassword} onChange={onChange} required autoComplete="current-password" />
+                  </Field>
+                )}
                 <Field skin="office" label="연락처" required error={fieldErrors.phone}>
                   <Input name="phone" value={form.phone} onChange={onChange} placeholder="010-1234-5678" inputMode="numeric" required />
                 </Field>

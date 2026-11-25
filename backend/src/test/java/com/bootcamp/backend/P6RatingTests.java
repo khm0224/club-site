@@ -78,11 +78,9 @@ class P6RatingTests extends Ver18SpringTest {
 		assertTrue(driverStatus.body().contains("\"score\":4"), driverStatus.body());
 		assertTrue(driverStatus.body().contains("친절하고 빨라요"), driverStatus.body());
 
-		// 요약: 기사가 받은 평가 1개 이상, 평균 있음
+		// 회원 번호로 남의 평가 요약을 보는 주소는 없앰 (보안 14-2) → 404
 		String driverUserId = field(get("/api/users/me", driver).body(), "userId");
 		Res summary = get("/api/users/" + driverUserId + "/ratings/summary", shipper);
-		assertEquals(200, summary.status(), summary.body());
-		assertTrue(Integer.parseInt(field(summary.body(), "count")) >= 1, summary.body());
-		assertTrue(summary.body().contains("친절하고 빨라요"), summary.body());
+		assertEquals(404, summary.status(), summary.body());
 	}
 }

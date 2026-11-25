@@ -125,6 +125,31 @@ class P1MyInfoTests extends Ver18SpringTest {
 		assertEquals(200, ok.status(), ok.body());
 	}
 
+	@Test
+	void 이메일을_바꾸려면_현재_비밀번호가_필요하다() throws Exception {
+		String email = phoneVerifiedUser("p1-me-email");
+		String token = login(email);
+		String next = "p1-me-email-new-" + System.nanoTime() + "@test.com";
+
+		Res none = update(token, "박화주", next, PHONE);
+		assertEquals(400, none.status(), none.body());
+		assertEquals("이메일을 바꾸려면 현재 비밀번호를 입력해 주세요.", field(none.body(), "message"));
+
+		Res wrong = updateWithPassword(token, next, "wrong-password");
+		assertEquals(400, wrong.status(), "틀리면 401 이 아니라 400 (화면이 로그인으로 튕기지 않게): " + wrong.body());
+		assertEquals("현재 비밀번호가 올바르지 않습니다.", field(wrong.body(), "message"));
+
+		Res ok = updateWithPassword(token, next, "password123");
+		assertEquals(200, ok.status(), ok.body());
+		assertEquals(next, field(ok.body(), "email"));
+		assertEquals(200, update(token, "박화주", next, PHONE).status(), "이메일이 그대로면 비밀번호 없이 저장");
+	}
+
+	private Res updateWithPassword(String token, String email, String currentPassword) throws Exception {
+		return patch("/api/users/me", "{\"name\":\"박화주\",\"email\":\"" + email + "\",\"phone\":\"" + PHONE
+				+ "\",\"currentPassword\":\"" + currentPassword + "\"}", token);
+	}
+
 	private Res update(String token, String name, String email, String phone) throws Exception {
 		return patch("/api/users/me", "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"phone\":\"" + phone
 				+ "\"}", token);

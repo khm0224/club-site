@@ -14,7 +14,6 @@ import com.bootcamp.backend.common.security.LoginUser;
 import com.bootcamp.backend.rating.dto.RatingItem;
 import com.bootcamp.backend.rating.dto.RatingRequest;
 import com.bootcamp.backend.rating.dto.RatingStatus;
-import com.bootcamp.backend.rating.dto.RatingSummary;
 import com.bootcamp.backend.rating.service.RatingService;
 
 import jakarta.validation.Valid;
@@ -22,7 +21,9 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * P6-3 평가. 주소마다 권한은 SecurityConfig 그대로:
- * /api/assignments/** = 기사, /api/requests/** = 화주, /api/users/{id}/ratings/summary = 로그인한 누구나
+ * /api/assignments/** = 기사, /api/requests/** = 화주
+ * (보안 14-2: 예전 /api/users/{id}/ratings/summary 는 회원 번호만 바꾸면 아무 회원의 평가자 이름 · 한 줄 평이 보여서 주소를 없앰.
+ *  요약은 화주의 지원자 목록에서만 서버 안에서 씀 → ApplicationReviewServiceImpl)
  */
 @RestController
 @RequiredArgsConstructor
@@ -60,10 +61,4 @@ public class RatingController {
 		return ApiResponse.ok(ratingService.rateDriver(loginUser.userId(), shipmentId, request), "평가를 남겼습니다.");
 	}
 
-	// ===== 요약 =====
-
-	@GetMapping("/api/users/{userId}/ratings/summary")
-	public ApiResponse<RatingSummary> summary(@PathVariable(name = "userId") Long userId) {
-		return ApiResponse.ok(ratingService.summary(userId));
-	}
 }
