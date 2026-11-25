@@ -1,4 +1,5 @@
-import { areaShort, driveMinutes, elapsedText, num, packagingLabel, shortAddr, temperatureLabel, toMs, vehicleLabel } from '../../utils/format'
+import { areaShort, driveMinutes, elapsedText, num, packagingLabel, shortAddr, temperatureLabel, toMs } from '../../utils/format'
+import { requestVehicleLabel } from '../../utils/vehicleConditions'
 import { waitingLongText } from '../../utils/recruitment'
 
 /*
@@ -50,7 +51,7 @@ export const cargoExtras = (r) => [
 ].filter(Boolean)
 /** 이 건 이름: 적은 이름이 있으면 그것, 없으면 경로 */
 export const nameOf = (r) => (r.title?.trim() ? r.title.trim() : routeText(r))
-export const vehicleText = (r) => `${num(r.requiredTonnage, '톤')} ${vehicleLabel(r.requiredVehicleType)}`
+export const vehicleText = (r) => `${num(r.requiredTonnage, '톤')} ${requestVehicleLabel(r.requiredVehicleType, r.cargoTemperature)}`
 export const cargoText = (r) => `${packagingLabel(r.cargoPackagingType) ?? '화물'}${r.cargoQuantity ? ` ${num(r.cargoQuantity)}` : ''}`
 
 /** 배차 대기인데 상차 시각이 지남 */

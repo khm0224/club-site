@@ -51,13 +51,15 @@ const labelOf = (list) => (v, empty = '-') => list.find((t) => t.value === v)?.l
 const toList = (table) => Object.entries(table).map(([value, t]) => ({ value, label: t.label }))
 export const shipmentStatusLabel = labelOf(toList(SHIPMENT_STATUS))
 
-// 차종 5개. 요청은 null = 무관. hint = 고를 때 보조 설명
+// 실제 차량의 차종. 운송 요청의 선택지는 온도에 따라 vehicleConditions에서 제한한다.
 export const VEHICLE_TYPES = [
   { value: 'CARGO', label: '카고', hint: '적재함 위가 열린 기본 화물차' },
   { value: 'BOX', label: '탑차', hint: '지붕 · 옆면이 막힌 상자형' },
   { value: 'WING_BODY', label: '윙바디', hint: '옆면이 날개처럼 열림' },
-  { value: 'REFRIGERATED', label: '냉장탑차', hint: '0~10℃' },
-  { value: 'FREEZER', label: '냉동탑차', hint: '영하, 냉장도 가능' },
+  { value: 'REFRIGERATED', label: '냉장탑차', hint: '냉장 운송용 탑차' },
+  { value: 'REFRIGERATED_WING_BODY', label: '냉장 윙바디', hint: '냉장 운송용, 옆면이 날개처럼 열림' },
+  { value: 'FREEZER', label: '냉동탑차', hint: '냉동 운송용 탑차' },
+  { value: 'FREEZER_WING_BODY', label: '냉동 윙바디', hint: '냉동 운송용, 옆면이 날개처럼 열림' },
 ]
 // 요청의 차종은 null = 무관
 export const vehicleLabel = (v) => (v == null ? '무관' : labelOf(VEHICLE_TYPES)(v))

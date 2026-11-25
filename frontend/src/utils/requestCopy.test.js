@@ -6,6 +6,13 @@ test('다시 요청할 때 예상 하차 시각도 복사하지 않는다', () =
   assert.equal(result.form.deliveryAt, '')
 })
 import { restoreRequest } from './requestCopy.js'
+
+test('이전 요청을 복사할 때 냉장·냉동 차종을 현재 온도와 맞추고 무관은 유지한다', () => {
+  const defaults = { cargoTemperature: '', requiredVehicleType: '' }
+  assert.equal(restoreRequest({ cargoTemperature: 'CHILLED', requiredVehicleType: 'FREEZER' }, defaults).form.requiredVehicleType, 'REFRIGERATED')
+  assert.equal(restoreRequest({ cargoTemperature: 'FROZEN', requiredVehicleType: 'WING_BODY' }, defaults).form.requiredVehicleType, 'FREEZER_WING_BODY')
+  assert.equal(restoreRequest({ cargoTemperature: 'CHILLED', requiredVehicleType: null }, defaults).form.requiredVehicleType, '')
+})
 const empty = {
   pickupAddress: '', pickupZonecode: '', pickupContactPhone: '', pickupAt: '', deliveryAddress: '',
   deliveryZonecode: '', deliveryContactPhone: '', deliveryDueAt: '', distanceKm: '', excludedCargoConfirmed: false,

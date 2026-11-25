@@ -16,6 +16,27 @@ import com.bootcamp.backend.vehicle.entity.VehicleType;
 class FeeCalculatorTest {
 
 	@Test
+	void 저온_차종무관도_필수_저온차량_추가금은_유지한다() {
+		for (CargoTemperature temperature : new CargoTemperature[]{CargoTemperature.CHILLED, CargoTemperature.FROZEN}) {
+			Breakdown result = FeeCalculator.breakdown(new BigDecimal("10"), BigDecimal.ONE, null, temperature, false);
+			assertEquals(30_000, result.vehicleFee());
+			assertEquals(20_000, result.cargoFee());
+			assertEquals(135_000, result.total());
+		}
+	}
+
+	@Test
+	void 냉장냉동_윙바디는_저온차종_3만원과_온도_2만원을_한번씩만_가산한다() {
+		for (VehicleType type : new VehicleType[]{VehicleType.REFRIGERATED_WING_BODY, VehicleType.FREEZER_WING_BODY}) {
+			CargoTemperature temperature = type == VehicleType.REFRIGERATED_WING_BODY ? CargoTemperature.CHILLED : CargoTemperature.FROZEN;
+			Breakdown result = FeeCalculator.breakdown(new BigDecimal("10"), BigDecimal.ONE, type, temperature, false);
+			assertEquals(30_000, result.vehicleFee());
+			assertEquals(20_000, result.cargoFee());
+			assertEquals(135_000, result.total());
+		}
+	}
+
+	@Test
 	void 기본요금_거리_톤수_파손할증을_합산한다() {
 		// 기본 50,000 + 거리 10km × 1,500 + 1톤 × 20,000 + 파손 주의 15,000
 		int fee = FeeCalculator.calculate(new BigDecimal("10"), new BigDecimal("1"), VehicleType.CARGO,

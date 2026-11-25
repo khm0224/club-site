@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { FOCUS } from '../../common/ui'
 import { cargoTypeLabel, handlingLabels, loadTypeLabel, num, packagingCountUnit, packagingLabel, packagingQuantitySummary, paymentLabel, perKm, temperatureLabel, toMs, vehicleLabel, won } from '../../../utils/format'
+import { requestVehicleLabel } from '../../../utils/vehicleConditions'
 import { CARD, ENTER, enterDelay } from '../office'
 import { CardHead, Swap } from '../OfficeParts'
 import Collapse, { Chevron } from './Collapse'
@@ -53,7 +54,7 @@ export function CargoCard({ data, delay = 3 }) {
   const rows = [
     ['화물', [cargoTypeLabel(data.cargoType), data.cargoQuantity ? `${packagingLabel(data.cargoPackagingType)} ${num(data.cargoQuantity)}` : null, data.cargoWeightKg != null && num(data.cargoWeightKg, 'kg')].filter(Boolean).join(' · ')],
     ['온도', temperatureLabel(data.cargoTemperature) ?? '—'],
-    ['차', `${vehicleLabel(data.requiredVehicleType)} ${num(data.requiredTonnage, '톤')} 이상`],
+    ['차', `${requestVehicleLabel(data.requiredVehicleType, data.cargoTemperature)} ${num(data.requiredTonnage, '톤')} 이상`],
     ['다룰 때', handling.length ? <span className="flex flex-wrap gap-1.5">{handling.map((h) => <span key={h} className="inline-flex h-[26px] items-center rounded-md bg-gray-100 px-2 text-[14px] font-semibold text-gray-700">{h}</span>)}</span> : '—'],
     ['작업', [data.loadType && loadTypeLabel(data.loadType), ...work].filter(Boolean).join(' · ') || '—'],
     ['결제', paymentLabel(data.paymentMethod) ?? '—'],

@@ -32,7 +32,9 @@ export const TRUCK_HERO = {
     exhaust: { x: 90, y: 81 },
   },
 }
-// ver18 차종 5개: 탑차는 윙바디 그림(닫힌 상자), 냉동탑차는 냉장탑차 그림을 같이 씀 (전용 그림은 나중에)
+// 전용 사진이 없는 차종은 같은 적재함 형태의 기존 사진을 사용한다.
 TRUCK_IMG.BOX = TRUCK_IMG.WING_BODY
 TRUCK_IMG.FREEZER = TRUCK_IMG.REFRIGERATED
+TRUCK_IMG.REFRIGERATED_WING_BODY = TRUCK_IMG.WING_BODY
+TRUCK_IMG.FREEZER_WING_BODY = TRUCK_IMG.WING_BODY
 export const truckImg = (type) => TRUCK_IMG[type] ?? TRUCK_IMG.CARGO

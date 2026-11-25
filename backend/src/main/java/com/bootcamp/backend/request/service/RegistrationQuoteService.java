@@ -48,6 +48,7 @@ public class RegistrationQuoteService {
     public record Pricing(BigDecimal requiredTonnage, VehicleType requiredVehicleType,
             CargoTemperature cargoTemperature, boolean fragile, boolean urgent, int vehicleCount) {
         public Pricing {
+            com.bootcamp.backend.vehicle.service.VehicleRequirements.validate(cargoTemperature, requiredVehicleType);
             if (requiredTonnage == null || requiredTonnage.signum() <= 0 || vehicleCount < 1 || vehicleCount > 100)
                 throw BusinessException.badRequest("톤수와 모집 차량 수를 확인해 주세요.");
             requiredTonnage = requiredTonnage.stripTrailingZeros();

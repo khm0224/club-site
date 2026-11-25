@@ -50,6 +50,7 @@ public class CompanyVehicleReservationService {
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public Map<Integer,Vehicle> validateAndLock(ShipmentCreateRequest req,Company company,LocalDateTime delivery) {
+        VehicleRequirements.validate(req.getCargoTemperature(),req.getRequiredVehicleType());
         var selections=req.getProvidedVehicles();
         if (selections==null || selections.isEmpty()) {
             if (req.getProvidedVehicleCount()!=null && req.getProvidedVehicleCount()>0)
@@ -73,8 +74,8 @@ public class CompanyVehicleReservationService {
             var vehicle=vehicles.findByIdForUpdate(selection.vehicleId())
                 .filter(v -> v.getOwnerType()==OwnerType.COMPANY && v.getOwnerCompany().getCompanyId().equals(company.getCompanyId()))
                 .orElseThrow(() -> BusinessException.badRequest("우리 회사 차량을 선택해 주세요."));
-            if(!vehicle.isApproved() || !vehicle.canCarry(req.getRequiredVehicleType(),req.getRequiredTonnage(),req.isRequiresLift()))
-                throw BusinessException.badRequest("선택 차량의 승인·운행 상태·차종·적재 한도를 확인해 주세요.");
+            if(!vehicle.isApproved() || !vehicle.canCarry(req.getRequiredVehicleType(),req.getRequiredTonnage(),req.isRequiresLift(),req.getCargoTemperature()))
+                throw BusinessException.badRequest("선택 차량의 승인·운행 상태·온도·차종·적재 한도를 확인해 주세요.");
             if(conflicts(vehicle.getVehicleId(),window[0],window[1],-1L)
                 || !jobs.findVehicleIdsBookedBetween(List.of(vehicle.getVehicleId()),ShipmentAssignment.IN_PROGRESS,-1L,window[0],window[1]).isEmpty())
                 throw BusinessException.conflict("선택 차량의 예약 일정이 겹칩니다. 다른 차량을 선택해 주세요.");
@@ -83,7 +84,7 @@ public class CompanyVehicleReservationService {
         long pending=selections.stream().filter(s -> s.vehicleId()==null).count();
         if(pending>0) {
             long available=vehicles.findByOwnerCompany_CompanyIdOrderByVehicleIdDesc(company.getCompanyId()).stream()
-                .filter(v -> !ids.contains(v.getVehicleId()) && v.isApproved() && v.canCarry(req.getRequiredVehicleType(),req.getRequiredTonnage(),req.isRequiresLift()))
+                .filter(v -> !ids.contains(v.getVehicleId()) && v.isApproved() && v.canCarry(req.getRequiredVehicleType(),req.getRequiredTonnage(),req.isRequiresLift(),req.getCargoTemperature()))
                 .filter(v -> !conflicts(v.getVehicleId(),window[0],window[1],-1L))
                 .filter(v -> jobs.findVehicleIdsBookedBetween(List.of(v.getVehicleId()),ShipmentAssignment.IN_PROGRESS,-1L,window[0],window[1]).isEmpty()).count();
             if(available<pending) throw BusinessException.badRequest("조건과 일정에 맞는 회사 차량이 부족합니다.");

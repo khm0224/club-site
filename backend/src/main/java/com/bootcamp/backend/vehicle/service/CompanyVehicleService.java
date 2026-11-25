@@ -55,9 +55,10 @@ public class CompanyVehicleService {
     @Transactional(readOnly=true)
     public List<Response> available(Long userId,com.bootcamp.backend.request.dto.ShipmentCreateRequest req) {
         if(req.getPickupAt()==null) throw BusinessException.badRequest("상차 일정을 먼저 입력해 주세요.");
+        VehicleRequirements.validate(req.getCargoTemperature(),req.getRequiredVehicleType());
         var company=admin(userId).getCompany(); var w=reservations.window(req);
         return vehicles.findByOwnerCompany_CompanyIdOrderByVehicleIdDesc(company.getCompanyId()).stream()
-            .filter(v -> v.isApproved() && v.canCarry(req.getRequiredVehicleType(),req.getRequiredTonnage(),req.isRequiresLift()))
+            .filter(v -> v.isApproved() && v.canCarry(req.getRequiredVehicleType(),req.getRequiredTonnage(),req.isRequiresLift(),req.getCargoTemperature()))
             .filter(v -> !reservations.conflicts(v.getVehicleId(),w[0],w[1],-1L))
             .filter(v -> jobs.findVehicleIdsBookedBetween(List.of(v.getVehicleId()),ShipmentAssignment.IN_PROGRESS,-1L,w[0],w[1]).isEmpty())
             .map(this::response).toList();

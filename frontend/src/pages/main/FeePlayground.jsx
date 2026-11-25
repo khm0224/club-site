@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Dropdown, FOCUS, Segment } from '../../components/common/ui'
-import { VEHICLE_TYPES, won } from '../../utils/format'
-import { TONNAGE_OPTIONS, BTN, FEE, calcFee, useInView, useRoll, useDesktop } from './shared'
+import { won } from '../../utils/format'
+import { PRICED_VEHICLE_TYPES as VEHICLE_TYPES, TONNAGE_OPTIONS, BTN, FEE, calcFee, useInView, useRoll, useDesktop } from './shared'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 
 // 메인 요금 안내 (#fee) 의 계산기. 요금 공식은 shared.js 의 calcFee (FeeCalculator.java 와 같은 공식). 요금표 · 규칙 전체는 FeeHelp

@@ -10,7 +10,7 @@ import { VEHICLE_TYPES } from '../../utils/format'
  *   아래 차종 이름 줄(누르면 바로 그 차) · 그 양옆 좌우 화살표(44px, 가운데 카드를 가리지 않게) · 이름 줄에서 ← → · 옆 카드 누르기로 넘김. 끝에서 처음으로 돌아감(5대 원형).
  *   옆 카드는 사진만 살짝 옅게, 이름 글자는 흐리게 하지 않음.
  * - 차량에 집중: 가운데 카드를 크게(사진 크게 · 차종 이름 · 어떤 차인지 · 이 차종 요청에 지원하는 차 · 톤수), 아래 예시 판은 두지 않음
- *   판정은 백엔드 Vehicle.canCarry 의 차종 · 톤수 부분과 같음: 같은 차종이거나 대신 가능한 차종(탑차 ← 윙바디, 냉장탑차 ← 냉동탑차),
+ *   같은 차종이거나 상온 탑차에 윙바디를 대신 사용할 수 있음. 냉장·냉동 간 대체는 허용하지 않음.
  *   그리고 톤수가 요청 톤수 이상. (리프트 · 차량 상태 같은 다른 조건은 이 예시에서 다루지 않는다고 밝힘)
  * - 넘기는 움직임은 transform · opacity 만(450ms). 움직임 줄이기면 바로 바뀌고 예시는 결과만.
  */
@@ -23,12 +23,13 @@ const MARK = {
   REFRIGERATED: 'M12 4a2 2 0 00-2 2v8.5a3.5 3.5 0 104 0V6a2 2 0 00-2-2zM12 11v5', // 온도계
   FREEZER: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5', // 눈송이
 }
-const TYPES = VEHICLE_TYPES.map((v) => ({ ...v, mark: MARK[v.value] }))
+// 이 다섯 칸 연출은 전용 안내 그림이 있는 차종만 사용한다.
+const TYPES = VEHICLE_TYPES.filter(v => MARK[v.value]).map((v) => ({ ...v, mark: MARK[v.value] }))
 const N = TYPES.length
 const label = (t) => VEHICLE_TYPES.find((v) => v.value === t)?.label ?? t
 
-// 대신 가능한 차종 (Vehicle.substitutes 와 같음)
-const SUBSTITUTES = { BOX: ['WING_BODY'], REFRIGERATED: ['FREEZER'] }
+// 냉장·냉동 차량은 서로 대체하지 않는다.
+const SUBSTITUTES = { BOX: ['WING_BODY'] }
 const canTake = (t) => [t, ...(SUBSTITUTES[t] ?? [])].map(label).join(' · ')
 // 가운데에서 몇 칸 떨어졌는지 (-2 ~ 2, 원형)
 const offsetOf = (i, cur) => ((((i - cur) % N) + N + 2) % N) - 2

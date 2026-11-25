@@ -164,7 +164,7 @@ public class EligibilityService {
 				.filter(v -> vehicleIdOrNull == null || v.getVehicleId().equals(vehicleIdOrNull))
 				.filter(Vehicle::isApproved)
 				.filter(v -> v.canCarry(shipment.getRequiredVehicleType(), shipment.getRequiredTonnage(),
-						shipment.isRequiresLift()))
+						shipment.isRequiresLift(), shipment.getCargoTemperature()))
                 .filter(v -> !vehicleReservations.isReservedElsewhere(shipment,v.getVehicleId()))
 				.toList();
 		if (candidates.isEmpty()) {

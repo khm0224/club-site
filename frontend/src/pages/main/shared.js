@@ -1,5 +1,6 @@
 import { createElement, useEffect, useRef, useState } from 'react'
 import { FOCUS } from '../../components/common/ui'
+import { VEHICLE_TYPES } from '../../utils/format'
 
 // 메인 여러 구간이 같이 쓰는 값 · 훅 (MainPage 에서 나눠 옴)
 // FeeCalculator.java와 동기화 필요. 표시용 — 실제 요금은 estimate API(POST /api/requests/estimate)가 정한다.
@@ -9,13 +10,16 @@ export const FEE = {
   base: 50000,
   perKm: 1500,
   perTon: 20000,
-  vehicle: { CARGO: 0, BOX: 0, WING_BODY: 10000, REFRIGERATED: 30000, FREEZER: 30000 },
+  vehicle: { CARGO: 0, BOX: 0, WING_BODY: 10000, REFRIGERATED: 30000, FREEZER: 30000, REFRIGERATED_WING_BODY: 30000, FREEZER_WING_BODY: 30000 },
   cargo: { NORMAL: 0, COLD: 20000, FRAGILE: 15000 },
   // P4 2단계: 경유지 1곳당 · 긴급(기본 + 거리 − 왕복 할인 + 톤수의 %) · 왕복(거리 요금의 % 할인)
   stop: 20000,
   urgentPercent: 20,
   roundTripDiscountPercent: 20,
 }
+
+// 요금 안내는 서버와 금액이 정의된 차종만 제공한다.
+export const PRICED_VEHICLE_TYPES = VEHICLE_TYPES.filter(type => Object.hasOwn(FEE.vehicle, type.value))
 
 /**
  * FeeCalculator.java와 같은 공식 (표시용 예시 계산). 합계는 100원 단위 올림

@@ -202,7 +202,7 @@ Table vehicles {
   owner_company_id bigint
 
   plate_number varchar(20) [not null, unique]
-  vehicle_type varchar(30) [not null, note: 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER']
+  vehicle_type varchar(30) [not null, note: 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER / REFRIGERATED_WING_BODY / FREEZER_WING_BODY']
 
   tonnage decimal(5,2) [not null, note: '톤 단위']
   cargo_length_cm decimal(8,2)
@@ -221,7 +221,7 @@ Table vehicles {
 
   checks {
     `owner_type IN ('USER', 'COMPANY')` [name: 'chk_vehicles_owner_type']
-    `vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER')` [name: 'chk_vehicles_vehicle_type']
+    `vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER', 'REFRIGERATED_WING_BODY', 'FREEZER_WING_BODY')` [name: 'chk_vehicles_vehicle_type']
     `status IN ('AVAILABLE', 'MAINTENANCE', 'INACTIVE')` [name: 'chk_vehicles_status']
     `((owner_type = 'USER' AND owner_user_id IS NOT NULL AND owner_company_id IS NULL) OR (owner_type = 'COMPANY' AND owner_company_id IS NOT NULL AND owner_user_id IS NULL))` [name: 'chk_vehicle_owner']
     `tonnage > 0` [name: 'chk_vehicle_tonnage']
@@ -403,7 +403,7 @@ Table shipments {
   excluded_cargo_confirmed_at timestamp [not null, note: '화주가 "취급 불가 화물 아님"에 체크한 시각']
   excluded_cargo_notice_version varchar(20) [not null, note: '체크 당시 확인 문구 버전 (예: 2026-11-06). 문구 원문은 버전별로 코드·문서에 보관']
 
-  required_vehicle_type varchar(30) [note: 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER. NULL은 차종 무관']
+  required_vehicle_type varchar(30) [note: 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER / REFRIGERATED_WING_BODY / FREEZER_WING_BODY. NULL은 해당 운송 온도 안에서 차종 무관']
   required_tonnage decimal(5,2) [not null, note: '1.0 / 1.4 / 2.5 / 3.5 / 5.0 / 8.0 / 11.0 / 14.0 / 18.0 / 25.0 중 하나. 무관 없음']
   required_vehicle_count int [not null, default: 1, note: '이 요청 행의 필요 차량 대수. 항상 1. 여러 대는 같은 group_id로 요청 행을 생성']
   distance_km decimal(8,1) [not null, note: '출발지 → 경유지 → 최종 도착지 전체 경로의 예상 도로 주행 거리(km). 왕복은 복귀까지 포함. 좌표로 자동 계산 (직선거리 × 1.3, 지도 키가 없으면 직접 입력)']
@@ -456,7 +456,7 @@ Table shipments {
     `((request_type = 'PERSONAL' AND sender_company_id IS NULL) OR (request_type = 'COMPANY' AND sender_company_id IS NOT NULL))` [name: 'chk_shipment_requester']
     `cargo_quantity > 0` [name: 'chk_cargo_quantity']
     `cargo_weight_kg > 0` [name: 'chk_cargo_weight']
-    `required_vehicle_type IS NULL OR required_vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER')` [name: 'chk_shipment_vehicle_type']
+    `required_vehicle_type IS NULL OR required_vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER', 'REFRIGERATED_WING_BODY', 'FREEZER_WING_BODY')` [name: 'chk_shipment_vehicle_type']
     `required_tonnage IN (1.0, 1.4, 2.5, 3.5, 5.0, 8.0, 11.0, 14.0, 18.0, 25.0)` [name: 'chk_shipment_required_tonnage']
     `max_onboard_weight_kg > 0` [name: 'chk_shipment_onboard_weight']
     `max_onboard_weight_kg <= cargo_weight_kg` [name: 'chk_shipment_onboard_le_total']
@@ -465,7 +465,7 @@ Table shipments {
     `cargo_type <> 'OTHER' OR length(trim(coalesce(cargo_description, ''))) > 0` [name: 'chk_shipment_other_cargo_description']
     `cargo_packaging_type IN ('PALLET', 'BOX', 'BUNDLE', 'SACK', 'TON_BAG', 'DRUM', 'ROLL', 'CRATE', 'UNPACKED', 'OTHER')` [name: 'chk_shipment_packaging_type']
     `cargo_temperature IN ('AMBIENT', 'CHILLED', 'FROZEN')` [name: 'chk_shipment_cargo_temperature']
-    `cargo_temperature = 'AMBIENT' OR (cargo_temperature = 'CHILLED' AND COALESCE(required_vehicle_type, '') IN ('REFRIGERATED', 'FREEZER')) OR (cargo_temperature = 'FROZEN' AND COALESCE(required_vehicle_type, '') = 'FREEZER')` [name: 'chk_shipment_temperature_vehicle']
+    `cargo_temperature = 'AMBIENT' OR (cargo_temperature = 'CHILLED' AND (required_vehicle_type IS NULL OR required_vehicle_type IN ('REFRIGERATED', 'REFRIGERATED_WING_BODY'))) OR (cargo_temperature = 'FROZEN' AND (required_vehicle_type IS NULL OR required_vehicle_type IN ('FREEZER', 'FREEZER_WING_BODY')))` [name: 'chk_shipment_temperature_vehicle']
     `length(trim(excluded_cargo_notice_version)) > 0` [name: 'chk_shipment_excluded_cargo_version']
     `payment_method IN ('RECEIPT', 'PREPAID', 'COD')` [name: 'chk_shipment_payment_method']
     `pickup_at >= requested_at + interval '1 hour'` [name: 'chk_shipment_pickup_lead']
@@ -1147,15 +1147,15 @@ Ref: user_blocks.blocked_user_id > users.user_id
 //            차량 톤수는 목록이 아니라 등록증의 실제 최대적재량 그대로 저장 (chk_vehicle_tonnage: tonnage > 0)
 //            차종과 톤수 조합은 제한하지 않는다
 // [0-3 매칭] ① 차량 tonnage >= 요청 required_tonnage: 수락 시 서버 검사
-//            ② 차종 대체 허용 (무관=5개 전부, BOX←BOX·WING_BODY, REFRIGERATED←REFRIGERATED·FREEZER, 나머지는 같은 차종만): 수락 시 서버 검사
+//            ② 차종 대체 허용 (무관=해당 온도 안에서 선택, BOX←BOX·WING_BODY, 나머지는 같은 차종만): 수락 시 서버 검사
 //            ③ requires_lift = true 이면 차량 has_lift = true: 수락 시 서버 검사
 //            ④ 화물 무게(kg) <= 요청 톤수 × 1,000: chk_shipment_weight_tonnage + 서버 검사. 비교 값은 구간별 최대 동시 적재량 max_onboard_weight_kg
 //               (직행은 총 무게와 같음. 경유지 BOTH로 내리고 다시 실으면 총 무게보다 작을 수 있음 → [재확인 보강 2] 참고)
-//            ⑤ 온도 ↔ 차종 (냉장 → 냉장·냉동탑차, 냉동 → 냉동탑차, 차종 무관 거절): chk_shipment_temperature_vehicle + 서버 검사
+//            ⑤ 온도 ↔ 차종 (냉장 → 냉장탑차·냉장 윙바디, 냉동 → 냉동탑차·냉동 윙바디, 온도 안에서 차종 무관 허용): chk_shipment_temperature_vehicle + 서버 검사
 //               (1-2 때 cargo_type '냉장 식품'·'냉동 식품' 기준이었던 것을 3-1에서 cargo_temperature 기준으로 교체)
 // [1-1 할증] 할증은 글자 포함 검사가 아니라 정해진 칸의 값으로 판단 → 3-1 이후 기준: 냉장·냉동 = cargo_temperature, 파손 주의 = is_fragile
 //            (1-1 때의 cargo_type 8개 한글 값 CHECK는 3-1에서 품목 코드 7개로 교체)
-// [1-2 냉장·냉동] 냉장·냉동 화물은 차종 무관(NULL)도 거절. NULL이 CHECK를 통과하지 않도록 COALESCE 사용 (3-1 이후 chk_shipment_temperature_vehicle)
+// [1-2 냉장·냉동] 차종 무관(NULL)은 해당 운송 온도 안에서만 허용하며 냉장·냉동 간 대체는 거절한다.
 // [1-2-1 무게] 0-3 ④ chk_shipment_weight_tonnage로 반영됨
 // [1-2-2 톤수] 0-2 chk_shipment_required_tonnage로 반영됨 (14톤 · 18톤 포함)
 // [1-5 취급 불가 확인] 체크 시각(excluded_cargo_confirmed_at)과 문구 버전(excluded_cargo_notice_version)은 필수(NOT NULL)

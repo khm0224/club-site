@@ -11,6 +11,7 @@ import com.bootcamp.backend.request.service.RoadRouteService;
 
 class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
     private final Set<Long> selectedPlans=new HashSet<>();
+    private final Set<Long> testVehicles=new HashSet<>();
     @Test void oldMissingDeliveryTimeIsCalculatedOnceAndShownInCalendarWithoutReplacingManualValues() throws Exception {
         long vehicle=car(true,"CARGO",true);
         String token=login("hwaju@test.com");
@@ -131,6 +132,8 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
             executeSql("update shipment_assignments set status='CANCELLED',ended_at=localtimestamp,cancellation_reason='test cleanup' where shipment_id="+id+" and status='PENDING'");
             executeSql("update shipments set status='CANCELLED' where shipment_id="+id);
         }
+        // 본인 차량으로 전환한 테스트 차량도 다른 기사 유형 테스트의 자동 선택에 섞이지 않게 한다.
+        for(long id:testVehicles) executeSql("update vehicles set status='INACTIVE' where vehicle_id="+id);
     }
     @MockitoBean RoadRouteService roads;
     @org.springframework.beans.factory.annotation.Autowired
@@ -152,7 +155,7 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
             select 'COMPANY',company_id,'%s','%s',5,'AVAILABLE','%s',localtimestamp from companies
             where business_number='%s' returning vehicle_id
             """.formatted(UUID.randomUUID().toString().substring(0,18),type,approved?"APPROVED":"NOT_APPROVED",own?"4567890121":"2208162517"))) {
-            assertTrue(r.next()); return r.getLong(1);
+            assertTrue(r.next()); long id=r.getLong(1); testVehicles.add(id); return id;
         }
     }
     String body(long vehicle) {
@@ -382,8 +385,8 @@ class CompanyVehicleReservationIntegrationTest extends Ver18SpringTest {
         assertNotNull(companyVehicles.update(owner,vehicle,update));
         String newBody=body(vehicle)
                 .replace("2099-01-01T09:00:00",java.time.LocalDateTime.now().plusHours(4).toString())
-                .replace("2099-01-01T18:00:00",java.time.LocalDateTime.now().plusHours(6).toString())
-                .replace("2099-01-01T20:00:00",java.time.LocalDateTime.now().plusHours(8).toString());
+                .replace("2099-01-01T18:00:00",java.time.LocalDateTime.now().plusHours(8).toString())
+                .replace("2099-01-01T20:00:00",java.time.LocalDateTime.now().plusHours(10).toString());
         String token=login("hwaju@test.com");
         Res available=post("/api/companies/me/vehicles/available",newBody,token);
         assertEquals(200,available.status(),available.body());

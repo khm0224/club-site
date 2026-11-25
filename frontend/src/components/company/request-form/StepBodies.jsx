@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { FOCUS, Field, Input, Segment, Textarea } from '../../common/ui'
-import { PAYMENT_METHODS, TONNAGES, VEHICLE_TYPES, num, vehicleLabel, won } from '../../../utils/format'
+import { PAYMENT_METHODS, TONNAGES, num, won } from '../../../utils/format'
+import { requestVehicleLabel, requestVehicleOptions } from '../../../utils/vehicleConditions'
 import { NOTES_MAX, STEP_TITLES, TITLE_MAX, priceDiffText } from '../../../utils/requestSteps'
 import { EASE_COLOR, officeBtn } from '../office'
 import { QuoteStatus, VehiclePlanList } from './QuotePanel'
@@ -9,8 +10,6 @@ import { NOTE, SELECT, fieldError } from './formStyles'
 import ScheduleTimeField from './ScheduleTimeField'
 
 /* 운송 요청 등록 3 ~ 6단계 안쪽. 상태 · 검사는 페이지가 가지고, 여기는 그리기와 바꾸기 호출만 */
-
-const VEHICLE_OPTIONS = [{ value: '', label: '무관' }, ...VEHICLE_TYPES]
 
 // datetime-local 의 min 값: 지금 + n분 (yyyy-MM-ddTHH:mm, 이 브라우저 시간대)
 const localMin = (plusMinutes) => {
@@ -63,7 +62,7 @@ function adviceParts(advice) {
   return ['25톤을 넘어요.', '화물을 나눠 따로 등록해 주세요.']
 }
 const adviceText = (advice) => adviceParts(advice)?.join(' ') ?? null
-const specText = (option) => `${option.count}대 · ${option.tonnage}톤 · ${vehicleLabel(option.vehicleType || null)}`
+const specText = (option, temperature) => `${option.count}대 · ${option.tonnage}톤 · ${requestVehicleLabel(option.vehicleType, temperature)}`
 
 // 차이 문구(requestSteps.priceDiffText, 문구 그대로) 안의 금액만 굵게
 const keyAmount = (text) => text.split(/([\d,]+원)/).map((part, i) => (i % 2 ? <Key key={i}>{part}</Key> : part))
@@ -102,7 +101,7 @@ function CardRows({ card }) {
 }
 
 /** 고를 수 있는 안 한 장 (native radio). 고를 수 없으면(불가능한 직접 정한 안) disabled + 이유 */
-function OptionCard({ name, title, option, selected, disabled, reason, problem, card, diff, onSelect, pickLabel }) {
+function OptionCard({ name, title, option, temperature, selected, disabled, reason, problem, card, diff, onSelect, pickLabel }) {
   const titleId = useId()
   const detailId = useId()
   return (
@@ -117,7 +116,7 @@ function OptionCard({ name, title, option, selected, disabled, reason, problem, 
         </span>
       </span>
       <span id={detailId} className="block space-y-1 pl-7">
-        <span className="block text-[14px] font-semibold text-gray-800">{specText(option)}</span>
+        <span className="block text-[14px] font-semibold text-gray-800">{specText(option, temperature)}</span>
         {reason && <span className={`block ${NOTE} tabular-nums`}>{reason}</span>}
         <CardPrice card={card} diff={diff} problem={problem} />
       </span>
@@ -139,6 +138,7 @@ export function VehicleStep({ form, mine, recommended, same, useRecommended, bas
   // 칸 아래 줄: 직접 정한 안을 쓰는 중이면 4단계 오류(막음), 아니면 같은 문구를 안내로만
   const countError = (!useRecommended && errors?.get('vehicleCount')) || mineProblems.get('vehicleCount')
   const tonnageError = (!useRecommended && errors?.get('requiredTonnage')) || mineProblems.get('requiredTonnage')
+  const typeError = (!useRecommended && errors?.get('requiredVehicleType')) || mineProblems.get('requiredVehicleType')
   const totalOf = (card) => (card.state === 'ok' ? card.quote.fee.total : null)
   const recTotal = totalOf(cards.recommended)
   const mineTotal = mineImpossible ? null : totalOf(cards.mine)
@@ -154,7 +154,7 @@ export function VehicleStep({ form, mine, recommended, same, useRecommended, bas
           <div className="flex flex-col gap-2.5 rounded-xl border border-indigo-700 bg-indigo-50 p-4 ring-1 ring-indigo-700">
             <p className="text-[15px] font-bold text-gray-900">추천과 같아요</p>
             <div className="space-y-1">
-              <p className="text-[14px] font-semibold text-gray-800">{specText(recommended)}</p>
+              <p className="text-[14px] font-semibold text-gray-800">{specText(recommended, form.cargoTemperature)}</p>
               <p className={`${NOTE} tabular-nums`}>{adviceText(baseAdvice)}</p>
               <CardPrice card={cards.recommended} />
             </div>
@@ -163,11 +163,11 @@ export function VehicleStep({ form, mine, recommended, same, useRecommended, bas
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {recommended && (
-              <OptionCard name={radioName} title="추천안" option={recommended} selected={useRecommended} pickLabel="추천안 고르기"
+              <OptionCard name={radioName} title="추천안" option={recommended} temperature={form.cargoTemperature} selected={useRecommended} pickLabel="추천안 고르기"
                 reason={adviceText(baseAdvice)} card={cards.recommended} diff={priceDiffText(recTotal, mineTotal, '추천안')}
                 onSelect={() => onChoose('recommended')} />
             )}
-            <OptionCard name={radioName} title="직접 정하기" option={mine} selected={!useRecommended} disabled={mineImpossible && !!recommended}
+            <OptionCard name={radioName} title="직접 정하기" option={mine} temperature={form.cargoTemperature} selected={!useRecommended} disabled={mineImpossible && !!recommended}
               pickLabel="직접 정한 안 고르기" problem={mineImpossible ? [...mineProblems.values()][0] : null}
               card={cards.mine} diff={priceDiffText(mineTotal, recTotal, '직접 정한 안')} onSelect={() => onChoose('mine')} />
           </div>
@@ -189,10 +189,13 @@ export function VehicleStep({ form, mine, recommended, same, useRecommended, bas
             )}
           </div>
         </div>
-        {/* 6개라 좁은 화면에서는 3칸 × 2줄로 (한 radiogroup · 같은 방향키 동작), sm 부터 한 줄. 공통 Segment 는 그대로 */}
-        <Segment label="필요 차종" value={form.requiredVehicleType} onChange={onMineType} options={VEHICLE_OPTIONS}
-          labelClassName="text-[14px] font-medium text-gray-700"
-          className="[&>[role=radiogroup]]:grid-flow-row [&>[role=radiogroup]]:grid-cols-3 sm:[&>[role=radiogroup]]:grid-flow-col sm:[&>[role=radiogroup]]:grid-cols-none" />
+        <div data-field="requiredVehicleType">
+          <Segment label="필요 차종" value={form.requiredVehicleType} onChange={onMineType} options={requestVehicleOptions(form.cargoTemperature)}
+            labelClassName="text-[14px] font-medium text-gray-700"
+            className={`[&>[role=radiogroup]]:grid-flow-row ${form.cargoTemperature === 'CHILLED' || form.cargoTemperature === 'FROZEN' ? '[&>[role=radiogroup]]:grid-cols-3' : '[&>[role=radiogroup]]:grid-cols-2'} sm:[&>[role=radiogroup]]:grid-flow-col sm:[&>[role=radiogroup]]:grid-cols-none`} />
+          {['CHILLED', 'FROZEN'].includes(form.cargoTemperature) && <p className={`mt-2 ${NOTE}`}>차종 무관을 골라도 선택한 운송 온도에 맞는 차량만 사용할 수 있어요. 냉장·냉동 차량은 서로 대체하지 않아요.</p>}
+          <FieldError>{typeError}</FieldError>
+        </div>
         <div data-field="requiredTonnage">
           <p id={`${radioName}-tonnage`} className={`text-[14px] font-medium ${tonnageError ? 'text-rose-700' : 'text-gray-700'}`}>필요 톤수</p>
           <div role="radiogroup" aria-labelledby={`${radioName}-tonnage`} aria-describedby={tonnageError ? tonnageErrorId : undefined} aria-invalid={tonnageError ? true : undefined}

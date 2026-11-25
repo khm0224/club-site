@@ -167,7 +167,7 @@ CREATE TABLE "vehicles" (
   "created_at" timestamp NOT NULL,
   "updated_at" timestamp,
   CONSTRAINT "chk_vehicles_owner_type" CHECK (owner_type IN ('USER', 'COMPANY')),
-  CONSTRAINT "chk_vehicles_vehicle_type" CHECK (vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER')),
+  CONSTRAINT "chk_vehicles_vehicle_type" CHECK (vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER', 'REFRIGERATED_WING_BODY', 'FREEZER_WING_BODY')),
   CONSTRAINT "chk_vehicles_status" CHECK (status IN ('AVAILABLE', 'MAINTENANCE', 'INACTIVE')),
   CONSTRAINT "chk_vehicle_owner" CHECK (((owner_type = 'USER' AND owner_user_id IS NOT NULL AND owner_company_id IS NULL) OR (owner_type = 'COMPANY' AND owner_company_id IS NOT NULL AND owner_user_id IS NULL))),
   CONSTRAINT "chk_vehicle_tonnage" CHECK (tonnage > 0),
@@ -337,7 +337,7 @@ CREATE TABLE "shipments" (
   CONSTRAINT "chk_shipment_requester" CHECK (((request_type = 'PERSONAL' AND sender_company_id IS NULL) OR (request_type = 'COMPANY' AND sender_company_id IS NOT NULL))),
   CONSTRAINT "chk_cargo_quantity" CHECK (cargo_quantity > 0),
   CONSTRAINT "chk_cargo_weight" CHECK (cargo_weight_kg > 0),
-  CONSTRAINT "chk_shipment_vehicle_type" CHECK (required_vehicle_type IS NULL OR required_vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER')),
+  CONSTRAINT "chk_shipment_vehicle_type" CHECK (required_vehicle_type IS NULL OR required_vehicle_type IN ('CARGO', 'BOX', 'WING_BODY', 'REFRIGERATED', 'FREEZER', 'REFRIGERATED_WING_BODY', 'FREEZER_WING_BODY')),
   CONSTRAINT "chk_shipment_required_tonnage" CHECK (required_tonnage IN (1.0, 1.4, 2.5, 3.5, 5.0, 8.0, 11.0, 14.0, 18.0, 25.0)),
   CONSTRAINT "chk_shipment_onboard_weight" CHECK (max_onboard_weight_kg > 0),
   CONSTRAINT "chk_shipment_onboard_le_total" CHECK (max_onboard_weight_kg <= cargo_weight_kg),
@@ -346,7 +346,7 @@ CREATE TABLE "shipments" (
   CONSTRAINT "chk_shipment_other_cargo_description" CHECK (cargo_type <> 'OTHER' OR length(trim(coalesce(cargo_description, ''))) > 0),
   CONSTRAINT "chk_shipment_packaging_type" CHECK (cargo_packaging_type IN ('PALLET', 'BOX', 'BUNDLE', 'SACK', 'TON_BAG', 'DRUM', 'ROLL', 'CRATE', 'UNPACKED', 'OTHER')),
   CONSTRAINT "chk_shipment_cargo_temperature" CHECK (cargo_temperature IN ('AMBIENT', 'CHILLED', 'FROZEN')),
-  CONSTRAINT "chk_shipment_temperature_vehicle" CHECK (cargo_temperature = 'AMBIENT' OR (cargo_temperature = 'CHILLED' AND COALESCE(required_vehicle_type, '') IN ('REFRIGERATED', 'FREEZER')) OR (cargo_temperature = 'FROZEN' AND COALESCE(required_vehicle_type, '') = 'FREEZER')),
+  CONSTRAINT "chk_shipment_temperature_vehicle" CHECK (cargo_temperature = 'AMBIENT' OR (cargo_temperature = 'CHILLED' AND (required_vehicle_type IS NULL OR required_vehicle_type IN ('REFRIGERATED', 'REFRIGERATED_WING_BODY'))) OR (cargo_temperature = 'FROZEN' AND (required_vehicle_type IS NULL OR required_vehicle_type IN ('FREEZER', 'FREEZER_WING_BODY')))),
   CONSTRAINT "chk_shipment_excluded_cargo_version" CHECK (length(trim(excluded_cargo_notice_version)) > 0),
   CONSTRAINT "chk_shipment_payment_method" CHECK (payment_method IN ('RECEIPT', 'PREPAID', 'COD')),
   CONSTRAINT "chk_shipment_pickup_lead" CHECK (pickup_at >= requested_at + interval '1 hour'),
@@ -811,7 +811,7 @@ COMMENT ON COLUMN "driver_applications"."status" IS 'DRAFT / PENDING / APPROVED 
 
 COMMENT ON COLUMN "vehicles"."owner_type" IS 'USER / COMPANY';
 
-COMMENT ON COLUMN "vehicles"."vehicle_type" IS 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER';
+COMMENT ON COLUMN "vehicles"."vehicle_type" IS 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER / REFRIGERATED_WING_BODY / FREEZER_WING_BODY';
 
 COMMENT ON COLUMN "vehicles"."tonnage" IS '톤 단위';
 
@@ -887,7 +887,7 @@ COMMENT ON COLUMN "shipments"."excluded_cargo_confirmed_at" IS '화주가 "취�
 
 COMMENT ON COLUMN "shipments"."excluded_cargo_notice_version" IS '체크 당시 확인 문구 버전 (예: 2026-11-06). 문구 원문은 버전별로 코드·문서에 보관';
 
-COMMENT ON COLUMN "shipments"."required_vehicle_type" IS 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER. NULL은 차종 무관';
+COMMENT ON COLUMN "shipments"."required_vehicle_type" IS 'CARGO / BOX / WING_BODY / REFRIGERATED / FREEZER / REFRIGERATED_WING_BODY / FREEZER_WING_BODY. NULL은 해당 운송 온도 안에서 차종 무관';
 
 COMMENT ON COLUMN "shipments"."required_tonnage" IS '1.0 / 1.4 / 2.5 / 3.5 / 5.0 / 8.0 / 11.0 / 14.0 / 18.0 / 25.0 중 하나. 무관 없음';
 

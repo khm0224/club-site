@@ -342,7 +342,8 @@ const VEHICLE_ANY = 'M2 6h12v10H2zM14 9h4l3 3.5V16h-7M6 18.5a1.8 1.8 0 100-3.6 1
 
 /** 차종 아이콘만 (차종 칩 등). 색은 className(text-*)으로 */
 export function VehicleIcon({ type, className = 'h-4 w-4' }) {
-  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={VEHICLE_ICON[type] ?? VEHICLE_ANY} /></svg>
+  const iconType = ['REFRIGERATED_WING_BODY', 'FREEZER_WING_BODY'].includes(type) ? 'WING_BODY' : type
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={VEHICLE_ICON[iconType] ?? VEHICLE_ANY} /></svg>
 }
 
 /** 페이지 머리: 아이콘 타일 + 작은 위치 글 + 제목(건수 알약) + 한 줄 설명 (화주 · 기사 공통) */

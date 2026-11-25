@@ -1,6 +1,7 @@
 import {
-  areaShort, cargoTypeLabel, dayLabel, driveTime, handlingLabels, hourMinute, num, packagingCountUnit, paymentLabel, shortAddr, temperatureLabel, toMs, vehicleLabel,
+  areaShort, cargoTypeLabel, dayLabel, driveTime, handlingLabels, hourMinute, num, packagingCountUnit, paymentLabel, shortAddr, temperatureLabel, toMs,
 } from '../../../utils/format'
+import { requestVehicleLabel } from '../../../utils/vehicleConditions'
 
 /*
  * 요청 찾기 줄 · 미리보기가 같이 쓰는 글자 만들기 (목록 응답 값만 씀)
@@ -31,8 +32,8 @@ export const isSoon = (r, now) => {
   return left != null && left > 0 && left < 3 * 3600000
 }
 
-/** 차량 "윙바디 5톤". 차종 무관이면 톤수만 ("무관"은 늘 같은 값이라 숨김) */
-export const vehicleText = (r) => [r.requiredVehicleType ? vehicleLabel(r.requiredVehicleType) : null, r.requiredTonnage != null ? num(r.requiredTonnage, '톤') : null].filter(Boolean).join(' ') || '-'
+/** 저온 차종 무관도 온도 조건을 표시한다. 상온 무관은 기존처럼 톤수만 표시한다. */
+export const vehicleText = (r) => [r.requiredVehicleType || ['CHILLED', 'FROZEN'].includes(r.cargoTemperature) ? requestVehicleLabel(r.requiredVehicleType, r.cargoTemperature) : null, r.requiredTonnage != null ? num(r.requiredTonnage, '톤') : null].filter(Boolean).join(' ') || '-'
 
 /** 냉장 · 냉동 (상온은 표시 안 함) */
 export const coldLabel = (r) => (r.cargoTemperature === 'CHILLED' || r.cargoTemperature === 'FROZEN' ? temperatureLabel(r.cargoTemperature) : null)

@@ -193,8 +193,10 @@ const adviceOf = (p) => vehicleAdvice(p.cargoItems, p.stopIds, 1, p.temperature,
 
 test('추천안: 1대 톤수 · 나눈 대수 · 온도에 맞는 차종', () => {
   assert.deepEqual(recommendedOption(adviceOf(plan('5200')), ''), { count: 1, tonnage: '8', vehicleType: 'REFRIGERATED' })
-  // 냉장은 지금 고른 냉동탑차를 그대로 둠
-  assert.deepEqual(recommendedOption(adviceOf(plan('5200')), 'FREEZER'), { count: 1, tonnage: '8', vehicleType: 'FREEZER' })
+  // 냉동 차량을 냉장 요청에 대체하지 않고 같은 형태의 냉장 차종으로 바꾼다.
+  assert.deepEqual(recommendedOption(adviceOf(plan('5200')), 'FREEZER'), { count: 1, tonnage: '8', vehicleType: 'REFRIGERATED' })
+  assert.equal(recommendedOption(adviceOf(plan('5200')), 'FREEZER_WING_BODY').vehicleType, 'REFRIGERATED_WING_BODY')
+  assert.equal(recommendedOption(adviceOf(plan('5200')), 'WING_BODY').vehicleType, 'REFRIGERATED_WING_BODY')
   // 온도가 상온이면 직접 정한 차종 그대로
   assert.equal(recommendedOption(vehicleAdvice(plan('5200').cargoItems, [], 1, 'AMBIENT'), 'WING_BODY').vehicleType, 'WING_BODY')
   const split = recommendedOption(adviceOf(plan('40000')), '')
@@ -227,5 +229,8 @@ test('직접 정한 안이 불가능한 이유 · 요약', () => {
   assert.equal(vehicleOptionErrors({ count: 41, tonnage: '25', vehicleType: '' }, p)[0].message, '모집 기사 수는 전체 포장 수량을 넘을 수 없어요.')
   assert.equal(optionSummary('추천안', { count: 1, tonnage: '3.5', vehicleType: 'REFRIGERATED' }), '추천안 · 1대 · 3.5톤 · 냉장탑차')
   assert.equal(optionSummary('직접 정한 안', { count: 2, tonnage: '8', vehicleType: '' }), '직접 정한 안 · 2대 · 8톤 · 무관')
+  assert.equal(optionSummary('직접 정한 안', { count: 2, tonnage: '8', vehicleType: '' }, 'CHILLED'), '직접 정한 안 · 2대 · 8톤 · 냉장 무관')
+  assert.equal(stepSummary(4, ctx()), '추천안 · 1대 · 5톤 · 냉장 무관')
+  assert.equal(vehicleOptionErrors({ count: 1, tonnage: '8', vehicleType: 'FREEZER' }, p)[0].key, 'requiredVehicleType')
   assert.equal(stepSummary(4, ctx({ vehicle: { count: 2, tonnage: '8', vehicleType: 'REFRIGERATED' }, optionName: '직접 정한 안', sharedLoad: true })), '직접 정한 안 · 2대 · 8톤 · 냉장탑차 · 다른 화물과 함께 운송 허용')
 })

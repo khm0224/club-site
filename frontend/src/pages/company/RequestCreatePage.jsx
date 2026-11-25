@@ -17,6 +17,7 @@ import { VerifyRequired } from '../../components/verification/VerifyParts'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { unloadPlan, vehicleAdvice } from '../../utils/cargoPlan'
 import { CARGO_TYPES, orNull, phoneFormat } from '../../utils/format'
+import { vehicleTypeForTemperature } from '../../utils/vehicleConditions'
 import { loadKakaoMaps } from '../../utils/kakaoMaps'
 import { restoreRequest } from '../../utils/requestCopy'
 import { saveRecentAddresses } from '../../utils/recentAddress'
@@ -251,7 +252,11 @@ function RequestCreateForm() {
   const onChange = (e) => {
     const { name, value } = e.target
     const isPhone = name.endsWith('ContactPhone')
-    setForm((previous) => ({ ...previous, [name]: isPhone ? phoneFormat(value) : value }))
+    setForm((previous) => ({
+      ...previous,
+      [name]: isPhone ? phoneFormat(value) : value,
+      ...(name === 'cargoTemperature' ? { requiredVehicleType: vehicleTypeForTemperature(previous.requiredVehicleType, value) } : {}),
+    }))
   }
   // 버튼형 선택(드롭다운·선택 버튼)도 같은 onChange 로 보낸다
   const pick = (name) => (value) => onChange({ target: { name, value } })
@@ -361,7 +366,7 @@ function RequestCreateForm() {
     pickupAt: form.pickupAt || null, stopTimes: stopIds.map(id => form[id + 'ScheduledAt'] || null), deliveryAt: null })
   const providedConditions = { pickupAt: form.pickupAt || null, deliveryAt: form.deliveryAt || timing.data?.delivery?.value || null, deliveryDueAt: form.deliveryDueAt || null,
     tripType: roundTrip ? 'ROUND_TRIP' : 'ONE_WAY', requiredTonnage: Number(vehicle.tonnage),
-    requiredVehicleType: orNull(vehicle.vehicleType), requiresLift: false }
+    requiredVehicleType: orNull(vehicle.vehicleType), cargoTemperature: orNull(form.cargoTemperature), requiresLift: false }
   const availabilityKey = JSON.stringify(providedConditions)
   const availability = vehicleAvailability?.key === availabilityKey && vehicleAvailability.refresh === availabilityRefresh
     ? vehicleAvailability : null
@@ -706,7 +711,7 @@ function RequestCreateForm() {
         </div>
 
         <QuoteSide steps={STEPS.map((n) => ({ n, title: STEP_TITLES[n - 1], status: statuses[n - 1], open: openSteps.has(n) && statuses[n - 1] !== 'locked' }))}
-          onGo={(n) => openStep(n, { step: n })} fee={fee} feeRows={feeRows} vehicleCount={vehicle.count} optionLine={fee ? optionSummary(optionName, vehicle) : null}
+          onGo={(n) => openStep(n, { step: n })} fee={fee} feeRows={feeRows} vehicleCount={vehicle.count} optionLine={fee ? optionSummary(optionName, vehicle, form.cargoTemperature) : null}
           quoteState={quoteState} onReload={reloadQuote} loading={loading} />
         <MobileFeeBar fee={fee} vehicleCount={vehicle.count} quoteState={quoteState} onReload={reloadQuote} loading={loading} />
       </form>

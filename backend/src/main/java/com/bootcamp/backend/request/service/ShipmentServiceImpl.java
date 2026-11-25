@@ -91,6 +91,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 	@Override
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public FeeCalculator.Breakdown estimate(EstimateRequest req) {
+        com.bootcamp.backend.vehicle.service.VehicleRequirements.validate(req.getCargoTemperature(),req.getRequiredVehicleType());
         // Public calculator: numeric input only. Never spend routing API quota here.
 		return FeeCalculator.breakdown(req.getDistanceKm(), req.getRequiredTonnage(), req.getRequiredVehicleType(),
 				req.getCargoTemperature(), req.isFragile(), req.getTripType(), req.getStopCount(), req.isUrgent());
@@ -109,6 +110,7 @@ public class ShipmentServiceImpl implements ShipmentService {
 	@Override
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public ShipmentCreateResponse createWithResult(Long userId, ShipmentCreateRequest req) {
+        com.bootcamp.backend.vehicle.service.VehicleRequirements.validate(req.getCargoTemperature(),req.getRequiredVehicleType());
 		boolean roundTrip = req.getTripType() == TripType.ROUND_TRIP;
 		// DB 의 chk_shipment_pickup_lead(상차 ≥ 지금 + 1시간)와 같은 기준을 먼저 알기 쉬운 문구로 알림
 		if (req.getPickupAt() != null && req.getPickupAt().isBefore(LocalDateTime.now().plusHours(1))) {

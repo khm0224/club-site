@@ -1,6 +1,7 @@
 import {
-  cargoTypeLabel, driveMinutes, handlingLabels, num, packagingCountUnit, packagingQuantitySummary, paymentLabel, shortAddr, temperatureLabel, toMs, vehicleLabel,
+  cargoTypeLabel, driveMinutes, handlingLabels, num, packagingCountUnit, packagingQuantitySummary, paymentLabel, shortAddr, temperatureLabel, toMs,
 } from '../../../utils/format'
+import { requestVehicleLabel } from '../../../utils/vehicleConditions'
 import { coldLabel, dayTime, placeOf, vehicleText } from '../open-list/requestText'
 
 /*
@@ -100,7 +101,7 @@ export const conditionSummary = (data) => [
 /** 조건 펼치기 안 목록 [이름, 값] */
 export const conditionFacts = (data) => [
   ['화물 종류', cargoTypeLabel(data.cargoType)],
-  ['필요 차량', `${vehicleLabel(data.requiredVehicleType)} ${num(data.requiredTonnage, '톤')}`],
+  ['필요 차량', `${requestVehicleLabel(data.requiredVehicleType, data.cargoTemperature)} ${num(data.requiredTonnage, '톤')}`],
   ['운송 온도', temperatureLabel(data.cargoTemperature)],
   ['작업', workNeeds(data).join(' · ') || '없음'],
   ['적재', loadText(data.loadType) === '단독' ? '단독 (혼적 안 됨)' : loadText(data.loadType) ?? '—'],

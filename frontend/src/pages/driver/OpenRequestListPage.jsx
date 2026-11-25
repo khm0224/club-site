@@ -8,6 +8,7 @@ import { Alert, Dropdown, Empty, FOCUS, Loading } from '../../components/common/
 import { Icon } from '../../components/common/consoleIcons'
 import { needsReverify, useLayoutMe } from '../../components/verification/useLayoutMe'
 import { asPage, cargoTypeLabel, num, perKm, vehicleLabel } from '../../utils/format'
+import { matchesVehicleConditions } from '../../utils/vehicleConditions'
 import { useConfirm } from '../../components/common/useConfirm'
 import DriveSwitch from './open-list/DriveSwitch'
 import Pager from './open-list/Pager'
@@ -96,7 +97,7 @@ export default function OpenRequestListPage() {
     if (me === null) return { state: 'unknown' }
     if (locked) return { state: 'verify', reverify: needsReverify(me) }
     if (r.vehicleProvisionType === 'COMPANY_PROVIDED' || r.vehicleProvisionType === 'OPTIONAL') return { state: drivable === false ? 'off' : 'ok', companyProvided: true }
-    const car = vehicles ? usableCars.find((v) => (!r.requiredVehicleType || v.vehicleType === r.requiredVehicleType) && (r.requiredTonnage == null || Number(v.tonnage) >= Number(r.requiredTonnage))) : undefined
+    const car = vehicles ? usableCars.find((v) => matchesVehicleConditions(v, r)) : undefined
     if (vehicles && !car) return { state: 'vehicle' }
     return { state: drivable === false ? 'off' : 'ok', car, carError: vehiclesFailed }
   }

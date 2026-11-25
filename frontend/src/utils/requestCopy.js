@@ -1,4 +1,5 @@
 import { phoneFormat } from './format.js'
+import { vehicleTypeForTemperature } from './vehicleConditions.js'
 
 // Copy one saved vehicle request; schedules and fresh consent must be entered again.
 export function restoreRequest(c, empty) {
@@ -6,6 +7,9 @@ export function restoreRequest(c, empty) {
   for (const key of Object.keys(empty)) {
     if (['pickupAt', 'deliveryAt', 'deliveryDueAt', 'distanceKm', 'excludedCargoConfirmed'].includes(key)) continue
     if (c[key] != null) form[key] = typeof empty[key] === 'boolean' ? c[key] : String(c[key])
+  }
+  if ('requiredVehicleType' in form) {
+    form.requiredVehicleType = vehicleTypeForTemperature(form.requiredVehicleType, form.cargoTemperature)
   }
   const coordinates = {}
   const putPoint = (address, lat, lng) => {

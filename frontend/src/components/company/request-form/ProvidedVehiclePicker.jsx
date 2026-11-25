@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { getAvailableCompanyVehicles, getCompanyVehicles } from '../../../api/companyVehicleApi'
 import { errorMessage } from '../../../api/axios'
 import { vehicleLabel } from '../../../utils/format'
+import { matchesVehicleConditions } from '../../../utils/vehicleConditions'
 import { FOCUS } from '../../common/ui'
 import { EASE_COLOR, officeBtn } from '../office'
 import Collapse, { Chevron } from '../detail/Collapse'
@@ -24,16 +25,13 @@ export default function ProvidedVehiclePicker({ count, plans, conditions, select
     Promise.all([getAvailableCompanyVehicles(request), getCompanyVehicles()]).then(([available, all]) => {
       if (!alive) return
       const allowed = new Set(available.data.map(v => v.id))
-      const matchesType = v => !request.requiredVehicleType || v.type === request.requiredVehicleType
-        || (request.requiredVehicleType === 'BOX' && v.type === 'WING_BODY')
-        || (request.requiredVehicleType === 'REFRIGERATED' && v.type === 'FREEZER')
       setVehicles(all.data.filter(v => Number(v.tonnage) >= Number(request.requiredTonnage || 0)).map(v => {
         const reasons = []
         if (!allowed.has(v.id)) {
           if (v.verificationStatus !== 'APPROVED') reasons.push('미승인')
           if (v.status === 'MAINTENANCE') reasons.push('정비 중')
           if (v.status === 'INACTIVE') reasons.push('운행 중지')
-          if (!matchesType(v)) reasons.push('차종 조건 불일치')
+          if (!matchesVehicleConditions(v, request)) reasons.push('온도·차종 또는 적재 조건 불일치')
           if (!reasons.length) reasons.push('일정 중복 또는 추가 조건 불충족')
         }
         return { ...v, selectable: allowed.has(v.id), reason: reasons.join(' · ') }

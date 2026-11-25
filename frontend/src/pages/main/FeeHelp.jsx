@@ -17,7 +17,7 @@ const TABLE = [
 ]
 const EXTRA = [
   ['윙바디 차량', `+${won(FEE.vehicle.WING_BODY)}`],
-  ['냉장·냉동탑차', `+${won(FEE.vehicle.REFRIGERATED)}`],
+  ['냉장·냉동 차량 (탑차·윙바디)', `+${won(FEE.vehicle.REFRIGERATED)}`],
   ['냉장·냉동 화물', `+${won(FEE.cargo.COLD)}`],
   ['파손 주의 화물', `+${won(FEE.cargo.FRAGILE)}`],
   ['경유지 1곳당', `+${won(FEE.stop)}`],

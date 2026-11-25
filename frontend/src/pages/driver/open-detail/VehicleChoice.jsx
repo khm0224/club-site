@@ -1,10 +1,10 @@
 import { FOCUS, Plate } from '../../../components/common/ui'
 import { num, vehicleLabel } from '../../../utils/format'
-import { usageLabel } from './vehicleSelection'
+import { usageLabel, vehicleOptionsOf } from './vehicleSelection'
 
 export default function VehicleChoice({ data, selected, onChange, disabled, readOnly }) {
   const optional = data.vehicleProvisionType === 'OPTIONAL'
-  const options = data.vehicleOptions ?? []
+  const options = vehicleOptionsOf(data)
   const rows = readOnly && selected ? [selected] : options
   if (!rows.length) return null
   return (

@@ -20,7 +20,7 @@ public final class FeeCalculator {
 	public static final int PER_KM = 1_500; // km 당
 	public static final int PER_TON = 20_000; // 필요 톤수 1톤 당
 	public static final int WING_EXTRA = 10_000; // 윙바디
-	public static final int REFRIGERATED_EXTRA = 30_000; // 냉장 · 냉동탑차 (1차 금액, 10번 #5 에서 확정)
+	public static final int REFRIGERATED_EXTRA = 30_000; // 냉장·냉동 탑차 및 윙바디. 온도 할증과 별개이며 윙바디 할증을 중복하지 않음.
 	public static final int COLD_CARGO_EXTRA = 20_000; // 온도: 냉장 · 냉동 (10번 #6 에서 확정)
 	public static final int FRAGILE_CARGO_EXTRA = 15_000; // 취급 주의: 파손
 	public static final int STOP_EXTRA = 20_000; // 사용자 경유지 1곳당. 별도 납품지·복귀지는 제외.
@@ -63,7 +63,9 @@ public final class FeeCalculator {
 		int vehicleFee = 0;
 		if (vehicleType == VehicleType.WING_BODY) {
 			vehicleFee = WING_EXTRA;
-		} else if (vehicleType == VehicleType.REFRIGERATED || vehicleType == VehicleType.FREEZER) {
+		} else if ((vehicleType != null && vehicleType.isTemperatureControlled())
+				|| (vehicleType == null && (temperature == CargoTemperature.CHILLED || temperature == CargoTemperature.FROZEN))) {
+			// 저온 차종 무관도 저온 차량이 필수이므로 동일한 저온 차량 추가금을 적용한다.
 			vehicleFee = REFRIGERATED_EXTRA;
 		}
 

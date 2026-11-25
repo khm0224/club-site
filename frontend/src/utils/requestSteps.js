@@ -3,7 +3,8 @@
 // ctx: 페이지가 넘기는 지금 값 { form, stopIds, cargoItems(전송 대상만), roundTrip, coordinates, now, distanceKm, distanceError,
 //   vehicle(지금 고른 차량 구성 { count, tonnage, vehicleType }), optionName('추천안' | '직접 정한 안'), providedCount, providedRows, availability, providedSelection, providedSelectionKey }
 // 오류 = { key, message }. key 는 화면 칸의 data-field 와 같음. message 가 '' 이면 칸 표시만 (문구는 옆 칸에 한 번)
-import { PACKAGING_TYPES, PAYMENT_METHODS, TRIP_TYPES, num, temperatureLabel, vehicleLabel } from './format.js'
+import { PACKAGING_TYPES, PAYMENT_METHODS, TRIP_TYPES, num, temperatureLabel } from './format.js'
+import { requestVehicleLabel, requestVehicleOptions, vehicleTypeForTemperature } from './vehicleConditions.js'
 import { totalWeightKg, unloadPlan, vehicleAdvice } from './cargoPlan.js'
 import { providedRegistrationError } from './providedVehicleSelection.js'
 
@@ -157,6 +158,9 @@ function scheduleErrors(ctx) {
 /** 이 차량 구성으로 실을 수 없는 이유 (등록 화면이 원래 쓰던 문구). 없으면 [] */
 export function vehicleOptionErrors(option, { cargoItems, stopIds, roundTrip, temperature }) {
   const errors = []
+  if (temperature && !requestVehicleOptions(temperature).some(type => type.value === (option.vehicleType || ''))) {
+    errors.push({ key: 'requiredVehicleType', message: '운송 온도에 맞는 차종을 선택해 주세요.' })
+  }
   const totalQuantity = cargoItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
   if (option.count > totalQuantity) errors.push({ key: 'vehicleCount', message: '모집 기사 수는 전체 포장 수량을 넘을 수 없어요.' })
   // 1대가 실어야 하는 최대 무게가 고른 톤수를 넘음 (서버도 "최대 동시 적재량이 요청 차량의 적재 한도를 초과합니다.")
@@ -169,14 +173,13 @@ export function vehicleOptionErrors(option, { cargoItems, stopIds, roundTrip, te
 
 /**
  * 추천안: 1대 기준 추천(vehicleAdvice(…, 1, …)) → tonnage = 1대 · 그 톤수, split = 나눈 대수 · 그 톤수.
- * 차종 = 온도에 맞는 차종(냉장 → 냉장탑차, 냉동 → 냉동탑차, 냉장은 지금 고른 냉동탑차 유지), 없으면 직접 정한 차종 그대로.
+ * 차종은 온도에 맞추고 고른 탑차·윙바디 형태는 유지한다. 저온에서 형태 미지정이면 탑차를 추천한다.
  * 25톤으로도 안 되면(unsplittable · 25톤 초과) · 화물 없음 → null
  */
 export function recommendedOption(advice, mineType = '') {
   if (!advice || (advice.kind !== 'tonnage' && advice.kind !== 'split')) return null
-  let vehicleType = mineType || ''
-  if (advice.vehicleType === 'REFRIGERATED' && vehicleType !== 'REFRIGERATED' && vehicleType !== 'FREEZER') vehicleType = 'REFRIGERATED'
-  if (advice.vehicleType === 'FREEZER' && vehicleType !== 'FREEZER') vehicleType = 'FREEZER'
+  const temperature = { REFRIGERATED: 'CHILLED', FREEZER: 'FROZEN' }[advice.vehicleType] ?? 'AMBIENT'
+  const vehicleType = vehicleTypeForTemperature(mineType, temperature) || advice.vehicleType || ''
   return { count: advice.kind === 'split' ? advice.count : 1, tonnage: advice.tonnage, vehicleType }
 }
 
@@ -195,8 +198,8 @@ export function priceDiffText(selfTotal, otherTotal, selfName) {
 }
 
 /** "추천안 · 1대 · 3.5톤 · 냉장탑차" */
-export function optionSummary(name, option) {
-  return [name, `${option.count}대`, `${option.tonnage}톤`, vehicleLabel(option.vehicleType || null)].join(' · ')
+export function optionSummary(name, option, temperature) {
+  return [name, `${option.count}대`, `${option.tonnage}톤`, requestVehicleLabel(option.vehicleType, temperature)].join(' · ')
 }
 
 // 4단계 검사는 지금 고른 안(ctx.vehicle) 기준. 직접 정한 안이 틀려도 추천안을 골랐으면 막지 않음
@@ -265,7 +268,7 @@ export function stepSummary(n, ctx) {
     ].filter(Boolean).join(' · ')
   }
   if (n === 4) {
-    return [optionSummary(ctx.optionName, ctx.vehicle), ctx.sharedLoad ? '다른 화물과 함께 운송 허용' : null].filter(Boolean).join(' · ')
+    return [optionSummary(ctx.optionName, ctx.vehicle, form.cargoTemperature), ctx.sharedLoad ? '다른 화물과 함께 운송 허용' : null].filter(Boolean).join(' · ')
   }
   if (n === 5) {
     if (!ctx.providedCount) return ctx.availability && !ctx.availability.error && ctx.availability.count === 0 ? '쓸 수 있는 회사 차량 없음 · 모두 기사 차량 이용' : '모두 기사 차량 이용'
@@ -281,12 +284,12 @@ export function stepSummary(n, ctx) {
 
 // 서버 오류 문구 → 보일 곳. 견적 · 경로 충돌은 견적 상태 줄, 차량 예약 충돌은 5단계(+ 사용 가능 차량 다시 조회), 모르는 문구는 null(맨 위)
 const QUOTE_ERRORS = ['조건이 변경됐어요', '견적이 만료됐거나 서버가 재시작됐어요', '차량 계획이 변경됐어요']
-const RESERVATION_ERRORS = ['다른 운송에서 예약한 차량입니다', '선택 차량의 예약 일정이 겹칩니다', '조건과 일정에 맞는 회사 차량이 부족합니다']
+const RESERVATION_ERRORS = ['다른 운송에서 예약한 차량입니다', '선택 차량의 예약 일정이 겹칩니다', '조건과 일정에 맞는 회사 차량이 부족합니다', '선택 차량의 승인·운행 상태·온도·차종·적재 한도']
 const STEP_ERRORS = [
   [1, ['주소 검색으로 주소를 선택', '추가 경유지는 최대', '거리를 입력', '거리를 확인']],
   [2, ['포장 단위는 같아야', '화물의 상차 지점이 경로에 없습니다', '저장 한도를 초과', '왕복 운송은 화물별', '품목을 선택', '온도를 선택', '화물 무게를 확인', '포장 형태와 수량']],
   [3, ['상차 희망 시각', '도착 희망 시각', '경유지 예정 시각', '납품 예정 시각', '예상 하차 시각']],
-  [4, ['최대 동시 적재량이 요청 차량의 적재 한도를 초과', '모집 기사 수', '모집할 수 있는 기사 수', '필요 톤수']],
+  [4, ['최대 동시 적재량이 요청 차량의 적재 한도를 초과', '모집 기사 수', '모집할 수 있는 기사 수', '필요 톤수', '운송 온도에 맞는 차종']],
   [6, ['결제 방식', '요청 사항은', '공고 제목은']],
 ]
 export function serverErrorStep(message = '') {

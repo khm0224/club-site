@@ -19,6 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.bootcamp.backend.vehicle.entity.Vehicle;
 import com.bootcamp.backend.vehicle.entity.VehicleStatus;
 import com.bootcamp.backend.vehicle.entity.VehicleType;
+import com.bootcamp.backend.request.entity.CargoTemperature;
 
 /** P3-2 ②③ 차종 대체 표 · 톤수 · 리프트 (스프링 없이) */
 class VehicleCanCarryTest {
@@ -30,8 +31,10 @@ class VehicleCanCarryTest {
 			VehicleType.CARGO, EnumSet.of(VehicleType.CARGO),
 			VehicleType.BOX, EnumSet.of(VehicleType.BOX, VehicleType.WING_BODY),
 			VehicleType.WING_BODY, EnumSet.of(VehicleType.WING_BODY),
-			VehicleType.REFRIGERATED, EnumSet.of(VehicleType.REFRIGERATED, VehicleType.FREEZER),
-			VehicleType.FREEZER, EnumSet.of(VehicleType.FREEZER));
+			VehicleType.REFRIGERATED, EnumSet.of(VehicleType.REFRIGERATED),
+			VehicleType.FREEZER, EnumSet.of(VehicleType.FREEZER),
+			VehicleType.REFRIGERATED_WING_BODY, EnumSet.of(VehicleType.REFRIGERATED_WING_BODY),
+			VehicleType.FREEZER_WING_BODY, EnumSet.of(VehicleType.FREEZER_WING_BODY));
 
 	static Stream<Arguments> matrix() {
 		Stream.Builder<Arguments> b = Stream.builder();
@@ -48,6 +51,31 @@ class VehicleCanCarryTest {
 	@MethodSource("matrix")
 	void 차종_대체_표(VehicleType required, VehicleType vehicleType, boolean expected) {
 		assertEquals(expected, vehicle(vehicleType, FIVE, false).canCarry(required, FIVE, false));
+	}
+
+	static Stream<Arguments> temperatures() {
+		Stream.Builder<Arguments> cases = Stream.builder();
+		for (CargoTemperature temperature : CargoTemperature.values()) {
+			Set<VehicleType> allowed = switch (temperature) {
+				case CHILLED -> EnumSet.of(VehicleType.REFRIGERATED, VehicleType.REFRIGERATED_WING_BODY);
+				case FROZEN -> EnumSet.of(VehicleType.FREEZER, VehicleType.FREEZER_WING_BODY);
+				case AMBIENT -> EnumSet.allOf(VehicleType.class);
+			};
+			for (VehicleType actual : VehicleType.values()) {
+				cases.add(Arguments.of(temperature, null, actual, allowed.contains(actual)));
+				for (VehicleType required : VehicleType.values()) {
+					cases.add(Arguments.of(temperature, required, actual,
+							allowed.contains(actual) && TABLE.get(required).contains(actual)));
+				}
+			}
+		}
+		return cases.build();
+	}
+
+	@ParameterizedTest(name = "온도 {0} · 요청 {1} · 차량 {2} → {3}")
+	@MethodSource("temperatures")
+	void 온도와_차종을_함께_검사한다(CargoTemperature temperature, VehicleType required, VehicleType actual, boolean expected) {
+		assertEquals(expected, vehicle(actual, FIVE, false).canCarry(required, FIVE, false, temperature));
 	}
 
 	@Test

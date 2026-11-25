@@ -6,9 +6,9 @@ import TruckPhoto from '../../components/trucks/TruckPhoto'
 import { TRUCK_IMG } from '../../components/trucks/truckImages'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 import { errorMessage } from '../../api/axios'
-import { VEHICLE_TYPES, won } from '../../utils/format'
+import { won } from '../../utils/format'
 import { STATUS_TONE, statusLabel } from '../../components/company/office'
-import { TONNAGE_OPTIONS, BTN, WRAP, EYEBROW, calcFee, useCountTo, GridLines } from './shared'
+import { PRICED_VEHICLE_TYPES as VEHICLE_TYPES, TONNAGE_OPTIONS, BTN, WRAP, EYEBROW, calcFee, useCountTo, GridLines } from './shared'
 import { IconCheckTiny, IconCheckSmall, IconAlert } from './icons'
 
 /* 메인 ① 첫 화면: 문구 · 요금 검색 · 오른쪽 그림 (MainPage 에서 나눔) */

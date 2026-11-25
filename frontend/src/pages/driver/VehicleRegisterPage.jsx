@@ -151,7 +151,7 @@ export default function VehicleRegisterPage() {
 
         <div ref={typeRef}>
           <p id="type-label" className={LABEL}>차종</p>
-          <ChoiceGrid labelId="type-label" options={VEHICLE_TYPES} value={form.vehicleType} onChange={(t) => editForm({ vehicleType: t })} cols="grid-cols-3 sm:grid-cols-5" keys={typeKeys} />
+          <ChoiceGrid labelId="type-label" options={VEHICLE_TYPES} value={form.vehicleType} onChange={(t) => editForm({ vehicleType: t })} cols="grid-cols-2 sm:grid-cols-3" keys={typeKeys} />
         </div>
 
         <div>
