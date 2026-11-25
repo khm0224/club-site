@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { Logo, LogoMark } from '../common/ui'
 
 /*
@@ -147,6 +147,16 @@ const LAYERS = [1.5, 3, 4.5, 6, 7.5] // 앞판과 뒷판 사이 회색 판 (옆�
 // 안 보일 때도 opacity 0.001 · 뚜껑 will-change: 처음 나타나 뚜껑이 열리는 순간 화면을 새로 그리느라 끊기지 않게 미리 그려 둠
 export function Laptop({ shown, open, power, closed = false, children }) {
   const up = open && !closed
+  // 뚜껑이 움직이는 동안만 will-change · 3D 회전을 걸고, 다 열려 멈추면 transform 을 없앰
+  // (will-change 가 계속 붙어 있으면 크롬이 누워 있을 때 만든 그림을 그대로 늘려 써서 화면 글자가 흐려짐)
+  const [moving, setMoving] = useState(false)
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) { first.current = false; return undefined }
+    setMoving(true)
+    const t = setTimeout(() => setMoving(false), 1300)
+    return () => clearTimeout(t)
+  }, [up])
   return (
     <div className="mx-auto w-full max-w-[1120px]" style={{ opacity: shown ? 1 : 0.001, transition: 'opacity 450ms ease' }}>
       <div className="relative z-20" style={{ perspective: '12000px', perspectiveOrigin: '50% 21%' }}>
@@ -157,10 +167,10 @@ export function Laptop({ shown, open, power, closed = false, children }) {
             transformOrigin: '50% 100%',
             transformStyle: 'preserve-3d',
             backfaceVisibility: 'hidden', // 닫혔을 때 화면 면이 뒤집혀 비쳐 보이지 않게 (두께 판 · 뒷판은 그대로 보임)
-            transform: `rotateX(${up ? 0 : -90}deg)`,
+            transform: up ? (moving ? 'rotateX(0deg)' : 'none') : 'rotateX(-90deg)',
             // 닫을 때: 글이 화면으로 들어가는 것과 함께 시작 (처음엔 천천히 → 글이 화면에 닿아 사라진 뒤 빠르게 덮음) · 다시 열 때: 바로
             transition: closed ? 'transform 1100ms cubic-bezier(.7,0,.3,1)' : open ? 'transform 1200ms cubic-bezier(.25,.8,.2,1)' : 'none',
-            willChange: 'transform',
+            willChange: moving ? 'transform' : 'auto',
           }}
         >
           {/* 뚜껑 두께: 회색 판을 얇게 겹쳐 둥근 모서리까지 두께가 이어져 보이게 → 맨 뒤 은색 뒷판 */}
