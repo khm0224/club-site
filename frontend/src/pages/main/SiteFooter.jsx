@@ -17,7 +17,7 @@ export default function SiteFooter() {
   return (
     <footer className="border-t border-slate-200 bg-page">
       {/* 한 줄: 로고 · 한 줄 소개 | 메뉴 (묶음마다 이름 + 가로 링크) */}
-      <div className={`${WRAP} flex flex-col gap-4 py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10`}>
+      <div className={`${WRAP} flex flex-col gap-4 pb-3 pt-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10`}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <Logo />
           <p className="text-[14px] text-slate-600">화주와 화물차 기사님을 바로 잇는 운송 서비스</p>
@@ -38,9 +38,9 @@ export default function SiteFooter() {
         </div>
       </div>
 
-      {/* 아래: 저작권 · 고지 한 줄 (위 줄보다 한 단계 어두운 바탕으로 구분) */}
-      <div className="bg-slate-200/70">
-        <div className={`${WRAP} flex flex-col gap-1 py-3 text-[14px] leading-relaxed text-pretty text-slate-600 xl:flex-row xl:justify-between xl:gap-10`}>
+      {/* 아래: 저작권 · 고지 한 줄 (위 줄과 같은 바탕 · 구분선 없이 이어짐) */}
+      <div>
+        <div className={`${WRAP} flex flex-col gap-1 pb-6 pt-1 text-[14px] leading-relaxed text-pretty text-slate-600 xl:flex-row xl:justify-between xl:gap-10`}>
           <p><span className="font-semibold text-slate-700">© 2026 화물잇다</span> · 한림대학교 KDT Java 풀스택 부트캠프 팀 프로젝트 · 실제 운송 서비스가 아닌 포트폴리오 사이트</p>
           <p className="xl:shrink-0 xl:text-right">금액 · 번호 · 이름은 예시</p>
         </div>
