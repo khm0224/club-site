@@ -435,7 +435,7 @@ export default function OpenRequestDetailPage() {
             <Fold title="경로" summary={routeSummary(data, points)}><StopList points={points} items={items} /></Fold>
             <Fold title="화물" summary={cargoSummary(data)}><CargoList data={data} points={points} /></Fold>
             <Fold title="조건" summary={conditionSummary(data)}><FactList facts={conditionFacts(data)} /></Fold>
-            {data.vehicleProvisionType !== 'DRIVER_PROVIDED' && <div className="px-4"><VehicleLoanPanel shipmentId={data.shipmentId} /></div>}
+            {data.vehicleProvisionType !== 'DRIVER_PROVIDED' && <VehicleLoanPanel shipmentId={data.shipmentId} />}
           </div>
         </article>
 

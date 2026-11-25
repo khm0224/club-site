@@ -92,6 +92,11 @@ export function Swap({ value, children, className = 'inline-block' }) {
   )
 }
 
+/** 시각이 자동 계산인지 직접 지정인지 (이름표 · 값 옆 회색 꼬리표, 14px). 운송 요청 등록 예정 시각 · 반납 기한 · 요청 상세 예상 하차 */
+export function TimeSourceTag({ children }) {
+  return <span className="ml-1.5 inline-flex h-[22px] items-center rounded bg-gray-100 px-1.5 align-middle text-[14px] font-semibold leading-5 text-gray-700">{children}</span>
+}
+
 /** 차 번호판 (사무용: 흰 바탕 회색 테두리) */
 export function PlateChip({ number }) {
   return <span className="inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded border border-gray-300 bg-white px-1.5 text-[14px] font-semibold tabular-nums text-gray-800">{number}</span>

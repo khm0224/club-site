@@ -50,7 +50,7 @@ export default function VehicleScheduleDetail({ event, onClose, onLoanChanged })
             ['clock', '배차 등록 시각', event.assignedAt ? dateLabel(event.assignedAt) : '미배차'],
             ['check', '기사 수락 시각', event.acceptedAt ? dateLabel(event.acceptedAt) : '미확정'],
           ]} /></div>
-          {event.vehicleLoanStatus && <VehicleLoanPanel key={event.shipmentId} shipmentId={event.shipmentId} mode="company" onChanged={onLoanChanged} />}
+          {event.vehicleLoanStatus && <VehicleLoanPanel key={event.shipmentId} shipmentId={event.shipmentId} mode="company" bare onChanged={onLoanChanged} />}
           {event.canViewRequest && <Link className="vs-panel-link" to={`/company/requests/${event.shipmentId}`}>운송 요청 상세 보기</Link>}
       </>}
     </div>

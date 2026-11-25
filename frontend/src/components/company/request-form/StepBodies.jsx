@@ -7,7 +7,7 @@ import { NOTES_MAX, STEP_TITLES, TITLE_MAX, priceDiffText } from '../../../utils
 import { EASE_COLOR, officeBtn } from '../office'
 import { QuoteStatus, VehiclePlanList } from './QuotePanel'
 import { CheckRow, CountStepper, FieldError, Key, Notice, StepError } from './formParts'
-import { NOTE, SELECT, fieldError } from './formStyles'
+import { NOTE, NOTE_SUB, SELECT, fieldError } from './formStyles'
 import ScheduleTimeField from './ScheduleTimeField'
 
 /* 운송 요청 등록 3 ~ 6단계 안쪽. 상태 · 검사는 페이지가 가지고, 여기는 그리기와 바꾸기 호출만 */
@@ -296,19 +296,30 @@ export function ConfirmStep({ form, onChange, onPick, errors, summaries, provide
           ))}
         </dl>
       </section>
-      {providedRows.length > 0 && <section aria-label="차량 인수·반납 조건" className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+      {providedRows.length > 0 && <section aria-label="차량 인수·반납 조건" className="rounded-xl border border-gray-200 bg-gray-50 p-4">
         <h3 className="text-[15px] font-bold text-gray-900">차량 인수·반납 조건</h3>
-        <div className="mt-2 divide-y divide-indigo-100">{providedRows.map((row, index) => {
+        <div className="mt-2 divide-y divide-gray-200">{providedRows.map((row, index) => {
           const settings = resolveReturnSettings(row.returnSettings, form.pickupAddress)
-          return <div key={index} className="space-y-1 py-3 text-[14px] leading-6 text-gray-700">
-            <p className="font-semibold text-gray-900">{row.vehicleNumber || index + 1}번 운송 계획 · {row.plate || '차량 나중 지정'}</p>
-            <p>인수: {[settings.handoverAddress, settings.handoverDetailAddress].filter(Boolean).join(' · ') || '주소 미입력'}</p>
-            <p>반납: {[settings.returnAddress, settings.returnDetailAddress].filter(Boolean).join(' · ') || '주소 미입력'}</p>
-            <p>반납 기한: {settings.manualReturnDueAt ? `${fullDateTime(settings.manualReturnDueAt)} · 직접 지정` : returnEstimates[index]?.minimumAt ? `${fullDateTime(returnEstimates[index].minimumAt)} · 자동 계산` : '계산 대기'}</p>
-            {row.vehicleProvisionType === 'OPTIONAL' && <p>회사 차량을 선택한 경우에만 적용</p>}
+          const due = settings.manualReturnDueAt ? [fullDateTime(settings.manualReturnDueAt), '직접 지정']
+            : returnEstimates[index]?.minimumAt ? [fullDateTime(returnEstimates[index].minimumAt), '자동 계산'] : null
+          return <div key={index} className="py-3 last:pb-0">
+            <p className="text-[14px] font-semibold text-gray-900">{row.vehicleNumber || index + 1}번 운송 계획 · <span className="tabular-nums">{row.plate || '차량 나중 지정'}</span></p>
+            <dl className="mt-1 text-[14px]">
+              {[
+                ['인수', [settings.handoverAddress, settings.handoverDetailAddress].filter(Boolean).join(' · ') || '주소 미입력'],
+                ['반납', [settings.returnAddress, settings.returnDetailAddress].filter(Boolean).join(' · ') || '주소 미입력'],
+                ['반납 기한', due ? <><span className="tabular-nums">{due[0]}</span> <span className="text-gray-600">· {due[1]}</span></> : '계산 대기'],
+              ].map(([label, value]) => (
+                <div key={label} className="grid gap-x-4 gap-y-0.5 py-1 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
+                  <dt className="font-semibold text-gray-700">{label}</dt>
+                  <dd className="break-words text-gray-900">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {row.vehicleProvisionType === 'OPTIONAL' && <p className={`mt-1 ${NOTE_SUB}`}>회사 차량을 선택한 경우에만 적용</p>}
           </div>
         })}</div>
-        <p className="mt-2 text-[14px] font-medium text-indigo-700">별도 반납 운행비는 지급되지 않습니다. 회사의 반납 확인 전까지 차량 사용 상태가 유지됩니다.</p>
+        <p className={`mt-3 border-t border-gray-200 pt-3 ${NOTE_SUB}`}>별도 반납 운행비는 지급되지 않습니다. 회사의 반납 확인 전까지 차량 사용 상태가 유지됩니다.</p>
       </section>}
     </>
   )

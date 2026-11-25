@@ -23,7 +23,7 @@ export default function RunCard({ d, tg, entry, now, busy, error, ids, onDepart,
           onDepart={onDepart} onArrive={onArrive} onComplete={onComplete} onReload={onReload} />
         <InfoPanel d={d} visits={entry?.visits} tg={tg} busy={busy} onCancel={onCancel} />
       </div>
-      <div className="px-4"><VehicleLoanPanel shipmentId={d.shipmentId} mode="driver" refreshKey={d.status} /></div>
+      <VehicleLoanPanel shipmentId={d.shipmentId} mode="driver" refreshKey={d.status} />
     </article>
   )
 }

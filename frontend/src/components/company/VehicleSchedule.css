@@ -1,44 +1,158 @@
-.vs-layout{container-type:inline-size;max-width:calc(64rem + 340px)}
-.vs-layout-grid{display:grid;gap:20px;align-items:start}
-.vs-main-column{min-width:0;display:grid;gap:24px}
-.vs-estimate-source{display:block;margin-top:3px;font-size:12px;font-weight:500;color:#7956c4}
-.vs-event-source{font-size:11px;font-weight:500;color:#667085;white-space:nowrap}
-.vs-event-compact .vs-event-source{display:none}
-.vs-gray{background:#e9edf2;color:#536071}
-.vs-event-gray{background:#f2f4f7;border-color:#d3d9e2}
-.vs-event-unknown{border-style:dashed}
-.vs-event-point{padding:2px 4px}
-.vs-event-point>span{display:none!important}
-.vs-event-point strong{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.vs-fetch-error{padding:35px 15px;text-align:center;color:#b42318;font-size:14px}
-.vs-fetch-error button{margin-top:14px;padding:8px 14px;border:1px solid #d4b9f5;border-radius:8px;color:#5126df}
-.vs-panel-link:hover{background:#4320bd}
-.vs-panel-link:focus-visible{outline:3px solid #9574ed;outline-offset:3px}
-.vs-list button[aria-pressed=true],.vs-month button[aria-pressed=true]{outline:2px solid #632bff;outline-offset:-2px}
-.vehicle-schedule{min-width:0;max-width:64rem;padding:18px;background:#fff;border:1px solid #e2e5ed;border-radius:16px;box-shadow:0 2px 4px #18214005;color:#111827}
-.vs-panel{min-width:0;padding:20px;background:#fff;border:1px solid #e2e5ed;border-radius:16px;box-shadow:0 2px 4px #18214005;color:#111827}
-.vs-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
-.vs-panel-heading h2{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:750}
-.vs-panel-heading h2 svg{color:#5126df;width:22px;height:22px}
-.vs-panel-heading button{display:grid;place-items:center;width:32px;height:32px;border-radius:6px;font-size:26px;line-height:1;cursor:pointer}
-.vs-panel-heading button:hover{background:#f4f1fc}
-.vs-panel button:focus-visible{outline:3px solid #9574ed;outline-offset:3px}
-.vs-panel-fields{display:grid;gap:15px;margin-top:20px}
-.vs-panel-fields>div{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;align-items:start;font-size:14px;line-height:1.6}
-.vs-panel-fields dt{display:flex;align-items:center;gap:8px;color:#667085}
-.vs-panel-fields dt svg{flex-shrink:0;margin-top:2px}
-.vs-panel-fields dd{min-width:0;overflow-wrap:anywhere;font-weight:600;color:#202939}
-.vs-panel-history{margin-top:22px;padding-top:2px;border-top:1px solid #edf0f5}
-.vs-panel-link{display:block;width:100%;margin-top:28px;padding:12px 8px;border-radius:9px;background:#5126df;color:white;font-size:14px;font-weight:700;cursor:pointer;text-align:center}
-.vs-panel-note{margin-top:10px;font-size:12px;line-height:1.6;color:#8a92a1}
-.vs-panel-empty{display:flex;min-height:270px;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
-.vs-panel-empty>span{display:grid;place-items:center;width:52px;height:52px;background:#f4efff;color:#7956c4;border-radius:50%}
-.vs-panel-empty>span svg{width:25px;height:25px}
-.vs-panel-empty strong{font-size:15px;font-weight:650;color:#4b5563}
-.vs-panel-empty p{font-size:14px;line-height:1.8;color:#8a92a1}
-@container (min-width:1100px){
-  .vs-layout-grid{grid-template-columns:minmax(0,1fr) 320px}
-  .vs-panel{position:sticky;top:16px;max-height:calc(100dvh - 32px);overflow-y:auto;scrollbar-gutter:stable}
+/*
+ * 회사 차량 상세 · 차량 일정 (주간 시간표 · 목록 · 월간) + 오른쪽 운송 상세
+ * 화주 사무용 모양(office.js)과 같게: 흰 판 12px · 1px gray-200 · 아주 옅은 그림자 · 버튼 8px · 운송장 잉크(indigo-700)는 [운송 요청 상세 보기] 하나
+ * 색은 Tailwind 색 변수(var(--color-*))로. 괄호 뒤 값은 변수가 없을 때만 쓰는 같은 색
+ * 상태 색은 office.js STATUS_TONE 과 같은 계열: green · blue · purple(violet) · orange(amber) · gray
+ * 시간표 칸 안 글자만 13px (1시간 24px 칸이라). 그 밖의 가장 작은 글자 14px · gray-600 이상
+ */
+.vehicle-schedule, .vs-panel {
+  --vs-ink: var(--color-indigo-700, #4338ca);
+  --vs-ink-hover: var(--color-indigo-800, #3730a3);
+  --vs-line: var(--color-gray-200, #e5e7eb);
+  --vs-line-soft: var(--color-gray-100, #f3f4f6);
+  --vs-text: var(--color-gray-900, #111827);
+  --vs-sub: var(--color-gray-600, #4b5563);
+  --vs-focus: var(--color-indigo-600, #4f46e5);
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--vs-line);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  color: var(--vs-text);
 }
-.vs-heading,.vs-navigation{display:flex;align-items:center;justify-content:space-between;gap:16px}.vs-heading{margin-bottom:0}.vs-toolbar{justify-content:flex-start;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid #edf0f5}.vs-toolbar h2{flex-shrink:0;white-space:nowrap}.vs-toolbar select{margin-left:auto}.vs-heading h2{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:750}.vs-heading h2>span{color:#582be7;font-size:27px}.vs-tabs{display:flex;gap:4px;flex-shrink:0}.vs-tabs button{white-space:nowrap}.vehicle-schedule button,.vehicle-schedule select{font:inherit;cursor:pointer}.vs-tabs button,.vs-navigation button,.vs-toolbar select{border:1px solid #e0e4ed;border-radius:9px;background:white;padding:9px 18px;font-size:14px;font-weight:650;box-shadow:0 2px 3px #11182706}.vs-tabs button.active{background:#5126df;color:white;border-color:#5126df;box-shadow:0 3px 6px #5126df22}.vs-toolbar select{min-width:150px;color:#374151}.vs-navigation{padding:10px 0}.vs-navigation h3{text-align:center;font-size:16px;font-weight:750}.vs-navigation>div{display:flex;gap:10px}.vs-navigation button{white-space:nowrap;background:#f6f7fa;padding:7px 13px}.vs-navigation .vs-today{color:#5929df;border-color:#c4acf9;background:#faf7ff}.vs-scroll{overflow-x:auto;padding-top:1px}.vs-week-scroll{max-height:500px;overflow:auto;border:1px solid #dfe4ed;border-radius:10px;scrollbar-gutter:stable}.vs-week-scroll:focus-visible{outline:3px solid #9574ed;outline-offset:3px}.vs-week{min-width:740px}.vs-week-head{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:64px repeat(7,minmax(0,1fr));background:#fcfcfe;border-bottom:1px solid #dfe4ed}.vs-week-head>span{padding:11px 2px;text-align:center;font-size:14px;font-weight:700;border-right:1px solid #e9ecf2}.vs-week-body{display:grid;grid-template-columns:64px repeat(7,minmax(0,1fr));padding:16px 0}.vs-hours{position:relative;background:#fff}.vs-hours>span{position:absolute;width:100%;transform:translateY(-50%);text-align:center;font-size:13px;font-weight:600;color:#4b5563}.vs-day{position:relative;border-left:1px solid #e6e9f0;background:repeating-linear-gradient(to bottom,#e9edf3 0,#e9edf3 1px,transparent 1px,transparent var(--vs-hour-height))}.vehicle-schedule .is-today{background-color:#f4efff;color:#5929df}.vs-week-head .is-sunday{color:#e33434}.vs-event{position:absolute;left:3px;right:3px;width:calc(100% - 6px);border:1px solid;border-radius:9px;padding:6px 7px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;color:#172033;overflow:hidden}.vs-event strong{font-size:13px;white-space:nowrap}.vs-event>span:not(.vs-badge){font-size:13px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.vs-event-compact{padding:4px 7px}.vs-event-compact>span:not(.vs-badge){display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vs-event-compact br{display:none}.vs-event-compact .vs-badge{padding:0 7px;flex-shrink:0}.vs-event-green{background:#e8f9ec;border-color:#b3e8c0}.vs-event-blue{background:#e8f3ff;border-color:#b5d9fd}.vs-event-purple{background:#f2eaff;border-color:#d9c1fb}.vs-event-orange{background:#fff3e5;border-color:#fbd5a7}.vs-event.selected{outline:2px solid #632bff;outline-offset:-1px}.vs-badge{display:inline-block;width:fit-content;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:700;line-height:1.5}.vs-green{background:#c8f1d2;color:#186b32}.vs-blue{background:#cee6ff;color:#075cbe}.vs-purple{background:#e4d3ff;color:#6526bd}.vs-orange{background:#ffdfb8;color:#a64b0d}.vs-empty{position:absolute;top:45%;width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;color:#929aaa;font-size:12px}.vs-empty>span{font-size:23px}.vs-now{position:absolute;top:0;left:0;right:0;height:2px;background:#7a45e5;z-index:2}.vs-now span{position:absolute;left:4px;top:-12px;border-radius:15px;background:#7434de;color:#fff;padding:3px 7px;font-size:11px;white-space:nowrap}.vs-footnote{margin:14px 0 0;color:#8a92a1;font-size:12px;line-height:1.7}.vehicle-schedule button:focus-visible,.vehicle-schedule select:focus-visible{outline:3px solid #9574ed;outline-offset:3px}.vs-event:hover{filter:brightness(.98)}.vs-list>button{width:100%;display:flex;align-items:center;gap:20px;text-align:left;padding:20px 12px;border-bottom:1px solid #eceef4;font-size:14px}.vs-list>button:hover{background:#faf8ff}.vs-list>button>span:not(.vs-badge){flex:1}.vs-list-date{color:#6b7280}.vs-no-results{text-align:center;padding:60px 0;color:#8a92a1}.vs-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:700px;border-top:1px solid #e2e5ed;border-left:1px solid #e2e5ed}.vs-month-label{text-align:center;padding:10px;font-size:14px;font-weight:650;background:#f9fafc}.vs-month-day{min-height:105px;padding:8px;border-bottom:1px solid #e2e5ed;border-right:1px solid #e2e5ed;display:flex;flex-direction:column;gap:8px;font-size:14px}.vs-month-day.outside{color:#aab0bc;background:#fafbfc}.vs-month-day button{font-size:11px;border-radius:5px;text-align:left}.vs-month-label:last-of-type{color:#e33434}
-@media(max-width:760px){.vehicle-schedule{padding:16px}.vs-toolbar{align-items:center;gap:10px}.vs-tabs button{padding:8px 12px}.vs-navigation{flex-wrap:wrap;gap:12px}.vs-navigation h3{order:-1;width:100%;font-size:14px}.vs-list>button{flex-wrap:wrap;gap:10px}.vs-list>button>span:not(.vs-badge){flex-basis:45%}}
+.vs-layout { container-type: inline-size; max-width: calc(64rem + 340px); }
+.vs-layout-grid { display: grid; gap: 20px; align-items: start; }
+.vs-main-column { min-width: 0; display: grid; gap: 24px; }
+.vehicle-schedule { max-width: 64rem; padding: 18px 20px 20px; }
+.vehicle-schedule button, .vehicle-schedule select { font: inherit; cursor: pointer; }
+.vehicle-schedule button:focus-visible, .vehicle-schedule select:focus-visible, .vs-panel button:focus-visible,
+.vs-panel-link:focus-visible, .vs-week-scroll:focus-visible { outline: 2px solid var(--vs-focus); outline-offset: 2px; }
+
+/* 머리: 제목 · 보기 방식 · 상태 고르기 */
+.vs-heading, .vs-navigation { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.vs-toolbar { justify-content: flex-start; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--vs-line); }
+.vs-heading h2 { display: flex; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap; font-size: 18px; font-weight: 700; line-height: 28px; }
+.vs-heading h2 > span { color: var(--vs-sub); font-size: 20px; }
+/* 보기 방식: 공통 Segment 모양 (틀 1px · 고른 칸 먹색) */
+.vs-tabs { display: flex; flex-shrink: 0; gap: 4px; padding: 4px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--color-slate-300, #cbd5e1); }
+.vs-tabs button { height: 36px; padding: 0 14px; border-radius: 6px; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--color-slate-600, #475569); transition: background-color 120ms, color 120ms; }
+.vs-tabs button:hover { background: var(--color-slate-100, #f1f5f9); }
+.vs-tabs button.active { background: var(--color-slate-900, #0f172a); color: #fff; }
+.vs-toolbar select { margin-left: auto; min-width: 160px; height: 44px; padding: 0 12px; border: 1px solid var(--color-slate-500, #64748b); border-radius: 8px; background: #fff; font-size: 14px; color: var(--vs-text); }
+
+/* 날짜 이동: [‹ 이전 주] 가운데 기간 [오늘] [다음 주 ›] — 사무용 outline 버튼 40px */
+.vs-navigation { padding: 14px 0 12px; }
+.vs-navigation h3 { text-align: center; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vs-navigation > div { display: flex; gap: 8px; }
+.vs-navigation button { height: 40px; padding: 0 14px; white-space: nowrap; border: 1px solid var(--color-gray-300, #d1d5db); border-radius: 8px; background: #fff; font-size: 15px; font-weight: 600; color: var(--color-gray-800, #1f2937); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); transition: background-color 120ms; }
+.vs-navigation button:hover { background: var(--color-gray-50, #f9fafb); }
+
+/* 주간 시간표 */
+.vs-scroll { overflow-x: auto; padding-top: 1px; }
+.vs-week-scroll { max-height: 500px; overflow: auto; border: 1px solid var(--vs-line); border-radius: 8px; scrollbar-gutter: stable; }
+.vs-week { min-width: 740px; }
+.vs-week-head { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: 64px repeat(7, minmax(0, 1fr)); background: var(--color-gray-50, #f9fafb); border-bottom: 1px solid var(--vs-line); }
+.vs-week-head > span { padding: 10px 2px; text-align: center; font-size: 14px; font-weight: 600; color: var(--color-gray-700, #374151); border-right: 1px solid var(--vs-line-soft); font-variant-numeric: tabular-nums; }
+.vs-week-body { display: grid; grid-template-columns: 64px repeat(7, minmax(0, 1fr)); padding: 16px 0; }
+.vs-hours { position: relative; background: #fff; }
+.vs-hours > span { position: absolute; width: 100%; transform: translateY(-50%); text-align: center; font-size: 13px; font-weight: 500; color: var(--vs-sub); font-variant-numeric: tabular-nums; }
+.vs-day { position: relative; border-left: 1px solid var(--vs-line-soft); background: repeating-linear-gradient(to bottom, var(--vs-line-soft) 0, var(--vs-line-soft) 1px, transparent 1px, transparent var(--vs-hour-height)); }
+.vehicle-schedule .is-today { background-color: var(--color-indigo-50, #eef2ff); color: var(--vs-ink); }
+.vs-week-head .is-today { font-weight: 700; }
+.vs-week-head .is-sunday, .vs-month-label:last-of-type { color: var(--color-rose-700, #be123c); }
+.vs-now { position: absolute; top: 0; left: 0; right: 0; z-index: 2; height: 2px; background: var(--vs-ink); }
+.vs-now span { position: absolute; left: 4px; top: -12px; padding: 2px 6px; border-radius: 6px; background: var(--vs-ink); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vs-empty { position: absolute; top: 45%; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--vs-sub); font-size: 13px; }
+.vs-empty > span { font-size: 20px; color: var(--color-gray-400, #9ca3af); }
+
+/* 일정 칸: 옅은 상태색 바탕 + 같은 색 선 (6px) */
+.vs-event { position: absolute; left: 3px; right: 3px; width: calc(100% - 6px); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; overflow: hidden; padding: 5px 7px; border: 1px solid; border-radius: 6px; text-align: left; color: var(--vs-text); transition: border-color 120ms, box-shadow 120ms; }
+.vs-event:hover { box-shadow: 0 1px 3px rgba(16, 24, 40, 0.10); }
+.vs-event strong { font-size: 13px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vs-event > span:not(.vs-badge) { font-size: 13px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.vs-event-compact { padding: 3px 7px; }
+.vs-event-compact > span:not(.vs-badge) { display: block; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-event-compact br { display: none; }
+.vs-event-compact .vs-badge { flex-shrink: 0; }
+.vs-event-point { padding: 2px 4px; }
+.vs-event-point > span { display: none !important; }
+.vs-event-point strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.vs-event-unknown { border-style: dashed; }
+.vs-event-green { background: var(--color-green-50, #f0fdf4); border-color: var(--color-green-200, #bbf7d0); }
+.vs-event-blue { background: var(--color-blue-50, #eff6ff); border-color: var(--color-blue-200, #bfdbfe); }
+.vs-event-purple { background: var(--color-violet-50, #f5f3ff); border-color: var(--color-violet-200, #ddd6fe); }
+.vs-event-orange { background: var(--color-amber-50, #fffbeb); border-color: var(--color-amber-200, #fde68a); }
+.vs-event-gray { background: var(--color-gray-50, #f9fafb); border-color: var(--color-gray-300, #d1d5db); }
+.vs-event.selected, .vs-list button[aria-pressed=true], .vs-month button[aria-pressed=true] { outline: 2px solid var(--vs-ink); outline-offset: -2px; }
+.vs-event-source { font-size: 12px; font-weight: 500; color: var(--vs-sub); white-space: nowrap; }
+.vs-event-compact .vs-event-source { display: none; }
+
+/* 상태 칩: 화주 상태 칩(StatusChip)과 같은 옅은 바탕 + 진한 글자, 6px */
+.vs-badge { display: inline-flex; align-items: center; width: fit-content; padding: 1px 6px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.vs-panel > div > .vs-badge, .vs-list .vs-badge { padding: 2px 8px; font-size: 14px; line-height: 22px; }
+.vs-green { background: var(--color-green-50, #f0fdf4); color: var(--color-green-800, #166534); }
+.vs-blue { background: var(--color-blue-50, #eff6ff); color: var(--color-blue-700, #1d4ed8); }
+.vs-purple { background: var(--color-violet-50, #f5f3ff); color: var(--color-violet-700, #6d28d9); }
+.vs-orange { background: var(--color-amber-50, #fffbeb); color: var(--color-amber-800, #92400e); }
+.vs-gray { background: var(--color-gray-100, #f3f4f6); color: var(--color-gray-600, #4b5563); }
+.vs-event .vs-badge { background: rgba(255, 255, 255, 0.75); }
+
+/* 목록 */
+.vs-list > button { width: 100%; display: flex; align-items: center; gap: 20px; padding: 16px 12px; border-bottom: 1px solid var(--vs-line); text-align: left; font-size: 14px; transition: background-color 120ms; }
+.vs-list > button:hover { background: var(--color-gray-50, #f9fafb); }
+.vs-list > button > span:not(.vs-badge) { flex: 1; }
+.vs-list > button strong { font-variant-numeric: tabular-nums; }
+.vs-list-date { color: var(--vs-sub); font-variant-numeric: tabular-nums; }
+.vs-no-results { padding: 60px 0; text-align: center; font-size: 15px; color: var(--vs-sub); }
+.vs-fetch-error { padding: 36px 16px; text-align: center; font-size: 15px; font-weight: 500; color: var(--color-rose-700, #be123c); }
+.vs-fetch-error button { margin-top: 12px; height: 40px; padding: 0 14px; border: 1px solid var(--color-gray-300, #d1d5db); border-radius: 8px; background: #fff; font-weight: 600; color: var(--color-gray-800, #1f2937); }
+.vs-fetch-error button:hover { background: var(--color-gray-50, #f9fafb); }
+
+/* 월간 */
+.vs-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 700px; border-top: 1px solid var(--vs-line); border-left: 1px solid var(--vs-line); }
+.vs-month-label { padding: 10px; text-align: center; font-size: 14px; font-weight: 600; color: var(--color-gray-700, #374151); background: var(--color-gray-50, #f9fafb); border-right: 1px solid var(--vs-line); }
+.vs-month-day { min-height: 105px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--vs-line); border-right: 1px solid var(--vs-line); font-size: 14px; font-variant-numeric: tabular-nums; }
+.vs-month-day.outside { color: var(--color-gray-400, #9ca3af); background: var(--color-gray-50, #f9fafb); }
+.vs-month-day button { font-size: 12px; text-align: left; }
+.vs-footnote { margin: 14px 0 0; font-size: 14px; line-height: 1.6; color: var(--vs-sub); }
+
+/* 오른쪽 운송 상세 */
+.vs-panel { padding: 18px 20px 20px; }
+.vs-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.vs-panel-heading h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; line-height: 28px; }
+.vs-panel-heading h2 svg { width: 20px; height: 20px; color: var(--vs-sub); }
+.vs-panel-heading button { display: grid; place-items: center; width: 40px; height: 40px; margin: -8px -8px -8px 0; border-radius: 8px; font-size: 24px; line-height: 1; color: var(--color-gray-700, #374151); cursor: pointer; transition: background-color 120ms; }
+.vs-panel-heading button:hover { background: var(--color-gray-100, #f3f4f6); }
+.vs-panel-fields { display: grid; gap: 12px; margin-top: 16px; }
+.vs-panel-fields > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 14px; line-height: 1.6; }
+.vs-panel-fields dt { display: flex; align-items: center; gap: 8px; color: var(--vs-sub); }
+.vs-panel-fields dt svg { flex-shrink: 0; margin-top: 2px; color: var(--color-gray-500, #6b7280); }
+.vs-panel-fields dd { min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--vs-text); font-variant-numeric: tabular-nums; }
+.vs-estimate-source { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; color: var(--vs-sub); }
+.vs-panel-history { margin-top: 20px; padding-top: 4px; border-top: 1px solid var(--vs-line); }
+.vs-panel-link { display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; margin-top: 24px; border-radius: 8px; background: var(--vs-ink); color: #fff; font-size: 15px; font-weight: 600; text-align: center; transition: background-color 120ms; }
+.vs-panel-link:hover { background: var(--vs-ink-hover); }
+.vs-panel-note { margin-top: 10px; font-size: 14px; line-height: 1.6; color: var(--vs-sub); }
+.vs-panel-empty { display: flex; min-height: 270px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.vs-panel-empty > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--color-gray-100, #f3f4f6); color: var(--color-gray-500, #6b7280); }
+.vs-panel-empty > span svg { width: 24px; height: 24px; }
+.vs-panel-empty strong { font-size: 16px; font-weight: 600; color: var(--color-gray-800, #1f2937); }
+.vs-panel-empty p { font-size: 14px; line-height: 1.7; color: var(--vs-sub); }
+
+@media (prefers-reduced-motion: reduce) {
+  .vehicle-schedule *, .vs-panel * { transition: none !important; }
+}
+@container (min-width: 1100px) {
+  .vs-layout-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+  .vs-panel { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; scrollbar-gutter: stable; }
+}
+@media (max-width: 760px) {
+  .vehicle-schedule { padding: 16px; }
+  .vs-toolbar { align-items: center; gap: 10px; }
+  .vs-toolbar select { margin-left: 0; width: 100%; }
+  .vs-tabs button { padding: 0 12px; }
+  .vs-navigation { flex-wrap: wrap; gap: 12px; }
+  .vs-navigation h3 { order: -1; width: 100%; font-size: 15px; }
+  .vs-list > button { flex-wrap: wrap; gap: 10px; }
+  .vs-list > button > span:not(.vs-badge) { flex-basis: 45%; }
+}
