@@ -5,6 +5,7 @@ import { getNotifications, getUnreadCount, readAllNotifications, readNotificatio
 import { errorMessage } from '../../api/axios'
 import { FOCUS, FOCUS_IN } from '../common/ui'
 import { dateTime, notificationTypeLabel } from '../../utils/format'
+import { useReducedMotion } from '../../utils/useReducedMotion'
 
 /*
  * 헤더 알림 벨 (2차_내용 1-4 NotificationBell, P6-2)
@@ -13,6 +14,8 @@ import { dateTime, notificationTypeLabel } from '../../utils/format'
  * - PC 사이드바 · 휴대폰 머리줄에 둘 다 놓이므로 지금 보이는 쪽 하나만 동작 (screen)
  * - 목록 창은 body 바로 아래에 그림 (createPortal). 사이드바는 sticky 라서 자기만의 층(stacking context)을 만듦
  *   → 사이드바 안에 그리면 z-50 이어도 본문(탭 · 검색창)에 덮이고, overflow 에 잘림
+ * - 움직임(화주 홈 확인할 일 판과 같은 결): 열면 벨 아래에서 펼쳐지듯 나타나고(co-menu-in) 알림 줄이 차례로 올라옴,
+ *   닫으면(벨 · 밖 · Esc) 140ms 동안 살짝 올라가며 흐려진 뒤 사라짐(co-menu-out). 기사 틀(console)과 움직임 줄이기는 움직임 없음
  */
 const POLL_MS = 60000
 const PAGE_SIZE = 10
@@ -124,6 +127,19 @@ function Bell({ role, look }) {
   const [hasNext, setHasNext] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [closing, setClosing] = useState(false)
+  const reduced = useReducedMotion()
+  const animate = !reduced && look.panel !== 'console'
+  // 닫기: 움직임이 있으면 닫히는 움직임(140ms)이 끝난 뒤 실제로 닫음
+  const close = useCallback(() => {
+    if (!animate) { setOpen(false); return }
+    setClosing(true)
+  }, [animate])
+  useEffect(() => {
+    if (!closing) return
+    const t = setTimeout(() => { setOpen(false); setClosing(false) }, 140)
+    return () => clearTimeout(t)
+  }, [closing])
 
   const refreshCount = useCallback(() => {
     getUnreadCount().then((res) => setCount(res.data.count)).catch(() => {})
@@ -174,17 +190,19 @@ function Bell({ role, look }) {
   useEffect(() => {
     if (!open) return
     const onDown = (e) => {
-      if (!panelRef.current?.contains(e.target) && !btnRef.current?.contains(e.target)) setOpen(false)
+      if (!panelRef.current?.contains(e.target) && !btnRef.current?.contains(e.target)) close()
     }
-    const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus() } }
+    const onKey = (e) => { if (e.key === 'Escape') { close(); btnRef.current?.focus() } }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
-  }, [open])
+  }, [open, close])
 
   const toggle = () => {
-    if (!open) { load(1); refreshCount() }
-    setOpen(!open)
+    if (closing) { setClosing(false); return } // 닫히는 중에 다시 누르면 그대로 열린 채로
+    if (open) { close(); return }
+    load(1); refreshCount()
+    setOpen(true)
   }
 
   const onPick = (n) => {
@@ -238,7 +256,7 @@ function Bell({ role, look }) {
           role="dialog"
           aria-label="알림"
           style={{ top: pos.top, left: pos.left, width: pos.width }}
-          className={P.box}
+          className={`${P.box} ${animate ? (closing ? 'co-menu-out' : 'co-menu-in') : ''}`}
         >
           <div className={P.head}>
             <h2 className={P.title}>알림</h2>
@@ -263,8 +281,9 @@ function Bell({ role, look }) {
             )}
             {items && items.length > 0 && (
               <ul className={P.list}>
-                {items.map((n) => (
-                  <li key={n.notificationId}>
+                {items.map((n, i) => (
+                  <li key={n.notificationId} className={animate ? 'motion-safe:animate-[co-swap_var(--co-d3)_var(--co-eo)_both]' : ''}
+                    style={animate ? { animationDelay: `${60 + Math.min(i % PAGE_SIZE, 7) * 35}ms` } : undefined}>
                     <button
                       type="button"
                       onClick={() => onPick(n)}

@@ -313,11 +313,6 @@ body {
 }
 @media (prefers-reduced-motion: reduce) { .account-drop { animation: none; } }
 
-/* 오류 안내(휴게소) 커피 김: 나타날 때 한 번 천천히 올라가며 사라졌다가 제자리 (끝없는 반복 없음, design.md 2.6) */
-.rest-steam { animation: rest-steam 2s ease-in-out 1; }
-@keyframes rest-steam { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .rest-steam { animation: none; } }
-
 /* 확인 판: 휴대폰은 아래에서 올라오고, PC는 살짝 커지며 나타남 */
 .confirm-in { animation: confirm-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .confirm-in::backdrop { animation: confirm-fade 0.2s ease-out; }
@@ -440,11 +435,21 @@ body {
 /* 확인 판 (ConfirmDialog · ReasonModal motion="office"): 바탕 150ms 흐려짐 + 판 0.98 → 1 · 8px (200ms). 기본 판(confirm-in)은 그대로 */
 @keyframes co-dialog { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes co-fade { from { opacity: 0; } to { opacity: 1; } }
+/* 확인 판이 닫힐 때 (화주 홈 확인할 일): 들어올 때보다 짧고 작게 — 160ms 동안 흐려지며 6px 내려가고 0.985 */
+@keyframes co-dialog-out { to { opacity: 0; transform: translateY(6px) scale(.985); } }
+@keyframes co-fade-out { to { opacity: 0; } }
+/* 알림 목록 창 (NotificationBell): 벨 아래에서 펼쳐지듯 — 위쪽 기준 0.98 · 6px 위에서 내려오며 나타남 200ms, 닫힐 때 140ms 동안 살짝 올라가며 흐려짐 */
+@keyframes co-menu { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes co-menu-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
 /* 화주 휴대폰 메뉴 서랍 (CompanyLayout): 왼쪽 24px 에서 미끄러지며 나타남 200ms, 바탕 150ms (co-fade). 움직임 줄이기면 바로 */
 @keyframes co-drawer { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) {
   .co-dialog-in { animation: co-dialog var(--co-d2) var(--co-eo) both; }
   .co-dialog-in::backdrop { animation: co-fade 150ms var(--co-eio) both; }
+  .co-dialog-out { animation: co-dialog-out 160ms var(--co-eio) both; }
+  .co-dialog-out::backdrop { animation: co-fade-out 160ms var(--co-eio) both; }
+  .co-menu-in { transform-origin: top left; animation: co-menu var(--co-d2) var(--co-eo) both; }
+  .co-menu-out { transform-origin: top left; animation: co-menu-out 140ms var(--co-eio) both; pointer-events: none; }
   .co-drawer-in { animation: co-drawer var(--co-d2) var(--co-eo) both; }
   .co-drawer-bg-in { animation: co-fade 150ms var(--co-eio) both; }
 }

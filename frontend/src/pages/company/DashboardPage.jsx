@@ -11,6 +11,8 @@ import { OfficeIcon, Tick } from '../../components/company/OfficeParts'
 import { CARD, ENTER, EASE_COLOR, STATUS_TONE, enterDelay, officeBtn } from '../../components/company/office'
 import { dayWord, hhmm, isOverdue, nameOf } from '../../components/company/shipmentRow'
 import { recruitmentPhase, urgencyOf, urgentRecruitingCount } from '../../utils/recruitment'
+import { useReducedMotion } from '../../utils/useReducedMotion'
+import Collapse, { Chevron } from '../../components/company/detail/Collapse'
 import { num, toMs, won } from '../../utils/format'
 
 /*
@@ -344,6 +346,7 @@ const TODO_FLASH = 'motion-safe:animate-[co-flash_2.4s_var(--co-eio)_both] motio
  */
 function TodoButton({ counts, changed, rows, now }) {
   const [open, setOpen] = useState(false)
+  const closeDialog = useCallback(() => setOpen(false), [])
   const items = TODO.filter((t) => counts[t.key] > 0)
   const total = items.reduce((a, t) => a + counts[t.key], 0)
   const urgent = counts.urgent > 0
@@ -365,7 +368,7 @@ function TodoButton({ counts, changed, rows, now }) {
         )}
         <span className="sr-only">{total ? `${total}건${urgent ? ', 긴급 모집 있음' : ''}` : ' 없음'}</span>
       </button>
-      {open && <TodoDialog items={items} counts={counts} total={total} changed={changed} rows={rows} now={now} onClose={() => setOpen(false)} />}
+      {open && <TodoDialog items={items} counts={counts} total={total} changed={changed} rows={rows} now={now} onClose={closeDialog} />}
     </>
   )
 }
@@ -390,14 +393,25 @@ const cascade = (i) => ({ animationDelay: `${120 + i * 55}ms` })
  * PC: 화면 위쪽(9vh)에 폭 880px. 휴대폰: 아래에서 올라오는 판
  *   머리: 빨강 ! 타일(할 일이 있을 때) + 제목 · 건수 + 한 줄 설명, 오른쪽 닫기
  *   본문(회색 바닥): 할 일 종류마다 흰 카드 — 왼쪽 상태색 막대 · 아이콘 타일 · 종류 + 건수 칩 · 문장 · [할 일 단추]
- *     카드 아래 그 종류의 운송 최대 3줄(경로 · 상차 시각 · 요청 번호 · 운송비, 누르면 요청 상세) + "외 n건"
- *   열면 제목에 포커스(닫기 단추에 링이 바로 뜨지 않게), 카드 · 줄은 차례로 나타남(CASCADE)
+ *     카드 아래 [운송 n건 보기 ⌄] 줄 → 누르면 그 종류의 운송 최대 3줄(경로 · 상차 시각 · 요청 번호 · 운송비, 누르면 요청 상세) + "외 n건"이 펼쳐짐 (처음엔 접힘)
+ *   열면 제목에 포커스(닫기 단추에 링이 바로 뜨지 않게), 카드는 차례로 나타남(CASCADE)
+ *   닫을 때(닫기 · Esc · 바깥): 160ms 동안 흐려지며 살짝 내려간 뒤 사라짐(co-dialog-out). 움직임 줄이기면 바로 닫힘
  */
 function TodoDialog({ items, counts, total, changed, rows, now, onClose }) {
   const ref = useRef(null)
   const headRef = useRef(null)
   const titleId = useId()
   const [opener] = useState(() => document.activeElement)
+  const [closing, setClosing] = useState(false)
+  const [shown, setShown] = useState(() => new Set()) // 운송 줄을 펼친 종류
+  const reduced = useReducedMotion()
+  const close = () => { if (reduced) onClose(); else setClosing(true) }
+  useEffect(() => {
+    if (!closing) return
+    const timer = setTimeout(onClose, 160)
+    return () => clearTimeout(timer)
+  }, [closing, onClose])
+  const toggle = (key) => setShown((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next })
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
@@ -410,9 +424,9 @@ function TodoDialog({ items, counts, total, changed, rows, now, onClose }) {
   let seq = 0 // 차례 번호 (카드 · 줄 모두)
   return (
     <dialog ref={ref} aria-labelledby={titleId}
-      onCancel={(e) => { e.preventDefault(); onClose() }}
-      onClick={(e) => { if (e.target === ref.current) onClose() }}
-      className="co-dialog-in fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none overflow-hidden rounded-t-2xl bg-white p-0 text-gray-900 shadow-[0_24px_60px_rgba(15,23,42,0.28)] backdrop:bg-slate-950/50 sm:inset-x-0 sm:bottom-auto sm:top-[9vh] sm:mx-auto sm:w-[min(880px,calc(100%-48px))] sm:rounded-2xl">
+      onCancel={(e) => { e.preventDefault(); close() }}
+      onClick={(e) => { if (e.target === ref.current) close() }}
+      className={`${closing ? 'co-dialog-out pointer-events-none' : 'co-dialog-in'} fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none overflow-hidden rounded-t-2xl bg-white p-0 text-gray-900 shadow-[0_24px_60px_rgba(15,23,42,0.28)] backdrop:bg-slate-950/50 sm:inset-x-0 sm:bottom-auto sm:top-[9vh] sm:mx-auto sm:w-[min(880px,calc(100%-48px))] sm:rounded-2xl`}>
       <div className="flex max-h-[88dvh] flex-col sm:max-h-[82vh]">
         {/* 머리 */}
         <div className="flex items-start gap-3 px-5 pb-4 pt-5 sm:gap-4 sm:px-7 sm:pb-5 sm:pt-6">
@@ -426,7 +440,7 @@ function TodoDialog({ items, counts, total, changed, rows, now, onClose }) {
             </h2>
             <p className="mt-1 text-[15px] leading-6 text-gray-600">{total > 0 ? '지금 손봐야 할 운송을 급한 순서로 모았어요. 운송을 누르면 요청 상세로 가요.' : '지금은 손볼 운송이 없어요.'}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="확인할 일 닫기"
+          <button type="button" onClick={close} aria-label="확인할 일 닫기"
             className={`-mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-lg text-gray-600 transition-colors duration-(--co-d1) hover:bg-gray-100 hover:text-gray-900 motion-reduce:transition-none ${FOCUS}`}>
             <OfficeIcon name="x" size={22} />
           </button>
@@ -445,8 +459,10 @@ function TodoDialog({ items, counts, total, changed, rows, now, onClose }) {
               {items.map((t) => {
                 const hit = changed.has(t.key)
                 const list = rows.filter((r) => t.pick(r, now)).sort((a, b) => (toMs(a.pickupAt) ?? 0) - (toMs(b.pickupAt) ?? 0))
-                const shown = list.slice(0, TODO_PEEK)
-                const more = Math.max(0, counts[t.key] - shown.length)
+                const peek = list.slice(0, TODO_PEEK)
+                const more = Math.max(0, counts[t.key] - peek.length)
+                const open = shown.has(t.key)
+                const listId = `todo-list-${t.key}`
                 return (
                   <li key={t.key} aria-labelledby={`todo-h-${t.key}`} style={cascade(seq++)}
                     className={`relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${CASCADE} ${hit ? TODO_FLASH : ''}`}>
@@ -462,30 +478,40 @@ function TodoDialog({ items, counts, total, changed, rows, now, onClose }) {
                       </div>
                       <Link to={t.to} className={`${officeBtn(t.btn, 'lg')} col-start-2 justify-self-start sm:col-start-3`}>{t.verb}<OfficeIcon name="right" size={18} /></Link>
                     </div>
-                    {shown.length > 0 && (
-                      <ul className="border-t border-gray-100 bg-gray-50/50 [&>li:last-child>a]:border-b-0">
-                        {shown.map((r) => {
-                          const at = toMs(r.pickupAt)
-                          return (
-                            <li key={r.shipmentId} className={CASCADE} style={cascade(seq++)}>
-                              <Link to={`/company/requests/${r.shipmentId}`}
-                                className={`group grid grid-cols-[minmax(0,1fr)_auto_20px] items-center gap-x-3 border-b border-gray-100 py-3 pl-5 pr-3 sm:gap-x-5 sm:pl-7 sm:pr-5 transition-colors duration-(--co-d1) hover:bg-white motion-reduce:transition-none ${FOCUS_IN}`}>
-                                <span className="min-w-0">
-                                  <span className="block truncate text-[15px] font-semibold leading-[22px] text-gray-900">{nameOf(r)}</span>
-                                  <span className="block text-[14px] leading-5 tabular-nums text-gray-600">{at != null && <>상차 {dayWord(at, now)} {hhmm(at)} · </>}요청 {r.shipmentId}</span>
-                                </span>
-                                <span className="whitespace-nowrap text-[15px] font-semibold tabular-nums text-gray-900">{r.estimatedFare != null ? won(r.estimatedFare) : ''}</span>
-                                <OfficeIcon name="right" size={18} className="text-gray-400 transition-[translate,color] duration-(--co-d1) group-hover:translate-x-0.5 group-hover:text-gray-700 motion-reduce:transition-none" />
-                              </Link>
-                            </li>
-                          )
-                        })}
-                        {more > 0 && (
-                          <li className={`py-3 pl-5 pr-3 sm:pl-7 sm:pr-5 text-[14px] tabular-nums text-gray-600 ${CASCADE}`} style={cascade(seq++)}>
-                            외 {num(more)}건은 <Link to={t.to} className={`rounded font-semibold text-indigo-700 underline-offset-4 hover:underline ${FOCUS}`}>목록에서 보기</Link>
-                          </li>
-                        )}
-                      </ul>
+                    {peek.length > 0 && (
+                      <>
+                        {/* 운송 줄 접기 · 펴기: 카드 아래 한 줄 전체가 단추 */}
+                        <button type="button" onClick={() => toggle(t.key)} aria-expanded={open} aria-controls={listId}
+                          className={`flex min-h-11 w-full items-center justify-between gap-3 border-t border-gray-100 py-2 pl-5 pr-4 text-left text-[14px] font-semibold text-gray-700 transition-colors duration-(--co-d1) hover:bg-gray-50 hover:text-gray-900 motion-reduce:transition-none sm:pl-7 sm:pr-5 ${FOCUS_IN}`}>
+                          <span className="tabular-nums">{open ? '운송 접기' : `운송 ${num(counts[t.key])}건 보기`}</span>
+                          <Chevron open={open} size={18} />
+                        </button>
+                        <Collapse id={listId} open={open}>
+                          <ul className="border-t border-gray-100 bg-gray-50/50 [&>li:last-child>a]:border-b-0">
+                            {peek.map((r) => {
+                              const at = toMs(r.pickupAt)
+                              return (
+                                <li key={r.shipmentId}>
+                                  <Link to={`/company/requests/${r.shipmentId}`}
+                                    className={`group grid grid-cols-[minmax(0,1fr)_auto_20px] items-center gap-x-3 border-b border-gray-100 py-3 pl-5 pr-3 transition-colors duration-(--co-d1) hover:bg-white motion-reduce:transition-none sm:gap-x-5 sm:pl-7 sm:pr-5 ${FOCUS_IN}`}>
+                                    <span className="min-w-0">
+                                      <span className="block truncate text-[15px] font-semibold leading-[22px] text-gray-900">{nameOf(r)}</span>
+                                      <span className="block text-[14px] leading-5 tabular-nums text-gray-600">{at != null && <>상차 {dayWord(at, now)} {hhmm(at)} · </>}요청 {r.shipmentId}</span>
+                                    </span>
+                                    <span className="whitespace-nowrap text-[15px] font-semibold tabular-nums text-gray-900">{r.estimatedFare != null ? won(r.estimatedFare) : ''}</span>
+                                    <OfficeIcon name="right" size={18} className="text-gray-400 transition-[translate,color] duration-(--co-d1) group-hover:translate-x-0.5 group-hover:text-gray-700 motion-reduce:transition-none" />
+                                  </Link>
+                                </li>
+                              )
+                            })}
+                            {more > 0 && (
+                              <li className="py-3 pl-5 pr-3 text-[14px] tabular-nums text-gray-600 sm:pl-7 sm:pr-5">
+                                외 {num(more)}건은 <Link to={t.to} className={`rounded font-semibold text-indigo-700 underline-offset-4 hover:underline ${FOCUS}`}>목록에서 보기</Link>
+                              </li>
+                            )}
+                          </ul>
+                        </Collapse>
+                      </>
                     )}
                   </li>
                 )

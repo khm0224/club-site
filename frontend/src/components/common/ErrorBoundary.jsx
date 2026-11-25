@@ -2,11 +2,16 @@ import { Component } from 'react'
 
 /*
  * 화면을 그리다 에러가 나면 앱 전체가 하얘지는 대신 이 안내를 보여 줌
- * 그림: 고속도로 휴게소에 잠깐 들른 화물차 (김 나는 커피). 뜻은 분명하게 "문제가 생겼어요 → 다시 시도"
+ * 모양: 화주 사무용 판과 같은 결 — 흰 판(16px 모서리 · 1px 괘선 · 아주 옅은 그림자) 하나에
+ *   아이콘 타일(트럭 + 빨강 ! 배지) · 제목 · 설명 · [다시 시도] [처음 화면으로] · 아래 구분선 + 도움말 한 줄
+ *   판은 처음 한 번 8px 올라오며 나타남(움직임 줄이기면 바로)
  * - [다시 시도]: 이 영역만 다시 그림 / [처음 화면으로]: 홈으로 새로 불러옴
  * - 레이아웃은 그대로 두고 본문만 감쌈 (CompanyLayout · DriverLayout), 화면을 옮기면 자동으로 다시 그림(key)
- * - 개발 서버에서만 에러 내용을 작게 보여 줌
+ * - 개발 서버에서만 에러 내용을 접힌 칸(자세히 보기)으로 보여 줌
  */
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2'
+const BTN = `inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-5 text-[15px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition-colors motion-reduce:transition-none ${FOCUS}`
+
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props)
@@ -26,82 +31,41 @@ export default class ErrorBoundary extends Component {
     if (!error) return this.props.children
     const home = this.props.home ?? '/'
     return (
-      <div role="alert" className="mx-auto flex max-w-[560px] flex-col items-center px-4 py-10 text-center sm:py-14">
-        <RestStop />
-        <p className="mt-6 text-[14px] font-semibold tracking-wide text-amber-700">잠깐 휴게소에 들렀어요</p>
-        <h1 className="mt-1.5 text-[24px] font-bold tracking-[-0.02em] text-slate-900 sm:text-[26px]">화면을 불러오다 문제가 생겼어요</h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
-          입력하던 내용이나 진행 중인 운송은 그대로예요.
-          <br className="hidden sm:block" /> 다시 시도하면 대부분 바로 돌아와요.
-        </p>
-        <div className="mt-7 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <button
-            type="button"
-            onClick={() => this.setState({ error: null })}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-indigo-700 px-6 text-[16px] font-bold text-white hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5" /></svg>
-            다시 시도
-          </button>
-          <a
-            href={home}
-            className="inline-flex h-12 items-center justify-center rounded-lg px-6 text-[15px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
-          >
-            처음 화면으로
-          </a>
+      <div role="alert" className="mx-auto flex min-h-[60vh] w-full max-w-[520px] items-center px-4 py-10">
+        <div className="w-full rounded-2xl border border-gray-200 bg-white px-6 pb-6 pt-9 text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)] motion-safe:animate-[co-up_var(--co-d3)_var(--co-eo)_both] sm:px-10">
+          <Mark />
+          <h1 className="mt-5 text-[22px] font-bold leading-8 tracking-[-0.01em] text-gray-900">화면을 불러오다 문제가 생겼어요</h1>
+          <p className="mt-2 text-[15px] leading-6 text-gray-600">
+            입력하던 내용이나 진행 중인 운송은 그대로예요.<br />다시 시도하면 대부분 바로 돌아와요.
+          </p>
+          <div className="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+            <a href={home} className={`${BTN} border-gray-300 bg-white text-gray-800 hover:bg-gray-50`}>처음 화면으로</a>
+            <button type="button" onClick={() => this.setState({ error: null })} className={`${BTN} border-indigo-700 bg-indigo-700 text-white hover:border-indigo-800 hover:bg-indigo-800`}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5" /></svg>
+              다시 시도
+            </button>
+          </div>
+          <p className="mt-7 border-t border-gray-100 pt-4 text-[14px] leading-5 text-gray-600">계속 같은 화면이 나오면 새로고침하거나 고객센터로 알려 주세요.</p>
+          {import.meta.env.DEV && (
+            <details className="mt-3 text-left">
+              <summary className={`cursor-pointer rounded text-center text-[14px] font-semibold text-gray-600 hover:text-gray-900 ${FOCUS}`}>오류 내용 (개발 서버에서만)</summary>
+              <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 px-3 py-2 text-[14px] leading-5 text-gray-700 ring-1 ring-inset ring-gray-200">{String(error?.message ?? error)}</pre>
+            </details>
+          )}
         </div>
-        <p className="mt-5 text-[14px] text-slate-500">계속 같은 화면이 나오면 새로고침하거나 고객센터로 알려 주세요.</p>
-        {import.meta.env.DEV && (
-          <pre className="mt-6 max-w-full overflow-x-auto rounded-md bg-slate-100 px-3 py-2 text-left text-[14px] text-slate-600">{String(error?.message ?? error)}</pre>
-        )}
       </div>
     )
   }
 }
 
-/** 휴게소에 세워 둔 화물차 + 휴게소 표지판 + 김 나는 커피 (꾸밈, 동작 줄이기 시 김 멈춤) */
-function RestStop() {
+/** 아이콘 타일: 옅은 남색 64px 타일 안 트럭 선 그림 + 오른쪽 위 빨강 ! 배지 (꾸밈) */
+function Mark() {
   return (
-    <svg viewBox="0 0 320 170" className="h-auto w-full max-w-[320px]" aria-hidden="true">
-      {/* 하늘 · 해 */}
-      <rect x="0" y="0" width="320" height="170" rx="16" fill="#EEF2FF" />
-      <circle cx="262" cy="42" r="16" fill="#FDE68A" />
-      {/* 먼 산 */}
-      <path d="M0 112 L52 70 L92 98 L140 58 L196 104 L240 76 L320 110 V170 H0 Z" fill="#C7D2FE" opacity="0.7" />
-      {/* 휴게소 건물 */}
-      <rect x="182" y="78" width="104" height="44" rx="4" fill="#FFFFFF" stroke="#CBD5E1" />
-      <rect x="182" y="72" width="104" height="10" rx="3" fill="#4338CA" />
-      <rect x="194" y="92" width="22" height="18" rx="2" fill="#BFDBFE" />
-      <rect x="224" y="92" width="22" height="30" rx="2" fill="#E2E8F0" />
-      <rect x="254" y="92" width="22" height="18" rx="2" fill="#BFDBFE" />
-      {/* 휴게소 표지판 */}
-      <rect x="128" y="42" width="44" height="30" rx="4" fill="#166534" />
-      <text x="150" y="61" textAnchor="middle" fontSize="11" fontWeight="700" fill="#FFFFFF">휴게소</text>
-      <rect x="148" y="72" width="4" height="50" fill="#64748B" />
-      {/* 도로 · 주차선 */}
-      <rect x="0" y="122" width="320" height="48" fill="#334155" />
-      <path d="M0 146 H320" stroke="#F8FAFC" strokeWidth="3" strokeDasharray="18 14" opacity="0.7" />
-      {/* 세워 둔 화물차 (왼쪽) */}
-      <g transform="translate(22 82)">
-        <rect x="34" y="6" width="74" height="34" rx="2" fill="#FFFFFF" stroke="#94A3B8" />
-        <rect x="34" y="28" width="74" height="4" fill="#4338CA" />
-        <path d="M6 40 V20 Q6 10 16 10 H34 V40 Z" fill="#E0E7FF" stroke="#94A3B8" />
-        <path d="M10 22 Q11 14 18 14 H30 V24 H10 Z" fill="#93C5FD" />
-        <rect x="2" y="34" width="12" height="5" rx="2" fill="#475569" />
-        <rect x="4" y="40" width="106" height="5" rx="1.5" fill="#1E293B" />
-        <circle cx="22" cy="46" r="8" fill="#111827" /><circle cx="22" cy="46" r="3" fill="#94A3B8" />
-        <circle cx="90" cy="46" r="8" fill="#111827" /><circle cx="90" cy="46" r="3" fill="#94A3B8" />
-      </g>
-      {/* 커피 + 김 */}
-      <g transform="translate(150 98)">
-        <path d="M0 0 H18 L16 20 H2 Z" fill="#FFFFFF" stroke="#94A3B8" />
-        <rect x="-1" y="-3" width="20" height="4" rx="1.5" fill="#B45309" />
-        <path d="M18 5 q7 1 5 7 q-1 4 -6 4" fill="none" stroke="#94A3B8" strokeWidth="2" />
-        <g className="rest-steam" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.8">
-          <path d="M5 -8 q-3 -5 0 -10 q3 -5 0 -10" />
-          <path d="M12 -8 q-3 -5 0 -10 q3 -5 0 -10" />
-        </g>
-      </g>
-    </svg>
+    <span aria-hidden="true" className="relative mx-auto grid size-16 place-items-center rounded-2xl bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-100">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 6h11v10H3zM14 9.5h3.8L21 13v3h-7M7 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 18.5a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6" />
+      </svg>
+      <span className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-red-600 text-[14px] font-black leading-none text-white ring-[3px] ring-white">!</span>
+    </span>
   )
 }
