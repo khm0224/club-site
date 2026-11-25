@@ -440,6 +440,27 @@ class P5OfferTests extends P5TestBase {
 		}
 	}
 
+	@Test
+	void 화주와_우선_기사가_차단_관계면_제안도_알림도_만들지_않는다() throws Exception {
+		LocalDate d = today.plusDays(2);
+		long template = templateWithStopsAndItems(null, null);
+		String rule = ruleWithPreferred(template, d, 1);
+		// 기사가 화주를 차단 (방향 상관없음)
+		String block = one("insert into user_blocks (blocker_user_id, blocked_user_id, created_at) values (" + userId("choi@test.com")
+				+ ", " + userId("hwaju@test.com") + ", now()) returning block_id");
+		try {
+			generation.generate(d);
+			String shipment = shipmentOfSlot(rule, 1);
+			assertEquals("0", one("select count(*) from recurring_shipment_offers where shipment_id = " + shipment), "제안 없음");
+			assertEquals("0", one("select count(*) from notifications n join users u on u.user_id = n.user_id"
+					+ " where u.email = 'choi@test.com' and n.type = 'RECURRING_OFFER' and n.shipment_id = " + shipment), "알림 없음");
+			assertEquals("[]", dataOf(get("/api/offers/me", login("choi@test.com")).body()));
+		} finally {
+			execute("delete from user_blocks where block_id = " + block);
+			purge(rule, template);
+		}
+	}
+
 	// ===== 준비 =====
 
 	private static final String OFFERED_TO_OTHER = "정기 운송 우선 기사에게 먼저 제안 중인 요청입니다. 기한이 지나면 공개됩니다.";
