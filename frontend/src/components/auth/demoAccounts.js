@@ -30,6 +30,7 @@ export const DEMO_ACCOUNTS = [
       { email: 'park@test.com', name: '박화주', desc: '개인 화주 · 본인인증 전' },
       { email: 'wrong@test.com', name: '엉뚱이', desc: '이화주물산에서 내보내진 계정 (소속 해제)' },
       { email: 'song4101@test.com', name: '송화주', desc: '회사 화주 · 송화주상사 (가입한 계정)' },
+      { email: 'noh4104@test.com', name: '노개인', desc: '개인 화주 (가입한 계정)' },
     ],
   },
   {
@@ -66,7 +67,6 @@ export const SIGNUP_CANDIDATES = [
     items: [
       { name: '배화주', phone: '010-4101-0002', signup: { email: 'bae4102@test.com', companyName: '배화주유통', businessNumber: '130-86-00789', representativeName: '배화주' }, kind: '회사 화주 · 개인사업자', detail: '배화주유통 130-86-00789' },
       { name: '권화주', phone: '010-4101-0003', signup: { email: 'kwon4103@test.com', companyName: '권화주식품', businessNumber: '214-87-00895', representativeName: '권화주' }, kind: '회사 화주 · 법인', detail: '권화주식품 214-87-00895' },
-      { name: '노개인', phone: '010-4101-0004', signup: { email: 'noh4104@test.com', personal: true }, kind: '개인 화주', detail: '본인인증만 하면 요청 가능' },
       {
         name: '휴업자', phone: '010-4101-0005', signup: { email: 'hyu4105@test.com', companyName: '휴업상회', businessNumber: '120-87-01022', representativeName: '휴업자' }, kind: '회사 화주', detail: '휴업상회 120-87-01022',
         exception: '휴업 사업자 → 회사 인증 실패',
