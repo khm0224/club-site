@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { checkEmail, signupCompany, signupDriver, signupPersonal } from '../api/authApi'
 import { errorMessage } from '../api/axios'
 import { Alert, FOCUS, Field, Input, Logo } from '../components/common/ui'
@@ -78,13 +78,31 @@ export default function SignupPage() {
   const role = ROLES.includes(upperRole) ? upperRole : null // COMPANY | DRIVER | null(유형 선택)
   const isShipper = role === 'COMPANY'
   const isPersonal = isShipper && params.get('type') === 'personal'
-  const [form, setForm] = useState(EMPTY)
+  // 시연용: 로그인 화면의 가입 후보 카드를 눌러 오면 state.demo 에 채울 값이 실려 옴 (개발 서버의 그 판에서만 넘김). 처음 한 번만 씀
+  const location = useLocation()
+  const [demo] = useState(() => location.state?.demo ?? null)
+  const [form, setForm] = useState(() => (demo
+    // 가입 폼에 있는 칸만 받음. 약관 동의는 채우지 않음(직접 눌러야 함)
+    ? { ...EMPTY, ...Object.fromEntries(Object.entries(demo).filter(([k]) => k in EMPTY && !k.startsWith('agree'))) }
+    : EMPTY))
   const [emailState, setEmailState] = useState(null) // null | 'ok' | 'dup'
   const [fieldErrors, setFieldErrors] = useState({}) // 칸 오류 → 칸 아래 한 줄 (design.md 3.5)
   const [error, setError] = useState('') // 칸을 알 수 없는 서버 오류 → 제출 버튼 위 Alert
   const [loading, setLoading] = useState(false)
   const checkedEmail = useRef('') // 마지막으로 중복 확인을 보낸 이메일 (같은 값이면 다시 보내지 않음)
   const navigate = useNavigate()
+
+  // 채워 온 이메일은 바로 중복 확인 (공용 DB라 누가 먼저 가입했을 수 있어, 제출하기 전에 보이게)
+  useEffect(() => {
+    const email = demo?.email
+    if (!email) return undefined
+    let alive = true
+    checkedEmail.current = email
+    checkEmail(email)
+      .then((res) => { if (alive && checkedEmail.current === email) setEmailState(res.data.exists ? 'dup' : 'ok') })
+      .catch(() => { if (checkedEmail.current === email) checkedEmail.current = '' })
+    return () => { alive = false }
+  }, [demo])
 
   // ?role=company → ?role=COMPANY, 모르는 값은 지우고 유형 선택으로
   useEffect(() => {
@@ -284,6 +302,7 @@ export default function SignupPage() {
               </div>
               <button type="button" onClick={() => { resetChecks(); setParams({}) }} className={`${TEXT_BTN} shrink-0 text-[15px]`}>유형 변경</button>
             </div>
+            {demo && <Alert type="info" quiet className="mt-5">시연용 값을 채워 두었어요. 약관에 동의하고 맨 아래 [회원가입]을 눌러 주세요.</Alert>}
 
             <div className="mt-10 space-y-10">
               {isShipper && (
