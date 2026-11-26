@@ -21,6 +21,8 @@ export const DEMO_ACCOUNTS = [
       { email: 'seo0003@test.com', name: '서지입', desc: '지입 · 한빛운수 (가입한 계정)' },
       { email: 'park3333@test.com', name: '박개인', desc: '개인 기사 (가입한 계정)' },
       { email: 'jung5555@test.com', name: '정혼합', desc: '혼합 · 한빛운수 (가입한 계정)' },
+      { email: 'oh0002@test.com', name: '오직영', desc: '직영 · 동해물류 (가입한 계정)' },
+      { email: 'jang0005@test.com', name: '장개인', desc: '개인 기사 (가입한 계정)' },
     ],
   },
   {
@@ -31,6 +33,7 @@ export const DEMO_ACCOUNTS = [
       { email: 'wrong@test.com', name: '엉뚱이', desc: '이화주물산에서 내보내진 계정 (소속 해제)' },
       { email: 'song4101@test.com', name: '송화주', desc: '회사 화주 · 송화주상사 (가입한 계정)' },
       { email: 'noh4104@test.com', name: '노개인', desc: '개인 화주 (가입한 계정)' },
+      { email: 'bae4102@test.com', name: '배화주', desc: '회사 화주 · 배화주유통 (가입한 계정)' },
     ],
   },
   {
@@ -45,9 +48,7 @@ export const SIGNUP_CANDIDATES = [
     group: '기사',
     role: 'DRIVER',
     items: [
-      { name: '오직영', phone: '010-3101-0002', signup: { email: 'oh0002@test.com', licenseNumber: '12-24-310002-12', licenseExpiryDate: '2030-08-31', mainLocation: '강원' }, kind: '직영 · 동해물류', detail: '강원72바2002 카고 25t · 강원79바9009 윙바디 5t' },
       { name: '문지입', phone: '010-3101-0004', signup: { email: 'moon0004@test.com', licenseNumber: '13-25-310004-14', licenseExpiryDate: '2032-06-30', mainLocation: '강원' }, kind: '지입 · 동해물류', detail: '강원74사4004 냉동 14t' },
-      { name: '장개인', phone: '010-3101-0005', signup: { email: 'jang0005@test.com', licenseNumber: '14-21-310005-15', licenseExpiryDate: '2030-02-28', mainLocation: '서울' }, kind: '개인', detail: '서울75아5005 냉장 1.4t' },
       { name: '홍개인', phone: '010-3101-0006', signup: { email: 'hong0006@test.com', licenseNumber: '14-23-310006-16', licenseExpiryDate: '2031-10-31', mainLocation: '충남' }, kind: '개인', detail: '충남76아6006 카고 18t' },
       { name: '윤신규', phone: '010-7777-7777', signup: { email: 'yoon7777@test.com', licenseNumber: '11-25-777777-07', licenseExpiryDate: '2032-01-01' }, kind: '개인', detail: '등록할 수 있는 차량 없음 (인증까지만)' },
       { name: '남혼합', phone: '010-3101-0007', signup: { email: 'nam0007@test.com', licenseNumber: '16-23-310009-19', licenseExpiryDate: '2031-03-31', mainLocation: '전남' }, kind: '혼합 · 동해물류', detail: '전남80아8080 윙바디 8t' },
@@ -65,7 +66,6 @@ export const SIGNUP_CANDIDATES = [
     group: '화주',
     role: 'COMPANY',
     items: [
-      { name: '배화주', phone: '010-4101-0002', signup: { email: 'bae4102@test.com', companyName: '배화주유통', businessNumber: '130-86-00789', representativeName: '배화주' }, kind: '회사 화주 · 개인사업자', detail: '배화주유통 130-86-00789' },
       { name: '권화주', phone: '010-4101-0003', signup: { email: 'kwon4103@test.com', companyName: '권화주식품', businessNumber: '214-87-00895', representativeName: '권화주' }, kind: '회사 화주 · 법인', detail: '권화주식품 214-87-00895' },
       {
         name: '휴업자', phone: '010-4101-0005', signup: { email: 'hyu4105@test.com', companyName: '휴업상회', businessNumber: '120-87-01022', representativeName: '휴업자' }, kind: '회사 화주', detail: '휴업상회 120-87-01022',
