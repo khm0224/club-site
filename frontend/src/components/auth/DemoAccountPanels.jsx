@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FOCUS } from '../common/ui'
-import { DEMO_ACCOUNTS, DEMO_PASSWORD, SIGNUP_CANDIDATES } from './demoAccounts'
+import { DEMO_ACCOUNTS, DEMO_PASSWORD, SIGNUP_CANDIDATES, signupPrefill } from './demoAccounts'
 
 // 로그인 화면 양옆 시연용 판 (개발 서버에서만). 데이터는 demoAccounts.js
 // 판 제목 · 그룹 제목을 누르면 접고 펼침 (아코디언). 처음엔 판은 펼치고 그룹은 접음, 접혀도 개수는 보임
@@ -115,7 +115,7 @@ export function ExistingAccounts({ picked, onPick }) {
   )
 }
 
-/** 오른쪽: 아직 계정은 없고 가입해서 인증할 수 있는 사람 (registry.json). 예외는 표시 + 결과 한 줄 */
+/** 오른쪽: 아직 계정은 없고 가입해서 인증할 수 있는 사람 (registry.json). 카드를 누르면 가입 화면으로 가면서 칸이 채워짐. 예외는 표시 + 결과 한 줄 */
 export function SignupCandidates() {
   const exceptions = SIGNUP_CANDIDATES.flatMap((g) => g.items).filter((c) => c.exception).length
   return (
@@ -124,8 +124,9 @@ export function SignupCandidates() {
       summary={`${total(SIGNUP_CANDIDATES)}개 · 예외 ${exceptions}`}
       desc={
         <>
-          회원가입 때 연락처를 이 번호로 넣고, 인증 화면의 <b className="font-semibold text-slate-800">시연용 예시 채우기</b>로 번호를 채워요.
-          공용 DB라 누가 먼저 쓴 세트는 &ldquo;이미 사용 중&rdquo;이 나올 수 있어요.
+          <b className="font-semibold text-slate-800">카드를 누르면</b> 가입 화면으로 가면서 칸이 채워져요 (비밀번호 {DEMO_PASSWORD}, 약관 동의는 직접).
+          가입 뒤 인증 화면의 <b className="font-semibold text-slate-800">시연용 예시 채우기</b>로 번호를 채워요.
+          공용 DB라 누가 먼저 쓴 세트는 &ldquo;이미 가입된 이메일&rdquo; · &ldquo;이미 사용 중&rdquo;이 나올 수 있어요.
         </>
       }
     >
@@ -142,22 +143,32 @@ export function SignupCandidates() {
               </Link>
             }
           >
-            {items.map((c) => (
-              <li key={c.phone} className={`rounded-md bg-white px-3 py-2 ring-1 ${c.exception ? 'ring-rose-200' : 'ring-slate-200'}`}>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-[14px] font-semibold text-slate-900">{c.name}</span>
-                    {c.exception && (
-                      <span className="rounded bg-rose-50 px-1.5 py-px text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">예외</span>
-                    )}
-                  </span>
-                  <span className="text-[12px] tabular-nums text-slate-500">{c.phone}</span>
-                </div>
-                <p className="mt-0.5 text-[12px] font-medium text-slate-700">{c.kind}</p>
-                <p className="text-[12px] text-slate-600">{c.detail}</p>
-                {c.exception && <p className="mt-1 text-[12px] font-medium text-rose-700">{c.exception}</p>}
-              </li>
-            ))}
+            {items.map((c) => {
+              const { to, values } = signupPrefill(role, c)
+              return (
+                <li key={c.phone}>
+                  <Link
+                    to={to}
+                    state={{ demo: values }}
+                    aria-label={`${c.name} 정보로 회원가입`}
+                    className={`block rounded-md bg-white px-3 py-2 ring-1 transition-colors motion-reduce:transition-none hover:bg-slate-50 ${FOCUS} ${c.exception ? 'ring-rose-200' : 'ring-slate-200'}`}
+                  >
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="flex items-center gap-1.5">
+                        <span className="text-[14px] font-semibold text-slate-900">{c.name}</span>
+                        {c.exception && (
+                          <span className="rounded bg-rose-50 px-1.5 py-px text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">예외</span>
+                        )}
+                      </span>
+                      <span className="text-[12px] tabular-nums text-slate-500">{c.phone}</span>
+                    </span>
+                    <span className="mt-0.5 block text-[12px] font-medium text-slate-700">{c.kind}</span>
+                    <span className="block text-[12px] text-slate-600">{c.detail}</span>
+                    {c.exception && <span className="mt-1 block text-[12px] font-medium text-rose-700">{c.exception}</span>}
+                  </Link>
+                </li>
+              )
+            })}
           </Group>
         )
       })}
