@@ -5,6 +5,8 @@ import RadioList from './RadioList'
 import { errorMessage } from '../../api/axios'
 import { createReport } from '../../api/reportApi'
 import { DESC_MAX, DESC_MIN, reasonOptions } from './reportReasons'
+import DemoFillButton from '../../demo/DemoFillButton'
+import { demoReport } from '../../demo/demoFill'
 
 /*
  * 신고 양식 판 본체 — 직접 쓰지 말고 useReport() 로 (useReport.jsx 설명 참고)
@@ -59,6 +61,8 @@ export default function ReportDialog({ assignmentId, targetName, role, tone, onC
       onCancel={() => onClose(null)}
       tone={tone}
     >
+      {/* 발표용: 사유 · 내용을 한 번에 채움 (신고는 발표자가) */}
+      <DemoFillButton className="mt-4" onClick={() => { const d = demoReport(options); setReason(d.reason); setText(d.text); setServerError('') }} />
       <div className="mt-4">
         <RadioList tone={tone} legend="신고 사유" required options={options} value={reason} firstRef={firstRef} disabled={busy}
           error={touched ? reasonError : ''} onChange={(v) => { setReason(v); setServerError('') }} />
