@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FOCUS } from '../common/ui'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, SIGNUP_CANDIDATES, signupPrefill } from './demoAccounts'
+import { isRegistered } from './demoRegistry'
 
 // 로그인 화면 양옆 시연용 판 (개발 서버에서만). 데이터는 demoAccounts.js
 // 판 제목 · 그룹 제목을 누르면 접고 펼침 (아코디언). 처음엔 판은 펼치고 그룹은 접음, 접혀도 개수는 보임
@@ -78,23 +79,31 @@ function Group({ title, count, defaultOpen = false, action, children }) {
 
 const total = (groups) => groups.reduce((n, g) => n + g.items.length, 0)
 
-/** 왼쪽: 이미 만들어 둔 계정. 누르면 로그인 칸을 채움 (picked = 지금 이메일 칸 값) */
-export function ExistingAccounts({ picked, onPick }) {
+/**
+ * 왼쪽: 이미 만들어 둔 계정. 누르면 로그인 칸을 채움 (picked = 지금 이메일 칸 값).
+ * added = 가입해서 새로 생긴 계정 (useRegisteredDemo) — 그 역할 그룹 아래에 "새로 가입"으로 붙음.
+ * onPick(email, withPassword): 시연 비밀번호로 가입하지 않은 계정은 이메일만 채움
+ */
+export function ExistingAccounts({ picked, onPick, added = [] }) {
+  const groups = DEMO_ACCOUNTS.map(({ group, items }) => {
+    const fresh = added.filter((a) => a.group === group)
+    return { group, items: [...items, ...fresh], fresh: fresh.length }
+  })
   return (
     <Panel
       title="만들어 둔 계정"
-      summary={`${total(DEMO_ACCOUNTS)}개`}
+      summary={added.length ? `${total(groups)}개 · 새로 ${added.length}` : `${total(groups)}개`}
       desc={<>누르면 이메일 · 비밀번호 칸이 채워져요. 비밀번호는 모두 <b className="font-semibold text-slate-800">{DEMO_PASSWORD}</b></>}
     >
-      {DEMO_ACCOUNTS.map(({ group, items }) => (
-        <Group key={group} title={group} count={items.length}>
+      {groups.map(({ group, items, fresh }) => (
+        <Group key={group} title={group} count={fresh ? `${items.length} · 새로 ${fresh}` : items.length}>
           {items.map((a) => {
             const on = picked === a.email
             return (
               <li key={a.email}>
                 <button
                   type="button"
-                  onClick={() => onPick(a.email)}
+                  onClick={() => onPick(a.email, a.demoPassword !== false)}
                   aria-pressed={on}
                   className={`w-full rounded-md bg-white px-3 py-2 text-left transition-colors motion-reduce:transition-none hover:bg-slate-50 ${FOCUS} ${
                     on ? 'ring-2 ring-indigo-600' : 'ring-1 ring-slate-200'
@@ -116,7 +125,7 @@ export function ExistingAccounts({ picked, onPick }) {
 }
 
 /** 오른쪽: 아직 계정은 없고 가입해서 인증할 수 있는 사람 (registry.json). 카드를 누르면 가입 화면으로 가면서 칸이 채워짐. 예외는 표시 + 결과 한 줄 */
-export function SignupCandidates() {
+export function SignupCandidates({ added = [] }) {
   const exceptions = SIGNUP_CANDIDATES.flatMap((g) => g.items).filter((c) => c.exception).length
   return (
     <Panel
@@ -145,17 +154,22 @@ export function SignupCandidates() {
           >
             {items.map((c) => {
               const { to, values } = signupPrefill(role, c)
+              // 이미 가입한 후보는 다시 가입할 수 없으므로 링크가 아니라 "가입됨" 칸 (로그인은 왼쪽 목록에서)
+              const done = isRegistered(c, added)
+              const Card = done ? 'div' : Link
+              const cardProps = done ? {} : { to, state: { demo: values }, 'aria-label': `${c.name} 정보로 회원가입` }
               return (
                 <li key={c.phone}>
-                  <Link
-                    to={to}
-                    state={{ demo: values }}
-                    aria-label={`${c.name} 정보로 회원가입`}
-                    className={`block rounded-md bg-white px-3 py-2 ring-1 transition-colors motion-reduce:transition-none hover:bg-slate-50 ${FOCUS} ${c.exception ? 'ring-rose-200' : 'ring-slate-200'}`}
+                  <Card
+                    {...cardProps}
+                    className={`block rounded-md px-3 py-2 ring-1 ${done ? 'bg-slate-100 ring-slate-200' : `bg-white transition-colors motion-reduce:transition-none hover:bg-slate-50 ${FOCUS} ${c.exception ? 'ring-rose-200' : 'ring-slate-200'}`}`}
                   >
                     <span className="flex items-baseline justify-between gap-2">
                       <span className="flex items-center gap-1.5">
                         <span className="text-[14px] font-semibold text-slate-900">{c.name}</span>
+                        {done && (
+                          <span className="rounded bg-emerald-50 px-1.5 py-px text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">가입됨</span>
+                        )}
                         {c.exception && (
                           <span className="rounded bg-rose-50 px-1.5 py-px text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">예외</span>
                         )}
@@ -165,7 +179,8 @@ export function SignupCandidates() {
                     <span className="mt-0.5 block text-[12px] font-medium text-slate-700">{c.kind}</span>
                     <span className="block text-[12px] text-slate-600">{c.detail}</span>
                     {c.exception && <span className="mt-1 block text-[12px] font-medium text-rose-700">{c.exception}</span>}
-                  </Link>
+                    {done && <span className="mt-1 block text-[12px] font-medium text-emerald-700">왼쪽 “만들어 둔 계정”에서 로그인하세요</span>}
+                  </Card>
                 </li>
               )
             })}

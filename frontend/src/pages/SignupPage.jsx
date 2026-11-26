@@ -7,6 +7,8 @@ import { Alert, FOCUS, Field, Input, Logo } from '../components/common/ui'
 import PublicButton from '../components/auth/PublicButton'
 import { AUTH_H1, AUTH_H2, AUTH_KICKER, AUTH_LEAD, BTN_OUTLINE, BTN_PRIMARY, INVALID_PH, TEXT_BTN, TEXT_LINK } from '../components/auth/publicLook'
 import PolicyAgreeRow from '../components/account/PolicyAgreeRow'
+import { DEMO_PASSWORD } from '../components/auth/demoAccounts'
+import { saveSignup } from '../components/auth/demoRegistry'
 import { bizFormat } from '../utils/format'
 
 // 회원가입: 1) 유형 선택(회사/기사) → 2) 정보 입력
@@ -242,6 +244,14 @@ export default function SignupPage() {
           mainLocation: orNull(form.mainLocation), licenseNumber: form.licenseNumber,
           licenseExpiryDate: orNull(form.licenseExpiryDate),
           preferredStartTime: orNull(form.preferredStartTime), preferredEndTime: orNull(form.preferredEndTime),
+        })
+      }
+      // 개발 서버: 로그인 화면 시연용 판의 "만들어 둔 계정"에 보이게 적어 둠 (비밀번호는 저장하지 않고 시연 비밀번호였는지만)
+      if (import.meta.env.DEV) {
+        saveSignup({
+          email: common.email, name: common.name.trim(), group: isShipper ? '화주' : '기사',
+          desc: `새로 가입 · ${isPersonal ? '개인 화주' : isShipper ? form.companyName : '기사'}`,
+          candidatePhone: demo?.phone, demoPassword: common.password === DEMO_PASSWORD,
         })
       }
       navigate('/login?joined=1', { replace: true })

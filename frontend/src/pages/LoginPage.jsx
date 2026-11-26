@@ -11,6 +11,7 @@ import PublicButton from '../components/auth/PublicButton'
 import { AUTH_H1, AUTH_LEAD, BTN_OUTLINE, BTN_PRIMARY, INVALID_PH, TEXT_BTN, TEXT_LINK } from '../components/auth/publicLook'
 import PublicHeader from '../components/layout/PublicHeader'
 import { ExistingAccounts, SignupCandidates } from '../components/auth/DemoAccountPanels'
+import { useRegisteredDemo } from '../components/auth/useRegisteredDemo'
 import { DEMO_PASSWORD } from '../components/auth/demoAccounts'
 import { readAuthFailure, clearAuthFailure, authFailureMessage } from '../utils/authFailure'
 
@@ -67,6 +68,7 @@ export default function LoginPage() {
   const location = useLocation()
   const [params] = useSearchParams()
   const [authFailure] = useState(() => readAuthFailure())
+  const added = useRegisteredDemo(DEMO) // 시연용 판에 더할 새로 가입한 계정 (좁은 · 넓은 화면 판이 같이 씀)
   const hasError = !!error || Object.keys(fieldErrors).length > 0
 
   const onChange = (e) => {
@@ -80,8 +82,9 @@ export default function LoginPage() {
   }
 
   // 시연용 계정을 누르면 두 칸을 채우고 비밀번호 칸으로 → Enter 한 번이면 로그인 (자동 로그인은 안 함)
-  const fillDemo = (email) => {
-    setForm({ email, password: DEMO_PASSWORD })
+  // 시연 비밀번호로 가입하지 않은 계정은 이메일만 채움
+  const fillDemo = (email, withPassword = true) => {
+    setForm({ email, password: withPassword ? DEMO_PASSWORD : '' })
     setFieldErrors({})
     setError('')
     passwordRef.current?.focus()
@@ -191,8 +194,8 @@ export default function LoginPage() {
             </PublicButton>
             {demoOpen && (
               <div id="demo-accounts" className="mt-3 space-y-4">
-                <ExistingAccounts picked={form.email} onPick={fillDemo} />
-                <SignupCandidates />
+                <ExistingAccounts picked={form.email} onPick={fillDemo} added={added} />
+                <SignupCandidates added={added} />
               </div>
             )}
           </div>
@@ -203,10 +206,10 @@ export default function LoginPage() {
       {DEMO && (
         <>
           <aside className="hidden pb-20 pt-12 sm:pt-16 xl:col-start-1 xl:row-start-1 xl:block xl:w-full xl:max-w-sm xl:justify-self-end">
-            <ExistingAccounts picked={form.email} onPick={fillDemo} />
+            <ExistingAccounts picked={form.email} onPick={fillDemo} added={added} />
           </aside>
           <aside className="hidden pb-20 pt-12 sm:pt-16 xl:col-start-3 xl:row-start-1 xl:block xl:w-full xl:max-w-sm xl:justify-self-start">
-            <SignupCandidates />
+            <SignupCandidates added={added} />
           </aside>
         </>
       )}
