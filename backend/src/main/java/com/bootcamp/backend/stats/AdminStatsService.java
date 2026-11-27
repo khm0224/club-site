@@ -22,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AdminStatsService {
 
-	// 앞 공백 필수: 텍스트 블록은 줄 끝 공백을 지워서 "where" 와 붙어 버림
-	private static final String RANGE = " s.requested_at >= :from and s.requested_at < :to";
+	// 앞뒤 공백 필수: 텍스트 블록은 줄 끝 공백을 지우고, 여는 """ 뒤 줄바꿈도 안 넣어서 앞뒤 낱말과 붙어 버림
+	private static final String RANGE = " s.requested_at >= :from and s.requested_at < :to ";
 
 	private final NamedParameterJdbcTemplate jdbc;
 	private final Clock clock;
