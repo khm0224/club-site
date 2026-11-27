@@ -14,6 +14,23 @@ import com.bootcamp.backend.support.Ver18SpringTest;
  */
 class P6SettlementTests extends Ver18SpringTest {
 
+	// 요청 등록이 카카오 길찾기를 부르므로 가짜로 바꿔 끼움 (ReportTestBase 와 같은 방식, 실제 API 호출 없음)
+	@org.springframework.test.context.bean.override.mockito.MockitoBean
+	com.bootcamp.backend.request.service.RoadRouteService roads;
+
+	@org.junit.jupiter.api.BeforeEach
+	void mockRoadProvider() {
+		org.mockito.Mockito.when(roads.fromAddresses(org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyBoolean()))
+				.thenAnswer(inv -> {
+					java.util.List<String> addresses = inv.getArgument(0);
+					var points = addresses.stream()
+							.map(a -> new com.bootcamp.backend.request.service.RoadRouteService.Point(37.5 + addresses.indexOf(a) * 0.01, 127))
+							.toList();
+					return new com.bootcamp.backend.request.service.RoadRouteService.AddressRoute(
+							new com.bootcamp.backend.request.service.RoadRouteService.Distance(80000L, java.util.List.of(80000L)), points);
+				});
+	}
+
 	private static final String REQUEST = """
 			{
 			  "title": "[P6] 정산 테스트",
