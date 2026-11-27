@@ -94,7 +94,7 @@ public class AcceptServiceImpl implements AcceptService {
 		LocalDateTime now = LocalDateTime.now(clock);
 		LocalDateTime boostBefore = openListSettings.boostBefore(now);
 		// M1 + 묶음 1줄 + P6 차단 (보는 기사 ↔ 화주 차단이면 빠짐, 쿼리 안에서)
-		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12), boostBefore, "waiting".equals(sort),
+		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12), boostBefore, ("waiting".equals(sort) || "waiting-random".equals(sort)), "waiting-random".equals(sort),
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
 
 		Set<UUID> groupIds = result.getContent().stream().map(Shipment::getGroupId).filter(Objects::nonNull)

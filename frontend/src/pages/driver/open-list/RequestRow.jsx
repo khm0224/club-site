@@ -22,13 +22,19 @@ export default function RequestRow({ r, fit, state, now, wide, selected = false,
       : fit?.state === 'vehicle'
         ? { text: '맞는 차 없음', cls: 'font-bold text-neutral-600' }
         : null
-  const bg = selected ? 'bg-blue-50' : state === 'gone' ? 'bg-neutral-100' : striped ? 'bg-neutral-100 hover:bg-neutral-200' : 'bg-white hover:bg-neutral-50'
+  const bg = compact && state !== 'gone' ? (selected ? 'bg-amber-100' : 'bg-amber-50/70 hover:bg-amber-100') : selected ? 'bg-blue-50' : state === 'gone' ? 'bg-neutral-100' : striped ? 'bg-neutral-100 hover:bg-neutral-200' : 'bg-white hover:bg-neutral-50'
 
   const body = compact ? (
-    <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <span className="min-w-0 text-[16px] font-bold text-neutral-900">{fromOf(r)} → {toOf(r)}</span>
-      <span className="text-[17px] font-black tabular-nums text-red-700">{won(r.estimatedFare)}</span>
-      <span className="w-full text-[14px] font-bold text-neutral-600">{when.pickup} · {num(r.requiredTonnage, '톤')}{status ? ` · ${status.text}` : ''}</span>
+    <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-4">
+      <span className="col-span-2 inline-flex w-fit items-center gap-2 rounded border border-amber-200 bg-amber-100 px-2 py-1 text-[14px] font-black text-amber-950 sm:col-span-1">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18" /></svg>
+        오래된 요청
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[16px] font-black text-neutral-900">{fromOf(r)} → {toOf(r)}</span>
+        <span className="mt-1 block text-[14px] font-bold text-neutral-600">{when.pickup} · {num(r.requiredTonnage, '톤')}{status ? ` · ${status.text}` : ''}</span>
+      </span>
+      <span className="whitespace-nowrap text-right text-[20px] font-black tabular-nums text-red-700 sm:text-[24px]">{won(r.estimatedFare)}</span>
     </span>
   ) : (
     <span className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 sm:gap-x-4 ${state === 'gone' ? 'grayscale' : ''}`}>

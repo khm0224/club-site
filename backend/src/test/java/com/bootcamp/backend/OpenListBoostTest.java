@@ -106,6 +106,16 @@ class OpenListBoostTest extends ReportTestBase {
 		assertEquals(3, featured.path("content").size());
 		assertTrue(featured.path("totalElements").asLong() >= 12);
 		for (var item : featured.path("content")) assertTrue(item.path("waitingLong").asBoolean());
+		Res random = get("/api/requests/open?sort=waiting-random&page=1&size=3", driver);
+		assertEquals(200, random.status(), random.body());
+		var randomData = json.readTree(random.body()).path("data");
+		assertEquals(3, randomData.path("content").size());
+		Set<String> unique = new java.util.HashSet<>();
+		for (var item : randomData.path("content")) {
+			assertTrue(item.path("waitingLong").asBoolean());
+			assertTrue(unique.add(item.path("shipmentId").asText()));
+		}
+
 		for (String id : old) cancelRequest(shipper, id);
 		cancelRequest(shipper, recent);
 	}

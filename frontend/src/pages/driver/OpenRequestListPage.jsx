@@ -15,6 +15,7 @@ import Pager from './open-list/Pager'
 import { applyConfirmOf } from './open-list/applyConfirm'
 import RequestPreview from './open-list/RequestPreview'
 import RequestRow from './open-list/RequestRow'
+import { mixWaitingRequests } from './open-list/mixWaitingRequests'
 import { useWide } from './open-list/useWide'
 import TripButton from './trip-row/TripButton'
 import { BTN_PRIMARY } from './trip-row/tripStyle'
@@ -54,11 +55,8 @@ export default function OpenRequestListPage() {
   const [picked, setPicked] = useState({ key: '', id: null })
   const page = Number(params.get('page') ?? 1)
   const [data, setData] = useState(null) // forKey: 이 목록이 어느 정렬 · 쪽 것인지 (불러오는 동안 이전 목록을 흐리게 둠)
-  const waitingStarted = useRef(false)
-  const [waitingData, setWaitingData] = useState(null)
-  const [waitingPage, setWaitingPage] = useState(1)
+  const [waitingData, setWaitingData] = useState([])
   const [waitingError, setWaitingError] = useState('')
-  const [waitingLoading, setWaitingLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState('') // 목록 불러오기 실패 → 안내 + 다시 불러오기
   const [error, setError] = useState('') // 지원 · 운행 켜기 실패
@@ -155,28 +153,16 @@ export default function OpenRequestListPage() {
     return () => { alive = false }
   }, [apiSort, page, reload])
 
-  // 일반 목록과 별도로 페이지를 나눠 모든 오래된 요청을 3건씩 확인할 수 있음.
+  // 전체 오래된 요청 중 DB에서 무작위 후보 조회. 일반 목록 10건과 겹쳐도 3건을 남기도록 최대 13건.
+  // 필터·선택·시계 갱신 중에는 뽑힌 요청이 바뀌지 않음.
   useEffect(() => {
     if (page !== 1) return
     let alive = true
-    setWaitingLoading(true)
-    getOpenRequests({ sort: 'waiting', page: waitingPage, size: 3 })
-      .then((res) => {
-        if (!alive) return
-        const next = asPage(res.data)
-        if (waitingPage > Math.max(1, next.totalPages)) { setWaitingPage(1); return }
-        if (!waitingStarted.current) {
-          waitingStarted.current = true
-          const initialPage = 1 + Math.floor(Math.random() * Math.max(1, next.totalPages))
-          if (initialPage !== waitingPage) { setWaitingPage(initialPage); return }
-        }
-        setWaitingData(next)
-        setWaitingError('')
-      })
-      .catch((err) => { if (alive) setWaitingError(errorMessage(err)) })
-      .finally(() => { if (alive) setWaitingLoading(false) })
+    getOpenRequests({ sort: 'waiting-random', page: 1, size: PAGE_SIZE + 3 })
+      .then(res => { if (alive) { setWaitingData(asPage(res.data).content); setWaitingError('') } })
+      .catch(err => { if (alive) { setWaitingData([]); setWaitingError(errorMessage(err)) } })
     return () => { alive = false }
-  }, [page, waitingPage, reload])
+  }, [page, reload])
 
   // 쪽 이동 뒤 새 쪽이 오면: 목록 머리로 스크롤(움직임 줄이기면 바로) + 포커스. 실패하면 다시 불러오기 버튼으로
   useEffect(() => {
@@ -228,7 +214,7 @@ export default function OpenRequestListPage() {
       if (err?.response?.status === 404) {
         // 이미 마감: 그 줄은 제자리에 흐리게 남기고 안내 (정렬 · 쪽을 바꾸기 전까지). 목록은 새로 받음
         const index = Math.max(0, base.findIndex((x) => x.shipmentId === r.shipmentId))
-        setGone((g) => ({ key: listKey, rows: [...(g.key === listKey ? g.rows : []).filter((x) => x.row.shipmentId !== r.shipmentId), { row: r, index }] }))
+        setGone((g) => ({ key: listKey, rows: [...(g.key === listKey ? g.rows : []).filter((x) => x.row.shipmentId !== r.shipmentId), { row: r, index, promoted: !base.some(x => x.shipmentId === r.shipmentId) }] }))
         focusAfter.current = { id: r.shipmentId, kind: 'gone' }
         setNotice('이미 마감된 요청이에요. 목록을 새로 불러왔어요.')
       } else {
@@ -247,7 +233,7 @@ export default function OpenRequestListPage() {
   // 마감된 줄을 원래 자리에 다시 끼움 (새 목록에서 빠졌어도 이 정렬 · 쪽에 있는 동안은 보이게)
   const goneRows = gone.key === listKey ? gone.rows : []
   const goneIds = new Set(goneRows.map((g) => g.row.shipmentId))
-  const rows = goneRows.reduce((acc, g) => (acc.some((x) => x.shipmentId === g.row.shipmentId) ? acc : [...acc.slice(0, g.index), g.row, ...acc.slice(g.index)]), base)
+  const rows = goneRows.filter(g => !g.promoted).reduce((acc, g) => (acc.some((x) => x.shipmentId === g.row.shipmentId) ? acc : [...acc.slice(0, g.index), g.row, ...acc.slice(g.index)]), base)
   // 줄 상태: gone(마감) > applied(내가 검토 중으로 지원함) > null
   const rowState = (r) => (goneIds.has(r.shipmentId) ? 'gone' : appliedFetched.has(r.shipmentId) || appliedHere.has(r.shipmentId) ? 'applied' : null)
   const sorted = sort === 'perkm'
@@ -256,14 +242,15 @@ export default function OpenRequestListPage() {
   const words = q.trim().toLowerCase()
   const matchesFilters = (r) => (!provisionFilter || r.vehicleProvisionType === provisionFilter) && (!onlyMine || ['ok', 'off'].includes(fitOf(r)?.state)) && (!words || [titleOf(r), r.pickupAddress, r.deliveryAddress, r.companyName].join(' ').toLowerCase().includes(words))
   const shown = sorted.filter(matchesFilters)
-  const waitingShown = page === 1 && !waitingError ? (waitingData?.content ?? []).filter(matchesFilters) : []
-  const selectable = [...waitingShown, ...shown]
+  const waitingShown = page === 1 && !waitingError ? [...goneRows.filter(g => g.promoted).map(g => g.row), ...waitingData].filter(matchesFilters) : []
+  const mixed = mixWaitingRequests(shown, waitingShown, page, base.map(r => r.shipmentId))
+  const selectable = mixed.map(item => item.request)
   const filtering = !!words || onlyMine || !!provisionFilter
   // 다른 정렬 · 쪽을 불러오다 실패하면 이전 목록은 숨김 (새 쪽 번호 아래 이전 쪽 줄이 보이지 않게)
   const fresh = !!data && data.forKey === listKey
   const showList = !!data && (fresh || !listError)
   const pickKey = `${sort}|${page}`
-  const selected = (picked.key === pickKey && selectable.find((r) => r.shipmentId === picked.id)) || shown[0] || waitingShown[0] || null
+  const selected = (picked.key === pickKey && selectable.find((r) => r.shipmentId === picked.id)) || selectable[0] || null
   // 거르기 줄 아래 14px 안내: 쓸 글이 있을 때만 그림 (빈 줄 자리 없음)
   const info = [
     sort === 'perkm' && rows.length > 0 && '지금 쪽 안에서 정렬 · 5km 미만은 맨 뒤',
@@ -318,32 +305,10 @@ export default function OpenRequestListPage() {
         )}
       </Alert>
 
+      {page === 1 && waitingError && <p role="status" className="mt-2 text-[14px] text-neutral-600">오래된 요청을 불러오지 못했어요. <button type="button" onClick={() => setReload(n => n + 1)} className={`underline ${FOCUS}`}>다시 불러오기</button></p>}
+
       {/* 목록 판 (+ PC 1280px 이상 오른쪽 미리보기). 쪽을 넘기면 목록 판 머리로 스크롤 · 포커스 */}
       <div ref={areaRef} className="mt-4 xl:grid xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_480px] xl:items-start xl:gap-6">
-        <div className="min-w-0">
-          {page === 1 && (waitingError || waitingData?.totalElements > 0) && (
-            <section aria-label="기사를 기다리는 요청" aria-busy={waitingLoading} className="mb-4 border border-amber-700 bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-700 bg-amber-50 px-4 py-3">
-                <h2 className="text-[16px] font-black text-amber-900">기사를 기다리는 요청</h2>
-                <div className="flex items-center gap-3 text-[14px] font-bold">
-                  <button type="button" aria-label="이전 기다리는 요청" disabled={waitingLoading || !waitingData?.totalPages || waitingError !== ''} onClick={() => setWaitingPage(waitingPage <= 1 ? waitingData.totalPages : waitingPage - 1)} className={`border border-amber-700 px-3 py-1 disabled:opacity-40 ${FOCUS}`}>&lt;</button>
-                  <span>{waitingData?.page ?? 1} / {Math.max(1, waitingData?.totalPages ?? 1)}</span>
-                  <button type="button" aria-label="다음 기다리는 요청" disabled={waitingLoading || !waitingData?.totalPages || waitingError !== ''} onClick={() => setWaitingPage(waitingPage >= waitingData.totalPages ? 1 : waitingPage + 1)} className={`border border-amber-700 px-3 py-1 disabled:opacity-40 ${FOCUS}`}>&gt;</button>
-                </div>
-              </div>
-              {waitingError ? <p role="alert" className="p-4">{waitingError} <button type="button" onClick={() => setReload(n => n + 1)} className={`underline ${FOCUS}`}>다시 불러오기</button></p> : (
-                <>
-                  {waitingShown.length === 0 && <p className="p-4 text-[16px]">이 묶음에는 조건에 맞는 요청이 없어요. 다음 요청을 확인해 주세요.</p>}
-                  <ul className={`divide-y divide-neutral-300 ${waitingLoading ? 'opacity-60' : ''}`}>
-                    {waitingShown.map(r => <li key={r.shipmentId}>
-                      <RequestRow r={r} fit={fitOf(r)} state={rowState(r)} now={now} wide={wide} compact
-                        selected={wide && selected?.shipmentId === r.shipmentId} onSelect={id => setPicked({ key: pickKey, id })} />
-                    </li>)}
-                  </ul>
-                </>
-              )}
-            </section>
-          )}
         <section ref={listRef} tabIndex={-1} aria-label="요청 목록" className="-mx-4 scroll-mt-20 overflow-hidden rounded-none border-y border-neutral-900 bg-white outline-none sm:mx-0 sm:border">
           <div className="hidden items-center justify-between gap-4 bg-neutral-800 px-4 py-3 text-[16px] font-bold leading-6 text-white sm:flex">
             <span>상하차 정보 / 태그 <span className="tabular-nums">· 전체 {total}</span></span>
@@ -353,16 +318,16 @@ export default function OpenRequestListPage() {
           {/* 다시 불러오는 동안: 이전 목록을 그대로 두고 흐리게만 */}
           {showList && (
             <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
-              {rows.length === 0 && <Empty tone="console" bare title="지금은 올라온 요청이 없어요" desc="잠시 후 다시 확인해 주세요." />}
-              {rows.length > 0 && shown.length === 0 && (
+              {rows.length === 0 && mixed.length === 0 && <Empty tone="console" bare title="지금은 올라온 요청이 없어요" desc="잠시 후 다시 확인해 주세요." />}
+              {rows.length > 0 && mixed.length === 0 && (
                 <Empty tone="console" bare title={onlyMine && !words ? '이 쪽에는 차량 조건에 맞는 요청이 없어요' : '조건에 맞는 요청이 없어요'} desc={onlyMine && !words ? '다음 쪽을 보거나 회사 차량 제공 요청을 확인해 보세요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
                   action={<button type="button" onClick={() => { setQ(''); setOnlyMine(false) }} className={BTN_PRIMARY}>전체 보기</button>} />
               )}
-              {shown.length > 0 && (
+              {mixed.length > 0 && (
                 <ul className="divide-y divide-neutral-300">
-                  {shown.map((r, i) => (
+                  {mixed.map(({ request: r, promoted }, i) => (
                     <li key={r.shipmentId}>
-                      <RequestRow r={r} fit={fitOf(r)} state={rowState(r)} now={now} wide={wide} striped={i % 2 === 1}
+                      <RequestRow r={r} fit={fitOf(r)} state={rowState(r)} now={now} wide={wide} compact={promoted} striped={i % 2 === 1}
                         selected={wide && selected?.shipmentId === r.shipmentId} onSelect={(id) => setPicked({ key: pickKey, id })} />
                     </li>
                   ))}
@@ -372,7 +337,6 @@ export default function OpenRequestListPage() {
             </div>
           )}
         </section>
-        </div>
         {wide && selected && (
           <RequestPreview r={selected} fit={fitOf(selected)} state={rowState(selected)} now={now}
             busy={busyId === selected.shipmentId} disabled={busyId != null || toggling} onApply={onApply} />

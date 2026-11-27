@@ -125,7 +125,8 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 			    where o.shipment = s
 			      and o.status = com.bootcamp.backend.recurring.entity.RecurringOfferStatus.PENDING
 			      and o.expiresAt > :now)
-			order by case when :waitingOnly = false and (s.urgent = true or s.pickupAt <= :urgentBefore) then 0 else 1 end asc
+			order by case when :randomWaiting = true then function('random') else 0.0 end asc,
+              case when :waitingOnly = false and (s.urgent = true or s.pickupAt <= :urgentBefore) then 0 else 1 end asc
 			""", countQuery = """
 			select count(s) from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
@@ -159,7 +160,7 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 			""")
 	Page<Shipment> findOpenRepresentatives(@Param("now") LocalDateTime now,
 			@Param("viewerUserId") Long viewerUserId, @Param("urgentBefore") LocalDateTime urgentBefore,
-			@Param("boostBefore") LocalDateTime boostBefore, @Param("waitingOnly") boolean waitingOnly, Pageable pageable);
+			@Param("boostBefore") LocalDateTime boostBefore, @Param("waitingOnly") boolean waitingOnly, @Param("randomWaiting") boolean randomWaiting, Pageable pageable);
 
 	/**
 	 * 오래 기다리는 요청 알림 대상 (화주에게 "기사 목록 위쪽에 노출 중"이라고 알림): 등록한 지 boostBefore 이전이고 windowStart 이후(= 방금 위로 올라간 것)이며
