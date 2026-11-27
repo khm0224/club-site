@@ -84,6 +84,36 @@ class OpenListBoostTest extends ReportTestBase {
 	}
 
 	@Test
+	void 최상단_긴급은_상차가_가장_가깝고_같으면_오래_기다린_요청이다() throws Exception {
+		String shipper = login("hwaju@test.com");
+		String driver = login("choi@test.com");
+		String a = newRequest(shipper, "CARGO");
+		String b = newRequest(shipper, "CARGO");
+		String manual = newRequest(shipper, "CARGO");
+		String ordinary = newRequest(shipper, "CARGO");
+		LocalDateTime now = LocalDateTime.now(clock);
+		for (String id : List.of(a, b)) {
+			jdbc.update("update shipments set delivery_at = null, delivery_due_at = null, "
+					+ "requested_at = ?, pickup_at = ? where shipment_id = ?",
+					now.minusHours(id.equals(b) ? 3 : 2), now.plusHours(1), Long.parseLong(id));
+		}
+		// 수동 긴급이어도 상차가 더 먼 요청은 임박한 자동 긴급보다 뒤에 둔다.
+		jdbc.update("update shipments set is_urgent = true where shipment_id = ?", Long.parseLong(manual));
+		assertEquals(List.of(b, a, manual), list(driver, "urgent", Set.of(a, b, manual, ordinary)).order());
+		Res first = get("/api/requests/open?sort=urgent&page=1&size=1", driver);
+		assertEquals(200, first.status(), first.body());
+		var content = json.readTree(first.body()).path("data").path("content");
+		assertEquals(1, content.size());
+		assertEquals(b, content.get(0).path("shipmentId").asText());
+		cancelRequest(shipper, b);
+		assertEquals(List.of(a, manual), list(driver, "urgent", Set.of(a, b, manual, ordinary)).order());
+		cancelRequest(shipper, a);
+		cancelRequest(shipper, manual);
+		assertTrue(list(driver, "urgent", Set.of(a, b, manual, ordinary)).order().isEmpty());
+		cancelRequest(shipper, ordinary);
+	}
+
+	@Test
 	void 오래된_요청이_10건을_넘어도_최신_요청이_첫_페이지에_보인다() throws Exception {
 		String shipper = login("hwaju@test.com");
 		String driver = login("choi@test.com");
@@ -106,15 +136,6 @@ class OpenListBoostTest extends ReportTestBase {
 		assertEquals(3, featured.path("content").size());
 		assertTrue(featured.path("totalElements").asLong() >= 12);
 		for (var item : featured.path("content")) assertTrue(item.path("waitingLong").asBoolean());
-		Res random = get("/api/requests/open?sort=waiting-random&page=1&size=3", driver);
-		assertEquals(200, random.status(), random.body());
-		var randomData = json.readTree(random.body()).path("data");
-		assertEquals(3, randomData.path("content").size());
-		Set<String> unique = new java.util.HashSet<>();
-		for (var item : randomData.path("content")) {
-			assertTrue(item.path("waitingLong").asBoolean());
-			assertTrue(unique.add(item.path("shipmentId").asText()));
-		}
 
 		for (String id : old) cancelRequest(shipper, id);
 		cancelRequest(shipper, recent);
@@ -195,11 +216,12 @@ class OpenListBoostTest extends ReportTestBase {
 		assertEquals(0, noticeService.notifyWaiting(), "두 번째 실행은 새로 보낼 것이 없음 (이미 받은 요청은 다시 안 보냄)");
 		assertEquals(2, noticesFor(a, b), "중복 알림 없음");
 
-		// 알림은 그 요청으로 이동할 수 있게 요청 번호를 달고, 내용에는 노출 사실 · 기준 시간이 있음
+		// 요청 번호·기준 시간은 유지하고, 오래됐다는 이유로 상단 노출을 약속하지 않음
 		String body = jdbc.queryForObject("select body from notifications n join users u on u.user_id = n.user_id where u.email = 'hwaju@test.com' "
 				+ "and n.title = ? and n.shipment_id = ?", String.class, PLAIN_TITLE, Long.parseLong(a));
 		assertNotNull(body);
-		assertTrue(body.contains("24시간이 넘었는데") && body.contains("기사 목록 위쪽"), body);
+		assertTrue(body.contains("24시간이 넘었는데") && body.contains("아직 기사가 정해지지 않았어요"), body);
+		assertFalse(body.contains("기사 목록 위쪽"), body);
 
 		cancelRequest(shipper, a);
 		cancelRequest(shipper, b);

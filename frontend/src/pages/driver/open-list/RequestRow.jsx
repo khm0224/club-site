@@ -12,7 +12,7 @@ import { fromOf, isSoon, toOf, whenParts } from './requestText'
  *   640px 미만(휴대폰): 상 · 하를 두 줄로, 운송비 · km당은 그 오른쪽. 시각 줄(운행 시간 뺌) · 태그 줄(한 줄 + "+n")은 폭 전체 · 위아래 12px
  * state: 'applied'(검토 중으로 지원함) · 'gone'(지원했더니 마감, 흐리게) · null / fit: 페이지 fitOf 결과
  */
-export default function RequestRow({ r, fit, state, now, wide, selected = false, striped = false, compact = false, onSelect }) {
+export default function RequestRow({ r, fit, state, now, wide, selected = false, striped = false, pinned = false, onSelect }) {
   const unit = perKm(r.estimatedFare, r.distanceKm)
   const when = whenParts(r)
   const status = state === 'gone'
@@ -22,21 +22,9 @@ export default function RequestRow({ r, fit, state, now, wide, selected = false,
       : fit?.state === 'vehicle'
         ? { text: '맞는 차 없음', cls: 'font-bold text-neutral-600' }
         : null
-  const bg = compact && state !== 'gone' ? (selected ? 'bg-amber-100' : 'bg-amber-50/70 hover:bg-amber-100') : selected ? 'bg-blue-50' : state === 'gone' ? 'bg-neutral-100' : striped ? 'bg-neutral-100 hover:bg-neutral-200' : 'bg-white hover:bg-neutral-50'
+  const bg = selected ? 'bg-blue-50' : state === 'gone' ? 'bg-neutral-100' : pinned ? 'bg-red-50 hover:bg-red-100' : striped ? 'bg-neutral-100 hover:bg-neutral-200' : 'bg-white hover:bg-neutral-50'
 
-  const body = compact ? (
-    <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-4">
-      <span className="col-span-2 inline-flex w-fit items-center gap-2 rounded border border-amber-200 bg-amber-100 px-2 py-1 text-[14px] font-black text-amber-950 sm:col-span-1">
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18" /></svg>
-        오래된 요청
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[16px] font-black text-neutral-900">{fromOf(r)} → {toOf(r)}</span>
-        <span className="mt-1 block text-[14px] font-bold text-neutral-600">{when.pickup} · {num(r.requiredTonnage, '톤')}{status ? ` · ${status.text}` : ''}</span>
-      </span>
-      <span className="whitespace-nowrap text-right text-[20px] font-black tabular-nums text-red-700 sm:text-[24px]">{won(r.estimatedFare)}</span>
-    </span>
-  ) : (
+  const body = (
     <span className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 sm:gap-x-4 ${state === 'gone' ? 'grayscale' : ''}`}>
       {/* 경로: 휴대폰 두 줄 · 그 밖 한 줄 */}
       <span className="block min-w-0 sm:hidden"><RouteLabel from={fromOf(r)} to={toOf(r)} stacked /></span>
@@ -62,9 +50,10 @@ export default function RequestRow({ r, fit, state, now, wide, selected = false,
     </span>
   )
 
-  const cls = `relative block w-full rounded-none px-4 py-3 text-left ${compact ? '' : 'sm:py-4'} ${bg} ${FOCUS_IN} ${selected ? 'before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-neutral-900' : ''}`
+  const cls = `relative block w-full rounded-none px-4 py-3 text-left sm:py-4 ${bg} ${FOCUS_IN} ${selected ? 'before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-neutral-900' : ''}`
+  const content = <>{pinned && <span className="mb-2 inline-flex border border-red-200 bg-red-100 px-2 py-1 text-[14px] font-black text-red-800">최우선 긴급</span>}{body}</>
   if (wide) {
-    return <button type="button" aria-pressed={selected} onClick={() => onSelect?.(r.shipmentId)} className={`${cls} cursor-pointer`}>{body}</button>
+    return <button type="button" aria-pressed={selected} onClick={() => onSelect?.(r.shipmentId)} className={`${cls} cursor-pointer`}>{content}</button>
   }
-  return <Link to={`/driver/open/${r.shipmentId}`} className={cls}>{body}</Link>
+  return <Link to={`/driver/open/${r.shipmentId}`} className={cls}>{content}</Link>
 }
