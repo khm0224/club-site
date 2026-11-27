@@ -15,7 +15,9 @@ import Pager from './open-list/Pager'
 import { applyConfirmOf } from './open-list/applyConfirm'
 import RequestPreview from './open-list/RequestPreview'
 import RequestRow from './open-list/RequestRow'
-import { pinUrgentRequest } from './open-list/pinUrgentRequest'
+import UrgentBanner from './open-list/UrgentBanner'
+import { RESET_BANNER_ON_REFRESH } from './open-list/urgentBannerDismissal'
+import { useUrgentBanner } from './open-list/useUrgentBanner'
 import { useWide } from './open-list/useWide'
 import TripButton from './trip-row/TripButton'
 import { BTN_PRIMARY } from './trip-row/tripStyle'
@@ -55,8 +57,8 @@ export default function OpenRequestListPage() {
   const [picked, setPicked] = useState({ key: '', id: null })
   const page = Number(params.get('page') ?? 1)
   const [data, setData] = useState(null) // forKey: 이 목록이 어느 정렬 · 쪽 것인지 (불러오는 동안 이전 목록을 흐리게 둠)
-  const [urgentData, setUrgentData] = useState([])
-  const [urgentError, setUrgentError] = useState('')
+  const [boostData, setBoostData] = useState([])
+  const [boostError, setBoostError] = useState('')
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState('') // 목록 불러오기 실패 → 안내 + 다시 불러오기
   const [error, setError] = useState('') // 지원 · 운행 켜기 실패
@@ -78,6 +80,7 @@ export default function OpenRequestListPage() {
   const apiSort = sort === 'perkm' ? 'latest' : sort
   // me: undefined = 불러오는 중, null = 실패 → 둘 다 잠그지 않고 서버 응답에 맡김
   const { me, reloadMe } = useLayoutMe()
+  const { visible: bannerAllowed, dismiss: dismissUrgentBanner } = useUrgentBanner(me?.userId, page)
   // 인증 전 · 본인인증만 풀림(이름 · 연락처 변경) 둘 다 서버가 지원을 막음 → 카드는 "인증 후 지원"
   const locked = me != null && (me.verificationStatus !== 'APPROVED' || needsReverify(me))
   const [vehicles, setVehicles] = useState(null) // null = 불러오는 중 · 실패 → 차량 판단은 하지 않음
@@ -153,15 +156,15 @@ export default function OpenRequestListPage() {
     return () => { alive = false }
   }, [apiSort, page, reload])
 
-  // 현재 페이지 밖의 요청도 포함해 전체 공개 대상 중 가장 임박한 긴급 요청 한 건 조회.
+  // 등록 후 기준 시간(기본 24시간)이 지난 공개 요청 중 상차가 가까운 1건을 끌어올림.
   useEffect(() => {
-    if (page !== 1) return
+    if (!bannerAllowed) return
     let alive = true
-    getOpenRequests({ sort: 'urgent', page: 1, size: 1 })
-      .then(res => { if (alive) { setUrgentData(asPage(res.data).content); setUrgentError('') } })
-      .catch(err => { if (alive) { setUrgentData([]); setUrgentError(errorMessage(err)) } })
+    getOpenRequests({ sort: 'waiting', page: 1, size: 1 })
+      .then(res => { if (alive) { setBoostData(asPage(res.data).content); setBoostError('') } })
+      .catch(err => { if (alive) { setBoostData([]); setBoostError(errorMessage(err)) } })
     return () => { alive = false }
-  }, [page, reload, now])
+  }, [bannerAllowed, page, reload, now])
 
   // 쪽 이동 뒤 새 쪽이 오면: 목록 머리로 스크롤(움직임 줄이기면 바로) + 포커스. 실패하면 다시 불러오기 버튼으로
   useEffect(() => {
@@ -242,21 +245,25 @@ export default function OpenRequestListPage() {
   const matchesFilters = (r) => (!provisionFilter || r.vehicleProvisionType === provisionFilter) && (!onlyMine || ['ok', 'off'].includes(fitOf(r)?.state)) && (!words || [titleOf(r), r.pickupAddress, r.deliveryAddress, r.companyName].join(' ').toLowerCase().includes(words))
   const shown = sorted.filter(matchesFilters)
   // 마감 안내는 일반 목록에 보존하되 최상단 긴급 대상으로 재사용하지 않음.
-  const pinnedCandidate = page === 1 && !urgentError ? urgentData.find(r => !goneIds.has(r.shipmentId) && Date.parse(r.pickupAt) > now && matchesFilters(r)) : null
-  const mixed = pinUrgentRequest(shown, pinnedCandidate, page)
-  const selectable = mixed.map(item => item.request)
+  const bannerCandidate = bannerAllowed && !boostError ? boostData.find(r => r.waitingLong && !goneIds.has(r.shipmentId) && Date.parse(r.pickupAt) > now && matchesFilters(r)) : null
+  const selectable = bannerCandidate ? [bannerCandidate, ...shown] : shown
   const filtering = !!words || onlyMine || !!provisionFilter
   // 다른 정렬 · 쪽을 불러오다 실패하면 이전 목록은 숨김 (새 쪽 번호 아래 이전 쪽 줄이 보이지 않게)
   const fresh = !!data && data.forKey === listKey
   const showList = !!data && (fresh || !listError)
   const pickKey = `${sort}|${page}`
-  const selected = (picked.key === pickKey && selectable.find((r) => r.shipmentId === picked.id)) || selectable[0] || null
+  const selected = (picked.key === pickKey && selectable.find((r) => r.shipmentId === picked.id)) || shown[0] || bannerCandidate || null
   // 거르기 줄 아래 14px 안내: 쓸 글이 있을 때만 그림 (빈 줄 자리 없음)
   const info = [
     sort === 'perkm' && rows.length > 0 && '지금 쪽 안에서 정렬 · 5km 미만은 맨 뒤',
     filtering && showList && `이 쪽 ${rows.length}건 중 ${shown.length}건`,
   ].filter(Boolean).join(' · ')
   const total = data ? `${num(data.totalElements)}건` : '-'
+  const closeUrgentBanner = () => {
+    dismissUrgentBanner()
+    setNotice(RESET_BANNER_ON_REFRESH ? '끌어올린 요청을 숨겼어요. 새로고침하면 다시 표시돼요.' : '끌어올린 요청을 30분간 숨겼어요. 일반 목록에서 요청을 계속 볼 수 있어요.')
+    listRef.current?.focus({ preventScroll: true })
+  }
   const goPage = (p) => { setError(''); setNotice(''); pendingFocus.current = true; setParams({ sort, page: p }) }
 
   return (
@@ -305,11 +312,11 @@ export default function OpenRequestListPage() {
         )}
       </Alert>
 
-      {page === 1 && urgentError && <p role="status" className="mt-2 text-[14px] text-neutral-600">최우선 긴급 요청을 불러오지 못했어요. <button type="button" onClick={() => setReload(n => n + 1)} className={`underline ${FOCUS}`}>다시 불러오기</button></p>}
+      {bannerAllowed && boostError && <p role="status" className="mt-2 text-[14px] text-neutral-600">끌어올린 요청을 불러오지 못했어요. <button type="button" onClick={() => setReload(n => n + 1)} className={`underline ${FOCUS}`}>다시 불러오기</button></p>}
 
       {/* 목록 판 (+ PC 1280px 이상 오른쪽 미리보기). 쪽을 넘기면 목록 판 머리로 스크롤 · 포커스 */}
       <div ref={areaRef} className="mt-4 xl:grid xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_480px] xl:items-start xl:gap-6">
-        <section ref={listRef} tabIndex={-1} aria-label="요청 목록" className="-mx-4 scroll-mt-20 overflow-hidden rounded-none border-y border-neutral-900 bg-white outline-none sm:mx-0 sm:border">
+        <section ref={listRef} tabIndex={-1} aria-label="요청 목록" className="-mx-4 scroll-mt-20 overflow-clip rounded-none border-y border-neutral-900 bg-white outline-none sm:mx-0 sm:border">
           <div className="hidden items-center justify-between gap-4 bg-neutral-800 px-4 py-3 text-[16px] font-bold leading-6 text-white sm:flex">
             <span>상하차 정보 / 태그 <span className="tabular-nums">· 전체 {total}</span></span>
             <span>운송비 / km당</span>
@@ -318,16 +325,19 @@ export default function OpenRequestListPage() {
           {/* 다시 불러오는 동안: 이전 목록을 그대로 두고 흐리게만 */}
           {showList && (
             <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
-              {rows.length === 0 && mixed.length === 0 && <Empty tone="console" bare title="지금은 올라온 요청이 없어요" desc="잠시 후 다시 확인해 주세요." />}
-              {rows.length > 0 && mixed.length === 0 && (
+              {bannerCandidate && <UrgentBanner r={bannerCandidate} wide={wide} state={rowState(bannerCandidate)}
+                selected={wide && selected?.shipmentId === bannerCandidate.shipmentId}
+                onSelect={id => setPicked({ key: pickKey, id })} onDismiss={closeUrgentBanner} />}
+              {rows.length === 0 && selectable.length === 0 && <Empty tone="console" bare title="지금은 올라온 요청이 없어요" desc="잠시 후 다시 확인해 주세요." />}
+              {rows.length > 0 && selectable.length === 0 && (
                 <Empty tone="console" bare title={onlyMine && !words ? '이 쪽에는 차량 조건에 맞는 요청이 없어요' : '조건에 맞는 요청이 없어요'} desc={onlyMine && !words ? '다음 쪽을 보거나 회사 차량 제공 요청을 확인해 보세요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
                   action={<button type="button" onClick={() => { setQ(''); setOnlyMine(false) }} className={BTN_PRIMARY}>전체 보기</button>} />
               )}
-              {mixed.length > 0 && (
+              {shown.length > 0 && (
                 <ul className="divide-y divide-neutral-300">
-                  {mixed.map(({ request: r, pinned }, i) => (
+                  {shown.map((r, i) => (
                     <li key={r.shipmentId}>
-                      <RequestRow r={r} fit={fitOf(r)} state={rowState(r)} now={now} wide={wide} pinned={pinned} striped={i % 2 === 1}
+                      <RequestRow r={r} fit={fitOf(r)} state={rowState(r)} now={now} wide={wide} striped={i % 2 === 1}
                         selected={wide && selected?.shipmentId === r.shipmentId} onSelect={(id) => setPicked({ key: pickKey, id })} />
                     </li>
                   ))}
