@@ -12,26 +12,28 @@ import ErrorBoundary from '../common/ErrorBoundary'
 import NotificationBell from '../notification/NotificationBell'
 import SuspensionBanner from '../report/SuspensionBanner'
 import { useSuspension } from '../report/useSuspension'
+import { useDriverCounts, useTabDots } from './useDriverCounts'
 
 /*
  * 기사 화면 틀 (design.md 4.6)
  * - 기사는 운행 중 휴대폰으로 쓴다 → 휴대폰 · 태블릿: 얇은 머리줄 + 아래 탭바(엄지로 닿는 곳)
- * - PC: 왼쪽 사이드바 (묶음: 일감 / 기록 / 내 정보)
+ * - PC: 왼쪽 사이드바 (묶음: 일감 / 기록 / 내 정보). 메뉴 오른쪽 끝에 건수 (useDriverCounts, 화주 사이드바처럼)
  *   기록 묶음에 운송 내역의 상태 필터(진행 중 · 완료 · 취소)를 메뉴로 펼침 (주소는 /driver/history?filter=)
  * - 운행 중 · 장갑 낀 손가락도 생각해서 메뉴 줄은 48px, 글자 16px
  * - 모양 (D-04, 작은모양_통일 규칙): neutral 색 · 지금 메뉴 = 검정 막대 + 굵게 · 그림 네모 끝 2.5 · 움직임 없음
  *   사이드바 · 아래 탭의 둥근 모서리는 규칙 3 예외 그대로
  * - 아래 탭바 5칸 (D-04 E안, 주소는 그대로): 요청 찾기 · 진행 중 · 내 운송 · 정산 · 내 정보
+ *   숫자 대신 빨간 점: 그 탭 건수가 마지막으로 본 뒤 늘었으면 (useTabDots)
  *   내 운송 = /driver/applications 로 가고, 내 지원 · 정기 제안 · 지난 운송(/driver/history) 에서 켜짐
  *     세 화면 맨 위에 [내 지원 | 정기 제안 | 지난 운송] 링크 줄 (MyTripsNav, lg 미만만)
  *   내 정보 = /driver/vehicles 로 가고, 차량 등록 · 기사 인증 · 신고 · 제재 에서도 켜짐 (내 정보 탭에 [신고 · 제재] 줄)
  */
 const MENU = [
-  { to: '/driver/open', label: '요청 찾기', icon: DRIVER_ICON.open, group: '일감' },
-  { to: '/driver/applications', label: '내 지원', icon: DRIVER_ICON.applications, group: '일감' },
+  { to: '/driver/open', label: '요청 찾기', icon: DRIVER_ICON.open, group: '일감', count: 'open' },
+  { to: '/driver/applications', label: '내 지원', icon: DRIVER_ICON.applications, group: '일감', count: 'applications' },
   // P5-4 정기 운송 우선 기사 제안 (받은 제안 수락 · 거절)
-  { to: '/driver/offers', label: '정기 제안', icon: 'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3', group: '일감' },
-  { to: '/driver/ongoing', label: '진행 중', icon: DRIVER_ICON.ongoing, group: '일감' },
+  { to: '/driver/offers', label: '정기 제안', icon: 'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3', group: '일감', count: 'offers', todo: true },
+  { to: '/driver/ongoing', label: '진행 중', icon: DRIVER_ICON.ongoing, group: '일감', count: 'ongoing' },
   { to: '/driver/history', label: '운송 내역', icon: DRIVER_ICON.history, group: '기록' },
   { to: '/driver/settlements', label: '정산 내역', icon: DRIVER_ICON.settlements, group: '기록' },
   // 3차 C1 신고 · 제재 (차량 · 내 정보 위)
@@ -47,9 +49,9 @@ const HISTORY = [
 ]
 // 아래 탭바 (D-04 E안). match: 이 주소들(아래 주소 포함)에서 켜짐
 const TABS = [
-  { to: '/driver/open', label: '요청 찾기', icon: DRIVER_ICON.open, match: ['/driver/open'] },
-  { to: '/driver/ongoing', label: '진행 중', icon: DRIVER_ICON.ongoing, match: ['/driver/ongoing'] },
-  { to: '/driver/applications', label: '내 운송', icon: DRIVER_ICON.history, match: ['/driver/applications', '/driver/offers', '/driver/history'] },
+  { to: '/driver/open', label: '요청 찾기', icon: DRIVER_ICON.open, match: ['/driver/open'], dot: ['open'] },
+  { to: '/driver/ongoing', label: '진행 중', icon: DRIVER_ICON.ongoing, match: ['/driver/ongoing'], dot: ['ongoing'] },
+  { to: '/driver/applications', label: '내 운송', icon: DRIVER_ICON.history, match: ['/driver/applications', '/driver/offers', '/driver/history'], dot: ['applications', 'offers'] },
   { to: '/driver/settlements', label: '정산', icon: DRIVER_ICON.settlements, match: ['/driver/settlements'] },
   { to: '/driver/vehicles', label: '내 정보', icon: DRIVER_ICON.me, match: ['/driver/vehicles', '/driver/verify', '/driver/reports'] },
 ]
@@ -62,6 +64,16 @@ const MenuIcon = ({ d, className = 'h-5 w-5' }) => (
   <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" aria-hidden="true"><path d={d} /></svg>
 )
 
+// 사이드바 건수: 오른쪽 끝 회색 숫자. todo(답해야 하는 것, 정기 제안)는 검정 네모 배지. 0 · 모름이면 안 보임
+function MenuCount({ n, todo = false }) {
+  if (!(n > 0)) return null
+  return (
+    <span className={`ml-auto shrink-0 text-[14px] font-extrabold tabular-nums leading-5 ${todo ? 'inline-flex h-[22px] min-w-6 items-center justify-center bg-neutral-900 px-1.5 text-white' : 'text-neutral-600'}`}>
+      {n > 999 ? '999+' : n}<span className="sr-only">건</span>
+    </span>
+  )
+}
+
 export default function DriverLayout() {
   const user = useSelector((s) => s.user)
   const dispatch = useDispatch()
@@ -71,6 +83,11 @@ export default function DriverLayout() {
   const filter = pathname === '/driver/history' ? new URLSearchParams(search).get('filter') : null
   const historyFilter = HISTORY.some((h) => h.filter === filter) ? filter : null
   const suspension = useSuspension() // 일시 정지 중이면 맨 위 안내 띠 (3차 C1)
+  // 사이드바 건수 (화주처럼) + 휴대폰 아래 탭 빨간 점 (건수가 마지막으로 본 뒤 늘었으면)
+  const counts = useDriverCounts(pathname)
+  const activeTab = TABS.find((t) => t.match.some((m) => under(pathname, m)))?.to
+  const tabCounts = Object.fromEntries(TABS.filter((t) => t.dot).map((t) => [t.to, counts ? t.dot.reduce((a, k) => (counts[k] == null ? a : (a ?? 0) + counts[k]), null) : null]))
+  const dots = useTabDots(tabCounts, activeTab)
 
   // 인증 상태는 쿠키가 아니라 매번 서버에서 (인증 직후 바로 바뀌어야 함). 페이지는 useLayoutMe() 로 받음
   const [me, setMe] = useState(undefined)
@@ -110,7 +127,8 @@ export default function DriverLayout() {
                       className={({ isActive }) => `${ITEM} ${FOCUS} ${isActive && !(m.to === '/driver/history' && historyFilter) ? ON : OFF}`}
                     >
                       <MenuIcon d={m.icon} />
-                      {m.to === '/driver/history' ? '전체 내역' : m.label}
+                      <span className="min-w-0 flex-1 truncate">{m.to === '/driver/history' ? '전체 내역' : m.label}</span>
+                      <MenuCount n={m.count ? counts?.[m.count] : null} todo={m.todo} />
                     </NavLink>
                   </li>
                 ))}
@@ -121,7 +139,8 @@ export default function DriverLayout() {
                       <Link to={`/driver/history?filter=${h.filter}`} aria-current={on ? 'page' : undefined} className={`${ITEM} ${FOCUS} ${on ? ON : OFF}`}>
                         {/* 상태 그림은 움직이지 않음 (규칙 4) */}
                         <StatusIcon status={h.status} className="h-5 w-5" />
-                        {h.label}
+                        <span className="min-w-0 flex-1 truncate">{h.label}</span>
+                        <MenuCount n={counts?.[h.filter]} />
                       </Link>
                     </li>
                   )
@@ -170,8 +189,12 @@ export default function DriverLayout() {
                 on ? 'font-extrabold text-neutral-900 before:absolute before:inset-x-3 before:top-0 before:h-[3px] before:bg-neutral-900' : 'font-bold text-neutral-600'
               }`}
             >
-              <MenuIcon d={t.icon} className="h-6 w-6" />
+              <span className="relative">
+                <MenuIcon d={t.icon} className="h-6 w-6" />
+                {dots[t.to] && <span className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white" aria-hidden="true" />}
+              </span>
               {t.label}
+              {dots[t.to] && <span className="sr-only">, 새 소식 있음</span>}
             </Link>
           )
         })}
