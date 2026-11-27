@@ -315,6 +315,22 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 	Page<Shipment> findByPaymentStatusForAdmin(@Param("status") com.bootcamp.backend.request.entity.PaymentStatus status,
 			Pageable pageable);
 
+	/** 위와 같고 결제 방식 하나만 (관리자 수금: 선불 · 인수증 · 착불을 나눠 봄) */
+	@EntityGraph(attributePaths = { "senderCompany", "senderUser" })
+	@Query(value = """
+			select s from Shipment s
+			where s.paymentStatus = :status and s.paymentMethod = :method
+			  and s.status <> com.bootcamp.backend.request.entity.ShipmentStatus.CANCELLED
+			order by s.shipmentId desc
+			""", countQuery = """
+			select count(s) from Shipment s
+			where s.paymentStatus = :status and s.paymentMethod = :method
+			  and s.status <> com.bootcamp.backend.request.entity.ShipmentStatus.CANCELLED
+			""")
+	Page<Shipment> findByPaymentStatusAndMethodForAdmin(
+			@Param("status") com.bootcamp.backend.request.entity.PaymentStatus status,
+			@Param("method") com.bootcamp.backend.request.entity.PaymentMethod method, Pageable pageable);
+
 	@Query("""
 			select count(s) from Shipment s
 			where s.paymentStatus = com.bootcamp.backend.request.entity.PaymentStatus.WAITING

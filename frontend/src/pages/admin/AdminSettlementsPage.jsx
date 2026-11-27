@@ -1,32 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { changeSettlement, changeSettlementFare, getAdminSettlements } from '../../api/settlementApi'
+import { confirmPayment } from '../../api/paymentApi'
 import { errorMessage } from '../../api/axios'
 import { Empty, Loading } from '../../components/common/ui'
 import { useReason } from '../../components/common/useReason'
-import { officeBtn } from '../../components/company/office'
 import { OfficeHead } from '../../components/company/OfficeParts'
 import { UnderlineTabs } from '../../components/company/OfficeFilters'
-import { LIST_HEAD, ListCard, ListFoot, LoadError, ToneChip } from '../../components/admin/AdminParts'
+import { ListCard, ListFoot, LoadError, ToneChip } from '../../components/admin/AdminParts'
 import { rowAnchorId, useAdminCounts, useFocusAfterReload, useTabParam } from '../../components/admin/admin'
 import { asPage, dateTime, num, SETTLEMENT_STATUS, won } from '../../utils/format'
 
 /*
  * P6-1 관리자 정산 목록 (최소 기능, 플랫폼 관리자만) — 사무용 겉모양 (D-18)
- * - fee 브랜치: 줄마다 결제 방식 · 수금 상태. 화주(착불이면 받는 회사) 입금 확인 전에는 [지급] 대신 [입금 확인 먼저] → 수금 화면
+ * - fee 브랜치: 결제 방식 · 수금 상태 칸. 입금 확인 전에는 [지급] 대신 이 줄에서 바로 [입금 확인] (확정과 같은 확인 없이 바로)
  * - 상태 밑줄 탭(기본 정산 대기) → 목록 → 줄마다 지금 할 수 있는 버튼만: 확정 / 지급 / 보류(사유) / 취소(사유) / 운임 고치기(확정 전)
  * - 규칙은 서버가 검사 (확정 전 지급 · 확정 후 금액 수정 · 사유 없는 보류 · 취소는 거절) → 실패 문구를 그대로, 그 줄 아래에 보여 줌
- * - 표는 본문 폭(container query): 1080 이상 5칸 · 720~1079 3칸 + 버튼 줄 · 720 미만 세로로 (옆으로 밀리는 표 없음)
+ * - 한 줄 = 표 한 행 (빽빽하게: 정산 · 운송 · 기사 · 운임 · 수수료 · 지급액 · 결제/수금 · 상태 · 처리). 좁으면 표만 옆으로 밀림
  * - 상태 칩은 색 + 글자 (대기 주황 · 확정 남색 · 지급 초록 · 보류 장미 · 취소 회색). 손댈 줄(대기 · 보류 · 확정)은 왼쪽에 가는 색 줄
  * - 탭은 주소(?tab=)에 둠 · 처리할 상태 탭 옆에 건수 · 목록 위에 이 쪽의 운임 · 수수료 · 지급액 합 (이 쪽에 보이는 줄만 더함)
  */
 const FILTERS = [['', '전체'], ...Object.entries(SETTLEMENT_STATUS).map(([k, v]) => [k, v.label])]
 const TABS = FILTERS.map(([value, label]) => ({ value, label }))
 const TONE = { PENDING: 'amber', CONFIRMED: 'indigo', PAID: 'green', ON_HOLD: 'rose', CANCELLED: 'gray' }
-const BAR = { PENDING: 'shadow-[inset_3px_0_0_#F59E0B]', ON_HOLD: 'shadow-[inset_3px_0_0_#FB7185]', CONFIRMED: 'shadow-[inset_3px_0_0_#6366F1]' }
 const COUNT_KEY = { PENDING: 'pending', ON_HOLD: 'onHold', CONFIRMED: 'confirmed' }
-const COLS = 'grid gap-y-2.5 @min-[720px]:gap-x-4 @min-[720px]:grid-cols-[minmax(0,1fr)_208px_136px] @min-[1080px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_208px_136px_328px]'
-const DIS = 'disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-600 disabled:shadow-none'
 const rate = (r) => `${Math.round(Number(r) * 1000) / 10}%`
 
 export default function AdminSettlementsPage() {
@@ -107,17 +103,27 @@ export default function AdminSettlementsPage() {
         <LoadError error={error} />
         {!data && !error && <Loading />}
         {data && rows.length === 0 && <ListCard label="정산 목록"><Empty bare title="해당하는 정산이 없어요" /></ListCard>}
-        {rows.length > 0 && <SumStrip rows={rows} />}
         {rows.length > 0 && (
           <ListCard label="정산 목록">
-            <div aria-hidden="true" className={`${LIST_HEAD} ${COLS}`}>
-              <span><span className="@min-[1080px]:hidden">운송 · 기사</span><span className="hidden @min-[1080px]:inline">운송</span></span>
-              <span className="hidden @min-[1080px]:block">기사 · 지급처</span>
-              <span className="text-right">운임 · 수수료 · 지급액</span>
-              <span>상태</span>
-              <span className="hidden text-right @min-[1080px]:block">처리</span>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1080px] text-[14px] leading-5">
+                <thead className="border-b border-gray-200 bg-gray-50 text-left text-[13px] font-semibold text-gray-600">
+                  <tr>
+                    <th scope="col" className="px-3 py-2">정산</th>
+                    <th scope="col" className="px-3 py-2">운송</th>
+                    <th scope="col" className="px-3 py-2">기사 · 지급처</th>
+                    <th scope="col" className="px-3 py-2 text-right">운임</th>
+                    <th scope="col" className="px-3 py-2 text-right">수수료</th>
+                    <th scope="col" className="px-3 py-2 text-right">지급액</th>
+                    <th scope="col" className="px-3 py-2">결제 · 수금</th>
+                    <th scope="col" className="px-3 py-2">상태</th>
+                    <th scope="col" className="px-3 py-2 text-right">처리</th>
+                  </tr>
+                </thead>
+                <tbody>{rows.map((r) => <Row key={r.settlementId} r={r} ctx={ctx} />)}</tbody>
+                <SumRow rows={rows} />
+              </table>
             </div>
-            <ul>{rows.map((r) => <Row key={r.settlementId} r={r} ctx={ctx} />)}</ul>
           </ListCard>
         )}
         <ListFoot data={data} onChange={setPage} />
@@ -126,90 +132,79 @@ export default function AdminSettlementsPage() {
   )
 }
 
+const BTN = 'inline-flex h-8 items-center rounded-md border px-2.5 text-[13px] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+const BTN_MAIN = `${BTN} border-indigo-700 bg-indigo-700 text-white hover:bg-indigo-800`
+const BTN_LINE = `${BTN} border-gray-300 bg-white text-gray-800 hover:bg-gray-50`
+
 function Row({ r, ctx }) {
   const { busyId, rowError, run, withReason, editFare } = ctx
   const busy = busyId === r.settlementId
   const s = r.status
   const err = rowError?.id === r.settlementId ? rowError.text : ''
-  const payee = r.payeeName ?? '기사 개인'
   const paid = r.paymentStatus === 'PAID'
-  const amounts = [['운임', won(r.fareAmount)], ['수수료', `${won(r.commissionAmount)} (${rate(r.commissionRate)})`], ['지급액', won(r.driverPayoutAmount), true]]
+  const act = (label, fn, main) => (
+    <button type="button" disabled={busy} aria-busy={busy || undefined} onClick={fn} className={main ? BTN_MAIN : BTN_LINE}>{label}</button>
+  )
   return (
-    <li className={`border-b border-gray-100 px-4 py-3.5 last:border-b-0 ${BAR[s] ?? ''}`}>
-      <div className={COLS}>
-      <div className="min-w-0">
-        <p id={rowAnchorId('settlement', r.settlementId)} tabIndex={-1} className="w-fit rounded text-[14px] font-semibold tabular-nums text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus:outline-none">
-          정산 #{r.settlementId}
-        </p>
-        <p className="mt-0.5 break-words text-[15px] font-semibold leading-6 text-gray-900">{r.shipmentTitle}</p>
-        <p className="text-[14px] leading-5 tabular-nums text-gray-600">운송번호 {r.shipmentId} · {dateTime(r.createdAt)}</p>
-        <p className="mt-1 text-[14px] leading-5 text-gray-800 @min-[1080px]:hidden">{r.driverName} <span className="text-gray-600">· {payee}</span></p>
-      </div>
-      <div className="hidden min-w-0 @min-[1080px]:block">
-        <p className="break-words text-[15px] font-medium leading-6 text-gray-900">{r.driverName}</p>
-        <p className="break-words text-[14px] leading-5 text-gray-600">{payee}</p>
-      </div>
-      <dl className="grid grid-cols-3 gap-x-3 gap-y-0.5 text-[14px] leading-5 @min-[720px]:grid-cols-1">
-        {amounts.map(([k, v, strong]) => (
-          <div key={k} className="min-w-0 @min-[720px]:flex @min-[720px]:items-baseline @min-[720px]:justify-between @min-[720px]:gap-3">
-            <dt className="text-gray-600">{k}</dt>
-            <dd className={`break-words tabular-nums @min-[720px]:text-right ${strong ? 'text-[15px] font-bold text-gray-900' : 'text-gray-800'}`}>{v}</dd>
+    <>
+      <tr className={`border-b border-gray-100 align-top hover:bg-gray-50/60 ${err ? 'border-b-0' : ''}`}>
+        <td className="px-3 py-2.5">
+          <p id={rowAnchorId('settlement', r.settlementId)} tabIndex={-1} className="w-fit rounded font-semibold tabular-nums text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">#{r.settlementId}</p>
+          <p className="text-[13px] tabular-nums text-gray-500">{dateTime(r.createdAt)}</p>
+        </td>
+        <td className="max-w-[260px] px-3 py-2.5">
+          <p className="truncate font-medium text-gray-900" title={r.shipmentTitle}>{r.shipmentTitle}</p>
+          <p className="text-[13px] tabular-nums text-gray-500">운송번호 {r.shipmentId}</p>
+        </td>
+        <td className="px-3 py-2.5">
+          <p className="text-gray-900">{r.driverName}</p>
+          <p className="text-[13px] text-gray-500">{r.payeeName ?? '기사 개인'}</p>
+        </td>
+        <td className="px-3 py-2.5 text-right tabular-nums text-gray-800">{won(r.fareAmount)}</td>
+        <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">{won(r.commissionAmount)}<span className="block text-[12px] text-gray-500">{rate(r.commissionRate)}</span></td>
+        <td className="px-3 py-2.5 text-right font-bold tabular-nums text-gray-900">{won(r.driverPayoutAmount)}</td>
+        <td className="px-3 py-2.5">
+          <p className="text-gray-800">{r.paymentMethodLabel ?? '-'}</p>
+          <p className={`text-[13px] font-semibold ${paid ? 'text-emerald-700' : 'text-amber-700'}`}>{r.paymentStatusLabel ?? '-'}</p>
+        </td>
+        <td className="px-3 py-2.5">
+          <ToneChip tone={TONE[s]}>{SETTLEMENT_STATUS[s]?.label ?? s}</ToneChip>
+          {r.paidAt && <p className="mt-1 text-[13px] tabular-nums text-gray-500">지급 {dateTime(r.paidAt)}</p>}
+          {r.holdReason && <p className="mt-1 max-w-[160px] break-words text-[13px] text-gray-700">사유 · {r.holdReason}</p>}
+          {r.cancelReason && <p className="mt-1 max-w-[160px] break-words text-[13px] text-gray-700">사유 · {r.cancelReason}</p>}
+        </td>
+        <td className="px-3 py-2.5">
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {(s === 'PENDING' || s === 'ON_HOLD') && act(busy ? '처리 중…' : '확정', () => run(r, () => changeSettlement(r.settlementId, 'confirm')), true)}
+            {s === 'CONFIRMED' && paid && act(busy ? '처리 중…' : '지급', () => run(r, () => changeSettlement(r.settlementId, 'pay')), true)}
+            {s !== 'PAID' && s !== 'CANCELLED' && !paid && act('입금 확인', () => run(r, () => confirmPayment(r.shipmentId)), s === 'CONFIRMED')}
+            {(s === 'PENDING' || s === 'ON_HOLD') && act('운임 고치기', () => editFare(r))}
+            {(s === 'PENDING' || s === 'CONFIRMED') && act('보류', () => withReason(r, 'hold', '보류'))}
+            {s !== 'PAID' && s !== 'CANCELLED' && act('취소', () => withReason(r, 'cancel', '취소'))}
           </div>
-        ))}
-      </dl>
-      <div className="min-w-0 text-[14px] leading-5 @max-[719px]:order-first">
-        <ToneChip tone={TONE[s]}>{SETTLEMENT_STATUS[s]?.label ?? s}</ToneChip>
-        {/* fee 브랜치: 결제 방식 · 수금 상태. 입금 확인 전에는 지급 못 함 */}
-        {r.paymentMethodLabel && (
-          <p className="mt-1.5 text-gray-700">{r.paymentMethodLabel} · <span className={paid ? 'font-semibold text-emerald-800' : 'font-semibold text-amber-800'}>{r.paymentStatusLabel}</span></p>
-        )}
-        {r.holdReason && <p className="mt-1.5 break-words text-gray-800"><span className="text-gray-600">보류 사유 </span>{r.holdReason}</p>}
-        {r.cancelReason && <p className="mt-1.5 break-words text-gray-800"><span className="text-gray-600">취소 사유 </span>{r.cancelReason}</p>}
-        {r.paidAt && <p className="mt-1.5 tabular-nums text-gray-600">지급 {dateTime(r.paidAt)}</p>}
-      </div>
-      <div className="flex flex-wrap gap-2 empty:hidden @min-[720px]:col-span-full @min-[720px]:justify-end @min-[1080px]:col-span-1 @min-[1080px]:flex-nowrap @min-[1080px]:self-start [&>button]:shrink-0">
-        {(s === 'PENDING' || s === 'ON_HOLD') && <PrimaryBtn busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'confirm'))}>확정</PrimaryBtn>}
-        {s === 'CONFIRMED' && paid && <PrimaryBtn busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'pay'))}>지급</PrimaryBtn>}
-        {s === 'CONFIRMED' && !paid && <Link to="/admin/payments" className={officeBtn('primary', 'lg')}>입금 확인 먼저</Link>}
-        {(s === 'PENDING' || s === 'ON_HOLD') && <button type="button" disabled={busy} onClick={() => editFare(r)} className={`${officeBtn('outline', 'lg')} ${DIS}`}>운임 고치기</button>}
-        {(s === 'PENDING' || s === 'CONFIRMED') && <button type="button" disabled={busy} onClick={() => withReason(r, 'hold', '보류')} className={`${officeBtn('outline', 'lg')} ${DIS}`}>보류</button>}
-        {s !== 'PAID' && s !== 'CANCELLED' && <button type="button" disabled={busy} onClick={() => withReason(r, 'cancel', '취소')} className={`${officeBtn('outline', 'lg')} ${DIS}`}>취소</button>}
-      </div>
-      </div>
-      {/* 확정 · 지급 실패: 그 줄 아래 (서버 문구 그대로). 화면 읽기에는 예전처럼 "정산 n:" 을 앞에 붙여 읽음. 바깥 칸은 늘 그려 둠 (live) */}
-      <div role="alert">
-        {err && (
-          <p className="mt-2.5 flex items-start gap-2 text-[14px] font-medium leading-5 text-red-700 @min-[720px]:justify-end">
-            <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5L2.5 20h19zM12 10v4.5M12 17.3v.2" /></svg>
-            <span className="min-w-0"><span className="sr-only">정산 {r.settlementId}: </span>{err}</span>
-          </p>
-        )}
-      </div>
-    </li>
+        </td>
+      </tr>
+      {err && (
+        <tr className="border-b border-gray-100">
+          <td colSpan={9} role="alert" className="px-3 pb-2.5 text-right text-[13px] font-medium text-red-700"><span className="sr-only">정산 {r.settlementId}: </span>{err}</td>
+        </tr>
+      )}
+    </>
   )
 }
 
-/** 이 쪽 합계 한 줄: 건수 · 운임 · 수수료 · 지급액 (보이는 줄만 더함, 서버 합계 아님) */
-function SumStrip({ rows }) {
+/** 이 쪽 합계 (보이는 줄만 더함, 서버 합계 아님) */
+function SumRow({ rows }) {
   const add = (k) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0)
-  const items = [['운임 합', won(add('fareAmount'))], ['수수료 합', won(add('commissionAmount'))], ['지급액 합', won(add('driverPayoutAmount')), true]]
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-[14px] leading-5">
-      <span className="font-semibold text-gray-700">이 쪽 {num(rows.length)}건</span>
-      {items.map(([k, v, strong]) => (
-        <span key={k} className="flex items-baseline gap-2">
-          <span className="text-gray-600">{k}</span>
-          <span className={`tabular-nums ${strong ? 'text-[15px] font-bold text-gray-900' : 'font-semibold text-gray-800'}`}>{v}</span>
-        </span>
-      ))}
-    </div>
-  )
-}
-
-function PrimaryBtn({ busy, onClick, children }) {
-  return (
-    <button type="button" aria-busy={busy || undefined} onClick={busy ? undefined : onClick} className={officeBtn('primary', 'lg')}>
-      {busy ? '처리 중…' : children}
-    </button>
+    <tfoot className="border-t-2 border-gray-200 bg-gray-50 text-[14px] font-semibold tabular-nums text-gray-900">
+      <tr>
+        <td colSpan={3} className="px-3 py-2 text-gray-700">이 쪽 {num(rows.length)}건 합계</td>
+        <td className="px-3 py-2 text-right">{won(add('fareAmount'))}</td>
+        <td className="px-3 py-2 text-right">{won(add('commissionAmount'))}</td>
+        <td className="px-3 py-2 text-right">{won(add('driverPayoutAmount'))}</td>
+        <td colSpan={3} />
+      </tr>
+    </tfoot>
   )
 }

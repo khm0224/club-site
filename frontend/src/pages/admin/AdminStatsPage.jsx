@@ -13,7 +13,7 @@ import { num, won } from '../../utils/format'
 /*
  * 관리자 통계 (서비스 개선용) — GET /api/admin/stats?days=
  * 위: 기간(7 · 30 · 90일) → 핵심 지표 타일 8개 → 일별 처리량(선: 등록 · 배차 확정 · 완료) → 일별 수수료 수익(막대)
- * 아래: 깔때기(등록 → 지원 → 배차 → 하차 → 완료) · 결제 방식 · 상차 지역 TOP 6 · 회원 · 일별 표(표로 보기)
+ * 아래: 단계별 진행률(등록 → 지원 → 배차 → 하차 → 완료) · 결제 방식 · 상차 지역 TOP 6 · 회원 · 일별 표(표로 보기)
  * 건수는 차량 1대 = 요청 1건. 완료 = 화주 완료 확인(정산 생성). 금액은 운임(수수료 포함)
  */
 const PERIODS = [{ value: 7, label: '7일' }, { value: 30, label: '30일' }, { value: 90, label: '90일' }]
@@ -90,7 +90,7 @@ export default function AdminStatsPage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Panel title="처리 깔때기" sub="기간에 들어온 요청이 어디까지 갔나">
+            <Panel title="단계별 진행률" sub="기간에 들어온 요청이 어느 단계까지 갔는지 (%는 들어온 요청 대비)">
               <HBars items={[
                 { label: '들어온 요청', value: n(f.requested) },
                 { label: '지원을 받음', value: n(f.applied), sub: pct(n(f.applied), n(f.requested)) },

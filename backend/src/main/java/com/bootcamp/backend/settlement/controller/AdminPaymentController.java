@@ -26,14 +26,19 @@ public class AdminPaymentController {
 	private final PaymentService paymentService;
 	private final AdminGuard adminGuard;
 
-	/** ?status=WAITING(기본) | PAID &page=1&size=20 */
+	/** ?status=WAITING(기본) | PAID &method=PREPAID|RECEIPT|COD(없으면 전체) &page=1&size=20 */
 	@GetMapping
 	public ApiResponse<PageResponse<AdminPaymentItem>> list(@AuthenticationPrincipal LoginUser loginUser,
 			@RequestParam(name = "status", required = false) String status,
+			@RequestParam(name = "method", required = false) String method,
 			@RequestParam(name = "page", defaultValue = "1") int page,
 			@RequestParam(name = "size", defaultValue = "20") int size) {
 		adminGuard.requireAdmin(loginUser.userId());
-		return ApiResponse.ok(paymentService.list(status, page, size));
+		try {
+			return ApiResponse.ok(paymentService.list(status, method, page, size));
+		} catch (IllegalArgumentException e) {
+			throw com.bootcamp.backend.common.exception.BusinessException.badRequest("결제 방식은 PREPAID · RECEIPT · COD 중 하나예요.");
+		}
 	}
 
 	@GetMapping("/count")

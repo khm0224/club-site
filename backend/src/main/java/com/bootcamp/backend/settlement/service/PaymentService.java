@@ -40,10 +40,12 @@ public class PaymentService {
 	}
 
 	@Transactional(readOnly = true)
-	public PageResponse<AdminPaymentItem> list(String status, int page, int size) {
+	public PageResponse<AdminPaymentItem> list(String status, String method, int page, int size) {
 		PaymentStatus st = "PAID".equalsIgnoreCase(status) ? PaymentStatus.PAID : PaymentStatus.WAITING;
-		return PageResponse.of(shipmentRepository.findByPaymentStatusForAdmin(st,
-				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50))), AdminPaymentItem::from);
+		PageRequest pr = PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50));
+		PaymentMethod m = method == null || method.isBlank() ? null : PaymentMethod.valueOf(method.trim().toUpperCase());
+		return PageResponse.of(m == null ? shipmentRepository.findByPaymentStatusForAdmin(st, pr)
+				: shipmentRepository.findByPaymentStatusAndMethodForAdmin(st, m, pr), AdminPaymentItem::from);
 	}
 
 	@Transactional(readOnly = true)
