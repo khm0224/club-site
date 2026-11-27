@@ -142,7 +142,7 @@ class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
 		String stops = withStop ? """
 				[{"address":"경기 수원시 광교로 145","zonecode":"16229","sido":"경기","sigungu":"수원시",
 				"lat":37.2954,"lng":127.0461,"contactName":"경유 담당","contactPhone":"010-4000-0003",
-				"scheduledAt":"2099-01-01T10:00:00"}]
+				"scheduledAt":"2099-01-01T11:00:00"}]
 				""" : "[]";
 		String unloads = unload == 0 ? "[]" : "[{\"stopSeq\":1,\"quantity\":" + unload + "}]";
 		return """

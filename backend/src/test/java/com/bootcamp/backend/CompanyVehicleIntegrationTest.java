@@ -130,13 +130,17 @@ class CompanyVehicleIntegrationTest extends Ver18SpringTest {
             assertEquals(200,put(id,body("경기80바9126","AVAILABLE","null"),token).status());
             assertEquals(1,number("select count(*) from vehicle_assignments where vehicle_id="+id+" and ended_at is null"));
             assertEquals(200,get(API,token).status());
+            // 시드① 에는 이미 끝난 배차가 있어 같은 기사로 또 넣으면 ux_shipment_driver_slot 에 걸림 → 배차가 없는 모집 중 요청을 고름
             try(var c=db();var s=c.createStatement()) {
                 s.executeUpdate("""
                     insert into shipment_assignments(shipment_id,driver_id,vehicle_id,carrier_company_id,
                         company_member_id,assigned_by_user_id,status,assigned_at)
                     select s.shipment_id,d.driver_id,%s,m.company_id,m.company_member_id,s.created_by_user_id,'PENDING',localtimestamp
                     from shipments s,drivers d,company_members m
-                    where s.title like '[시드①]%%' and d.user_id=m.user_id and m.company_member_id=%s limit 1
+                    where s.status='REQUESTED' and s.pickup_at > localtimestamp
+                      and not exists (select 1 from shipment_assignments x where x.shipment_id=s.shipment_id and x.status not in ('REJECTED','CANCELLED'))
+                      and d.user_id=m.user_id and m.company_member_id=%s
+                    order by s.shipment_id limit 1
                     """.formatted(id,member));
             }
             try {

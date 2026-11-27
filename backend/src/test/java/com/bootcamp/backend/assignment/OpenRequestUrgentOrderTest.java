@@ -24,7 +24,7 @@ import com.bootcamp.backend.request.dto.ShipmentSummary;
 import com.bootcamp.backend.support.Ver18SpringTest;
 
 /**
- * P4 2단계 (계획 5-6): 기사 공개 목록은 정렬과 관계없이 긴급 요청을 맨 위에 둔다.
+ * P4 2단계 (계획 5-6) + a6c8300: 기사 공개 목록에서 운임 · 상차 정렬은 긴급 요청을 맨 위에, 최신순은 등록 순서.
  * OpenRequestVisibilityTest 와 같은 준비: 트랜잭션 안에서 [시드①] 행을 복사하고 끝나면 되돌림.
  * 다른 테스트 클래스가 HTTP 로 남긴 긴급 행(같은 테스트 DB)이 순서를 흔들지 않게, 이 트랜잭션 안에서만 다른 행의 긴급을 끈다.
  */
@@ -32,6 +32,7 @@ import com.bootcamp.backend.support.Ver18SpringTest;
 class OpenRequestUrgentOrderTest extends Ver18SpringTest {
 
 	private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+	private int seq;
 
 	@Autowired
 	JdbcTemplate jdbc;
@@ -43,59 +44,52 @@ class OpenRequestUrgentOrderTest extends Ver18SpringTest {
 		jdbc.update("update shipments set is_urgent = false where is_urgent");
 	}
 
+	// 정렬 규칙 (a6c8300 뒤): 운임 · 상차 정렬은 긴급을 맨 위에, 최신순은 긴급이라고 올리지 않고 등록 순서
+	// (오래 기다림 AND 긴급일 때만 한 번 끌어올림 — OpenListBoostTest). 같은 테스트 DB 에 다른 테스트가 남긴
+	// 모집 중 요청(상차 12시간 안 = 자동 긴급 포함)이 섞여 있어도 흔들리지 않게, 이 테스트가 만든 요청끼리의 순서만 봄
 	@Test
-	void 긴급_요청은_최신_운임_상차_어느_정렬에서도_첫_줄이다() {
-		// 긴급: 가장 먼저 등록(번호 가장 작음), 운임 가장 낮음, 상차 가장 늦음 → 원래 정렬로는 어디서도 첫 줄이 아님
+	void 운임_상차_정렬에서는_긴급이_첫_줄이고_최신순은_등록_순서다() {
 		long urgent = shipment(now().plusDays(5), 100_000, true);
 		long expensive = shipment(now().plusDays(2), 900_000, false);
-		long soon = shipment(now().plusHours(3), 150_000, false);
+		long cheap = shipment(now().plusDays(1), 50_000, false);
+		List<Long> mine = List.of(urgent, expensive, cheap);
 
-		for (String sort : List.of("latest", "fare", "pickup")) {
-			List<ShipmentSummary> rows = list(sort, 1, 50);
-			assertEquals(urgent, rows.getFirst().shipmentId(), sort);
-			assertTrue(rows.getFirst().urgent(), sort);
-		}
-		// 긴급 다음부터는 원래 정렬 그대로
-		assertEquals(soon, list("latest", 1, 50).get(1).shipmentId());
-		assertEquals(expensive, list("fare", 1, 50).get(1).shipmentId());
-		assertEquals(soon, list("pickup", 1, 50).get(1).shipmentId());
+		assertEquals(List.of(urgent, expensive, cheap), ownOrder("fare", mine), "fare");
+		assertEquals(List.of(urgent, cheap, expensive), ownOrder("pickup", mine), "pickup");
+		assertEquals(List.of(cheap, expensive, urgent), ownOrder("latest", mine), "latest = 최근 등록 순");
+		assertTrue(ownItems("fare", mine, null).getFirst().item().shipment().urgent());
 	}
 
 	@Test
-	void 긴급이_없으면_순서가_지금과_같다() {
-		shipment(now().plusDays(2), 300_000, false);
-		shipment(now().plusDays(1), 500_000, false);
+	void 긴급이_없으면_정렬마다_원래_순서다() {
+		long older = shipment(now().plusDays(2), 300_000, false);
+		long newer = shipment(now().plusDays(1), 500_000, false);
+		List<Long> mine = List.of(older, newer);
 
-		List<ShipmentSummary> latest = list("latest", 1, 50);
-		for (int i = 1; i < latest.size(); i++) {
-			assertTrue(latest.get(i - 1).shipmentId() > latest.get(i).shipmentId(), "latest = 번호 큰 순");
-		}
-		List<ShipmentSummary> fare = list("fare", 1, 50);
-		for (int i = 1; i < fare.size(); i++) {
-			assertTrue(fare.get(i - 1).estimatedFare().compareTo(fare.get(i).estimatedFare()) >= 0, "fare = 운임 높은 순");
-		}
-		List<ShipmentSummary> pickup = list("pickup", 1, 50);
-		for (int i = 1; i < pickup.size(); i++) {
-			assertTrue(!pickup.get(i - 1).pickupAt().isAfter(pickup.get(i).pickupAt()), "pickup = 상차 빠른 순");
-		}
-		assertTrue(latest.size() >= 2 && latest.stream().noneMatch(ShipmentSummary::urgent));
+		assertEquals(List.of(newer, older), ownOrder("latest", mine), "latest = 최근 등록 순");
+		assertEquals(List.of(newer, older), ownOrder("fare", mine), "fare = 운임 높은 순");
+		assertEquals(List.of(newer, older), ownOrder("pickup", mine), "pickup = 상차 빠른 순");
+		assertTrue(ownItems("latest", mine, null).stream().noneMatch(i -> i.item().shipment().urgent()));
 	}
 
 	@Test
-	void 긴급_직행_3대_묶음은_한_줄로_맨_위에_있다() {
+	void 긴급_직행_3대_묶음은_한_줄로_보이고_운임_상차_정렬에서_맨_위다() {
 		UUID group = UUID.randomUUID();
 		long first = grouped(shipment(now().plusDays(4), 120_000, true), group);
 		grouped(shipment(now().plusDays(4), 120_000, true), group);
 		grouped(shipment(now().plusDays(4), 120_000, true), group);
-		shipment(now().plusDays(1), 800_000, false); // 나중에 등록 · 운임 높음 · 상차 빠름
+		long other = shipment(now().plusDays(1), 800_000, false); // 나중에 등록 · 운임 높음 · 상차 빠름
 
 		for (String sort : List.of("latest", "fare", "pickup")) {
-			List<OpenShipmentListItem> items = acceptService.getOpenList(sort, 1, 50).getContent();
-			OpenShipmentListItem top = items.getFirst();
-			assertEquals(first, top.item().shipment().shipmentId(), sort);
-			assertEquals(3, top.groupTotal(), sort);
+			List<OpenShipmentListItem> items = ownItems(sort, List.of(other), group);
 			assertEquals(1, items.stream().filter(i -> group.equals(i.item().shipment().groupId())).count(), sort);
+			OpenShipmentListItem rep = items.stream().filter(i -> group.equals(i.item().shipment().groupId())).findFirst().orElseThrow();
+			assertEquals(first, rep.item().shipment().shipmentId(), sort);
+			assertEquals(3, rep.groupTotal(), sort);
 		}
+		assertEquals(first, ownItems("fare", List.of(other), group).getFirst().item().shipment().shipmentId());
+		assertEquals(first, ownItems("pickup", List.of(other), group).getFirst().item().shipment().shipmentId());
+		assertEquals(other, ownItems("latest", List.of(other), group).getFirst().item().shipment().shipmentId());
 	}
 
 	@Test
@@ -121,6 +115,28 @@ class OpenRequestUrgentOrderTest extends Ver18SpringTest {
 		return LocalDateTime.now(SEOUL).truncatedTo(ChronoUnit.MINUTES);
 	}
 
+	/** 모든 쪽을 넘기며 이 테스트가 만든 줄만 (ids 또는 groupId 묶음), 목록 순서 그대로 */
+	private List<OpenShipmentListItem> ownItems(String sort, List<Long> ids, UUID groupId) {
+		List<OpenShipmentListItem> out = new ArrayList<>();
+		for (int page = 1; page <= 40; page++) {
+			var res = acceptService.getOpenList(sort, page, 50);
+			for (OpenShipmentListItem i : res.getContent()) {
+				ShipmentSummary s = i.item().shipment();
+				if (ids.contains(s.shipmentId()) || (groupId != null && groupId.equals(s.groupId()))) {
+					out.add(i);
+				}
+			}
+			if (page >= res.getTotalPages()) {
+				break;
+			}
+		}
+		return out;
+	}
+
+	private List<Long> ownOrder(String sort, List<Long> ids) {
+		return ownItems(sort, ids, null).stream().map(i -> i.item().shipment().shipmentId()).toList();
+	}
+
 	private List<ShipmentSummary> list(String sort, int page, int size) {
 		return acceptService.getOpenList(sort, page, size).getContent().stream().map(i -> i.item().shipment()).toList();
 	}
@@ -133,7 +149,8 @@ class OpenRequestUrgentOrderTest extends Ver18SpringTest {
 				String.class));
 		Long id = jdbc.queryForObject("insert into shipments (" + cols + ") select " + cols
 				+ " from shipments where title like '[시드①]%' returning shipment_id", Long.class);
-		LocalDateTime requestedAt = pickupAt.minusDays(1);
+		// 등록 시각 = 만든 순서대로 1분씩 뒤 (모두 1시간 안 → 오래 기다림 아님, 끌어올림 없음)
+		LocalDateTime requestedAt = now().minusMinutes(60).plusMinutes(seq++);
 		jdbc.update("""
 				update shipments set title = ?, status = 'REQUESTED', pickup_at = ?, requested_at = ?,
 				       excluded_cargo_confirmed_at = ?, updated_at = null, delivery_at = null, delivery_due_at = null,

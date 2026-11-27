@@ -175,11 +175,12 @@ class OpenListBoostTest extends ReportTestBase {
 		}
 		String recent = newRequest(shipper, "CARGO");
 		registeredMinutesAgo(recent, 1, "2099-06-02");
-		Res response = get("/api/requests/open?sort=latest&page=1&size=10", driver);
-		assertEquals(200, response.status(), response.body());
-		var content = json.readTree(response.body()).path("data").path("content");
-		assertTrue(java.util.stream.StreamSupport.stream(content.spliterator(), false)
-				.anyMatch(item -> recent.equals(item.path("shipmentId").asText())));
+		// 같은 테스트 DB 에 다른 테스트가 방금 만든 요청이 섞여 있어도 흔들리지 않게, 이 테스트의 요청끼리 순서만 봄:
+		// 오래된(끌어올림 조건이 아닌) 요청 12건이 있어도 최신 요청이 그 모두보다 앞
+		java.util.Set<String> mine = new java.util.HashSet<>(old);
+		mine.add(recent);
+		List<String> latestOrder = list(driver, "latest", mine).order();
+		assertEquals(recent, latestOrder.getFirst(), latestOrder.toString());
 		Res waiting = get("/api/requests/open?sort=waiting&page=1&size=3", driver);
 		assertEquals(200, waiting.status(), waiting.body());
 		var featured = json.readTree(waiting.body()).path("data");

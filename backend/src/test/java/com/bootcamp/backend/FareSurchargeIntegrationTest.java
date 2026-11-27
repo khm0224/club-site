@@ -49,7 +49,7 @@ class FareSurchargeIntegrationTest extends Ver18SpringTest {
 				"deliveryDueAt":"2099-01-01T12:00:00","cargoType":"GENERAL_GOODS","cargoTemperature":"AMBIENT",
 				"excludedCargoConfirmed":true,"requiredVehicleType":"CARGO","requiredTonnage":5,"distanceKm":80,"paymentMethod":"RECEIPT",
 				"stops":[{"address":"경기 수원시 영통구 광교로 145","zonecode":"16229","sido":"경기","sigungu":"수원시 영통구",
-				  "lat":37.2954,"lng":127.0461,"contactName":"김경유","contactPhone":"010-4000-0003","scheduledAt":"2099-01-01T10:00:00"}],
+				  "lat":37.2954,"lng":127.0461,"contactName":"김경유","contactPhone":"010-4000-0003","scheduledAt":"2099-01-01T11:00:00"}],
 				"cargoItems":[{"name":"모터 부품","quantityUnit":"PALLET","quantity":4,"weightKg":800,"pickupSeq":0,
 				  "unloads":[{"stopSeq":1,"quantity":2}]}]}
 				""";

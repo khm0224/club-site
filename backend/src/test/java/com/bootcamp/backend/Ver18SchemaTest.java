@@ -18,14 +18,23 @@ import com.bootcamp.backend.support.Ver18Database;
 /** 최신 구조를 통합한 ver18: 테이블 29 · CHECK 155(fee: 수금 상태 · 입금 시각 2개 더함) · FK 87 · 부분 UNIQUE 15. */
 class Ver18SchemaTest {
 
+	/**
+	 * ver18.sql 밖에서 서버가 처음 뜰 때 만드는 표 4개 (main/resources 의 *.sql, CREATE TABLE IF NOT EXISTS).
+	 * 다른 테스트가 먼저 스프링을 띄웠는지에 따라 있거나 없어서, ver18 구조 개수에서는 뺌 (순서 따라 29 · 33 으로 흔들리던 것)
+	 */
+	private static final String RUNTIME_TABLES = "('company_vehicle_loans', 'company_vehicle_photos', 'company_vehicle_reservations', 'shipment_delivery_estimates')";
+
 	private final DataSource ds = Ver18Database.get().getPostgresDatabase();
 
 	@Test
 	void 최신_ver18_구조가_맞다() throws SQLException {
-		assertEquals(29, count("select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"));
+		assertEquals(29, count("select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"
+				+ " and table_name not in " + RUNTIME_TABLES));
 		assertEquals(155, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='c' and c.conname like 'chk\\_%'"));
-		assertEquals(87, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='f'"));
-		assertEquals(15, count("select count(*) from pg_indexes where schemaname='public' and indexdef like 'CREATE UNIQUE INDEX%WHERE%'"));
+		assertEquals(87, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='f'"
+				+ " and c.conrelid::regclass::text not in " + RUNTIME_TABLES));
+		assertEquals(15, count("select count(*) from pg_indexes where schemaname='public' and indexdef like 'CREATE UNIQUE INDEX%WHERE%'"
+				+ " and tablename not in " + RUNTIME_TABLES));
 		assertEquals(1, count("select count(*) from pg_indexes where schemaname='public' and indexname='ux_users_email_lower'"));
 	}
 

@@ -278,7 +278,8 @@ class AssignmentCancelServiceTest extends Ver18SpringTest {
 	}
 
 	@Test
-	void 상차_시각이_지난_뒤_기사가_취소하면_REQUESTED_지만_공개되지_않고_화주_알림에_기한_지남() {
+	// f877bf6(미배차 요청 자동 취소) 뒤로: 상차 시각이 지난 요청은 다시 열지 않고 요청까지 자동 취소 (reopenNote)
+	void 상차_시각이_지난_뒤_기사가_취소하면_요청도_자동_취소되고_화주_알림에_안내() {
 		long s = shipment(now().minusHours(1), "REQUESTED");
 		long a = selectedApp(s, d1.driverId(), v1);
 		long id = TestAssignments.create(em, assignmentCreator, s, d1.driverId(), v1, a, dispatcher,
@@ -287,12 +288,12 @@ class AssignmentCancelServiceTest extends Ver18SpringTest {
 		decisionService.cancelByDriver(d1.userId(), id, "차량 고장");
 		flushClear();
 
-		assertEquals("REQUESTED", shipmentStatus(s));
+		assertEquals("CANCELLED", shipmentStatus(s));
 		assertEquals("CANCELLED", appCol(a, "status"));
 		assertFalse(openIds().contains(s));
 		List<String> bodies = notifications(admin, "ASSIGNMENT_CANCELLED", s);
 		assertEquals(1, bodies.size());
-		assertTrue(bodies.get(0).contains("상차 시각이 지나 기사에게 다시 공개하지 않았습니다"), bodies.get(0));
+		assertTrue(bodies.get(0).contains("상차 시각이 지나 운송 요청도 자동 취소되었습니다"), bodies.get(0));
 		assertFalse(bodies.get(0).contains("새 지원을 받습니다"), bodies.get(0));
 	}
 
