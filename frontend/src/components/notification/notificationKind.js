@@ -45,6 +45,8 @@ function driverKind(n, title) {
 
 function companyKind(n, title) {
   const detail = n.shipmentId ? `/company/requests/${n.shipmentId}` : null
+  // fee 브랜치: 관리자 입금 확인 알림 (서버 type 은 운송 상태 변경)
+  if (/입금이 확인/.test(title)) return { cat: '결제 · 입금 확인', tone: 'done', to: detail, toLabel: '요청 상세' }
   switch (n.type) {
     case 'APPLICATION_RECEIVED':
       return { cat: '지원 도착', tone: 'go', to: detail, toLabel: '요청 상세' }

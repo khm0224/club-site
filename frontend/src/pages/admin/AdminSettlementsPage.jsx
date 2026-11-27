@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { changeSettlement, changeSettlementFare, getAdminSettlements } from '../../api/settlementApi'
 import { errorMessage } from '../../api/axios'
 import { Empty, Loading } from '../../components/common/ui'
@@ -12,6 +13,7 @@ import { asPage, dateTime, num, SETTLEMENT_STATUS, won } from '../../utils/forma
 
 /*
  * P6-1 관리자 정산 목록 (최소 기능, 플랫폼 관리자만) — 사무용 겉모양 (D-18)
+ * - fee 브랜치: 줄마다 결제 방식 · 수금 상태. 화주(착불이면 받는 회사) 입금 확인 전에는 [지급] 대신 [입금 확인 먼저] → 수금 화면
  * - 상태 밑줄 탭(기본 정산 대기) → 목록 → 줄마다 지금 할 수 있는 버튼만: 확정 / 지급 / 보류(사유) / 취소(사유) / 운임 고치기(확정 전)
  * - 규칙은 서버가 검사 (확정 전 지급 · 확정 후 금액 수정 · 사유 없는 보류 · 취소는 거절) → 실패 문구를 그대로, 그 줄 아래에 보여 줌
  * - 표는 본문 폭(container query): 1080 이상 5칸 · 720~1079 3칸 + 버튼 줄 · 720 미만 세로로 (옆으로 밀리는 표 없음)
@@ -130,6 +132,7 @@ function Row({ r, ctx }) {
   const s = r.status
   const err = rowError?.id === r.settlementId ? rowError.text : ''
   const payee = r.payeeName ?? '기사 개인'
+  const paid = r.paymentStatus === 'PAID'
   const amounts = [['운임', won(r.fareAmount)], ['수수료', `${won(r.commissionAmount)} (${rate(r.commissionRate)})`], ['지급액', won(r.driverPayoutAmount), true]]
   return (
     <li className={`border-b border-gray-100 px-4 py-3.5 last:border-b-0 ${BAR[s] ?? ''}`}>
@@ -156,13 +159,18 @@ function Row({ r, ctx }) {
       </dl>
       <div className="min-w-0 text-[14px] leading-5 @max-[719px]:order-first">
         <ToneChip tone={TONE[s]}>{SETTLEMENT_STATUS[s]?.label ?? s}</ToneChip>
+        {/* fee 브랜치: 결제 방식 · 수금 상태. 입금 확인 전에는 지급 못 함 */}
+        {r.paymentMethodLabel && (
+          <p className="mt-1.5 text-gray-700">{r.paymentMethodLabel} · <span className={paid ? 'font-semibold text-emerald-800' : 'font-semibold text-amber-800'}>{r.paymentStatusLabel}</span></p>
+        )}
         {r.holdReason && <p className="mt-1.5 break-words text-gray-800"><span className="text-gray-600">보류 사유 </span>{r.holdReason}</p>}
         {r.cancelReason && <p className="mt-1.5 break-words text-gray-800"><span className="text-gray-600">취소 사유 </span>{r.cancelReason}</p>}
         {r.paidAt && <p className="mt-1.5 tabular-nums text-gray-600">지급 {dateTime(r.paidAt)}</p>}
       </div>
       <div className="flex flex-wrap gap-2 empty:hidden @min-[720px]:col-span-full @min-[720px]:justify-end @min-[1080px]:col-span-1 @min-[1080px]:flex-nowrap @min-[1080px]:self-start [&>button]:shrink-0">
         {(s === 'PENDING' || s === 'ON_HOLD') && <PrimaryBtn busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'confirm'))}>확정</PrimaryBtn>}
-        {s === 'CONFIRMED' && <PrimaryBtn busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'pay'))}>지급</PrimaryBtn>}
+        {s === 'CONFIRMED' && paid && <PrimaryBtn busy={busy} onClick={() => run(r, () => changeSettlement(r.settlementId, 'pay'))}>지급</PrimaryBtn>}
+        {s === 'CONFIRMED' && !paid && <Link to="/admin/payments" className={officeBtn('primary', 'lg')}>입금 확인 먼저</Link>}
         {(s === 'PENDING' || s === 'ON_HOLD') && <button type="button" disabled={busy} onClick={() => editFare(r)} className={`${officeBtn('outline', 'lg')} ${DIS}`}>운임 고치기</button>}
         {(s === 'PENDING' || s === 'CONFIRMED') && <button type="button" disabled={busy} onClick={() => withReason(r, 'hold', '보류')} className={`${officeBtn('outline', 'lg')} ${DIS}`}>보류</button>}
         {s !== 'PAID' && s !== 'CANCELLED' && <button type="button" disabled={busy} onClick={() => withReason(r, 'cancel', '취소')} className={`${officeBtn('outline', 'lg')} ${DIS}`}>취소</button>}

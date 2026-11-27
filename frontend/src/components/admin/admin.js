@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { getAdminReports, getAdminSanctions } from '../../api/reportApi'
 import { getAdminSettlements } from '../../api/settlementApi'
+import { getAdminPayments } from '../../api/paymentApi'
 
 /*
  * 관리자 화면(D-18) 포커스 되돌리기
@@ -43,6 +44,8 @@ const QUERIES = {
   pending: () => getAdminSettlements({ status: 'PENDING', page: 1, size: 1 }),
   onHold: () => getAdminSettlements({ status: 'ON_HOLD', page: 1, size: 1 }),
   confirmed: () => getAdminSettlements({ status: 'CONFIRMED', page: 1, size: 1 }),
+  // fee 브랜치: 입금 확인을 기다리는 수금 (선불 · 후불 · 착불)
+  payWaiting: () => getAdminPayments({ status: 'WAITING', page: 1, size: 1 }),
 }
 const POLL_MS = 60000
 

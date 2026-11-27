@@ -65,7 +65,7 @@ export default function AssignmentDecision({ assignmentId, summary = {}, deadlin
     if (!begin()) return
     const rows = [['경로', summary.route ?? '-'], ['상차', dateTime(summary.pickupAt)]]
     if (summary.plateNumber) rows.push(['차량', summary.plateNumber])
-    rows.push(['운송비', won(summary.fare)])
+    rows.push(['받는 금액', won(summary.fare)])
     const ok = await confirm({
       title: '배차를 수락할까요?',
       desc: '수락하면 진행 중으로 옮겨져요. 출발 전까지는 취소할 수 있어요.',
