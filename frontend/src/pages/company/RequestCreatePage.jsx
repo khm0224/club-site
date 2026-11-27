@@ -28,6 +28,8 @@ import useSchedulePreview from '../../components/company/request-form/useSchedul
 import { loadPostcode } from '../../utils/postcode'
 import { vehicleReturnPayload, setReturnSettings } from '../../utils/vehicleReturnSettings'
 import useVehicleReturnPreview from '../../components/company/request-form/useVehicleReturnPreview'
+import DemoFillButton from '../../demo/DemoFillButton'
+import { demoRequestCopy, demoRequestSchedule } from '../../demo/demoFill'
 
 // 누르는 순간의 시각 (화면 시계 now 는 10초마다라, 견적 만료 판단은 이걸로)
 const clockNow = () => Date.now()
@@ -106,7 +108,11 @@ function RequestCreateForm() {
   const location = useLocation()
   const copied = location.state?.copy ?? null // 요청 상세의 "같은 조건으로 다시 요청"에서 넘어온 값
   const [restored] = useState(() => copied ? restoreRequest(copied, EMPTY) : null)
-  const [form, setForm] = useState(() => restored?.form ?? EMPTY)
+  const isDemo = !!location.state?.demo // 발표용 [시연 값 채우기]로 들어옴
+  const [form, setForm] = useState(() => {
+    const base = restored?.form ?? EMPTY
+    return isDemo ? { ...base, ...demoRequestSchedule() } : base
+  })
   // 견적 조건 JSON → 서버 견적(또는 { error }). 추천안 · 직접 정한 안 두 칸이 같이 씀
   const [quotes, setQuotes] = useState({})
   const [error, setError] = useState('')
@@ -638,7 +644,8 @@ function RequestCreateForm() {
 
   return (
     <>
-      <AppTitle title="운송 요청" desc="등록하면 조건이 맞는 기사님이 확인하고 수락해요. 예상 운송비는 입력하는 대로 바로 바뀌어요." />
+      <AppTitle title="운송 요청" desc="등록하면 조건이 맞는 기사님이 확인하고 수락해요. 예상 운송비는 입력하는 대로 바로 바뀌어요."
+        right={<DemoFillButton onClick={() => navigate('/company/requests/new', { state: { copy: demoRequestCopy(), demo: true } })} />} />
       {/* 이 페이지만: 포커스로 옮겨 가는 칸 · 단계 머리의 scroll-margin
           위 = 휴대폰 머리 띠(56px, lg 미만) + 여유, 아래 = 고정 운송비 바(약 76px, xl 미만) + 칸 아래 오류 줄(2줄) + 여유 */}
       <form onSubmit={onSubmit} noValidate className="grid gap-4 pb-28 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6 xl:pb-0
@@ -648,7 +655,12 @@ function RequestCreateForm() {
         <div className="min-w-0 space-y-4">
           {error && <Notice tone="error" role="alert">{error}</Notice>}
           {/* 불러온 요청: 다시 정할 것(일정 · 동의)이 있는 할 일 안내 — 이 화면에서 하나뿐인 info 판 */}
-          {copied && (
+          {isDemo && (
+            <Notice tone="info" role="status" detail={<>내용을 확인한 뒤 <Key>등록</Key>을 눌러 주세요.</>}>
+              시연 값을 채웠어요.
+            </Notice>
+          )}
+          {copied && !isDemo && (
             <Notice tone="info" role="status"
               detail={<><Key>운송 일정 · 경유 예정 시각</Key>을 새로 정하고, <Key>제외 화물 안내</Key>에 다시 동의해 주세요.</>}>
               요청번호 <Key>{copied.shipmentId}</Key>의 내용을 불러왔어요.
