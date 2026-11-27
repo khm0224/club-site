@@ -81,7 +81,8 @@ export default function TripRow({ route, title, when, whenTail, status, meta = [
 }
 
 /*
- * 버튼 칸 (네 화면 같은 규칙). 순서는 부르는 쪽: 할 일(철회 · 수락/거절 한 쌍) 먼저, 보러 가기 링크(BTN_GO) 나중
+ * 버튼 칸 (네 화면 같은 규칙). 순서는 부르는 쪽: 할 일(수락/거절 한 쌍) 먼저, 보러 가기 링크(BTN_GO) 나중
+ *   예외: 되돌리기(지원 철회)는 보러 가기 아래 맨 끝
  * - 640px 이상: 236px 칸에 48px 버튼을 폭 전체로 한 줄에 하나씩, 8px 간격 (640~1279px 는 오른쪽 정렬 236px 칸, 1280px 이상은 버튼 열 236px 그대로 — 열 기준은 xl, khm QA)
  * - 640px 미만: 같은 폭 두 칸 격자. 혼자 남는 버튼(하나뿐 · 홀수 개의 마지막)은 한 줄 전체
  * - 한 쌍(data-trip-pair: TripPair · AssignmentDecision layout="stack")은 늘 한 줄 전체를 차지하고 안에서 반반 [거절 | 수락]
