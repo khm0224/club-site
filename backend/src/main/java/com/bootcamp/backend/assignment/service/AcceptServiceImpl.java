@@ -80,7 +80,7 @@ public class AcceptServiceImpl implements AcceptService {
 	private final com.bootcamp.backend.request.service.OpenListSettings openListSettings;
     private final com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService vehicleReservations;
 
-	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순). 긴급 요청은 항상 먼저 */
+	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순). 최신순은 1회 끌어올림 시각순, 그 밖의 정렬은 기존 긴급 우선 */
 	@Override
 	@Transactional(readOnly = true)
 	public PageResponse<OpenShipmentListItem> getOpenList(Long viewerUserId, String sort, int page, int size) {
@@ -90,11 +90,12 @@ public class AcceptServiceImpl implements AcceptService {
 			case "pickup" -> Sort.by("pickupAt").ascending();
 			default -> Sort.by("shipmentId").descending();
 		};
-		// 일반 목록: 긴급 다음 선택 정렬. urgent는 긴급 대상 중 상차가 가장 가까운 순서로 조회.
+		// 오래 기다림 AND 긴급을 모두 충족한 최초 시각으로 요청당 한 번 끌어올림. 새 등록은 그 뒤에 쌓임.
+		boolean latestOrder = sort == null || !Set.of("fare", "fee", "pickup", "waiting", "urgent").contains(sort);
 		LocalDateTime now = LocalDateTime.now(clock);
 		LocalDateTime boostBefore = openListSettings.boostBefore(now);
 		// M1 + 묶음 1줄 + P6 차단 (보는 기사 ↔ 화주 차단이면 빠짐, 쿼리 안에서)
-		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12), boostBefore, "waiting".equals(sort), "urgent".equals(sort),
+		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12), boostBefore, "waiting".equals(sort), "urgent".equals(sort), latestOrder, Math.toIntExact(openListSettings.boostAfterMinutes()),
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
 
 		Set<UUID> groupIds = result.getContent().stream().map(Shipment::getGroupId).filter(Objects::nonNull)
