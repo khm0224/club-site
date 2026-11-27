@@ -197,7 +197,8 @@ public class CompanyVehicleLoanService {
         } else if(action.equals("hold")) {
             require(loan,"RETURN_PENDING");
             if(clean(reason)==null || reason.length()>500) throw BusinessException.badRequest("반납 확인 보류 사유를 500자 이내로 입력해 주세요.");
-            jdbc.update("update company_vehicle_loans set status='RETURNING',return_hold_reason=?,updated_at=localtimestamp where loan_id=?",reason.trim(),loan.loanId());
+            // 보류 = 보고를 없던 것으로 하고 복귀 중으로 (기사가 다시 보고). 공용 DB 의 chk_vehicle_loan_progress 가 복귀 중에는 보고 시각 · 보고자가 비어 있기를 요구함
+            jdbc.update("update company_vehicle_loans set status='RETURNING',return_hold_reason=?,return_reported_at=null,return_reported_by_user_id=null,updated_at=localtimestamp where loan_id=?",reason.trim(),loan.loanId());
         } else throw BusinessException.badRequest("지원하지 않는 차량 반납 처리입니다.");
         return find(shipmentId);
     }
