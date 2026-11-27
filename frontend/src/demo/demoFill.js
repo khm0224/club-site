@@ -15,15 +15,15 @@ export const localAt = (days, hh, mm = 0) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(hh)}:${pad(mm)}`
 }
 
-// 운송 요청 등록: "같은 조건으로 다시 요청"과 같은 모양(restoreRequest 가 읽는 값)
+// 운송 요청 등록: "같은 조건으로 다시 요청"과 같은 모양(restoreRequest 가 읽는 값). 우편번호가 없으면 서버가 "주소 검색으로 주소를 선택"으로 거절
 export const demoRequestCopy = () => ({
   title: '성수 매장 납품 (냉장)',
   // 시드의 '평택항로 100'은 카카오 주소 검색에 없는 주소라 좌표 → 도로 경로 → 일정 계산이 멈춤. 실제로 찾히는 근처 주소로
   pickupAddress: '경기 평택시 포승읍 포승공단순환로 49', pickupDetailAddress: '냉장 창고 2번 도크',
-  pickupSido: '경기', pickupSigungu: '평택시',
+  pickupZonecode: '17958', pickupSido: '경기', pickupSigungu: '평택시',
   pickupContactName: '김상차', pickupContactPhone: '01012345678',
   deliveryAddress: '서울 성동구 성수이로 50', deliveryDetailAddress: '1층 하역장',
-  deliverySido: '서울', deliverySigungu: '성동구',
+  deliveryZonecode: '04784', deliverySido: '서울', deliverySigungu: '성동구',
   deliveryContactName: '이하차', deliveryContactPhone: '01087654321',
   cargoType: 'FOOD_AGRI', cargoTemperature: 'CHILLED',
   requiredVehicleType: 'REFRIGERATED', requiredTonnage: 5,
