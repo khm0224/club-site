@@ -20,7 +20,7 @@ import { Icon } from '../../components/common/consoleIcons'
 /*
  * 기사: 내 지원 (P3-3) — 공고에 낸 지원서와 화주의 검토 결과
  * 모양: 기사 "운송 줄" (trip-row, 시안 "Claude outputs/3차_계획서/시안/기사_내운송_통일.html")
- * 위: 상태 거르기 단추 (전체 · 검토 중 · 선정 · 거절 · 철회, 키보드는 예전 Segment 와 같은 radio), 고른 값은 주소 ?status= 로 기억 (쪽은 ?page=)
+ * 위: 상태 거르기 단추 (전체 · 검토 중 · 선정 · 거절 · 철회 · 취소, 키보드는 예전 Segment 와 같은 radio), 고른 값은 주소 ?status= 로 기억 (쪽은 ?page=)
  * 한 줄 = [상] 시도 시군구 → [하] 시도 시군구 / 상차 시각 · 필요 차량 / 상태 네모 · 수락 기한 · "○분 전 지원" · 제목 / 운송비 / [공고 보기 ⟩] 위 · [지원 철회] 아래
  *   응답에 거리 · 화주 이름이 없어서 km · km당 · 화주는 안 씀
  *   지원 철회는 검토 중(PENDING)만, 확인 판을 거침. 공고 보기 = /driver/open/{shipmentId} (마감이면 상세가 마감 안내를 보여 줌)
@@ -40,6 +40,7 @@ const FILTERS = [
   { value: 'SELECTED', label: '선정' },
   { value: 'REJECTED', label: '거절' },
   { value: 'WITHDRAWN', label: '철회' },
+  { value: 'CANCELLED', label: '취소' },
 ]
 const FILTER_VALUES = FILTERS.map((f) => f.value)
 // 주소의 status · page 가 이상하면 기본값으로
@@ -53,6 +54,7 @@ const EMPTY = {
   SELECTED: ['선정된 지원이 없어요', '화주가 기사님을 고르면 여기서 배차를 수락하거나 거절해요.', 'ASSIGNED', false],
   REJECTED: ['거절된 지원이 없어요', '화주가 거절하면 사유와 함께 여기에 남아요.', 'CANCELLED', false],
   WITHDRAWN: ['철회한 지원이 없어요', '검토 중에 철회한 지원이 여기에 남아요.', 'CANCELLED', false],
+  CANCELLED: ['취소된 지원이 없어요', '선정 뒤 배차를 거절했거나 배차가 취소된 지원이 여기에 남아요.', 'CANCELLED', false],
 }
 
 export default function MyApplicationsPage() {

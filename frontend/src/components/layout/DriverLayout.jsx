@@ -34,9 +34,9 @@ const MENU = [
   { to: '/driver/ongoing', label: '진행 중', icon: DRIVER_ICON.ongoing, group: '일감' },
   { to: '/driver/history', label: '운송 내역', icon: DRIVER_ICON.history, group: '기록' },
   { to: '/driver/settlements', label: '정산 내역', icon: DRIVER_ICON.settlements, group: '기록' },
-  { to: '/driver/vehicles', label: '차량 · 내 정보', icon: DRIVER_ICON.me, group: '내 정보' },
-  // 3차 C1 신고 · 제재
+  // 3차 C1 신고 · 제재 (차량 · 내 정보 위)
   { to: '/driver/reports', label: '신고 · 제재', icon: DRIVER_ICON.report, group: '내 정보' },
+  { to: '/driver/vehicles', label: '차량 · 내 정보', icon: DRIVER_ICON.me, group: '내 정보' },
 ]
 const GROUPS = ['일감', '기록', '내 정보']
 // 기록 묶음 아래 상태 메뉴
