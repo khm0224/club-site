@@ -155,8 +155,12 @@ public class CompanyVehicleLoanService {
     public void detach(Long assignmentId) {
         jdbc.update("update company_vehicle_loans set shipment_assignment_id=null,driver_id=null,updated_at=localtimestamp where shipment_assignment_id=? and status='RESERVED'",assignmentId);
     }
+    /**
+     * actor = 취소한 사람. 시스템 취소(모집 마감 · 기사 차량으로 배차)는 null → 대여를 만든 사람을 남김 (사유 글로 자동 취소임을 알 수 있음).
+     * 공용 DB 의 chk_vehicle_loan_cancellation 이 취소 상태에 취소한 사람을 요구해서, 비워 두면 취소 전체가 실패함
+     */
     public void cancelUnstarted(Long shipmentId,Long actor,String reason) {
-        jdbc.update("update company_vehicle_loans set status='CANCELLED',cancelled_at=?,cancelled_by_user_id=?,cancellation_reason=?,updated_at=localtimestamp where shipment_id=? and status='RESERVED'",
+        jdbc.update("update company_vehicle_loans set status='CANCELLED',cancelled_at=?,cancelled_by_user_id=coalesce(cast(? as bigint),created_by_user_id),cancellation_reason=?,updated_at=localtimestamp where shipment_id=? and status='RESERVED'",
             LocalDateTime.now(clock),actor,reason,shipmentId);
     }
     public void refreshPlannedTime(Long shipmentId,LocalDateTime before,LocalDateTime after) {
