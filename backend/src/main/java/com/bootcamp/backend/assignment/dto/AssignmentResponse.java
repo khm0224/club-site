@@ -39,7 +39,7 @@ public record AssignmentResponse(
 		Vehicle v = a.getVehicle();
 		return new AssignmentResponse(a.getShipmentAssignmentId(), a.getStatus(), a.getAssignedAt(),
 				a.getAcceptedAt(), a.getDepartedAt(), a.getPickedUpAt(), a.getDeliveredAt(), a.getEndedAt(),
-				a.getCancellationReason(), ShipmentSummary.from(s),
+				a.getCancellationReason(), ShipmentSummary.from(s).forDriver(),
 				s.getPickupContactName(), s.getPickupContactPhone(),
 				s.getDeliveryContactName(), s.getDeliveryContactPhone(),
 				v.getPlateNumber(), v.getVehicleType(), v.getTonnage());

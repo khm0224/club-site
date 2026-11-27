@@ -286,6 +286,18 @@ public class Shipment {
 	@Column(nullable = false, length = 20)
 	private PaymentMethod paymentMethod;
 
+	/** 수금 상태 (fee 브랜치). NULL = 청구 전. 흐름은 PaymentStatus 주석 */
+	@Enumerated(EnumType.STRING)
+	@Column(length = 20)
+	private PaymentStatus paymentStatus;
+
+	/** 관리자가 입금을 확인한 시각 */
+	private LocalDateTime paidAt;
+
+	/** 착불 청구 링크 토큰 (/pay/{token}, 로그인 없이 받는 회사가 봄). 착불만 */
+	@Column(length = 40, unique = true)
+	private String paymentToken;
+
 	@ColumnDefault("false")
 	@Column(name = "is_urgent", nullable = false)
 	private boolean urgent;
@@ -386,6 +398,9 @@ public class Shipment {
 		this.estimatedFare = estimatedFare;
 		this.vatIncluded = vatIncluded;
 		this.paymentMethod = paymentMethod;
+		// 선불은 입금 확인 전까지 모집하지 않음, 착불은 받는 회사에 보낼 청구 링크를 처음부터 만들어 둠
+		this.paymentStatus = paymentMethod == PaymentMethod.PREPAID ? PaymentStatus.WAITING : null;
+		this.paymentToken = paymentMethod == PaymentMethod.COD ? UUID.randomUUID().toString().replace("-", "") : null;
 		this.urgent = urgent;
 		this.notes = notes;
 		this.status = ShipmentStatus.REQUESTED;
@@ -457,12 +472,16 @@ public class Shipment {
 	public void markDelivered() {
 		requireStatus(ShipmentStatus.PICKED_UP);
 		status = ShipmentStatus.DELIVERED;
+		if (paymentMethod == PaymentMethod.COD) {
+			bill(); // 착불: 물건을 받은 회사가 이제 낼 차례
+		}
 	}
 
 	/** 화주 완료 확인: DELIVERED → COMPLETED (P4) */
 	public void complete() {
 		requireStatus(ShipmentStatus.DELIVERED);
 		status = ShipmentStatus.COMPLETED;
+		bill(); // 인수증 후불: 완료 확인 때 화주에게 청구 (착불 · 선불은 이미 청구돼 있음)
 	}
 
 	/** 배차 REJECTED · CANCELLED: ASSIGNED → REQUESTED (다시 공개). 상차 시각이 지났는지는 서비스가 확인 (M1) */
@@ -486,7 +505,33 @@ public class Shipment {
 
 	/** 공개 목록 조건 (M1 · M5): REQUESTED 이고 상차 시각이 안 지남 */
 	public boolean isOpenAt(LocalDateTime now) {
-		return status == ShipmentStatus.REQUESTED && pickupAt.isAfter(now);
+		return status == ShipmentStatus.REQUESTED && pickupAt.isAfter(now) && !awaitingPrepayment();
+	}
+
+	/** 선불인데 아직 입금 확인 전 → 기사 모집 · 지원 · 직접 배차 안 됨 */
+	public boolean awaitingPrepayment() {
+		return paymentMethod == PaymentMethod.PREPAID && paymentStatus == PaymentStatus.WAITING;
+	}
+
+	/** 청구 금액 = 운임 (배차 때 정한 운임, 없으면 예상 운임). 수수료 포함, 화주 · 착불 수하인이 내는 돈 */
+	public BigDecimal chargeAmount() {
+		return agreedFare != null ? agreedFare : estimatedFare;
+	}
+
+	/** 청구 시작 (아직 청구 전일 때만 입금 대기로) */
+	public void bill() {
+		if (paymentStatus == null) {
+			paymentStatus = PaymentStatus.WAITING;
+		}
+	}
+
+	/** 관리자 입금 확인. 이미 확인했으면 그대로 (같은 묶음의 선불을 한 번에 확인할 때 겹쳐도 됨) */
+	public void markPaid(LocalDateTime now) {
+		if (paymentStatus == PaymentStatus.PAID) {
+			return;
+		}
+		paymentStatus = PaymentStatus.PAID;
+		paidAt = now;
 	}
 
 	private void requireStatus(ShipmentStatus expected) {

@@ -75,7 +75,7 @@ public class SettlementServiceImpl implements SettlementService {
 		Driver driver = driverRepository.findByUser_UserId(userId)
 				.orElseThrow(() -> BusinessException.forbidden("기사 회원만 이용할 수 있습니다."));
 		return PageResponse.of(settlementRepository.findByDriver_DriverId(driver.getDriverId(), pageable(page, size)),
-				SettlementResponse::from);
+				st -> SettlementResponse.from(st).forDriver());
 	}
 
 	@Override
@@ -110,6 +110,11 @@ public class SettlementServiceImpl implements SettlementService {
 	@Override
 	public SettlementResponse pay(Long settlementId) {
 		Settlement st = lock(settlementId);
+		// fee 브랜치: 화주(착불이면 받는 회사) 입금을 먼저 확인해야 기사에게 지급
+		if (st.getShipment().getPaymentStatus() != com.bootcamp.backend.request.entity.PaymentStatus.PAID) {
+			throw BusinessException.conflict("운송비 입금을 먼저 확인해 주세요. ("
+					+ st.getShipment().getPaymentMethod().getLabel() + " · 수금 메뉴에서 입금 확인)");
+		}
 		st.pay(LocalDateTime.now(clock));
 		notificationService.send(st.getDriver().getUser().getUserId(), NotificationType.SETTLEMENT_PAID,
 				"정산금이 지급되었습니다",

@@ -34,7 +34,7 @@ public record MyApplicationItem(
 		ShipmentAssignment asg = a.getStatus() == ShipmentApplicationStatus.SELECTED ? assignmentOrNull : null;
 		return new MyApplicationItem(ApplicationResponse.from(a),
 				new ShipmentBrief(s.getShipmentId(), s.getTitle(), s.getPickupSido(), s.getPickupSigungu(),
-						s.getDeliverySido(), s.getDeliverySigungu(), s.getPickupAt(), s.getEstimatedFare(),
+						s.getDeliverySido(), s.getDeliverySigungu(), s.getPickupAt(), com.bootcamp.backend.common.policy.FeePolicy.driverPay(s.getEstimatedFare()),
 						s.getRequiredVehicleType(), s.getRequiredTonnage()),
 				asg == null ? null : asg.getShipmentAssignmentId(), asg == null ? null : asg.getStatus(), asg == null ? null : asg.acceptDeadline());
 	}

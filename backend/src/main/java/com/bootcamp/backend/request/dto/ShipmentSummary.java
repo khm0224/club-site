@@ -74,4 +74,18 @@ public record ShipmentSummary(
 				s.getPickupMemo(), s.getDeliveryMemo(), s.getNotes(), s.getStatus(), s.getRequestedAt(),
 				s.getSenderCompany() == null ? null : s.getSenderCompany().getCompanyName());
 	}
+
+	/**
+	 * 기사에게 보낼 모양 (fee 브랜치): 운송비 칸을 운임 대신 "기사가 받는 돈"(운임 - 수수료)으로.
+	 * 기사는 수수료가 붙은 금액을 볼 일이 없음 → 받을 돈과 화면 금액이 늘 같음
+	 */
+	public ShipmentSummary forDriver() {
+		return new ShipmentSummary(shipmentId, title, groupId, tripType, pickupAddress, pickupDetailAddress, pickupSido,
+				pickupSigungu, deliveryAddress, deliveryDetailAddress, deliverySido, deliverySigungu, cargoType,
+				cargoDescription, cargoPackagingType, cargoQuantity, cargoWeightKg, cargoTemperature, fragile,
+				nonStackable, keepDry, requiredVehicleType, requiredTonnage, requiresLift, distanceKm,
+				com.bootcamp.backend.common.policy.FeePolicy.driverPay(estimatedFare), paymentMethod, urgent,
+				urgentSurcharge, pickupAt, deliveryDueAt, pickupMemo, deliveryMemo, notes, status, requestedAt,
+				companyName);
+	}
 }

@@ -58,6 +58,8 @@ class P6SettlementTests extends Ver18SpringTest {
 		Res mine = get("/api/settlements/me?size=50", driver);
 		assertEquals(200, mine.status(), mine.body());
 		assertTrue(mine.body().contains("\"shipmentId\":" + shipmentId + ","), mine.body());
+		// fee 브랜치: 기사에게는 받을 돈만 (운임 · 수수료 비움)
+		assertTrue(mine.body().contains("\"fareAmount\":null"), mine.body());
 		String settlementId;
 		try (var c = Ver18Database.get().getPostgresDatabase().getConnection();
 				var st = c.prepareStatement("select settlement_id, fare_amount, commission_rate, commission_amount,"
@@ -94,6 +96,9 @@ class P6SettlementTests extends Ver18SpringTest {
 		// 확정 뒤 금액 수정 거절
 		assertEquals(409, post(base + "/fare", "{\"fareAmount\":1}", admin).status());
 
+		// fee 브랜치: 화주 입금 확인 전에는 지급 거절 → 수금에서 입금 확인 뒤 지급
+		assertEquals(409, post(base + "/pay", null, admin).status());
+		assertEquals(200, post("/api/admin/payments/" + shipmentId + "/confirm", null, admin).status());
 		Res paid = post(base + "/pay", null, admin);
 		assertEquals("PAID", field(paid.body(), "status"), paid.body());
 		assertEquals(409, post(base + "/cancel", "{\"reason\":\"지급 뒤 취소\"}", admin).status());
