@@ -186,6 +186,7 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 	@Query("""
 			select s from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
+			  and (s.paymentStatus is null or s.paymentStatus <> com.bootcamp.backend.request.entity.PaymentStatus.WAITING)
 			  and s.requestedAt <= :boostBefore and s.requestedAt > :windowStart
 			  and (s.groupId is null or s.shipmentId = (
 			    select min(g.shipmentId) from Shipment g

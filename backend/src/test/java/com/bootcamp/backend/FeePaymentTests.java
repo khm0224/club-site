@@ -75,8 +75,13 @@ class FeePaymentTests extends Ver18SpringTest {
 		// 기사: 상세 404 · 지원 404 (공개 전과 같은 말)
 		assertEquals(404, get("/api/requests/open/" + id, driver).status());
 		assertEquals(404, post("/api/requests/" + id + "/applications", "{}", driver).status());
-		// 관리자 수금 목록에 있음 → 입금 확인
+		// 관리자 수금 목록에 있음 (선불 탭에만, 인수증 탭에는 없음) → 입금 확인
 		assertTrue(get("/api/admin/payments?status=WAITING&size=50", admin).body().contains("\"shipmentId\":" + id + ","));
+		assertTrue(get("/api/admin/payments?status=WAITING&method=PREPAID&size=50", admin).body().contains("\"shipmentId\":" + id + ","));
+		assertTrue(!get("/api/admin/payments?status=WAITING&method=RECEIPT&size=50", admin).body().contains("\"shipmentId\":" + id + ","));
+		assertEquals(400, get("/api/admin/payments?method=CASH", admin).status());
+		// 화주 목록 · 상세에도 수금 상태가 실림 ('입금 대기' 칩)
+		assertTrue(detail.body().contains("\"paymentStatus\":\"WAITING\""), detail.body());
 		assertEquals(403, post("/api/admin/payments/" + id + "/confirm", null, shipper).status());
 		assertEquals(200, post("/api/admin/payments/" + id + "/confirm", null, admin).status());
 
