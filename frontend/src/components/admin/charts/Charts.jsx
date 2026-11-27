@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useReducedMotion } from '../../../utils/useReducedMotion'
 import { SERIES } from './series'
 
 /*
@@ -6,7 +7,40 @@ import { SERIES } from './series'
  * - 범주 색은 고정 순서 3개만 (#257de0 파랑 · #f47230 주황 · #00b894 청록, 검증기 통과. 대비 3:1 미만 2개 → 범례 + 표 보기로 보완)
  * - 선 2px · 막대 끝 4px 둥글게 · 격자 · 축은 옅게 · 글자는 글자 색(계열 색 아님)
  * - 마우스를 올리면 세로 안내선 + 그날 값 묶음(선), 막대는 막대마다 값
+ * - 처음 그릴 때(그리고 기간이 바뀔 때): 선은 왼쪽에서 그려지고, 막대는 아래에서 차례로 자람 (움직임 줄이기면 바로)
  */
+
+/** 데이터가 바뀌면 false → 다음 프레임에 true (CSS 전환으로 0 → 끝값). 움직임 줄이기면 늘 true */
+function useGrow(key) {
+  const reduced = useReducedMotion()
+  const [grown, setGrown] = useState(reduced)
+  useEffect(() => {
+    if (reduced) return undefined
+    let raf2
+    const raf1 = requestAnimationFrame(() => { setGrown(false); raf2 = requestAnimationFrame(() => setGrown(true)) })
+    return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2) }
+  }, [key, reduced])
+  return reduced || grown
+}
+
+/** 숫자가 0에서 끝값까지 올라감 (0.7초). format 으로 글자 모양 */
+export function CountUp({ value, format = (v) => Math.round(v).toLocaleString('ko-KR'), duration = 700 }) {
+  const reduced = useReducedMotion()
+  const [shown, setShown] = useState(reduced ? value : 0)
+  useEffect(() => {
+    if (reduced || !Number.isFinite(value)) return undefined
+    let raf
+    const start = performance.now()
+    const tick = (t) => {
+      const k = Math.min(1, (t - start) / duration)
+      setShown(value * (1 - (1 - k) ** 3))
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value, duration, reduced])
+  return <>{format(reduced || !Number.isFinite(value) ? value : shown)}</>
+}
 const INK = '#374151'
 const SUB = '#6b7280'
 const GRID = '#eef0f3'
@@ -65,6 +99,7 @@ export function LineChart({ rows, series, height = 240, format = (v) => v.toLoca
     setHover(Math.max(0, Math.min(rows.length - 1, i)))
   }
   const h = hover == null ? null : rows[hover]
+  const drawn = useGrow(`${rows.length}-${rows[0]?.date}-${series.map((s) => s.key).join()}`)
   return (
     <div ref={ref} className="relative">
       <svg width={w} height={height} role="img" aria-label={label} onMouseMove={onMove} onMouseLeave={() => setHover(null)} className="block">
@@ -79,6 +114,8 @@ export function LineChart({ rows, series, height = 240, format = (v) => v.toLoca
         ))}
         {series.map((s, si) => (
           <polyline key={s.key} fill="none" stroke={SERIES[si + offset]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
+            pathLength="1" strokeDasharray="1" strokeDashoffset={drawn ? 0 : 1}
+            style={{ transition: drawn ? `stroke-dashoffset 900ms cubic-bezier(.2,.7,.2,1) ${si * 120}ms` : 'none' }}
             points={rows.map((r, i) => `${x(i)},${y(Number(r[s.key]) || 0)}`).join(' ')} />
         ))}
         {h && (
@@ -117,6 +154,7 @@ export function BarChart({ rows, valueKey, height = 180, format = (v) => v.toLoc
   const y = (v) => pad.t + ih - (v / max) * ih
   const every = Math.ceil(rows.length / Math.max(2, Math.floor(iw / 56)))
   const h = hover == null ? null : rows[hover]
+  const grown = useGrow(`${rows.length}-${rows[0]?.date}-${valueKey}`)
   return (
     <div ref={ref} className="relative">
       <svg width={w} height={height} role="img" aria-label={label} className="block" onMouseLeave={() => setHover(null)}>
@@ -135,7 +173,8 @@ export function BarChart({ rows, valueKey, height = 180, format = (v) => v.toLoc
             <g key={r.date} onMouseEnter={() => setHover(i)}>
               <rect x={pad.l + slot * i} y={pad.t} width={slot} height={ih} fill="transparent" />
               {v > 0 && (
-                <g fill={color} opacity={hover == null || hover === i ? 1 : 0.45}>
+                <g fill={color} opacity={hover == null || hover === i ? 1 : 0.45}
+                  style={{ transformBox: 'fill-box', transformOrigin: 'bottom', transform: grown ? 'scaleY(1)' : 'scaleY(0)', transition: grown ? `transform 600ms cubic-bezier(.2,.7,.2,1) ${Math.min(i * 18, 500)}ms, opacity 150ms` : 'none' }}>
                   {/* 위 끝만 4px 둥글게: 둥근 막대 + 아래쪽 네모 덮개 */}
                   <rect x={cx - bw / 2} y={top} width={bw} height={hgt} rx={Math.min(4, bw / 2)} />
                   {hgt > 4 && <rect x={cx - bw / 2} y={pad.t + ih - Math.min(4, hgt / 2)} width={bw} height={Math.min(4, hgt / 2)} />}
@@ -161,6 +200,7 @@ export function BarChart({ rows, valueKey, height = 180, format = (v) => v.toLoc
 export function HBars({ items, color = SERIES[0], format = (v) => v.toLocaleString('ko-KR') }) {
   const id = useId()
   const max = Math.max(1, ...items.map((i) => Number(i.value) || 0))
+  const grown = useGrow(items.map((i) => `${i.label}:${i.value}`).join())
   return (
     <ul className="flex flex-col gap-2.5" aria-describedby={id}>
       {items.map((it) => {
@@ -172,7 +212,7 @@ export function HBars({ items, color = SERIES[0], format = (v) => v.toLocaleStri
               <span className="shrink-0 tabular-nums font-semibold text-gray-900">{format(Number(it.value) || 0)}{it.sub && <span className="ml-1.5 font-normal text-gray-600">{it.sub}</span>}</span>
             </div>
             <div className="mt-1 h-2 rounded-full bg-gray-100">
-              <div className="h-2 rounded-full" style={{ width: `${pct}%`, minWidth: it.value > 0 ? 4 : 0, background: color }} />
+              <div className="h-2 rounded-full" style={{ width: grown ? `${pct}%` : 0, minWidth: grown && it.value > 0 ? 4 : 0, background: color, transition: grown ? 'width 700ms cubic-bezier(.2,.7,.2,1)' : 'none' }} />
             </div>
           </li>
         )
