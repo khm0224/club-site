@@ -127,19 +127,19 @@ function OptionCard({ name, title, option, temperature, selected, disabled, reas
 }
 
 /**
- * 4단계 차량 구성: 추천안 · 직접 정한 안 카드 → 직접 정하기 설정(대수 · 차종 · 톤수) → 함께 운송 → 견적 상태 · 차량별 경로와 예상 운송비
- * 카드를 골라도 직접 정하기 설정 값은 그대로. 설정을 바꾸면 페이지가 직접 정한 안으로 바꿈
+ * 4단계 차량 구성: 추천안 · 직접 정한 안 카드 → 선택한 안의 설정(대수 · 차종 · 톤수) → 함께 운송 → 견적 상태 · 차량별 경로와 예상 운송비
+ * 선택한 안의 구성을 표시하고, 추천안을 보는 동안 직접 입력값은 별도로 보존한다.
  */
-export function VehicleStep({ form, mine, recommended, same, useRecommended, baseAdvice, mineProblems, cards, onChoose, choiceNote,
+export function VehicleStep({ form, mine, recommended, useRecommended, baseAdvice, mineProblems, cards, onChoose,
   onMineCount, onMineTonnage, onMineType, sharedLoad, onSharedLoad, errors, quote, fee, roundTrip, providedRows, quoteState, onReloadQuote }) {
   const radioName = useId()
   const countErrorId = useId()
   const tonnageErrorId = useId()
   const mineImpossible = mineProblems.size > 0
-  // 칸 아래 줄: 직접 정한 안을 쓰는 중이면 4단계 오류(막음), 아니면 같은 문구를 안내로만
-  const countError = (!useRecommended && errors?.get('vehicleCount')) || mineProblems.get('vehicleCount')
-  const tonnageError = (!useRecommended && errors?.get('requiredTonnage')) || mineProblems.get('requiredTonnage')
-  const typeError = (!useRecommended && errors?.get('requiredVehicleType')) || mineProblems.get('requiredVehicleType')
+  const displayed = useRecommended ? recommended : mine
+  const countError = !useRecommended && (errors?.get('vehicleCount') || mineProblems.get('vehicleCount'))
+  const tonnageError = !useRecommended && (errors?.get('requiredTonnage') || mineProblems.get('requiredTonnage'))
+  const typeError = !useRecommended && (errors?.get('requiredVehicleType') || mineProblems.get('requiredVehicleType'))
   const totalOf = (card) => (card.state === 'ok' ? card.quote.fee.total : null)
   const recTotal = totalOf(cards.recommended)
   const mineTotal = mineImpossible ? null : totalOf(cards.mine)
@@ -151,69 +151,57 @@ export function VehicleStep({ form, mine, recommended, same, useRecommended, bas
       )}
       <fieldset className="min-w-0">
         <legend className="mb-2 text-[14px] font-medium text-gray-700">차량 구성 고르기</legend>
-        {same ? (
-          <div className="flex flex-col gap-2.5 rounded-xl border border-indigo-700 bg-indigo-50 p-4 ring-1 ring-indigo-700">
-            <p className="text-[15px] font-bold text-gray-900">추천과 같아요</p>
-            <div className="space-y-1">
-              <p className="text-[14px] font-semibold text-gray-800">{specText(recommended, form.cargoTemperature)}</p>
-              <p className={`${NOTE} tabular-nums`}>{adviceText(baseAdvice)}</p>
-              <CardPrice card={cards.recommended} />
-            </div>
-            <CardRows card={cards.recommended} />
-          </div>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {recommended && (
-              <OptionCard name={radioName} title="추천안" option={recommended} temperature={form.cargoTemperature} selected={useRecommended} pickLabel="추천안 고르기"
-                reason={adviceText(baseAdvice)} card={cards.recommended} diff={priceDiffText(recTotal, mineTotal, '추천안')}
-                onSelect={() => onChoose('recommended')} />
-            )}
-            <OptionCard name={radioName} title="직접 정하기" option={mine} temperature={form.cargoTemperature} selected={!useRecommended} disabled={mineImpossible && !!recommended}
-              pickLabel="직접 정한 안 고르기" problem={mineImpossible ? [...mineProblems.values()][0] : null}
-              card={cards.mine} diff={priceDiffText(mineTotal, recTotal, '직접 정한 안')} onSelect={() => onChoose('mine')} />
-          </div>
-        )}
-        {/* live 영역은 늘 있고, 바뀐 때만 안내 한 줄 */}
-        <div role="status" className="mt-2 empty:hidden">{choiceNote && <Notice>{choiceNote}</Notice>}</div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {recommended && (
+            <OptionCard name={radioName} title="추천안" option={recommended} temperature={form.cargoTemperature} selected={useRecommended} pickLabel="추천안 고르기"
+              reason={adviceText(baseAdvice)} card={cards.recommended} diff={priceDiffText(recTotal, mineTotal, '추천안')}
+              onSelect={() => onChoose('recommended')} />
+          )}
+          <OptionCard name={radioName} title="직접 정하기" option={mine} temperature={form.cargoTemperature} selected={!useRecommended}
+            pickLabel="직접 정한 안 고르기" problem={mineImpossible ? [...mineProblems.values()][0] : null}
+            card={cards.mine} diff={priceDiffText(mineTotal, recTotal, '직접 정한 안')} onSelect={() => onChoose('mine')} />
+        </div>
       </fieldset>
 
       <section aria-labelledby={`${radioName}-mine`} className="space-y-4 border-t border-gray-200 pt-4">
-        <h3 id={`${radioName}-mine`} className="text-[15px] font-bold text-gray-900">직접 정하기 설정</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <p className="mb-1.5 text-[14px] font-medium text-gray-700">모집 기사 수</p>
-            <CountStepper label="모집 기사 수" value={mine.count} min={1} max={100} onChange={onMineCount} unit="명"
-              field="vehicleCount" invalid={!!countError} describedBy={countError ? countErrorId : undefined} />
-            <FieldError id={countErrorId}>{countError}</FieldError>
-            {mine.count > 1 && (
-              <p className={`mt-2 ${NOTE}`}>전체 화물을 포장 수량 기준으로 배분한 뒤, 차량별 작업 경유지 · 거리 · 운임을 계산하고 적재 한도를 확인해요.</p>
-            )}
+        <h3 id={`${radioName}-mine`} className="text-[15px] font-bold text-gray-900">{useRecommended ? '추천안 차량 구성' : '직접 정하기 설정'}</h3>
+        <fieldset className="min-w-0 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className="mb-1.5 text-[14px] font-medium text-gray-700">모집 기사 수</p>
+              <CountStepper label="모집 기사 수" value={displayed.count} min={1} max={100} onChange={onMineCount} unit="명"
+                field="vehicleCount" invalid={!!countError} describedBy={countError ? countErrorId : undefined} />
+              <FieldError id={countErrorId}>{countError}</FieldError>
+              {displayed.count > 1 && (
+                <p className={`mt-2 ${NOTE}`}>전체 화물을 포장 수량 기준으로 배분한 뒤, 차량별 작업 경유지 · 거리 · 운임을 계산하고 적재 한도를 확인해요.</p>
+              )}
+            </div>
           </div>
-        </div>
-        <div data-field="requiredVehicleType">
-          <Segment label="필요 차종" value={form.requiredVehicleType} onChange={onMineType} options={requestVehicleOptions(form.cargoTemperature)}
-            labelClassName="text-[14px] font-medium text-gray-700"
-            className={`[&>[role=radiogroup]]:grid-flow-row ${form.cargoTemperature === 'CHILLED' || form.cargoTemperature === 'FROZEN' ? '[&>[role=radiogroup]]:grid-cols-3' : '[&>[role=radiogroup]]:grid-cols-2'} sm:[&>[role=radiogroup]]:grid-flow-col sm:[&>[role=radiogroup]]:grid-cols-none`} />
-          {['CHILLED', 'FROZEN'].includes(form.cargoTemperature) && <p className={`mt-2 ${NOTE}`}>차종 무관을 골라도 선택한 온도에 맞는 전용 차량 또는 냉장·냉동 조절 가능 차량만 사용할 수 있어요.</p>}
-          <FieldError>{typeError}</FieldError>
-        </div>
-        <div data-field="requiredTonnage">
-          <p id={`${radioName}-tonnage`} className={`text-[14px] font-medium ${tonnageError ? 'text-rose-700' : 'text-gray-700'}`}>필요 톤수</p>
-          <div role="radiogroup" aria-labelledby={`${radioName}-tonnage`} aria-describedby={tonnageError ? tonnageErrorId : undefined} aria-invalid={tonnageError ? true : undefined}
-            className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-10">
-            {TONNAGES.map((t) => {
-              const on = form.requiredTonnage === t
-              return (
-                <button key={t} type="button" role="radio" aria-checked={on} onClick={() => onMineTonnage(t)}
-                  className={`h-11 rounded-lg text-[15px] font-semibold tabular-nums ${EASE_COLOR} ${FOCUS} ${on ? 'bg-gray-900 text-white' : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`}>
-                  {t}톤
-                </button>
-              )
-            })}
+          <div data-field="requiredVehicleType">
+            <Segment label="필요 차종" value={displayed.vehicleType} onChange={onMineType} options={requestVehicleOptions(form.cargoTemperature)}
+              labelClassName="text-[14px] font-medium text-gray-700"
+              className={`[&>[role=radiogroup]]:grid-flow-row ${form.cargoTemperature === 'CHILLED' || form.cargoTemperature === 'FROZEN' ? '[&>[role=radiogroup]]:grid-cols-3' : '[&>[role=radiogroup]]:grid-cols-2'} sm:[&>[role=radiogroup]]:grid-flow-col sm:[&>[role=radiogroup]]:grid-cols-none`} />
+            {['CHILLED', 'FROZEN'].includes(form.cargoTemperature) && <p className={`mt-2 ${NOTE}`}>차종 무관을 골라도 선택한 온도에 맞는 전용 차량 또는 냉장·냉동 조절 가능 차량만 사용할 수 있어요.</p>}
+            <FieldError>{typeError}</FieldError>
           </div>
-          {/* 톤수 부족 줄: 늘 보이고, 직접 정한 안을 쓰는 중일 때만 [다음] · 등록을 막음 */}
-          <FieldError id={tonnageErrorId}>{tonnageError}</FieldError>
-        </div>
+          <div data-field="requiredTonnage">
+            <p id={`${radioName}-tonnage`} className={`text-[14px] font-medium ${tonnageError ? 'text-rose-700' : 'text-gray-700'}`}>필요 톤수</p>
+            <div role="radiogroup" aria-labelledby={`${radioName}-tonnage`} aria-describedby={tonnageError ? tonnageErrorId : undefined} aria-invalid={tonnageError ? true : undefined}
+              className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-10">
+              {TONNAGES.map((t) => {
+                const on = Number(displayed.tonnage) === Number(t)
+                return (
+                  <button key={t} type="button" role="radio" aria-checked={on} onClick={() => onMineTonnage(t)}
+                    className={`h-11 rounded-lg text-[15px] font-semibold tabular-nums ${EASE_COLOR} ${FOCUS} ${on ? 'bg-gray-900 text-white' : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`}>
+                    {t}톤
+                  </button>
+                )
+              })}
+            </div>
+            {/* 직접 정한 안의 톤수 부족은 그 안을 보는 동안에만 표시 */}
+            <FieldError id={tonnageErrorId}>{tonnageError}</FieldError>
+          </div>
+        </fieldset>
       </section>
       <CheckRow checked={sharedLoad} onChange={onSharedLoad}>다른 화물과 함께 운송 허용</CheckRow>
       <div className="space-y-3">

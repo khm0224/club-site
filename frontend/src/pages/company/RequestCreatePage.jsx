@@ -249,7 +249,6 @@ function RequestCreateForm() {
   // mine = 직접 정하기 설정(모집 대수 · 톤수 · 차종 — 원래 칸 그대로). 카드를 골라도 mine 은 바뀌지 않음
   // choice: null(아직 안 고름 → 추천안이 있으면 추천안) · 'recommended' · 'mine'. 불러온 요청은 그때 고른 값이라 'mine'
   const [choice, setChoice] = useState(copied ? 'mine' : null)
-  const [choiceNote, setChoiceNote] = useState(null) // 직접 정하기 설정을 바꿔 직접 정한 안으로 넘어갔을 때 한 줄 (role=status)
   const [refetch, setRefetch] = useState({ recommended: 0, mine: 0 }) // 만료된 카드를 고를 때 그 칸만 한 번 더 묻기
   const mine = { count: vehicleCount, tonnage: form.requiredTonnage, vehicleType: form.requiredVehicleType }
   const planCtx = { cargoItems: activeCargoItems, stopIds, roundTrip, temperature: form.cargoTemperature }
@@ -257,16 +256,23 @@ function RequestCreateForm() {
   const baseAdvice = vehicleAdvice(activeCargoItems, stopIds, 1, form.cargoTemperature, { roundTrip })
   const recommended = recommendedOption(baseAdvice, form.requiredVehicleType)
   const same = sameOption(recommended, mine)
-  const useRecommended = !!recommended && !same && choice !== 'mine'
+  const useRecommended = !!recommended && choice !== 'mine'
   const vehicle = useRecommended ? recommended : mine // 지금 쓰는 안: 견적 · 제공 차량 · 검사 · 등록 모두 이것 기준
-  const optionName = useRecommended || same ? '추천안' : '직접 정한 안'
-  // 직접 정한 안으로는 실을 수 없는 이유 (톤수 부족 · 대수 > 포장 수량) → 그 안은 견적을 묻지 않고, 카드를 고를 수 없음
+  const optionName = useRecommended ? '추천안' : '직접 정한 안'
+  // 직접 정한 안으로 실을 수 없으면 견적·등록은 막되, 안을 선택해서 수정할 수 있음
   const mineProblems = vehicleOptionErrors(mine, planCtx)
-  // 직접 정하기 설정을 바꾸면 직접 정한 안으로 (추천안을 쓰던 중이었으면 한 줄로 알림)
-  const editMine = (apply) => (value) => {
-    if (useRecommended) setChoiceNote(<>직접 정하기 설정을 바꿔서 <Key>직접 정한 안</Key>으로 바꿨어요.</>)
+  // 추천값에서 수정하면 추천 구성 전체에 변경값을 반영해 직접안으로 전환한다.
+  const applyMine = (option) => {
+    changeVehicleCount(option.count)
+    setForm((previous) => ({ ...previous, requiredTonnage: option.tonnage,
+      requiredVehicleType: vehicleTypeForTemperature(option.vehicleType, previous.cargoTemperature) }))
+  }
+  const editMine = (field) => (value) => {
+    const base = useRecommended ? recommended : mine
+    if (String(base[field]) === String(value)) return
+    applyMine({ ...base, [field]: value })
     setChoice('mine')
-    apply(value)
+    setQuoteNotice('')
   }
 
   const searchAddress = async (prefix) => {
@@ -336,7 +342,6 @@ function RequestCreateForm() {
   }
   const chooseOption = (kind) => {
     setChoice(kind)
-    setChoiceNote(null)
     setQuoteNotice('')
     // 보관한 견적이 만료됐으면 그 카드만 한 번 더 묻기 (그동안 "견적 조회 중…")
     const key = kind === 'recommended' ? recommendedKey : mineKey
@@ -680,11 +685,11 @@ function RequestCreateForm() {
           </StepCard>
 
           <StepCard {...stepProps(4)}>
-            <VehicleStep form={form} mine={mine} recommended={recommended} same={same} useRecommended={useRecommended} baseAdvice={baseAdvice}
+            <VehicleStep form={form} mine={mine} recommended={recommended} useRecommended={useRecommended} baseAdvice={baseAdvice}
               mineProblems={new Map(mineProblems.map((e) => [e.key, e.message]))}
-              cards={{ recommended: cardQuote(recommendedKey, true), mine: cardQuote(mineKey, !same && !mineProblems.length) }}
-              onChoose={chooseOption} choiceNote={choiceNote}
-              onMineCount={editMine(changeVehicleCount)} onMineTonnage={editMine(pick('requiredTonnage'))} onMineType={editMine(pick('requiredVehicleType'))}
+              cards={{ recommended: cardQuote(recommendedKey, true), mine: cardQuote(mineKey, !mineProblems.length) }}
+              onChoose={chooseOption}
+              onMineCount={editMine('count')} onMineTonnage={editMine('tonnage')} onMineType={editMine('vehicleType')}
               sharedLoad={sharedLoad} onSharedLoad={setSharedLoad}
               errors={errors} quote={currentQuote} fee={fee} roundTrip={roundTrip} providedRows={providedRows}
               quoteState={quoteState} onReloadQuote={reloadQuote} />
