@@ -142,7 +142,7 @@ class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
 		String stops = withStop ? """
 				[{"address":"경기 수원시 광교로 145","zonecode":"16229","sido":"경기","sigungu":"수원시",
 				"lat":37.2954,"lng":127.0461,"contactName":"경유 담당","contactPhone":"010-4000-0003",
-				"scheduledAt":"2099-01-01T10:00:00"}]
+				"scheduledAt":"2099-01-01T11:00:00"}]
 				""" : "[]";
 		String unloads = unload == 0 ? "[]" : "[{\"stopSeq\":1,\"quantity\":" + unload + "}]";
 		return """
@@ -152,7 +152,7 @@ class ShipmentRecruitmentIntegrationTest extends Ver18SpringTest {
 				"pickupAt":"2099-01-01T09:00:00",
 				"deliveryAddress":"서울 성동구 성수이로 50","deliveryZonecode":"04790","deliverySido":"서울","deliverySigungu":"성동구",
 				"deliveryLat":37.5446,"deliveryLng":127.0557,"deliveryContactName":"하차 담당","deliveryContactPhone":"010-4000-0002",
-				"deliveryDueAt":"2099-01-01T12:00:00","cargoType":"GENERAL_GOODS","cargoTemperature":"AMBIENT",
+				"deliveryDueAt":"2099-01-01T14:00:00","cargoType":"GENERAL_GOODS","cargoTemperature":"AMBIENT",
 				"excludedCargoConfirmed":true,"requiredVehicleType":"CARGO","requiredTonnage":1,"distanceKm":80,"paymentMethod":"RECEIPT",
 				"stops":%s,"cargoItems":[{"name":"부품","quantityUnit":"BOX","quantity":%d,"weightKg":%s,"pickupSeq":0,"unloads":%s}]}
 				""".formatted(count, stops, quantity, weight, unloads);

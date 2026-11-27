@@ -175,7 +175,7 @@ export default function MyAssignmentsPage() {
       <TripHead
         title={TITLE[filter]}
         count={data?.filter === filter ? num(data.totalElements) : null}
-        desc={`${DESC[filter]}${filter === 'COMPLETED' && showStrip ? ' 이번 달 운송비 합계는 바로 아래에 있어요.' : ''}`}
+        desc={`${DESC[filter]}${filter === 'COMPLETED' && showStrip ? ' 이번 달 받는 금액 합계는 바로 아래에 있어요.' : ''}`}
         right={<Link to="/driver/settlements" className={BTN_GO}>정산 내역 보기<Icon name="right" size={16} /></Link>}
       />
 
@@ -185,10 +185,10 @@ export default function MyAssignmentsPage() {
       </p>
 
       {showStrip && (
-        <SumBox label="완료 운송비 합계" busy={stale} className={`mt-3 sm:mt-4 ${dim}`}>
+        <SumBox label="완료 받는 금액 합계" busy={stale} className={`mt-3 sm:mt-4 ${dim}`}>
           <SumCell
             cellRef={stripRef}
-            label={`${month?.m ?? new Date().getMonth() + 1}월 완료 운송비`}
+            label={`${month?.m ?? new Date().getMonth() + 1}월 받는 금액`}
             value={!month || recounting ? <span className={SUM_WAIT}>계산 중…</span> : month.failed ? <span className={SUM_WAIT}>불러오지 못했어요</span> : won(month.total)}
             note={month && !month.failed && !recounting ? `${month.n}건 · 하차 완료 시각 기준${month.capped ? ' · 최근 100건까지만 셈' : ''}` : null}
             action={month?.failed && <TripButton busy={recounting} onClick={() => recount(true)}>다시 계산</TripButton>}

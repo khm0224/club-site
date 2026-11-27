@@ -45,15 +45,15 @@ test('bundle: no matching row → null', () => {
   assert.equal(longestWaiting(undefined, now), null)
 })
 test('row text: elapsed from the row itself', () => {
-  assert.equal(waitingLongText([row({ requestedAt: iso(now - 26 * H - 13 * 60000) })], now), '기사 목록 위로 올라감 · 26시간 13분째')
-  assert.equal(waitingLongText([row({ requestedAt: iso(now - WAIT_LONG_MS) })], now), '기사 목록 위로 올라감 · 24시간째')
+  assert.equal(waitingLongText([row({ requestedAt: iso(now - 26 * H - 13 * 60000) })], now), '오래 기다리는 중 · 26시간 13분째')
+  assert.equal(waitingLongText([row({ requestedAt: iso(now - WAIT_LONG_MS) })], now), '오래 기다리는 중 · 24시간째')
   assert.equal(waitingLongText([row({ requestedAt: iso(now - WAIT_LONG_MS + 60000) })], now), null)
 })
 test('bundle text: elapsed comes from the longest-waiting matching row, not the lead (first) row', () => {
   const lead = row({ shipmentId: 10, requestedAt: iso(now - 25 * H) }) // 대표 줄 (번호가 가장 작음): 25시간
   const older = row({ shipmentId: 11, requestedAt: iso(now - 31 * H) }) // 31시간
   const assigned = row({ shipmentId: 12, requestedAt: iso(now - 60 * H), status: 'ASSIGNED' }) // 배차됨: 안 셈
-  assert.equal(waitingLongText([lead, older, assigned], now), '기사 목록 위로 올라감 · 31시간째')
+  assert.equal(waitingLongText([lead, older, assigned], now), '오래 기다리는 중 · 31시간째')
   // 대표 줄은 기준 전(2시간)이어도 다른 줄이 맞으면 그 줄 시간
-  assert.equal(waitingLongText([row({ shipmentId: 20, requestedAt: iso(now - 2 * H) }), older], now), '기사 목록 위로 올라감 · 31시간째')
+  assert.equal(waitingLongText([row({ shipmentId: 20, requestedAt: iso(now - 2 * H) }), older], now), '오래 기다리는 중 · 31시간째')
 })

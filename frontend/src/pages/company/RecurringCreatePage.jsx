@@ -12,6 +12,8 @@ import { CARD, ENTER, enterDelay, officeBtn } from '../../components/company/off
 import { cargoExtras, cargoText, nameOf, routeText } from '../../components/company/shipmentRow'
 import { recurringFieldOf, validateRecurring } from '../../utils/recurringForm'
 import { dateTime, num, vehicleLabel } from '../../utils/format'
+import DemoFillButton from '../../demo/DemoFillButton'
+import { demoRecurring } from '../../demo/demoFill'
 
 /*
  * 화주: 정기 배송으로 설정 (P5-1, /company/requests/:id/recurring) — 사무용 겉모양 (운송 요청 등록과 같은 칸 · 체크 줄)
@@ -66,7 +68,10 @@ export default function RecurringCreatePage() {
   }
 
   const back = { to: `/company/requests/${id}`, label: '요청 상세' }
-  const head = <OfficeHead back={back} title="정기 배송으로 설정" desc="같은 경로를 정해진 요일마다 자동으로 요청해요." className={ENTER} style={enterDelay(0)} />
+  // 발표용: 요일 · 시각 · 대수 · 확인을 한 번에 채움 (저장은 발표자가)
+  const demoFill = () => { setForm((f) => (f ? { ...f, ...demoRecurring() } : f)); setErrors({}); setError('') }
+  const head = <OfficeHead back={back} title="정기 배송으로 설정" desc="같은 경로를 정해진 요일마다 자동으로 요청해요." className={ENTER} style={enterDelay(0)}
+    right={form && <DemoFillButton onClick={demoFill} />} />
   if (!data || !form) {
     if (!loadError) return <Loading />
     return <div className="max-w-[720px]">{head}<div className="mt-5"><BlockedNotice message={loadError} onRetry={reload} busy={reloading} /></div></div>

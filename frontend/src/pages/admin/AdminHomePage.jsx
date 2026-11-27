@@ -7,6 +7,7 @@ import { FOCUS, Loading } from '../../components/common/ui'
 import { CARD, ENTER, enterDelay, officeBtn } from '../../components/company/office'
 import { OfficeHead, OfficeIcon } from '../../components/company/OfficeParts'
 import { WaitChip } from '../../components/admin/AdminParts'
+import HomeStats from '../../components/admin/HomeStats'
 import { CHIP_TONE, useAdminCounts, waited } from '../../components/admin/admin'
 import { asPage, num, toMs, won } from '../../utils/format'
 
@@ -42,6 +43,8 @@ const CARDS = [
   {
     key: 'settlement', title: '정산', icon: ICON.settlement, to: '/admin/settlements',
     rows: [
+      // fee 브랜치: 입금 확인이 먼저 (지급은 입금 확인 뒤에만). to 가 있으면 그 주소로
+      { k: 'payWaiting', label: '입금 확인 대기 (수금)', tone: 'amber', to: '/admin/payments', todo: true },
       { k: 'pending', label: '정산 대기', tone: 'amber', tab: 'PENDING', todo: true },
       { k: 'onHold', label: '보류', tone: 'rose', tab: 'ON_HOLD', todo: true },
       { k: 'confirmed', label: '금액 확정 · 지급 전', tone: 'indigo', tab: 'CONFIRMED', todo: true },
@@ -89,6 +92,7 @@ export default function AdminHomePage() {
           {CARDS.map((c, i) => <TaskCard key={c.key} c={c} counts={counts} i={i} />)}
         </div>
       </div>
+      <HomeStats refreshKey={countsAt} />
 
       <div className="mt-6 grid gap-4 @container xl:grid-cols-2">
         <Panel title="오래 기다린 신고" sub="접수 · 확인 전, 오래된 순" more={{ to: '/admin/reports?tab=RECEIVED', label: '접수된 신고 모두 보기' }} data={reports} error={error.reports} empty="확인 전인 신고가 없어요">
@@ -126,7 +130,7 @@ function TaskCard({ c, counts, i }) {
           const n = counts?.[r.k]
           return (
             <li key={r.k} className="border-b border-gray-100 last:border-b-0">
-              <Link to={`${c.to}?tab=${r.tab}`} className={`group -mx-2 flex min-h-11 items-center gap-2.5 rounded-md px-2 text-[15px] transition-colors duration-(--co-d1) ease-(--co-eio) hover:bg-gray-50 motion-reduce:transition-none ${FOCUS}`}>
+              <Link to={r.to ?? `${c.to}?tab=${r.tab}`} className={`group -mx-2 flex min-h-11 items-center gap-2.5 rounded-md px-2 text-[15px] transition-colors duration-(--co-d1) ease-(--co-eio) hover:bg-gray-50 motion-reduce:transition-none ${FOCUS}`}>
                 <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${CHIP_TONE[r.tone].dot}`} />
                 <span className={`min-w-0 flex-1 truncate ${n ? 'font-semibold text-gray-900' : 'text-gray-600'}`}>{r.label}</span>
                 <span className={`tabular-nums ${n ? 'font-bold text-gray-900' : 'text-gray-600'}`}>{n == null ? '–' : `${num(n)}건`}</span>

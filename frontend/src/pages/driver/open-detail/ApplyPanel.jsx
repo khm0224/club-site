@@ -12,7 +12,7 @@ export default function ApplyPanel({ data, showFare, children }) {
       {showFare && (
         <div className="mb-3 border-y-2 border-neutral-900 bg-yellow-50 px-4 py-4">
           <p className="flex items-baseline justify-between gap-3">
-            <span className="text-[20px] font-black leading-7 text-neutral-900">운송비</span>
+            <span className="text-[20px] font-black leading-7 text-neutral-900">받는 금액</span>
             <b className="text-[40px] font-black leading-[44px] text-red-700">{won(data.estimatedFare)}</b>
           </p>
           <p className="mt-1.5 text-right text-[17px] font-bold leading-6 text-neutral-700">{unit ? `km당 ${num(unit)}원 · ` : ''}차량 1대 기준</p>

@@ -14,6 +14,23 @@ import com.bootcamp.backend.support.Ver18SpringTest;
  */
 class P6SettlementTests extends Ver18SpringTest {
 
+	// 요청 등록이 카카오 길찾기를 부르므로 가짜로 바꿔 끼움 (ReportTestBase 와 같은 방식, 실제 API 호출 없음)
+	@org.springframework.test.context.bean.override.mockito.MockitoBean
+	com.bootcamp.backend.request.service.RoadRouteService roads;
+
+	@org.junit.jupiter.api.BeforeEach
+	void mockRoadProvider() {
+		org.mockito.Mockito.when(roads.fromAddresses(org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyBoolean()))
+				.thenAnswer(inv -> {
+					java.util.List<String> addresses = inv.getArgument(0);
+					var points = addresses.stream()
+							.map(a -> new com.bootcamp.backend.request.service.RoadRouteService.Point(37.5 + addresses.indexOf(a) * 0.01, 127))
+							.toList();
+					return new com.bootcamp.backend.request.service.RoadRouteService.AddressRoute(
+							new com.bootcamp.backend.request.service.RoadRouteService.Distance(80000L, java.util.List.of(80000L)), points);
+				});
+	}
+
 	private static final String REQUEST = """
 			{
 			  "title": "[P6] 정산 테스트",
@@ -58,6 +75,8 @@ class P6SettlementTests extends Ver18SpringTest {
 		Res mine = get("/api/settlements/me?size=50", driver);
 		assertEquals(200, mine.status(), mine.body());
 		assertTrue(mine.body().contains("\"shipmentId\":" + shipmentId + ","), mine.body());
+		// fee 브랜치: 기사에게는 받을 돈만 (운임 · 수수료 비움)
+		assertTrue(mine.body().contains("\"fareAmount\":null"), mine.body());
 		String settlementId;
 		try (var c = Ver18Database.get().getPostgresDatabase().getConnection();
 				var st = c.prepareStatement("select settlement_id, fare_amount, commission_rate, commission_amount,"
@@ -94,6 +113,9 @@ class P6SettlementTests extends Ver18SpringTest {
 		// 확정 뒤 금액 수정 거절
 		assertEquals(409, post(base + "/fare", "{\"fareAmount\":1}", admin).status());
 
+		// fee 브랜치: 화주 입금 확인 전에는 지급 거절 → 수금에서 입금 확인 뒤 지급
+		assertEquals(409, post(base + "/pay", null, admin).status());
+		assertEquals(200, post("/api/admin/payments/" + shipmentId + "/confirm", null, admin).status());
 		Res paid = post(base + "/pay", null, admin);
 		assertEquals("PAID", field(paid.body(), "status"), paid.body());
 		assertEquals(409, post(base + "/cancel", "{\"reason\":\"지급 뒤 취소\"}", admin).status());

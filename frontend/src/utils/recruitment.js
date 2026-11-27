@@ -39,8 +39,8 @@ export function urgentRecruitingCount(rows, now = Date.now()) {
 }
 
 /*
- * 오래 기다리는 요청 (화주 줄 · 상세의 "기사 목록 위로 올라감" 안내)
- * 서버 OpenListSettings.boostAfterMinutes (기본 1440 = 24시간): 등록한 지 이만큼 지나도 배차 전이면 기사 목록에서 긴급 다음으로 올림
+ * 오래 기다리는 요청 (화주 줄 · 상세의 "오래 기다리는 중" 안내)
+ * 서버 OpenListSettings.boostAfterMinutes (기본 1440 = 24시간): 등록한 지 이만큼 지나도 배차 전이면 오래 기다리는 상태로 안내
  * 서버 값은 설정으로 바뀔 수 있지만 화면에서 읽을 방법이 없어 기본값을 그대로 씀 — 서버 값을 바꾸면 여기도 같이
  * 기준은 서버 쿼리와 같음: REQUESTED · 상차 전(pickupAt > now) · requestedAt <= now - 24시간 (딱 24시간째부터)
  */
@@ -61,10 +61,10 @@ export function longestWaiting(rows, now = Date.now()) {
 }
 
 /**
- * 줄 아래 안내 글 "기사 목록 위로 올라감 · 26시간 13분째" 또는 null
+ * 줄 아래 안내 글 "오래 기다리는 중 · 26시간 13분째" 또는 null
  * rows: 한 건이면 [r], 묶음이면 그 묶음 줄 전부 — 경과 시간은 대표 줄이 아니라 오래 기다리는 줄 가운데 가장 오래 기다린 줄로
  */
 export function waitingLongText(rows, now = Date.now()) {
   const r = longestWaiting(rows, now)
-  return r ? `기사 목록 위로 올라감 · ${elapsedText(now - Date.parse(r.requestedAt))}째` : null
+  return r ? `오래 기다리는 중 · ${elapsedText(now - Date.parse(r.requestedAt))}째` : null
 }

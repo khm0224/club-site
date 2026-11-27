@@ -39,7 +39,7 @@ export default function DetailHeader({ data, now, onCopy }) {
         <div className="min-w-0">
           <h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[24px] font-bold leading-8 text-gray-900">
             {nameOf(data)}
-            <span key={popN} className="inline-flex"><StatusChip status={data.status} pending={data.status === 'ASSIGNED' && data.assignment?.status === 'PENDING'} pop={popN > 0} /></span>
+            <span key={popN} className="inline-flex"><StatusChip status={data.status} pending={data.status === 'ASSIGNED' && data.assignment?.status === 'PENDING'} awaitPay={data.status === 'REQUESTED' && data.payment?.method === 'PREPAID' && data.payment?.status === 'WAITING'} pop={popN > 0} /></span>
             <UrgentChips rows={[data]} now={now} />
           </h1>
           {routeLine && <p className="mt-0.5 text-[16px] font-medium leading-6 text-gray-700">{routeLine}</p>}

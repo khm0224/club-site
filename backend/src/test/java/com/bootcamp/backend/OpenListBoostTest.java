@@ -23,8 +23,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 기사 공개 목록: 등록 후 24시간(기본 1440분)이 지나도 기사가 정해지지 않은 요청은 긴급 다음 순서로 올라가고(상차 가까운 순),
- * 기사가 고른 정렬(최신 · 요금 · 상차)과 상관없이 위에 나옴. 올라간 요청의 화주에게는 알림을 한 번만.
+ * 기사 공개 목록: 오래된 요청은 waiting 조회로 별도 노출하고 일반 목록은 선택한 정렬을 유지한다.
+ * 등록 후 24시간(기본 1440분)이 지나도 기사가 정해지지 않은 요청은
+ * 별도 상단 영역에서 조회한다. 해당 화주에게는 알림을 한 번만.
  * DB 변경 없음 — 등록 시각(requested_at)으로 계산. 요청의 등록 시각은 테스트가 SQL 로 과거로 돌려 만듦.
  */
 class OpenListBoostTest extends ReportTestBase {
@@ -48,7 +49,7 @@ class OpenListBoostTest extends ReportTestBase {
 	private void registeredMinutesAgo(String shipmentId, long minutesAgo, String pickupDate) {
 		// 시각은 자바에서 서버 시계(Clock)로 계산해 넣음: DB 세션 시간대(localtimestamp)에 따라 24시간 경계가 흔들리지 않게
 		LocalDateTime requestedAt = LocalDateTime.now(clock).minusMinutes(minutesAgo);
-		jdbc.update("update shipments set requested_at = ?, pickup_at = ?::timestamp, "
+		jdbc.update("update shipments set delivery_at = null, requested_at = ?, pickup_at = ?::timestamp, "
 				+ "delivery_due_at = ?::timestamp + interval '3 hours' where shipment_id = ?",
 				requestedAt, pickupDate + " 09:00:00", pickupDate + " 09:00:00", Long.parseLong(shipmentId));
 	}
@@ -83,7 +84,116 @@ class OpenListBoostTest extends ReportTestBase {
 	}
 
 	@Test
-	void 오래_기다린_요청은_긴급_다음에_상차_가까운_순으로_위에_나오고_어느_정렬에서든_그렇다() throws Exception {
+	void 자동긴급은_오래된_요청이_상차12시간이내가_되는_시점에_한번_끌어올린다() throws Exception {
+		String shipper = login("hwaju@test.com");
+		String driver = login("choi@test.com");
+		String oldUrgent = newRequest(shipper, "CARGO");
+		String oldNormal = newRequest(shipper, "CARGO");
+		String youngUrgent = newRequest(shipper, "CARGO");
+		String fresh = newRequest(shipper, "CARGO");
+		LocalDateTime now = LocalDateTime.now(clock);
+		jdbc.update("update shipments set requested_at = ?, pickup_at = ?, delivery_at = null, delivery_due_at = null where shipment_id = ?",
+				now.minusHours(30), now.plusHours(12).minusMinutes(1), Long.parseLong(oldUrgent));
+		jdbc.update("update shipments set requested_at = ?, pickup_at = ?, delivery_at = null, delivery_due_at = null where shipment_id = ?",
+				now.minusHours(30), now.plusHours(13), Long.parseLong(oldNormal));
+		jdbc.update("update shipments set requested_at = ?, pickup_at = ?, delivery_at = null, delivery_due_at = null where shipment_id = ?",
+				now.minusHours(20), now.plusHours(1), Long.parseLong(youngUrgent));
+		registeredMinutesAgo(fresh, 5, "2099-06-01");
+		Set<String> mine = Set.of(oldUrgent, oldNormal, youngUrgent, fresh);
+		assertEquals(List.of(oldUrgent, fresh, youngUrgent, oldNormal), list(driver, "latest", mine).order(),
+				"오래됨만 또는 긴급만으로는 끌어올리지 않고, 둘 다 충족한 1분 전 시각으로 끌어올림");
+		registeredMinutesAgo(fresh, 0, "2099-06-01");
+		assertEquals(List.of(fresh, oldUrgent, youngUrgent, oldNormal), list(driver, "latest", mine).order());
+		assertEquals(List.of(fresh, oldUrgent, youngUrgent, oldNormal), list(driver, "latest", mine).order(),
+				"다시 조회해도 끌어올린 요청이 현재 시각으로 계속 갱신되지 않음");
+		for (String id : mine) cancelRequest(shipper, id);
+	}
+
+	@Test
+	void 오래되고_수동긴급인_요청만_한번_끌어올리고_새로운_요청이_앞에_쌓인다() throws Exception {
+		String shipper = login("hwaju@test.com");
+		String driver = login("choi@test.com");
+		String old = newRequest(shipper, "CARGO");
+		String recent = newRequest(shipper, "CARGO");
+		String due = newRequest(shipper, "CARGO");
+		Set<String> mine = Set.of(old, recent, due);
+		jdbc.update("update shipments set is_urgent = true where shipment_id in (?, ?)", Long.parseLong(old), Long.parseLong(due));
+		registeredMinutesAgo(old, 25 * 60, "2099-06-01");
+		registeredMinutesAgo(recent, 15, "2099-06-01");
+		registeredMinutesAgo(due, 24 * 60 - 1, "2099-06-01");
+		assertEquals(List.of(recent, old, due), list(driver, "latest", mine).order());
+		registeredMinutesAgo(due, 24 * 60 + 1, "2099-06-01");
+		var registered = jdbc.queryForObject("select requested_at from shipments where shipment_id = ?", java.sql.Timestamp.class, Long.parseLong(due));
+		assertEquals(List.of(due, recent, old), list(driver, "latest", mine).order());
+		assertEquals(registered, jdbc.queryForObject("select requested_at from shipments where shipment_id = ?", java.sql.Timestamp.class, Long.parseLong(due)), "실제 등록 시각은 덮어쓰지 않음");
+		registeredMinutesAgo(recent, 0, "2099-06-01");
+		assertEquals(List.of(recent, due, old), list(driver, "latest", mine).order(), "새 등록이 끌어올린 요청을 자연스럽게 밀어냄");
+		registeredMinutesAgo(due, 48 * 60 + 1, "2099-06-01");
+		assertEquals(List.of(recent, old, due), list(driver, "latest", mine).order(), "48시간이 지나도 반복해서 끌어올리지 않음");
+		for (String id : mine) cancelRequest(shipper, id);
+	}
+
+	@Test
+	void 최상단_긴급은_상차가_가장_가깝고_같으면_오래_기다린_요청이다() throws Exception {
+		String shipper = login("hwaju@test.com");
+		String driver = login("choi@test.com");
+		String a = newRequest(shipper, "CARGO");
+		String b = newRequest(shipper, "CARGO");
+		String manual = newRequest(shipper, "CARGO");
+		String ordinary = newRequest(shipper, "CARGO");
+		LocalDateTime now = LocalDateTime.now(clock);
+		for (String id : List.of(a, b)) {
+			jdbc.update("update shipments set delivery_at = null, delivery_due_at = null, "
+					+ "requested_at = ?, pickup_at = ? where shipment_id = ?",
+					now.minusHours(id.equals(b) ? 3 : 2), now.plusHours(1), Long.parseLong(id));
+		}
+		// 수동 긴급이어도 상차가 더 먼 요청은 임박한 자동 긴급보다 뒤에 둔다.
+		jdbc.update("update shipments set is_urgent = true where shipment_id = ?", Long.parseLong(manual));
+		assertEquals(List.of(b, a, manual), list(driver, "urgent", Set.of(a, b, manual, ordinary)).order());
+		Res first = get("/api/requests/open?sort=urgent&page=1&size=1", driver);
+		assertEquals(200, first.status(), first.body());
+		var content = json.readTree(first.body()).path("data").path("content");
+		assertEquals(1, content.size());
+		assertEquals(b, content.get(0).path("shipmentId").asText());
+		cancelRequest(shipper, b);
+		assertEquals(List.of(a, manual), list(driver, "urgent", Set.of(a, b, manual, ordinary)).order());
+		cancelRequest(shipper, a);
+		cancelRequest(shipper, manual);
+		assertTrue(list(driver, "urgent", Set.of(a, b, manual, ordinary)).order().isEmpty());
+		cancelRequest(shipper, ordinary);
+	}
+
+	@Test
+	void 오래된_요청이_10건을_넘어도_최신_요청이_첫_페이지에_보인다() throws Exception {
+		String shipper = login("hwaju@test.com");
+		String driver = login("choi@test.com");
+		List<String> old = new ArrayList<>();
+		for (int i = 0; i < 12; i++) {
+			String id = newRequest(shipper, "CARGO");
+			old.add(id);
+			registeredMinutesAgo(id, 30 * 60 + i, "2099-06-01");
+		}
+		String recent = newRequest(shipper, "CARGO");
+		registeredMinutesAgo(recent, 1, "2099-06-02");
+		// 같은 테스트 DB 에 다른 테스트가 방금 만든 요청이 섞여 있어도 흔들리지 않게, 이 테스트의 요청끼리 순서만 봄:
+		// 오래된(끌어올림 조건이 아닌) 요청 12건이 있어도 최신 요청이 그 모두보다 앞
+		java.util.Set<String> mine = new java.util.HashSet<>(old);
+		mine.add(recent);
+		List<String> latestOrder = list(driver, "latest", mine).order();
+		assertEquals(recent, latestOrder.getFirst(), latestOrder.toString());
+		Res waiting = get("/api/requests/open?sort=waiting&page=1&size=3", driver);
+		assertEquals(200, waiting.status(), waiting.body());
+		var featured = json.readTree(waiting.body()).path("data");
+		assertEquals(3, featured.path("content").size());
+		assertTrue(featured.path("totalElements").asLong() >= 12);
+		for (var item : featured.path("content")) assertTrue(item.path("waitingLong").asBoolean());
+
+		for (String id : old) cancelRequest(shipper, id);
+		cancelRequest(shipper, recent);
+	}
+
+	@Test
+	void 일반_목록은_최신순을_유지하고_오래된_요청은_별도로_조회한다() throws Exception {
 		String shipper = login("hwaju@test.com");
 		String driver = login("choi@test.com");
 		String a = newRequest(shipper, "CARGO"); // 30시간 전 등록, 상차 6/2
@@ -97,16 +207,17 @@ class OpenListBoostTest extends ReportTestBase {
 		jdbc.update("update shipments set is_urgent = true where shipment_id = ?", Long.parseLong(u));
 		Set<String> mine = Set.of(a, b, c, u);
 
-		// 기본(최신순): 긴급 → 오래 기다린 요청(상차 가까운 순: b, a) → 나머지(c)
+		// 기본: 긴급 → 최신 요청 번호순
 		Listed latest = list(driver, null, mine);
-		assertEquals(List.of(u, b, a, c), latest.order(), "긴급 다음에 오래 기다린 요청, 그 안에서는 상차 가까운 순");
+		assertEquals(List.of(u, c, b, a), latest.order(), "긴급 다음 최신순, 오래된 요청 우선 없음");
 		assertTrue(latest.waiting().get(a));
 		assertTrue(latest.waiting().get(b));
 		assertFalse(latest.waiting().get(c));
 		assertFalse(latest.waiting().get(u));
 
-		// 기사가 고른 다른 정렬에서도 오래 기다린 요청이 먼저
-		assertEquals(List.of(u, b, a, c), list(driver, "fare", mine).order(), "요금순에서도");
+		// 별도 영역은 오래된 요청만 포함하고 일반 목록은 선택한 정렬 사용
+		assertEquals(mine, Set.copyOf(list(driver, "fare", mine).order()));
+		assertEquals(List.of(b, a), list(driver, "waiting", mine).order(), "별도 영역은 오래된 요청만 상차순");
 		assertEquals(List.of(u, b, a, c), list(driver, "pickup", mine).order(), "상차 빠른순에서도");
 
 		cancelRequest(shipper, a);
@@ -127,7 +238,7 @@ class OpenListBoostTest extends ReportTestBase {
 		Listed l = list(driver, null, Set.of(justBefore, justAfter));
 		assertFalse(l.waiting().get(justBefore), "24시간이 되기 1분 전");
 		assertTrue(l.waiting().get(justAfter), "24시간이 1분 지남");
-		assertEquals(List.of(justAfter, justBefore), l.order(), "올라간 요청이 위");
+		assertEquals(List.of(justBefore, justAfter), l.order(), "긴급하지 않으면 오래됐어도 원래 등록 시각순");
 
 		cancelRequest(shipper, justBefore);
 		cancelRequest(shipper, justAfter);
@@ -156,11 +267,12 @@ class OpenListBoostTest extends ReportTestBase {
 		assertEquals(0, noticeService.notifyWaiting(), "두 번째 실행은 새로 보낼 것이 없음 (이미 받은 요청은 다시 안 보냄)");
 		assertEquals(2, noticesFor(a, b), "중복 알림 없음");
 
-		// 알림은 그 요청으로 이동할 수 있게 요청 번호를 달고, 내용에는 노출 사실 · 기준 시간이 있음
+		// 요청 번호·기준 시간은 유지하고, 오래됐다는 이유로 상단 노출을 약속하지 않음
 		String body = jdbc.queryForObject("select body from notifications n join users u on u.user_id = n.user_id where u.email = 'hwaju@test.com' "
 				+ "and n.title = ? and n.shipment_id = ?", String.class, PLAIN_TITLE, Long.parseLong(a));
 		assertNotNull(body);
-		assertTrue(body.contains("24시간이 넘었는데") && body.contains("기사 목록 위쪽"), body);
+		assertTrue(body.contains("24시간이 넘었는데") && body.contains("아직 기사가 정해지지 않았어요"), body);
+		assertFalse(body.contains("기사 목록 위쪽"), body);
 
 		cancelRequest(shipper, a);
 		cancelRequest(shipper, b);

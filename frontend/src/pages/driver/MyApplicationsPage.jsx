@@ -14,14 +14,14 @@ import MyTripsNav from './trip-row/MyTripsNav'
 import TripHead from './trip-row/TripHead'
 import { TripList, TripPanel } from './trip-row/TripPanel'
 import TripRow from './trip-row/TripRow'
-import { BTN_GO, BTN_PRIMARY, dueClass } from './trip-row/tripStyle'
+import { BTN_GO, BTN_PRIMARY, BTN_SECONDARY, dueClass } from './trip-row/tripStyle'
 import { Icon } from '../../components/common/consoleIcons'
 
 /*
  * 기사: 내 지원 (P3-3) — 공고에 낸 지원서와 화주의 검토 결과
  * 모양: 기사 "운송 줄" (trip-row, 시안 "Claude outputs/3차_계획서/시안/기사_내운송_통일.html")
- * 위: 상태 거르기 단추 (전체 · 검토 중 · 선정 · 거절 · 철회, 키보드는 예전 Segment 와 같은 radio), 고른 값은 주소 ?status= 로 기억 (쪽은 ?page=)
- * 한 줄 = [상] 시도 시군구 → [하] 시도 시군구 / 상차 시각 · 필요 차량 / 상태 네모 · 수락 기한 · "○분 전 지원" · 제목 / 운송비 / [공고 보기 ⟩] [지원 철회]
+ * 위: 상태 거르기 단추 (전체 · 검토 중 · 선정 · 거절 · 철회 · 취소, 키보드는 예전 Segment 와 같은 radio), 고른 값은 주소 ?status= 로 기억 (쪽은 ?page=)
+ * 한 줄 = [상] 시도 시군구 → [하] 시도 시군구 / 상차 시각 · 필요 차량 / 상태 네모 · 수락 기한 · "○분 전 지원" · 제목 / 운송비 / [공고 보기 ⟩] 위 · [지원 철회] 아래
  *   응답에 거리 · 화주 이름이 없어서 km · km당 · 화주는 안 씀
  *   지원 철회는 검토 중(PENDING)만, 확인 판을 거침. 공고 보기 = /driver/open/{shipmentId} (마감이면 상세가 마감 안내를 보여 줌)
  *   거절(REJECTED)이면 화주가 쓴 사유 한 줄 "사유: …"
@@ -40,6 +40,7 @@ const FILTERS = [
   { value: 'SELECTED', label: '선정' },
   { value: 'REJECTED', label: '거절' },
   { value: 'WITHDRAWN', label: '철회' },
+  { value: 'CANCELLED', label: '취소' },
 ]
 const FILTER_VALUES = FILTERS.map((f) => f.value)
 // 주소의 status · page 가 이상하면 기본값으로
@@ -53,6 +54,7 @@ const EMPTY = {
   SELECTED: ['선정된 지원이 없어요', '화주가 기사님을 고르면 여기서 배차를 수락하거나 거절해요.', 'ASSIGNED', false],
   REJECTED: ['거절된 지원이 없어요', '화주가 거절하면 사유와 함께 여기에 남아요.', 'CANCELLED', false],
   WITHDRAWN: ['철회한 지원이 없어요', '검토 중에 철회한 지원이 여기에 남아요.', 'CANCELLED', false],
+  CANCELLED: ['취소된 지원이 없어요', '선정 뒤 배차를 거절했거나 배차가 취소된 지원이 여기에 남아요.', 'CANCELLED', false],
 }
 
 export default function MyApplicationsPage() {
@@ -133,7 +135,7 @@ export default function MyApplicationsPage() {
     const ok = await confirm({
       title: '지원을 철회할까요?',
       desc: '화주의 지원자 목록에서 빠져요. 같은 요청에는 철회한 것까지 합쳐 10번까지 지원할 수 있어요.',
-      rows: [['경로', route], ['상차', dateTime(a.shipment?.pickupAt)], ['운송비', won(a.shipment?.estimatedFare)]],
+      rows: [['경로', route], ['상차', dateTime(a.shipment?.pickupAt)], ['받는 금액', won(a.shipment?.estimatedFare)]],
       okLabel: '철회하기',
       danger: true,
     })
@@ -268,7 +270,8 @@ function Row({ a, now, striped, busy, onWithdraw, onDecision }) {
       dim={ENDED.includes(a.status)}
       rowLink={goOnly ? go : undefined}
       actions={(
-        // 할 일(지원 철회 · [거절 | 배차 수락] 한 쌍) 먼저, 보러 가기 링크 나중 (TripRow 버튼 칸 규칙)
+        // [거절 | 배차 수락] 한 쌍은 맨 앞 (TripRow 버튼 칸 규칙). 검토 중은 [공고 보기] 위, [지원 철회] 아래 — 되돌리기는 주 동작이 아니라 뒤로
+        // 검토 중 모양: 공고 보기 = 굵은 검정 테두리(BTN_SECONDARY), 지원 철회 = 테두리 없는 빨간 밑줄 글자(quiet)
         <>
           {deciding && (
             <AssignmentDecision
@@ -280,14 +283,14 @@ function Row({ a, now, striped, busy, onWithdraw, onDecision }) {
               onDone={onDecision}
             />
           )}
+          {CONFIRMED.includes(asg) && <Link to="/driver/ongoing" aria-label={`${r} 진행 중에서 보기`} className={BTN_GO}>진행 중에서 보기<Icon name="right" size={16} /></Link>}
+          {FINISHED.includes(asg) && <Link to="/driver/history" aria-label={`${r} 운송 내역 보기`} className={BTN_GO}>운송 내역 보기<Icon name="right" size={16} /></Link>}
+          <Link to={`/driver/open/${a.shipmentId}`} aria-label={`${r} 공고 보기`} className={a.status === 'PENDING' ? BTN_SECONDARY : BTN_GO}>공고 보기<Icon name="right" size={16} /></Link>
           {a.status === 'PENDING' && (
-            <TripButton onClick={() => onWithdraw(a, r)} busy={busy} aria-label={`${r} 지원 철회`}>
+            <TripButton variant="quiet" onClick={() => onWithdraw(a, r)} busy={busy} aria-label={`${r} 지원 철회`}>
               {busy ? '철회 중…' : '지원 철회'}
             </TripButton>
           )}
-          {CONFIRMED.includes(asg) && <Link to="/driver/ongoing" aria-label={`${r} 진행 중에서 보기`} className={BTN_GO}>진행 중에서 보기<Icon name="right" size={16} /></Link>}
-          {FINISHED.includes(asg) && <Link to="/driver/history" aria-label={`${r} 운송 내역 보기`} className={BTN_GO}>운송 내역 보기<Icon name="right" size={16} /></Link>}
-          <Link to={`/driver/open/${a.shipmentId}`} aria-label={`${r} 공고 보기`} className={BTN_GO}>공고 보기<Icon name="right" size={16} /></Link>
         </>
       )}
     />

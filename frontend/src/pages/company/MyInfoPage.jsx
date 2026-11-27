@@ -227,7 +227,8 @@ export default function MyInfoPage() {
 
       {/* 탭 판 */}
       <section aria-label="내 정보" className={`mt-4 overflow-hidden ${CARD} ${ENTER}`} style={enterDelay(2)}>
-        <div className="px-3 pt-1 sm:px-4">
+        {/* 탭 첫 글자를 아래 내용(px-5 · sm:px-6)과 같은 선에. 탭 바닥선은 판 폭 전체로 (안쪽 선은 끄고 바깥 테두리로) */}
+        <div className="border-b border-gray-200 px-5 pt-1 sm:px-6 [&_[role=tablist]]:shadow-none">
           <UnderlineTabs label="내 정보" items={TABS} value={tab} idPrefix="myinfo-tab" panelId="myinfo-panel" onChange={setTab} />
         </div>
 
@@ -320,7 +321,8 @@ export default function MyInfoPage() {
             />
             {/* 상태 · 본인인증 · 사업자 인증은 내 정보(getMe)에서 → 인증 정보 요청이 실패해도 보임 */}
             <LabelValueList className="px-5 sm:px-6" rows={[
-              ['상태', <VerifyChip key="s" status={me.verificationStatus} />],
+              // 값 칸은 글자로 (칩 안쪽 여백 때문에 아래 "완료"와 왼쪽 끝이 어긋나서). 할 일이 있는 상태만 주황
+              ['상태', <span key="s" className={ATTENTION.has(me.verificationStatus) ? 'text-amber-800' : undefined}>{VERIFY_STATUS[me.verificationStatus]?.label ?? me.verificationStatus}</span>],
               ['본인인증', me.phoneVerified ? '완료' : '미완료'],
               ...(c ? [['사업자 인증', approved ? '완료' : '미완료']] : []),
               ...(approved && verification ? [['인증 시각', <Num key="t">{fullDateTime(verification.verifiedAt)}</Num>]] : []),

@@ -34,12 +34,13 @@ const POP = 'motion-safe:animate-[co-pop_var(--co-d2)_var(--co-eo)_both]'
 
 /** 상태: 옅은 색 바탕 + 점 + 색 글자. pop = 자동 확인으로 방금 바뀜 (0.92 → 1) */
 // pending: 선정만 되고 기사님이 아직 수락 전인 ASSIGNED → "수락 대기"(주황). khm QA 의 PendingAcceptBadge 와 같은 뜻
-export function StatusChip({ status, pending = false, pop = false }) {
-  const tone = pending ? PENDING_TONE : STATUS_TONE[status] ?? STATUS_TONE.CANCELLED
+// awaitPay(fee 브랜치): 선불 입금 확인 전 → 아직 모집 전이라 '배차 대기' 대신 '입금 대기' (수락 대기와 같은 주황)
+export function StatusChip({ status, pending = false, pop = false, awaitPay = false }) {
+  const tone = pending || awaitPay ? PENDING_TONE : STATUS_TONE[status] ?? STATUS_TONE.CANCELLED
   return (
     <span className={`inline-flex h-[26px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[14px] font-semibold leading-5 ${tone.chip} ${pop ? POP : ''}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
-      {statusLabel(status, pending)}
+      {awaitPay ? '입금 대기' : statusLabel(status, pending)}
     </span>
   )
 }

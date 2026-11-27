@@ -63,7 +63,7 @@ public record OpenShipmentDetail(
             List<ShipmentCargoItem> items, long total, long confirmed, long remaining,
             com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle,
             List<VehicleOption> vehicleOptions) {
-        return new OpenShipmentDetail(ShipmentSummary.from(s), eligibility, MyApplication.from(application, assignment),
+        return new OpenShipmentDetail(ShipmentSummary.from(s).forDriver(), eligibility, MyApplication.from(application, assignment),
                 stops.stream().map(PublicStop::from).toList(), items.stream().map(CargoInfo::from).toList(),
                 s.getMaxOnboardWeightKg(), s.getLoadType(), total, confirmed, remaining,s.getVehicleProvisionType(),providedVehicle,
                 vehicleOptions);

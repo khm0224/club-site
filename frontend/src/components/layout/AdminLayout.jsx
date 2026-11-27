@@ -24,13 +24,19 @@ const ICON = {
   report: 'M5 21V4M5 4h11l-2 4 2 4H5',
   sanction: 'M12 21a9 9 0 100-18 9 9 0 000 18zM5.6 5.6l12.8 12.8',
   settlement: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3',
+  payment: 'M3 7h18v12H3zM3 11h18M7 15h3',
+  stats: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
 }
 // count: 처리할 일 건수 (useAdminCountsSource 의 키를 더함). 0 이면 배지 없음
+// group: 사이드바 묶음 (한눈에 보기 / 신고 · 제재 / 결제 · 정산)
+const GROUPS = ['한눈에 보기', '신고 · 제재', '결제 · 정산']
 const MENU = [
-  { to: '/admin', label: '운영 현황', icon: ICON.home, exact: true },
-  { to: '/admin/reports', label: '신고', icon: ICON.report, count: (c) => sum(c, 'received', 'inReview'), hint: '처리할 신고' },
-  { to: '/admin/sanctions', label: '제재', icon: ICON.sanction, count: (c) => sum(c, 'appeal'), hint: '답할 이의 제기' },
-  { to: '/admin/settlements', label: '정산', icon: ICON.settlement, count: (c) => sum(c, 'pending', 'onHold', 'confirmed'), hint: '처리할 정산' },
+  { to: '/admin', label: '운영 현황', icon: ICON.home, exact: true, group: '한눈에 보기' },
+  { to: '/admin/stats', label: '통계', icon: ICON.stats, group: '한눈에 보기' },
+  { to: '/admin/reports', label: '신고', icon: ICON.report, count: (c) => sum(c, 'received', 'inReview'), hint: '처리할 신고', group: '신고 · 제재' },
+  { to: '/admin/sanctions', label: '제재', icon: ICON.sanction, count: (c) => sum(c, 'appeal'), hint: '답할 이의 제기', group: '신고 · 제재' },
+  { to: '/admin/payments', label: '수금 (입금 확인)', icon: ICON.payment, count: (c) => sum(c, 'payWaiting'), hint: '입금 확인할 건', group: '결제 · 정산' },
+  { to: '/admin/settlements', label: '정산', icon: ICON.settlement, count: (c) => sum(c, 'pending', 'onHold', 'confirmed'), hint: '처리할 정산', group: '결제 · 정산' },
 ]
 const sum = (c, ...keys) => (c ? keys.reduce((a, k) => a + (c[k] ?? 0), 0) : 0)
 // 신고 상세(/admin/reports/31)도 "신고" 아래로 봄. 운영 현황은 /admin 하나만
@@ -39,10 +45,11 @@ const isActive = (m, pathname) => (m.exact ? pathname === m.to || pathname === `
 function AdminNav({ pathname, counts, onNavigate }) {
   return (
     <nav aria-label="관리자 메뉴" className="flex flex-col gap-4">
-      <div>
-        <p className="mb-1 px-3 text-[14px] font-semibold leading-5 text-gray-600">운영 관리</p>
+      {GROUPS.map((g) => (
+      <div key={g}>
+        <p className="mb-1 px-3 text-[14px] font-semibold leading-5 text-gray-600">{g}</p>
         <ul className="flex flex-col gap-0.5">
-          {MENU.map((m) => {
+          {MENU.filter((m) => m.group === g).map((m) => {
             const on = isActive(m, pathname)
             const n = m.count ? m.count(counts) : 0
             return (
@@ -61,6 +68,7 @@ function AdminNav({ pathname, counts, onNavigate }) {
           })}
         </ul>
       </div>
+      ))}
     </nav>
   )
 }

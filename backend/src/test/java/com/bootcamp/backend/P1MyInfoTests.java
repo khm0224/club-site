@@ -91,6 +91,23 @@ class P1MyInfoTests extends Ver18SpringTest {
 	}
 
 	@Test
+	void 진행_중인_운송이_있는_기사는_연락처를_못_바꾼다() throws Exception {
+		// 시드: choi 는 ACCEPTED 배차가 있는 기사. 거절되므로 시드 값은 그대로
+		String token = login("choi@test.com");
+		String me = get("/api/users/me", token).body();
+
+		Res r = updatePw(token, field(me, "name"), "choi@test.com", "010-7777-0003");
+		assertEquals(409, r.status(), r.body());
+		assertEquals("진행 중인 운송이 있어 연락처를 바꿀 수 없습니다. 운송이 끝나고 화주가 완료를 확인한 뒤 바꿔 주세요.", field(r.body(), "message"));
+		String after = get("/api/users/me", token).body();
+		assertEquals(field(me, "phone"), field(after, "phone"), "연락처 그대로");
+		assertEquals(field(me, "phoneVerified"), field(after, "phoneVerified"), "본인인증도 그대로");
+
+		// 연락처를 안 바꾸는 저장은 그대로 됨
+		assertEquals(200, update(token, field(me, "name"), "choi@test.com", field(me, "phone")).status());
+	}
+
+	@Test
 	void 탈퇴_계정용_이메일은_가입_수정에_못_쓴다() throws Exception {
 		Res signup = post("/api/auth/signup/personal", "{\"email\":\"withdrawn-1@deleted.invalid\","
 				+ "\"password\":\"password123\",\"name\":\"예약주소\",\"agreeTerms\":true,\"agreePrivacy\":true}", null);

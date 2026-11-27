@@ -80,21 +80,22 @@ public class AcceptServiceImpl implements AcceptService {
 	private final com.bootcamp.backend.request.service.OpenListSettings openListSettings;
     private final com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService vehicleReservations;
 
-	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순). 긴급 요청은 항상 먼저 */
+	/** sort: latest(최신 등록순, 기본) / fare(운임 높은순, 1차 fee 도 허용) / pickup(상차 빠른순). 최신순은 1회 끌어올림 시각순, 그 밖의 정렬은 기존 긴급 우선 */
 	@Override
 	@Transactional(readOnly = true)
 	public PageResponse<OpenShipmentListItem> getOpenList(Long viewerUserId, String sort, int page, int size) {
 		Sort order = switch (sort == null ? "latest" : sort) {
 			case "fare", "fee" -> Sort.by("estimatedFare").descending();
+			case "waiting", "urgent" -> Sort.by("pickupAt").ascending().and(Sort.by("requestedAt").ascending()).and(Sort.by("shipmentId").ascending());
 			case "pickup" -> Sort.by("pickupAt").ascending();
 			default -> Sort.by("shipmentId").descending();
 		};
-		// 정렬: 긴급(할증 긴급 + 상차 12시간 이내 자동 긴급, ggm) → 오래 기다린 요청(상차 가까운 순, khm) → 기사가 고른 정렬.
-		// 앞의 둘은 쿼리의 order by 가 맡고, 아래 order(고른 정렬)가 그 뒤에 붙음. 쿼리 본문 · 묶음 대표 행 · 쪽 나눔은 그대로
+		// 오래 기다림 AND 긴급을 모두 충족한 최초 시각으로 요청당 한 번 끌어올림. 새 등록은 그 뒤에 쌓임.
+		boolean latestOrder = sort == null || !Set.of("fare", "fee", "pickup", "waiting", "urgent").contains(sort);
 		LocalDateTime now = LocalDateTime.now(clock);
 		LocalDateTime boostBefore = openListSettings.boostBefore(now);
 		// M1 + 묶음 1줄 + P6 차단 (보는 기사 ↔ 화주 차단이면 빠짐, 쿼리 안에서)
-		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12), boostBefore,
+		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12), boostBefore, "waiting".equals(sort), "urgent".equals(sort), latestOrder, Math.toIntExact(openListSettings.boostAfterMinutes()),
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
 
 		Set<UUID> groupIds = result.getContent().stream().map(Shipment::getGroupId).filter(Objects::nonNull)
@@ -111,7 +112,7 @@ public class AcceptServiceImpl implements AcceptService {
         var providedVehicles = vehicleReservations.forShipments(ids);
 		return PageResponse.of(result, s -> {
 			GroupCount g = s.getGroupId() == null ? null : groups.get(s.getGroupId());
-			return new OpenShipmentListItem(ShipmentListItem.of(s, null, stopCounts.getOrDefault(s.getShipmentId(), 0L)),
+			return new OpenShipmentListItem(ShipmentListItem.of(s, null, stopCounts.getOrDefault(s.getShipmentId(), 0L)).forDriver(),
 					g == null ? null : Math.toIntExact(g.getTotal()),
 					g == null ? null : Math.toIntExact(g.getRemaining()), providedVehicles.get(s.getShipmentId()),
 					s.getRequestedAt() != null && !s.getRequestedAt().isAfter(boostBefore));

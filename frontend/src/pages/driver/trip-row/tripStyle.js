@@ -23,7 +23,9 @@ export const BTN_PRIMARY = `${BTN} max-sm:flex-1 bg-neutral-900 font-extrabold t
 export const BTN_SECONDARY = `${BTN} max-sm:flex-1 border-2 border-neutral-900 bg-white font-extrabold text-neutral-900 hover:bg-neutral-100 disabled:border-neutral-300 disabled:text-neutral-500 disabled:hover:bg-white`
 /** 보러 가기 링크 (공고 보기 등, 글자 뒤 16px 오른쪽 화살표) */
 export const BTN_GO = `${BTN} border border-neutral-300 bg-white font-bold text-neutral-900 hover:border-neutral-900`
-export const BTN_CLASS = { primary: BTN_PRIMARY, secondary: BTN_SECONDARY, go: BTN_GO }
+/** 약한 되돌리기 (내 지원 검토 중의 지원 철회): 테두리 없이 빨간 밑줄 글자. 같은 칸의 보러 가기(굵은 테두리)와 한눈에 갈리게 */
+export const BTN_QUIET = `${BTN} max-sm:flex-1 bg-transparent font-bold text-red-700 underline underline-offset-4 hover:bg-red-50 active:bg-red-100 disabled:text-neutral-500 disabled:no-underline disabled:hover:bg-transparent`
+export const BTN_CLASS = { primary: BTN_PRIMARY, secondary: BTN_SECONDARY, go: BTN_GO, quiet: BTN_QUIET }
 
 /** 응답 기한 글자: 1시간 안(지난 것 포함) = red-700 900, 그 밖 = neutral-900 700 */
 export const dueClass = (at, now) => {
