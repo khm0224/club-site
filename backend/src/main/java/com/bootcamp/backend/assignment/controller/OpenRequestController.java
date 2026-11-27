@@ -24,7 +24,7 @@ public class OpenRequestController {
 
 	private final AcceptService acceptService;
 
-	/** ?sort=latest|fare|pickup&page=1&size=12 */
+	/** ?sort=latest|fare|pickup|waiting&page=1&size=12 (waiting: 별도 상단 영역) */
 	@GetMapping("/open")
 	public ApiResponse<PageResponse<OpenShipmentListItem>> openList(@AuthenticationPrincipal LoginUser loginUser,
 			@RequestParam(name = "sort", defaultValue = "latest") String sort,

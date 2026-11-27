@@ -86,15 +86,15 @@ public class AcceptServiceImpl implements AcceptService {
 	public PageResponse<OpenShipmentListItem> getOpenList(Long viewerUserId, String sort, int page, int size) {
 		Sort order = switch (sort == null ? "latest" : sort) {
 			case "fare", "fee" -> Sort.by("estimatedFare").descending();
+			case "waiting" -> Sort.by("pickupAt").ascending().and(Sort.by("shipmentId").ascending());
 			case "pickup" -> Sort.by("pickupAt").ascending();
 			default -> Sort.by("shipmentId").descending();
 		};
-		// 정렬: 긴급(할증 긴급 + 상차 12시간 이내 자동 긴급, ggm) → 오래 기다린 요청(상차 가까운 순, khm) → 기사가 고른 정렬.
-		// 앞의 둘은 쿼리의 order by 가 맡고, 아래 order(고른 정렬)가 그 뒤에 붙음. 쿼리 본문 · 묶음 대표 행 · 쪽 나눔은 그대로
+		// 일반 목록: 긴급 다음 선택 정렬. waiting은 별도 상단 영역용으로 오래된 요청만 조회.
 		LocalDateTime now = LocalDateTime.now(clock);
 		LocalDateTime boostBefore = openListSettings.boostBefore(now);
 		// M1 + 묶음 1줄 + P6 차단 (보는 기사 ↔ 화주 차단이면 빠짐, 쿼리 안에서)
-		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12), boostBefore,
+		var result = shipmentRepository.findOpenRepresentatives(now, viewerUserId, now.plusHours(12), boostBefore, "waiting".equals(sort),
 				PageRequest.of(Math.max(page, 1) - 1, Math.clamp(size, 1, 50), order));
 
 		Set<UUID> groupIds = result.getContent().stream().map(Shipment::getGroupId).filter(Objects::nonNull)
