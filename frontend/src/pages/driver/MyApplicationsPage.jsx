@@ -135,7 +135,7 @@ export default function MyApplicationsPage() {
     const ok = await confirm({
       title: '지원을 철회할까요?',
       desc: '화주의 지원자 목록에서 빠져요. 같은 요청에는 철회한 것까지 합쳐 10번까지 지원할 수 있어요.',
-      rows: [['경로', route], ['상차', dateTime(a.shipment?.pickupAt)], ['운송비', won(a.shipment?.estimatedFare)]],
+      rows: [['경로', route], ['상차', dateTime(a.shipment?.pickupAt)], ['받는 금액', won(a.shipment?.estimatedFare)]],
       okLabel: '철회하기',
       danger: true,
     })

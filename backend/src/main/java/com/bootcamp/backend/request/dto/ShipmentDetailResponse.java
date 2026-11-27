@@ -39,7 +39,9 @@ public record ShipmentDetailResponse(
 		long confirmedVehicleCount, String pickupZonecode, String deliveryZonecode,
         BigDecimal pickupLat, BigDecimal pickupLng, BigDecimal deliveryLat, BigDecimal deliveryLng,
         com.bootcamp.backend.vehicle.service.CompanyVehicleReservationService.Reserved providedVehicle,
-        com.bootcamp.backend.request.service.DeliveryEstimateStore.Estimate deliveryEstimate) {
+        com.bootcamp.backend.request.service.DeliveryEstimateStore.Estimate deliveryEstimate,
+        /** 결제 · 수금 (fee 브랜치): 화주가 내는 금액 = 운임(수수료 포함), 상태, 착불 청구 링크 토큰 */
+        com.bootcamp.backend.settlement.dto.PaymentInfo payment) {
 
 	/** 담당자 정보가 포함되므로 화주 소유권 검사를 통과한 상세 응답에서만 사용합니다. */
 	public record StopInfo(Long stopId, int seq, StopType stopType, String address, String detailAddress,
@@ -107,6 +109,7 @@ public record ShipmentDetailResponse(
 				assignment == null ? null : AssignmentInfo.from(assignment), s.getMaxOnboardWeightKg(),
 				stops.stream().map(StopInfo::from).toList(), cargoItems.stream().map(CargoInfo::from).toList(),
 				groupRequests.stream().map(ShipmentSummary::from).toList(), confirmedVehicleCount,
-                s.getPickupZonecode(), s.getDeliveryZonecode(), s.getPickupLat(), s.getPickupLng(), s.getDeliveryLat(), s.getDeliveryLng(),providedVehicle,estimate);
+                s.getPickupZonecode(), s.getDeliveryZonecode(), s.getPickupLat(), s.getPickupLng(), s.getDeliveryLat(), s.getDeliveryLng(),providedVehicle,estimate,
+                com.bootcamp.backend.settlement.dto.PaymentInfo.of(s));
 	}
 }

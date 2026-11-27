@@ -77,7 +77,7 @@ function VehicleRuns({ runs, plate }) {
           <dd className="text-[24px] font-black leading-8 tabular-nums text-neutral-900">{month.n}<span className="ml-0.5 text-[16px] font-extrabold text-neutral-600">건</span></dd>
         </div>
         <div className="border-l border-neutral-900 py-2 pl-3">
-          <dt className="text-[14px] font-bold text-neutral-600">운송비</dt>
+          <dt className="text-[14px] font-bold text-neutral-600">받는 금액</dt>
           <dd className="truncate text-[24px] font-black leading-8 tabular-nums text-neutral-900">{won(month.fee)}</dd>
         </div>
       </dl>

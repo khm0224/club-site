@@ -248,6 +248,13 @@ export function ProvidedStep({ form, vehicleCount, providedCount, maxProvidedCou
   )
 }
 
+// fee 브랜치: 결제 방식마다 언제 · 누가 내는지 (운송비에는 플랫폼 수수료 10%가 포함)
+const PAY_HINT = {
+  PREPAID: '등록 뒤 안내 계좌로 입금하면, 입금 확인 뒤부터 기사님 모집이 시작돼요.',
+  RECEIPT: '운송이 끝나고 완료 확인을 누르면 청구돼요. 그때 입금해 주세요.',
+  COD: '물건을 받는 회사가 내요. 요청 상세의 청구 링크를 하차지 담당자에게 보내 주세요.',
+}
+
 /** 6단계 확인 · 등록: 이 건 이름 · 결제 방식 · 제외 화물 동의 · 요청 사항 · 1 ~ 5단계 요약 */
 export function ConfirmStep({ form, onChange, onPick, errors, summaries, providedRows = [], returnEstimates = [] }) {
   const consentErrorId = useId()
@@ -257,7 +264,7 @@ export function ConfirmStep({ form, onChange, onPick, errors, summaries, provide
       <Field skin="office" label="이 건 이름 (선택)" hint={<span className="flex justify-between gap-3"><span>기사님에게도 보여요.</span>{' '}<span className="tabular-nums">{form.title.length}/{TITLE_MAX}</span></span>} {...fieldError(errors, 'title')}>
         <Input name="title" data-field="title" maxLength={TITLE_MAX} value={form.title} onChange={onChange} placeholder="예) 월요일 부산 정기 납품" />
       </Field>
-      <Field skin="office" label="결제 방식" required {...fieldError(errors, 'paymentMethod')}>
+      <Field skin="office" label="결제 방식" required hint={PAY_HINT[form.paymentMethod]} {...fieldError(errors, 'paymentMethod')}>
         <select className={`w-full ${SELECT}`} name="paymentMethod" data-field="paymentMethod" value={form.paymentMethod} onChange={onChange} required>
           <option value="">결제 방식 선택</option>
           {PAYMENT_METHODS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}

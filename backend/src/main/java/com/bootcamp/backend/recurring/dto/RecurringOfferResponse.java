@@ -15,7 +15,7 @@ public record RecurringOfferResponse(Long offerId, Long shipmentId, String picku
 	public static RecurringOfferResponse from(RecurringShipmentOffer o) {
 		Shipment s = o.getShipment();
 		return new RecurringOfferResponse(o.getOfferId(), s.getShipmentId(), s.getPickupAddress(), s.getDeliveryAddress(),
-				s.getPickupAt(), s.getRequiredTonnage(), s.getDistanceKm(), s.getEstimatedFare(), o.getOfferedAt(),
+				s.getPickupAt(), s.getRequiredTonnage(), s.getDistanceKm(), com.bootcamp.backend.common.policy.FeePolicy.driverPay(s.getEstimatedFare()), o.getOfferedAt(),
 				o.getExpiresAt(), o.getStatus());
 	}
 }

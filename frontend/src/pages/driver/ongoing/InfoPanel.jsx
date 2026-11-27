@@ -60,7 +60,7 @@ export default function InfoPanel({ d, visits, tg, busy, onCancel }) {
         <span className="hidden sm:block"><RouteLabel from={from} to={to} /></span>
         <TagLine r={d} />
         <div className="mt-3.5 flex items-baseline justify-between gap-3 border-y-2 border-neutral-900 bg-yellow-50 px-3.5 py-3">
-          <span className="text-[18px] font-black leading-7 text-neutral-900">운송비</span>
+          <span className="text-[18px] font-black leading-7 text-neutral-900">받는 금액</span>
           <span className="min-w-0 text-right">
             <b className="block text-[28px] font-black leading-8 tabular-nums text-red-700">{won(d.estimatedFare)}</b>
             {d.paymentMethod && <span className="mt-0.5 block text-[15px] font-bold leading-5 text-neutral-700">{paymentLabel(d.paymentMethod)}</span>}

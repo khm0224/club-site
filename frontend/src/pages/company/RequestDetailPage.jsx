@@ -18,6 +18,7 @@ import DetailHeader from '../../components/company/detail/DetailHeader'
 import NowCard from '../../components/company/detail/NowCard'
 import RouteCard from '../../components/company/detail/RouteCard'
 import { CargoCard, FareCard, TimesCard } from '../../components/company/detail/InfoCards'
+import PaymentCard from '../../components/company/detail/PaymentCard'
 import { DetailFooter, DriverCard, NextCard } from '../../components/company/detail/SideCards'
 import { AUTO_MSG, arriveOf, nowText, phaseOf, whenMs } from '../../components/company/detail/detailText'
 import { useRequestVisits } from '../../components/company/detail/useRequestVisits'
@@ -288,7 +289,11 @@ function RequestDetail({ id }) {
   ) : (
     <DriverCard data={data} now={now} delay={data.status === 'DELIVERED' || data.status === 'COMPLETED' ? 2 : 1} />
   )
-  const fareCard = <FareCard data={data} parts={feeParts} delay={3} />
+  // fee 브랜치: 운송비 아래 결제 판 (선불 입금 대기면 운송비 위로 올려 먼저 보이게)
+  const payCard = <PaymentCard data={data} delay={3} />
+  const fareCard = data.payment?.method === 'PREPAID' && data.payment?.status === 'WAITING'
+    ? <>{payCard}<FareCard data={data} parts={feeParts} delay={3} /></>
+    : <><FareCard data={data} parts={feeParts} delay={3} />{payCard}</>
   const footer = <DetailFooter data={data} busy={busy} error={cancelError} onCancel={onCancel} onCancelAssignment={onCancelAssignment} />
 
   return (

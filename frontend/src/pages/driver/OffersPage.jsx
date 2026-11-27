@@ -52,7 +52,7 @@ export default function OffersPage() {
     return () => { alive = false; clearInterval(tick) }
   }, [])
 
-  const rows = (o) => [['경로', `${shortAddr(o.pickupAddress)} → ${shortAddr(o.deliveryAddress)}`], ['상차', dateTime(o.pickupAt)], ['운송비', won(o.estimatedFare)]]
+  const rows = (o) => [['경로', `${shortAddr(o.pickupAddress)} → ${shortAddr(o.deliveryAddress)}`], ['상차', dateTime(o.pickupAt)], ['받는 금액', won(o.estimatedFare)]]
 
   const onAccept = async (o) => {
     const ok = await confirm({ title: '이 운송을 수락할까요?', desc: '수락하면 바로 배차가 확정돼요.', rows: rows(o), okLabel: '수락하기', cancelLabel: '돌아가기' })

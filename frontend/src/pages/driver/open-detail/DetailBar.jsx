@@ -12,7 +12,7 @@ export default function DetailBar({ fare, line, children }) {
         {line && <div className="mb-2">{line}</div>}
         <div className="flex items-end gap-3">
           <p className="shrink-0 pb-1 tabular-nums">
-            <span className="block text-[14px] font-extrabold leading-5 text-neutral-600">운송비</span>
+            <span className="block text-[14px] font-extrabold leading-5 text-neutral-600">받는 금액</span>
             <b className="block text-[24px] font-black leading-7 text-red-700">{won(fare)}</b>
           </p>
           <div className="min-w-0 flex-1">{children}</div>

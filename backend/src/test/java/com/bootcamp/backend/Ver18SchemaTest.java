@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import com.bootcamp.backend.support.Ver18Database;
 
-/** 최신 구조를 통합한 ver18: 테이블 29 · CHECK 153 · FK 87 · 부분 UNIQUE 15. */
+/** 최신 구조를 통합한 ver18: 테이블 29 · CHECK 155(fee: 수금 상태 · 입금 시각 2개 더함) · FK 87 · 부분 UNIQUE 15. */
 class Ver18SchemaTest {
 
 	private final DataSource ds = Ver18Database.get().getPostgresDatabase();
@@ -23,7 +23,7 @@ class Ver18SchemaTest {
 	@Test
 	void 최신_ver18_구조가_맞다() throws SQLException {
 		assertEquals(29, count("select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"));
-		assertEquals(153, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='c' and c.conname like 'chk\\_%'"));
+		assertEquals(155, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='c' and c.conname like 'chk\\_%'"));
 		assertEquals(87, count("select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='f'"));
 		assertEquals(15, count("select count(*) from pg_indexes where schemaname='public' and indexdef like 'CREATE UNIQUE INDEX%WHERE%'"));
 		assertEquals(1, count("select count(*) from pg_indexes where schemaname='public' and indexname='ux_users_email_lower'"));

@@ -24,6 +24,11 @@ public record ShipmentListItem(
 		return new ShipmentListItem(ShipmentSummary.from(s), driverName, stopCount, null, s.getVehicleProvisionType());
 	}
 
+	/** 기사 공개 목록용: 운송비 = 기사가 받는 돈 (ShipmentSummary.forDriver) */
+	public ShipmentListItem forDriver() {
+		return new ShipmentListItem(shipment.forDriver(), driverName, stopCount, assignmentPending, vehicleProvisionType);
+	}
+
 	/** 화주 목록: 경유지 수 + 수락 대기 여부까지 */
 	public static ShipmentListItem of(Shipment s, String driverName, Long stopCount, boolean assignmentPending) {
 		return new ShipmentListItem(ShipmentSummary.from(s), driverName, stopCount, assignmentPending, s.getVehicleProvisionType());

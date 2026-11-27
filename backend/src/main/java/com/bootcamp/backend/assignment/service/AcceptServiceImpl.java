@@ -112,7 +112,7 @@ public class AcceptServiceImpl implements AcceptService {
         var providedVehicles = vehicleReservations.forShipments(ids);
 		return PageResponse.of(result, s -> {
 			GroupCount g = s.getGroupId() == null ? null : groups.get(s.getGroupId());
-			return new OpenShipmentListItem(ShipmentListItem.of(s, null, stopCounts.getOrDefault(s.getShipmentId(), 0L)),
+			return new OpenShipmentListItem(ShipmentListItem.of(s, null, stopCounts.getOrDefault(s.getShipmentId(), 0L)).forDriver(),
 					g == null ? null : Math.toIntExact(g.getTotal()),
 					g == null ? null : Math.toIntExact(g.getRemaining()), providedVehicles.get(s.getShipmentId()),
 					s.getRequestedAt() != null && !s.getRequestedAt().isAfter(boostBefore));

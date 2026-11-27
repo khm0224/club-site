@@ -72,6 +72,8 @@ public class SecurityConfig {
 				.requestMatchers("/api/auth/**").permitAll()
 				// 약관 · 개인정보 원문 (S4): 가입 전에 읽어야 하므로 비로그인도
 				.requestMatchers(HttpMethod.GET, "/api/policies/**").permitAll()
+				// 착불 청구 링크 (fee 브랜치): 물건을 받은 회사는 회원이 아님 → 추측 못 하는 토큰으로만 읽기
+				.requestMatchers(HttpMethod.GET, "/api/public/payments/*").permitAll()
 				// 회원 인증: 본인인증(/phone/**)은 로그인한 누구나 (anyRequest), 기사 · 회사 인증은 유형별
 				.requestMatchers("/api/verifications/driver").hasRole("DRIVER")
 				.requestMatchers("/api/verifications/company").hasRole("COMPANY")
