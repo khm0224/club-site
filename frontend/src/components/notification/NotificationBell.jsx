@@ -122,7 +122,8 @@ const PANEL = {
   },
 }
 
-export default function NotificationBell({ screen, role, size = 'default' }) {
+// panel: 목록 창 모양만 따로 고를 때 (기사는 종 단추는 office 그대로, 목록 창은 기사 틀 console — 내 지원 · 진행 중 화면과 같은 검정 네모)
+export default function NotificationBell({ screen, role, size = 'default', panel }) {
   const query = MEDIA[screen]
   const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
   useEffect(() => {
@@ -131,7 +132,8 @@ export default function NotificationBell({ screen, role, size = 'default' }) {
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [query])
-  return matches ? <Bell role={role} look={LOOK[size] ?? LOOK.default} /> : null
+  const base = LOOK[size] ?? LOOK.default
+  return matches ? <Bell role={role} look={panel ? { ...base, panel } : base} /> : null
 }
 
 function Bell({ role, look }) {
