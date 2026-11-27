@@ -1794,6 +1794,27 @@ window.DB_SCHEMA = {
           "required": false,
           "primary": false,
           "definition": "timestamp without time zone"
+        },
+        {
+          "name": "payment_status",
+          "type": "character varying",
+          "required": false,
+          "primary": false,
+          "definition": "character varying CHECK (payment_status IS NULL OR (payment_status::text = ANY (ARRAY['WAITING'::character varying, 'PAID'::character varying]::text[])))"
+        },
+        {
+          "name": "paid_at",
+          "type": "timestamp without time zone",
+          "required": false,
+          "primary": false,
+          "definition": "timestamp without time zone"
+        },
+        {
+          "name": "payment_token",
+          "type": "character varying",
+          "required": false,
+          "primary": false,
+          "definition": "character varying UNIQUE"
         }
       ],
       "refs": [

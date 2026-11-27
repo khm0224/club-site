@@ -2,6 +2,9 @@
 // Korean reading guide for the supplied schema; independent from the main app.
 window.DBColumnHelp = (() => {
  const entries = `
+payment_status|결제 상태|결제 대기(WAITING) 또는 결제 완료(PAID)를 나타냅니다. 값이 없을 수도 있습니다.
+paid_at|결제 시각|결제가 완료된 시각입니다.
+payment_token|결제 토큰|결제를 식별하는 고유 토큰입니다.
 user_id|회원 ID|회원 계정을 구분하는 번호입니다.
 email|이메일|로그인 등에 사용하는 회원 이메일입니다.
 password_hash|비밀번호 해시|비밀번호 원문 대신 저장하는 해시 값입니다.
