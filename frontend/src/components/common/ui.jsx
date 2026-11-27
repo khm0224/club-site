@@ -200,7 +200,58 @@ const INPUT = `${INPUT_BASE} h-11 text-sm`
 const CON_INPUT = `block w-full rounded-none border-2 border-neutral-900 bg-white px-3 text-[18px] font-bold leading-7 text-neutral-900 placeholder:font-semibold placeholder:text-neutral-500 aria-invalid:border-red-700 disabled:border-neutral-300 disabled:bg-neutral-100 disabled:text-neutral-600 read-only:bg-neutral-50 ${FOCUS}`
 export function Input({ big = false, className = '', tone, ...props }) {
   const look = tone === 'console' ? `${CON_INPUT} h-12` : big ? `${INPUT_BASE} h-12 text-[16px]` : INPUT
-  return <input className={`${look} ${className}`} {...useFieldProps(props)} />
+  const field = useFieldProps(props)
+  const password = props.type === 'password'
+  const caps = useCapsLock(password, props)
+  const input = <input className={`${look} ${className}`} {...field} {...caps.handlers} />
+  if (!password) return input
+  return (
+    <>
+      {input}
+      <CapsLockNote on={caps.on} tone={tone} />
+    </>
+  )
+}
+
+/*
+ * 비밀번호 칸: Caps Lock 이 켜져 있으면 칸 바로 아래에 한 줄 안내 (Field 의 오류 · 도움말 줄보다 위)
+ * 키를 누르거나 뗄 때 · 칸을 누를 때 event.getModifierState('CapsLock') 로 읽음 (포커스만으로는 알 수 없어 첫 입력 · 클릭 때부터)
+ * 칸을 벗어나면 숨김. 휴대폰 화면 키보드는 이 값을 주지 않아 안내가 뜨지 않음 (대문자가 화면에 보여서 괜찮음)
+ * 넘겨받은 onKeyDown · onKeyUp · onClick · onBlur 는 그대로 함께 부름
+ */
+function useCapsLock(enabled, { onKeyDown, onKeyUp, onClick, onBlur }) {
+  const [on, setOn] = useState(false)
+  if (!enabled) return { on: false, handlers: {} }
+  const read = (e) => {
+    if (typeof e.getModifierState === 'function') setOn(e.getModifierState('CapsLock'))
+  }
+  return {
+    on,
+    handlers: {
+      onKeyDown: (e) => { read(e); onKeyDown?.(e) },
+      onKeyUp: (e) => { read(e); onKeyUp?.(e) },
+      onClick: (e) => { read(e); onClick?.(e) },
+      onBlur: (e) => { setOn(false); onBlur?.(e) },
+    },
+  }
+}
+
+// 눈에 보이는 줄은 aria-hidden, 화면 낭독기는 늘 그려 둔 sr-only 상태 칸으로 한 번 읽음 (sr-only 는 absolute 라 칸 간격에 끼지 않음)
+const CAPS_TEXT = 'Caps Lock이 켜져 있어요'
+function CapsLockNote({ on, tone }) {
+  return (
+    <>
+      <span role="status" className="sr-only">{on ? CAPS_TEXT : ''}</span>
+      {on && (tone === 'console'
+        ? <p aria-hidden="true" className="mt-2 flex items-start gap-2 text-[16px] font-extrabold leading-6 text-neutral-900"><Icon name="warn" className="mt-0.5" /><span className="min-w-0">{CAPS_TEXT}</span></p>
+        : (
+          <p aria-hidden="true" className="mt-2 flex items-start gap-1.5 text-[14px] font-semibold leading-5 text-amber-800">
+            <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4l-7 7h4v5h6v-5h4zM9 20h6" /></svg>
+            <span className="min-w-0">{CAPS_TEXT}</span>
+          </p>
+        ))}
+    </>
+  )
 }
 export function Textarea({ tone, ...props }) {
   return <textarea className={tone === 'console' ? `${CON_INPUT} min-h-28 py-2.5` : `${INPUT} h-auto min-h-24 py-2.5`} {...useFieldProps(props)} />
