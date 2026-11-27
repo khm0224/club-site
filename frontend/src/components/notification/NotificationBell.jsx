@@ -4,13 +4,15 @@ import { useNavigate } from 'react-router-dom'
 import { getNotifications, getUnreadCount, readAllNotifications, readNotification } from '../../api/notificationApi'
 import { errorMessage } from '../../api/axios'
 import { FOCUS, FOCUS_IN } from '../common/ui'
-import { dateTime, notificationTypeLabel } from '../../utils/format'
+import { dateTime } from '../../utils/format'
+import { notificationKind } from './notificationKind'
 import { useReducedMotion } from '../../utils/useReducedMotion'
 
 /*
  * 헤더 알림 벨 (2차_내용 1-4 NotificationBell, P6-2)
  * - 벨 + 안 읽은 수 (1분마다, 탭이 보일 때만 다시 확인)
  * - 누르면 최근 알림 목록. 알림을 누르면 읽음 처리 + 관련 화면으로 이동, "모두 읽음"
+ * - 줄마다 분류 칩(신고 · 제재 / 지원 · 선정 / 배차 · 취소 …, 색 = 성격) + 맨 아래 "○○에서 보기 ›" (분류 · 이동 주소는 notificationKind.js)
  * - PC 사이드바 · 휴대폰 머리줄에 둘 다 놓이므로 지금 보이는 쪽 하나만 동작 (screen)
  * - 목록 창은 body 바로 아래에 그림 (createPortal). 사이드바는 sticky 라서 자기만의 층(stacking context)을 만듦
  *   → 사이드바 안에 그리면 z-50 이어도 본문(탭 · 검색창)에 덮이고, overflow 에 잘림
@@ -58,6 +60,22 @@ const LOOK = {
  * console(기사 틀, D-04): 2px 검정 · 모서리 0 · 그림자 없음 · 글자 14px 이상 · 대비 4.5 이상 · 누르는 곳 48px
  *   안 읽은 알림 = 왼쪽 4px 검정 막대 + 굵은 제목 (색 바탕 · 점 대신)
  */
+const CHIP_DEFAULT = {
+  go: 'bg-blue-50 text-blue-800',
+  done: 'bg-green-50 text-green-800',
+  bad: 'bg-red-50 text-red-700',
+  warn: 'bg-amber-50 text-amber-800',
+  info: 'bg-violet-50 text-violet-800',
+  plain: 'bg-slate-100 text-slate-700',
+}
+const CHIP_CONSOLE = {
+  go: 'border-blue-700 text-blue-800',
+  done: 'border-green-700 text-green-800',
+  bad: 'border-red-700 text-red-700',
+  warn: 'border-amber-700 text-amber-800',
+  info: 'border-violet-700 text-violet-800',
+  plain: 'border-neutral-900 text-neutral-900',
+}
 const PANEL = {
   default: {
     box: 'fixed z-50 flex max-h-[min(560px,calc(100vh-96px))] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.16)]',
@@ -72,10 +90,12 @@ const PANEL = {
     item: (read) => `flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 motion-reduce:transition-none ${read ? '' : 'bg-indigo-50/60'}`,
     dot: (read) => `mt-2 h-2 w-2 shrink-0 rounded-full ${read ? 'bg-transparent' : 'bg-indigo-600'}`,
     meta: 'flex items-center justify-between gap-2 text-[14px]',
-    type: 'font-semibold text-slate-500',
+    // 분류 칩 (신고 · 제재 / 지원 · 선정 / 배차 · 취소 …): 색으로 성격, 글자로 분류
+    chip: (tone) => `inline-flex h-6 items-center rounded-md px-2 text-[13px] font-bold leading-5 ${CHIP_DEFAULT[tone] ?? CHIP_DEFAULT.plain}`,
     time: 'shrink-0 tabular-nums text-slate-500',
     name: (read) => `mt-0.5 block text-[15px] ${read ? 'font-medium text-slate-700' : 'font-bold text-slate-900'}`,
     body: 'mt-0.5 line-clamp-2 block text-[14px] text-slate-600',
+    go: 'mt-1.5 inline-flex items-center gap-0.5 text-[13px] font-semibold text-indigo-700',
     moreWrap: 'border-t border-slate-100 p-2',
     more: 'h-10 w-full rounded-lg text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:text-slate-400',
   },
@@ -92,10 +112,11 @@ const PANEL = {
     item: (read) => `flex min-h-12 w-full gap-3 border-l-4 py-3 pl-3 pr-4 text-left transition-colors hover:bg-neutral-100 motion-reduce:transition-none ${read ? 'border-transparent' : 'border-neutral-900'}`,
     dot: () => 'hidden',
     meta: 'flex items-center justify-between gap-2 text-[14px] leading-5',
-    type: 'font-bold text-neutral-600',
+    chip: (tone) => `inline-flex h-6 items-center rounded-none border-2 px-1.5 text-[14px] font-extrabold leading-5 ${CHIP_CONSOLE[tone] ?? CHIP_CONSOLE.plain}`,
     time: 'shrink-0 font-semibold tabular-nums text-neutral-600',
     name: (read) => `mt-0.5 block text-[16px] leading-6 ${read ? 'font-semibold text-neutral-700' : 'font-extrabold text-neutral-900'}`,
     body: 'mt-0.5 line-clamp-2 block text-[15px] font-semibold leading-[22px] text-neutral-600',
+    go: 'mt-1.5 inline-flex items-center gap-0.5 text-[14px] font-extrabold text-neutral-900 underline underline-offset-4',
     moreWrap: 'border-t border-neutral-300 p-2',
     more: 'h-12 w-full rounded-none border-2 border-neutral-900 text-[16px] font-extrabold text-neutral-900 hover:bg-neutral-100 disabled:border-neutral-300 disabled:text-neutral-500',
   },
@@ -212,7 +233,7 @@ function Bell({ role, look }) {
       setCount((c) => Math.max(0, c - 1))
       readNotification(n.notificationId).catch(() => refreshCount())
     }
-    const to = linkOf(role, n)
+    const { to } = notificationKind(role, n)
     if (to) { setOpen(false); navigate(to) }
   }
 
@@ -281,7 +302,7 @@ function Bell({ role, look }) {
             )}
             {items && items.length > 0 && (
               <ul className={P.list}>
-                {items.map((n, i) => (
+                {items.map((n, i) => { const k = notificationKind(role, n); return (
                   <li key={n.notificationId} className={animate ? 'motion-safe:animate-[co-swap_var(--co-d3)_var(--co-eo)_both]' : ''}
                     style={animate ? { animationDelay: `${60 + Math.min(i % PAGE_SIZE, 7) * 35}ms` } : undefined}>
                     <button
@@ -292,17 +313,18 @@ function Bell({ role, look }) {
                       <span aria-hidden="true" className={P.dot(n.read)} />
                       <span className="min-w-0 flex-1">
                         <span className={P.meta}>
-                          <span className={P.type}>{notificationTypeLabel(n.type)}</span>
+                          <span className={P.chip(k.tone)}>{k.cat}</span>
                           <time dateTime={n.createdAt} className={P.time}>{ago(n.createdAt)}</time>
                         </span>
                         <span className={P.name(n.read)}>
                           {!n.read && <span className="sr-only">안 읽음, </span>}{n.title}
                         </span>
                         <span className={P.body}>{n.body}</span>
+                        {k.to && <span aria-hidden="true" className={P.go}>{k.toLabel}에서 보기<span>›</span></span>}
                       </span>
                     </button>
                   </li>
-                ))}
+                ) })}
               </ul>
             )}
             {hasNext && (
@@ -318,31 +340,6 @@ function Bell({ role, look }) {
       )}
     </>
   )
-}
-
-/** 알림을 눌렀을 때 갈 화면. 없으면 이동하지 않고 읽음만 */
-function linkOf(role, n) {
-  if (role === 'COMPANY') {
-    if (n.shipmentId) return `/company/requests/${n.shipmentId}`
-    if (n.type === 'VERIFICATION_RESULT') return '/company/verify'
-    return null
-  }
-  switch (n.type) {
-    case 'APPLICATION_SELECTED':
-    case 'SHIPMENT_STATUS_CHANGED':
-      return '/driver/ongoing'
-    case 'ASSIGNMENT_CANCELLED':
-      return '/driver/history?filter=CANCELLED'
-    case 'SETTLEMENT_PAID':
-      return '/driver/settlements' // D-04 D안: 정산 지급 → 정산 내역
-    case 'RECURRING_OFFER':
-      return '/driver/offers' // D-04 D안: 정기 운송 우선 제안 → 받은 제안 (전에는 요청 상세로 감)
-    case 'VERIFICATION_RESULT':
-    case 'LICENSE_EXPIRING':
-      return '/driver/verify'
-    default:
-      return n.shipmentId ? `/driver/open/${n.shipmentId}` : null
-  }
 }
 
 /** "방금" · "5분 전" · "3시간 전" · 하루가 넘으면 "11.9 14:02" */
