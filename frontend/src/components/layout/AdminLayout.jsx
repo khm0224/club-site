@@ -25,10 +25,12 @@ const ICON = {
   sanction: 'M12 21a9 9 0 100-18 9 9 0 000 18zM5.6 5.6l12.8 12.8',
   settlement: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3',
   payment: 'M3 7h18v12H3zM3 11h18M7 15h3',
+  stats: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
 }
 // count: 처리할 일 건수 (useAdminCountsSource 의 키를 더함). 0 이면 배지 없음
 const MENU = [
   { to: '/admin', label: '운영 현황', icon: ICON.home, exact: true },
+  { to: '/admin/stats', label: '통계', icon: ICON.stats },
   { to: '/admin/reports', label: '신고', icon: ICON.report, count: (c) => sum(c, 'received', 'inReview'), hint: '처리할 신고' },
   { to: '/admin/sanctions', label: '제재', icon: ICON.sanction, count: (c) => sum(c, 'appeal'), hint: '답할 이의 제기' },
   { to: '/admin/payments', label: '수금', icon: ICON.payment, count: (c) => sum(c, 'payWaiting'), hint: '입금 확인할 건' },

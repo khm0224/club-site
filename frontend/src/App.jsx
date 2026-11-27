@@ -42,6 +42,7 @@ const AdminLayout = lazy(() => import('./components/layout/AdminLayout'))
 const AdminHomePage = lazy(() => import('./pages/admin/AdminHomePage'))
 const AdminSettlementsPage = lazy(() => import('./pages/admin/AdminSettlementsPage'))
 const AdminPaymentsPage = lazy(() => import('./pages/admin/AdminPaymentsPage'))
+const AdminStatsPage = lazy(() => import('./pages/admin/AdminStatsPage'))
 const PublicPaymentPage = lazy(() => import('./pages/PublicPaymentPage')) // fee: 착불 청구 링크 (로그인 없음)
 const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage'))
 const AdminReportDetailPage = lazy(() => import('./pages/admin/AdminReportDetailPage'))
@@ -107,6 +108,7 @@ export default function App() {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminHomePage />} />
           <Route path="payments" element={<AdminPaymentsPage />} />
+          <Route path="stats" element={<AdminStatsPage />} />
           <Route path="settlements" element={<AdminSettlementsPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
           <Route path="reports/:id" element={<AdminReportDetailPage />} />

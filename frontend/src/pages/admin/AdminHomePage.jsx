@@ -7,6 +7,7 @@ import { FOCUS, Loading } from '../../components/common/ui'
 import { CARD, ENTER, enterDelay, officeBtn } from '../../components/company/office'
 import { OfficeHead, OfficeIcon } from '../../components/company/OfficeParts'
 import { WaitChip } from '../../components/admin/AdminParts'
+import HomeStats from '../../components/admin/HomeStats'
 import { CHIP_TONE, useAdminCounts, waited } from '../../components/admin/admin'
 import { asPage, num, toMs, won } from '../../utils/format'
 
@@ -91,6 +92,7 @@ export default function AdminHomePage() {
           {CARDS.map((c, i) => <TaskCard key={c.key} c={c} counts={counts} i={i} />)}
         </div>
       </div>
+      <HomeStats refreshKey={countsAt} />
 
       <div className="mt-6 grid gap-4 @container xl:grid-cols-2">
         <Panel title="오래 기다린 신고" sub="접수 · 확인 전, 오래된 순" more={{ to: '/admin/reports?tab=RECEIVED', label: '접수된 신고 모두 보기' }} data={reports} error={error.reports} empty="확인 전인 신고가 없어요">
