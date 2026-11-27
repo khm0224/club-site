@@ -95,6 +95,9 @@ public class DirectAssignmentServiceImpl implements DirectAssignmentService {
 		LocalDateTime now = LocalDateTime.now(clock);
 
 		Shipment row = support.lockRow(ref.getShipmentId(), ref.getGroupId(), now);
+		if (row.awaitingPrepayment()) {
+			throw BusinessException.conflict("선불 입금이 확인된 뒤에 배차할 수 있어요.");
+		}
 
 		Driver driver = driverRepository.findByUserIdForUpdateTimeout(driverUserId)
 				.orElseThrow(() -> BusinessException.badRequest(NOT_OUR_DRIVER));

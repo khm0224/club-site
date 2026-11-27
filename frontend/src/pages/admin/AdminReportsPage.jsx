@@ -18,11 +18,11 @@ import { asPage, dateTime, num, toMs } from '../../utils/format'
  * 탭은 주소(?tab=)에 둠 · 접수 · 검토 중 탭 옆에 건수(주황 = 처리할 일) · 상태 칩은 색 + 글자 · 아직 처리 전이면 "n일째" 기다림 칩
  */
 const TABS = [
+  { value: '', label: '전체' },
   { value: 'RECEIVED', label: '접수' },
   { value: 'IN_REVIEW', label: '검토 중' },
   { value: 'ACTION_TAKEN', label: '처리함' },
   { value: 'DISMISSED', label: '기각' },
-  { value: '', label: '전체' },
 ]
 const COLS = 'grid gap-y-1.5 @min-[720px]:gap-x-4 @min-[720px]:gap-y-0 @min-[720px]:grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)_112px] @min-[1080px]:grid-cols-[80px_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_176px_112px]'
 const ROW_LINK = 'rounded-sm font-semibold tabular-nums text-indigo-700 underline underline-offset-4 hover:text-indigo-900 after:absolute after:inset-0 after:content-[""] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-indigo-600'

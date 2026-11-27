@@ -20,7 +20,7 @@ export default function DaySummary({ cards }) {
       진행 중 <b className="font-black tabular-nums text-neutral-900">{cards.length}건</b>
       {' · '}오늘 상차 <b className="font-black tabular-nums text-neutral-900">{todayPickups}건</b>
       {' · '}다음 일정 <b className="font-black tabular-nums text-neutral-900">{next ? `${dayTime(next.tg.at)} ${nextWord(next.tg)}` : '-'}</b>
-      {' · '}운송비 합계 <b className="font-black tabular-nums text-neutral-900">{won(total)}</b>
+      {' · '}받는 금액 합계 <b className="font-black tabular-nums text-neutral-900">{won(total)}</b>
     </p>
   )
 }

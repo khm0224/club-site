@@ -106,6 +106,8 @@
       "owner": { "type": "COMPANY", "businessNumber": "2208162517" }, "consignee": "김지입" },
     { "plate": "서울56아7890", "usage": "BUSINESS", "vehicleType": "REFRIGERATED", "tonnage": 1.0,
       "owner": { "type": "PERSON", "name": "박개인" }, "consignee": null },
+    { "plate": "서울81아3333", "usage": "BUSINESS", "vehicleType": "REFRIGERATED", "tonnage": 5.0,
+      "owner": { "type": "PERSON", "name": "박개인" }, "consignee": null },
     { "plate": "인천78자1234", "usage": "BUSINESS", "vehicleType": "CARGO", "tonnage": 1.0,
       "owner": { "type": "PERSON", "name": "정혼합" }, "consignee": null },
     { "plate": "12가3456", "usage": "PRIVATE", "vehicleType": "CARGO", "tonnage": 1.0,

@@ -98,6 +98,7 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 	@Query(value = """
 			select s from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
+              and (s.paymentStatus is null or s.paymentStatus <> com.bootcamp.backend.request.entity.PaymentStatus.WAITING)
               and (:waitingOnly = false or s.requestedAt <= :boostBefore)
               and (:urgentOnly = false or s.urgent = true or s.pickupAt <= :urgentBefore)
 			  and (s.groupId is null or exists (select mixed.shipmentId from Shipment mixed where mixed.groupId = s.groupId and
@@ -141,6 +142,7 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 			""", countQuery = """
 			select count(s) from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
+              and (s.paymentStatus is null or s.paymentStatus <> com.bootcamp.backend.request.entity.PaymentStatus.WAITING)
               and (:waitingOnly = false or s.requestedAt <= :boostBefore)
               and (:urgentOnly = false or s.urgent = true or s.pickupAt <= :urgentBefore)
 			  and (s.groupId is null or exists (select mixed.shipmentId from Shipment mixed where mixed.groupId = s.groupId and
@@ -184,6 +186,7 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 	@Query("""
 			select s from Shipment s
 			where s.status = com.bootcamp.backend.request.entity.ShipmentStatus.REQUESTED and s.pickupAt > :now
+			  and (s.paymentStatus is null or s.paymentStatus <> com.bootcamp.backend.request.entity.PaymentStatus.WAITING)
 			  and s.requestedAt <= :boostBefore and s.requestedAt > :windowStart
 			  and (s.groupId is null or s.shipmentId = (
 			    select min(g.shipmentId) from Shipment g
@@ -297,4 +300,55 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long>, JpaSp
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select s from Shipment s where s.recurringRunId = :runId order by s.recurringSlotNo")
 	List<Shipment> findByRecurringRunIdForUpdate(@Param("runId") Long runId);
+
+	// ===== fee 브랜치: 수금 =====
+
+	/** 관리자 수금 목록: 이 수금 상태인 요청 (취소된 요청 제외), 최신 번호부터 */
+	@EntityGraph(attributePaths = { "senderCompany", "senderUser" })
+	@Query(value = """
+			select s from Shipment s
+			where s.paymentStatus = :status and s.status <> com.bootcamp.backend.request.entity.ShipmentStatus.CANCELLED
+			order by s.shipmentId desc
+			""", countQuery = """
+			select count(s) from Shipment s
+			where s.paymentStatus = :status and s.status <> com.bootcamp.backend.request.entity.ShipmentStatus.CANCELLED
+			""")
+	Page<Shipment> findByPaymentStatusForAdmin(@Param("status") com.bootcamp.backend.request.entity.PaymentStatus status,
+			Pageable pageable);
+
+	/** 위와 같고 결제 방식 하나만 (관리자 수금: 선불 · 인수증 · 착불을 나눠 봄) */
+	@EntityGraph(attributePaths = { "senderCompany", "senderUser" })
+	@Query(value = """
+			select s from Shipment s
+			where s.paymentStatus = :status and s.paymentMethod = :method
+			  and s.status <> com.bootcamp.backend.request.entity.ShipmentStatus.CANCELLED
+			order by s.shipmentId desc
+			""", countQuery = """
+			select count(s) from Shipment s
+			where s.paymentStatus = :status and s.paymentMethod = :method
+			  and s.status <> com.bootcamp.backend.request.entity.ShipmentStatus.CANCELLED
+			""")
+	Page<Shipment> findByPaymentStatusAndMethodForAdmin(
+			@Param("status") com.bootcamp.backend.request.entity.PaymentStatus status,
+			@Param("method") com.bootcamp.backend.request.entity.PaymentMethod method, Pageable pageable);
+
+	@Query("""
+			select count(s) from Shipment s
+			where s.paymentStatus = com.bootcamp.backend.request.entity.PaymentStatus.WAITING
+			  and s.status <> com.bootcamp.backend.request.entity.ShipmentStatus.CANCELLED
+			""")
+	long countWaitingPayments();
+
+	/** 같은 묶음의 행들 (선불은 묶음 전체를 한 번에 입금 확인) */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select s from Shipment s where s.groupId = :groupId order by s.shipmentId")
+	List<Shipment> findGroupForUpdate(@Param("groupId") UUID groupId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select s from Shipment s where s.shipmentId = :id")
+	Optional<Shipment> findPaymentForUpdate(@Param("id") Long id);
+
+	/** 착불 청구 링크 */
+	@EntityGraph(attributePaths = "senderCompany")
+	Optional<Shipment> findByPaymentToken(String paymentToken);
 }

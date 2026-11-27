@@ -34,6 +34,9 @@ public class UserServiceImpl implements UserService {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
 	private final PasswordCheck passwordCheck;
+	private final OpenWorkService openWorkService;
+
+	static final String CONTACT_LOCKED = "진행 중인 운송이 있어 연락처를 바꿀 수 없습니다. 운송이 끝나고 화주가 완료를 확인한 뒤 바꿔 주세요.";
 
 	@Override
 	@Transactional(readOnly = true)
@@ -61,6 +64,7 @@ public class UserServiceImpl implements UserService {
 	 * 인증이 끝난 기사는 이름을 못 바꿈: 면허 · 화물운송 자격을 그 이름으로 확인했으므로 (바꾸려면 고객센터)
 	 * 이메일(로그인 아이디) · 이름 · 연락처 중 하나라도 바꾸면 현재 비밀번호 확인 (보안 14-9, REPORT 9):
 	 * 로그인된 화면만으로 연락처 · 이름을 바꾼 뒤 비밀번호 찾기로 계정을 가져가지 못하게. 바뀐 게 없으면 비밀번호 없이 저장
+	 * 진행 중인 운송이 있는 기사는 연락처를 못 바꿈 (409): 화주 화면의 전화 버튼이 이 번호를 그대로 보여 주는데, 바꾸면 인증이 풀린 번호가 됨
 	 */
 	@Override
 	public UserResponse updateMe(Long userId, MyInfoUpdateRequest req) {
@@ -86,6 +90,13 @@ public class UserServiceImpl implements UserService {
 
 		String phone = blankToNull(req.getPhone());
 		boolean phoneChanged = !java.util.Objects.equals(phone, user.getPhone());
+		if (phoneChanged && user.isDriver()) {
+			// 선정 · 배차와 겹치지 않게 기사 행을 먼저 잠금 (그쪽도 기사 행을 잠근 뒤 본인인증을 확인함)
+			driverRepository.findByUserIdForUpdate(userId);
+			if (openWorkService.driverHasOpenWork(userId)) {
+				throw BusinessException.conflict(CONTACT_LOCKED);
+			}
+		}
 		if (emailChanged || nameChanged || phoneChanged) {
 			if (req.getCurrentPassword() == null || req.getCurrentPassword().isEmpty()) {
 				throw BusinessException.badRequest(emailChanged ? "이메일을 바꾸려면 현재 비밀번호를 입력해 주세요."

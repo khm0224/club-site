@@ -216,7 +216,7 @@ export default function OpenRequestDetailPage() {
     const ok = await confirm({
       title: '지원을 철회할까요?',
       desc: '화주의 지원자 목록에서 빠져요. 같은 요청에는 철회한 것까지 합쳐 10번까지 지원할 수 있어요.',
-      rows: [['운송비', won(data.estimatedFare)], ['출발', data.pickupAddress], ['도착', data.deliveryAddress]],
+      rows: [['받는 금액', won(data.estimatedFare)], ['출발', data.pickupAddress], ['도착', data.deliveryAddress]],
       okLabel: '철회하기',
       danger: true,
     })

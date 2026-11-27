@@ -70,6 +70,10 @@ public class RecurringOfferAcceptance {
 		Shipment row = shipmentRepository.findByIdForUpdate(ref.getShipmentId())
 				.orElseThrow(() -> BusinessException.notFound(ReviewSupport.NOT_FOUND));
 		RecurringShipmentOffer offer = offerService.requireMyOpenOffer(userId, offerId);
+		// fee 브랜치: 선불 입금 확인 전에는 정기 우선 제안도 수락 못 함 (공개 모집 · 직접 배차와 같은 규칙)
+		if (row.awaitingPrepayment()) {
+			throw BusinessException.conflict("화주의 선불 입금이 확인된 뒤에 수락할 수 있어요.");
+		}
 
 		Driver driver = driverRepository.findByUserIdForUpdateTimeout(userId)
 				.orElseThrow(() -> BusinessException.forbidden(DRIVER_ONLY));

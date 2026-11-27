@@ -293,7 +293,7 @@ export default function OpenRequestListPage() {
         <section ref={listRef} tabIndex={-1} aria-label="요청 목록" className="-mx-4 scroll-mt-20 overflow-clip rounded-none border-y border-neutral-900 bg-white outline-none sm:mx-0 sm:border">
           <div className="hidden items-center justify-between gap-4 bg-neutral-800 px-4 py-3 text-[16px] font-bold leading-6 text-white sm:flex">
             <span>상하차 정보 / 태그 <span className="tabular-nums">· 전체 {total}</span></span>
-            <span>운송비 / km당</span>
+            <span>받는 금액 / km당</span>
           </div>
           {!data && !listError && <Loading tone="console" />}
           {/* 다시 불러오는 동안: 이전 목록을 그대로 두고 흐리게만 */}

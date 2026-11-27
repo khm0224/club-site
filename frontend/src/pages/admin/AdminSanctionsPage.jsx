@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getAdminSanctions, revokeSanction } from '../../api/reportApi'
 import { errorMessage } from '../../api/axios'
@@ -6,6 +6,7 @@ import { Empty, FOCUS, Loading } from '../../components/common/ui'
 import { useReason } from '../../components/common/useReason'
 import { officeBtn } from '../../components/company/office'
 import { Notice, OfficeHead } from '../../components/company/OfficeParts'
+import Collapse, { Chevron } from '../../components/company/detail/Collapse'
 import { UnderlineTabs } from '../../components/company/OfficeFilters'
 import { ListCard, ListFoot, LoadError, ToneChip } from '../../components/admin/AdminParts'
 import { rowAnchorId, useAdminCounts, useFocusAfterReload, useTabParam } from '../../components/admin/admin'
@@ -22,10 +23,11 @@ import { asPage, dateTime, num } from '../../utils/format'
  * 탭은 주소(?tab=)에 둠 · 이의 제기 대기 탭 옆에 건수 · 처리하면 사이드바 건수도 다시 부름
  * "회원에게 바로 제재" 결과는 같은 자리에 닫을 때까지 남는 안내 (무거운 일이라 저절로 사라지지 않음)
  */
+// 전체를 맨 왼쪽에 (다른 관리자 탭과 같은 순서). 처음 열면 할 일이 있는 '이의 제기 대기'
 const TABS = [
+  { value: '', label: '전체' },
   { value: 'appeal', label: '이의 제기 대기' },
   { value: 'active', label: '효력 중' },
-  { value: '', label: '전체' },
 ]
 const FILTER = { appeal: { appealPending: true }, active: { activeOnly: true }, '': {} }
 
@@ -125,6 +127,9 @@ export default function AdminSanctionsPage() {
 function Row({ s, onReply, onRevoke }) {
   const canReply = s.appealText && !s.appealReply && !s.revokedAt
   const state = stateOf(s)
+  // 사유 · 이의 제기 · 답은 접어 둠. 답할 이의 제기가 있으면 처음부터 펼침
+  const [open, setOpen] = useState(!!canReply)
+  const panelId = useId()
   const lines = [['당사자에게 보인 사유', s.reason]]
   if (s.revokedAt) lines.push(['취소', <><span className="tabular-nums">{dateTime(s.revokedAt)}</span> · {s.revokeReason}</>])
   if (s.appealText) {
@@ -134,12 +139,13 @@ function Row({ s, onReply, onRevoke }) {
   }
   return (
     <li className={`border-b border-gray-100 px-4 py-4 last:border-b-0 sm:px-5 ${canReply ? 'shadow-[inset_3px_0_0_#F59E0B]' : ''}`}>
-      <div className="grid gap-y-2 @min-[720px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_auto] @min-[720px]:items-start @min-[720px]:gap-x-5">
+      <div className="grid gap-y-2 @min-[720px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_240px] @min-[720px]:items-start @min-[720px]:gap-x-5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
           <h2 id={rowAnchorId('sanction', s.sanctionId)} tabIndex={-1} className="break-words rounded text-[16px] font-bold leading-6 text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">
             {s.userName}님 · {s.typeLabel}
           </h2>
           <ToneChip tone={state[1]}>{state[0]}</ToneChip>
+          {s.appealText && <span className={`text-[13px] font-semibold ${canReply ? 'text-amber-800' : 'text-gray-600'}`}>{canReply ? '이의 제기 · 답 전' : '이의 제기 · 답함'}</span>}
         </div>
         <div className="min-w-0 text-[14px] leading-6 tabular-nums text-gray-700">
           {s.sanctionType === 'SUSPENSION' && <p>기간 {dateTime(s.startsAt)} ~ {dateTime(s.endsAt)}</p>}
@@ -148,19 +154,25 @@ function Row({ s, onReply, onRevoke }) {
             <Link to={`/admin/reports/${s.reportId}`} className={`-ml-1 inline-flex min-h-10 items-center rounded-md px-1 font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900 ${FOCUS}`}>신고 {s.reportId}</Link>
           )}
         </div>
-        <div className="flex flex-wrap gap-2 empty:hidden @min-[720px]:justify-end">
+        <div className="flex flex-wrap items-center gap-2 @min-[720px]:justify-end">
+          <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}
+            className={`inline-flex h-11 items-center gap-1 rounded-lg px-2.5 text-[15px] font-semibold text-gray-700 hover:bg-gray-50 hover:text-gray-900 ${FOCUS}`}>
+            {open ? '접기' : '자세히'}<Chevron open={open} />
+          </button>
           {canReply && <button type="button" onClick={() => onReply(s)} className={officeBtn('primary', 'lg')}>이의 제기에 답하기</button>}
           {!s.revokedAt && <button type="button" onClick={() => onRevoke(s)} className={officeBtn('outline', 'lg')}>제재 취소</button>}
         </div>
       </div>
-      <dl className="mt-3 divide-y divide-gray-100 border-t border-gray-100">
-        {lines.map(([label, value], i) => (
-          <div key={i} className="grid gap-0.5 py-2.5 @min-[720px]:grid-cols-[160px_minmax(0,1fr)] @min-[720px]:gap-4">
-            <dt className="text-[14px] font-medium leading-6 text-gray-600">{label}</dt>
-            <dd className="min-w-0 whitespace-pre-wrap break-words text-[15px] leading-6 text-gray-900">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Collapse id={panelId} open={open}>
+        <dl className="mt-3 divide-y divide-gray-100 border-t border-gray-100">
+          {lines.map(([label, value], i) => (
+            <div key={i} className="grid gap-0.5 py-2.5 @min-[720px]:grid-cols-[160px_minmax(0,1fr)] @min-[720px]:gap-4">
+              <dt className="text-[14px] font-medium leading-6 text-gray-600">{label}</dt>
+              <dd className="min-w-0 whitespace-pre-wrap break-words text-[15px] leading-6 text-gray-900">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Collapse>
     </li>
   )
 }

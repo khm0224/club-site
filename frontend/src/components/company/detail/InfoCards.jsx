@@ -131,7 +131,7 @@ export function FareCard({ data, parts, delay = 3 }) {
       <div className="px-5 pb-4 pt-3">
         <p className="text-[28px] font-bold leading-9 tabular-nums text-gray-900">{won(data.estimatedFare)}</p>
         <p className="mt-0.5 text-[14px] leading-5 tabular-nums text-gray-600">차량 1대 기준{unit ? ` · km당 약 ${won(unit)}` : ''}</p>
-        <p className="mt-2.5 text-[14px] leading-5 text-gray-700">등록할 때 확정된 금액이에요.</p>
+        <p className="mt-2.5 text-[14px] leading-5 text-gray-700">등록할 때 확정된 금액이에요. 플랫폼 수수료가 포함돼 있어요.</p>
         {parts && !same && <p className="mt-1 text-[14px] leading-5 text-gray-700">지금 요금표로 다시 계산하면 금액이 달라 구성은 보여 주지 않아요. 받는 금액은 위 확정 금액이에요.</p>}
         {parts && same && (
           <>

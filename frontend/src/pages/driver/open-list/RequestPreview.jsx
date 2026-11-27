@@ -68,7 +68,7 @@ export default function RequestPreview({ r, fit, state, now, busy = false, disab
       <div className="flex-none border-t-2 border-neutral-900">
         <div className="bg-yellow-50 px-5 py-4">
           <p className="flex items-baseline justify-between gap-3">
-            <span className="text-[20px] font-black leading-7 text-neutral-900">운송비</span>
+            <span className="text-[20px] font-black leading-7 text-neutral-900">받는 금액</span>
             <b className="text-[40px] font-black leading-none tabular-nums text-red-700">{won(r.estimatedFare)}</b>
           </p>
           {unit && <p className="mt-2 text-right text-[18px] font-bold leading-6 tabular-nums text-neutral-700">km당 {num(unit)}원</p>}
