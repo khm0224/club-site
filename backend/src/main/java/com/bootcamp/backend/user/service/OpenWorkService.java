@@ -56,6 +56,12 @@ public class OpenWorkService {
 	private final RecurringShipmentRepository recurringShipmentRepository;
 	private final RecurringShipmentOfferRepository recurringShipmentOfferRepository;
 
+	/** 이 기사에게 진행 중인 운송이 있는지 (수락 대기 ~ 하차 완료, 화주 완료 확인 전). 그동안은 연락처를 바꿀 수 없음 */
+	@Transactional(readOnly = true)
+	public boolean driverHasOpenWork(Long userId) {
+		return shipmentAssignmentRepository.existsByDriver_User_UserIdAndStatusIn(userId, DRIVER_BLOCKING);
+	}
+
 	@Transactional(readOnly = true)
 	public Blocker blocker(Long userId) {
 		if (shipmentRepository.existsBySenderUser_UserIdAndStatusIn(userId, REQUESTER_BLOCKING)) {
