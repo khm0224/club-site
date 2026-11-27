@@ -226,7 +226,8 @@ export default function OpenRequestListPage() {
     ? [...rows].sort((a, b) => (perKm(b.estimatedFare, b.distanceKm) ?? -1) - (perKm(a.estimatedFare, a.distanceKm) ?? -1))
     : rows
   const words = q.trim().toLowerCase()
-  const shown = sorted.filter((r) => (!provisionFilter || r.vehicleProvisionType === provisionFilter) && (!onlyMine || ['ok', 'off'].includes(fitOf(r)?.state)) && (!words || [titleOf(r), r.pickupAddress, r.deliveryAddress, r.companyName].join(' ').toLowerCase().includes(words)))
+  const matchesFilters = (r) => (!provisionFilter || r.vehicleProvisionType === provisionFilter) && (!onlyMine || ['ok', 'off'].includes(fitOf(r)?.state)) && (!words || [titleOf(r), r.pickupAddress, r.deliveryAddress, r.companyName].join(' ').toLowerCase().includes(words))
+  const shown = sorted.filter(matchesFilters)
   const filtering = !!words || onlyMine || !!provisionFilter
   // 다른 정렬 · 쪽을 불러오다 실패하면 이전 목록은 숨김 (새 쪽 번호 아래 이전 쪽 줄이 보이지 않게)
   const fresh = !!data && data.forKey === listKey
@@ -289,7 +290,7 @@ export default function OpenRequestListPage() {
 
       {/* 목록 판 (+ PC 1280px 이상 오른쪽 미리보기). 쪽을 넘기면 목록 판 머리로 스크롤 · 포커스 */}
       <div ref={areaRef} className="mt-4 xl:grid xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_480px] xl:items-start xl:gap-6">
-        <section ref={listRef} tabIndex={-1} aria-label="요청 목록" className="-mx-4 scroll-mt-20 overflow-hidden rounded-none border-y border-neutral-900 bg-white outline-none sm:mx-0 sm:border">
+        <section ref={listRef} tabIndex={-1} aria-label="요청 목록" className="-mx-4 scroll-mt-20 overflow-clip rounded-none border-y border-neutral-900 bg-white outline-none sm:mx-0 sm:border">
           <div className="hidden items-center justify-between gap-4 bg-neutral-800 px-4 py-3 text-[16px] font-bold leading-6 text-white sm:flex">
             <span>상하차 정보 / 태그 <span className="tabular-nums">· 전체 {total}</span></span>
             <span>운송비 / km당</span>
@@ -298,7 +299,7 @@ export default function OpenRequestListPage() {
           {/* 다시 불러오는 동안: 이전 목록을 그대로 두고 흐리게만 */}
           {showList && (
             <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
-              {rows.length === 0 && <Empty tone="console" bare title="지금은 올라온 요청이 없어요" desc="잠시 후 다시 확인해 주세요." />}
+              {rows.length === 0 && shown.length === 0 && <Empty tone="console" bare title="지금은 올라온 요청이 없어요" desc="잠시 후 다시 확인해 주세요." />}
               {rows.length > 0 && shown.length === 0 && (
                 <Empty tone="console" bare title={onlyMine && !words ? '이 쪽에는 차량 조건에 맞는 요청이 없어요' : '조건에 맞는 요청이 없어요'} desc={onlyMine && !words ? '다음 쪽을 보거나 회사 차량 제공 요청을 확인해 보세요.' : '검색어를 바꿔 보세요. 지금 보이는 쪽 안에서만 찾아요.'}
                   action={<button type="button" onClick={() => { setQ(''); setOnlyMine(false) }} className={BTN_PRIMARY}>전체 보기</button>} />

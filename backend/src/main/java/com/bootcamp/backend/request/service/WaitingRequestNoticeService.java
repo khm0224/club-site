@@ -16,8 +16,8 @@ import com.bootcamp.backend.request.repository.ShipmentRepository;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 오래 기다리는 요청 알림. 등록 후 일정 시간(기본 24시간)이 지나도 기사가 정해지지 않은 요청은 기사 공개 목록에서 긴급 다음 순서로 올라가는데
- * (ShipmentRepository.findOpenRepresentatives), 올라간 시점에 요청한 화주에게 그 사실을 한 번 알려 줌.
+ * 오래 기다리는 요청 알림. 기본 24시간 이상 배차 대기인 화주에게 한 번 안내한다.
+ * v3의 최상단 노출은 긴급도 기준이므로 오래된 요청의 우선 노출을 약속하지 않는다.
  * - 알림 종류는 기존 NOTICE. 같은 요청(묶음이면 같은 묶음)에 같은 제목의 알림이 이미 있으면 다시 보내지 않음 (알림 기록으로 중복 방지, 새 DB 칸 없음)
  * - 막 올라간 요청만 대상 (올라간 지 noticeWindowMinutes 이내). 기능을 처음 켤 때 오래전 요청에 알림이 쏟아지지 않게 하고,
  *   서버가 잠깐 꺼져 있었어도 창 안이면 따라잡음
@@ -47,7 +47,7 @@ public class WaitingRequestNoticeService {
 			try {
 				notificationService.send(s.getSenderUser().getUserId(), NotificationType.NOTICE, TITLE,
 						"「" + titleOf(s) + "」 요청을 올린 지 " + span(settings.boostAfterMinutes())
-								+ "이 넘었는데 아직 기사가 정해지지 않았어요. 기사 목록 위쪽에 먼저 보이도록 올려 두었어요. 운임이나 상차 시각을 다시 확인해 보세요.",
+								+ "이 넘었는데 아직 기사가 정해지지 않았어요. 운임이나 상차 시각을 다시 확인해 보세요.",
 						s.getShipmentId());
 				sent++;
 			} catch (RuntimeException e) {
