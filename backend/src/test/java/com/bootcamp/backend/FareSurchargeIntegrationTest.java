@@ -46,7 +46,7 @@ class FareSurchargeIntegrationTest extends Ver18SpringTest {
 				"pickupAt":"2099-01-01T09:00:00",
 				"deliveryAddress":"서울 성동구 성수이로 50","deliveryZonecode":"04790","deliverySido":"서울","deliverySigungu":"성동구",
 				"deliveryLat":37.5446,"deliveryLng":127.0557,"deliveryContactName":"최하차","deliveryContactPhone":"010-4000-0002",
-				"deliveryDueAt":"2099-01-01T12:00:00","cargoType":"GENERAL_GOODS","cargoTemperature":"AMBIENT",
+				"deliveryDueAt":"2099-01-01T14:00:00","cargoType":"GENERAL_GOODS","cargoTemperature":"AMBIENT",
 				"excludedCargoConfirmed":true,"requiredVehicleType":"CARGO","requiredTonnage":5,"distanceKm":80,"paymentMethod":"RECEIPT",
 				"stops":[{"address":"경기 수원시 영통구 광교로 145","zonecode":"16229","sido":"경기","sigungu":"수원시 영통구",
 				  "lat":37.2954,"lng":127.0461,"contactName":"김경유","contactPhone":"010-4000-0003","scheduledAt":"2099-01-01T11:00:00"}],
