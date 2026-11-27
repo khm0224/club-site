@@ -100,6 +100,12 @@ export function nowText(data, now, arriveMs, visits) {
       break
     }
     case 'REQ': {
+      // fee 브랜치: 선불 입금 확인 전에는 모집 전 (기사 목록에 안 보임)
+      if (data.paymentMethod === 'PREPAID' && data.paymentStatus === 'WAITING') {
+        head = '선불 입금 확인 대기'
+        sub = '입금이 확인되면 그때 기사님 목록에 올라가고 모집이 시작돼요. 오른쪽 결제 판의 계좌로 입금해 주세요.'
+        break
+      }
       head = '기사님 찾는 중'
       const t = toMs(data.requestedAt)
       if (t != null) {

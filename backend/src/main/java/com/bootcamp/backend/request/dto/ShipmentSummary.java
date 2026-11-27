@@ -46,6 +46,8 @@ public record ShipmentSummary(
 		BigDecimal distanceKm,
 		BigDecimal estimatedFare,
 		PaymentMethod paymentMethod,
+		/** fee 브랜치: 수금 상태 (선불 입금 대기면 목록 · 상세에 "입금 대기") */
+		com.bootcamp.backend.request.entity.PaymentStatus paymentStatus,
 		boolean urgent,
         boolean urgentSurcharge,
 		LocalDateTime pickupAt,
@@ -68,7 +70,7 @@ public record ShipmentSummary(
 				s.getCargoType(), s.getCargoDescription(), s.getCargoPackagingType(), s.getCargoQuantity(),
 				s.getCargoWeightKg(), s.getCargoTemperature(), s.isFragile(), s.isNonStackable(), s.isKeepDry(),
 				s.getRequiredVehicleType(), s.getRequiredTonnage(), s.isRequiresLift(), s.getDistanceKm(),
-				s.getEstimatedFare(), s.getPaymentMethod(), s.isUrgent() || (s.getStatus() == ShipmentStatus.REQUESTED
+				s.getEstimatedFare(), s.getPaymentMethod(), s.getPaymentStatus(), s.isUrgent() || (s.getStatus() == ShipmentStatus.REQUESTED
                     && com.bootcamp.backend.request.service.RecruitmentPolicy.urgent(s.getPickupAt(), now)),
                 s.isUrgent(), s.getPickupAt(), s.getDeliveryDueAt(),
 				s.getPickupMemo(), s.getDeliveryMemo(), s.getNotes(), s.getStatus(), s.getRequestedAt(),
@@ -84,7 +86,7 @@ public record ShipmentSummary(
 				pickupSigungu, deliveryAddress, deliveryDetailAddress, deliverySido, deliverySigungu, cargoType,
 				cargoDescription, cargoPackagingType, cargoQuantity, cargoWeightKg, cargoTemperature, fragile,
 				nonStackable, keepDry, requiredVehicleType, requiredTonnage, requiresLift, distanceKm,
-				com.bootcamp.backend.common.policy.FeePolicy.driverPay(estimatedFare), paymentMethod, urgent,
+				com.bootcamp.backend.common.policy.FeePolicy.driverPay(estimatedFare), paymentMethod, paymentStatus, urgent,
 				urgentSurcharge, pickupAt, deliveryDueAt, pickupMemo, deliveryMemo, notes, status, requestedAt,
 				companyName);
 	}
