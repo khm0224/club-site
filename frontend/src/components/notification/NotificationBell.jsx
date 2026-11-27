@@ -58,7 +58,7 @@ const LOOK = {
 /*
  * 목록 창 모양. 기본 = 지금 모양 그대로 (화주 · 기사 기본이 같이 씀)
  * console(기사 틀, D-04): 2px 검정 · 모서리 0 · 그림자 없음 · 글자 14px 이상 · 대비 4.5 이상 · 누르는 곳 48px
- *   안 읽은 알림 = 왼쪽 4px 검정 막대 + 굵은 제목 (색 바탕 · 점 대신)
+ *   읽은 알림 = 회색 바탕 + 흐리게, 안 읽은 알림 = 흰 바탕 + 굵은 제목
  */
 const CHIP_DEFAULT = {
   go: 'bg-blue-50 text-blue-800',
@@ -109,7 +109,8 @@ const PANEL = {
     emptyTitle: 'text-[18px] font-black leading-7 text-neutral-900',
     emptyDesc: 'mt-1 text-[16px] font-semibold leading-6 text-neutral-600',
     list: 'divide-y divide-neutral-300',
-    item: (read) => `flex min-h-12 w-full gap-3 border-l-4 py-3 pl-3 pr-4 text-left transition-colors hover:bg-neutral-100 motion-reduce:transition-none ${read ? 'border-transparent' : 'border-neutral-900'}`,
+    // 읽은 알림 = 회색 바탕 + 흐리게(60%), 안 읽은 알림 = 흰 바탕 그대로. 한눈에 갈리게 (막대 표시는 뜻이 안 읽혀서 뺌)
+    item: (read) => `flex min-h-12 w-full gap-3 px-4 py-3 text-left transition-[background-color,opacity] motion-reduce:transition-none ${read ? 'bg-neutral-100 opacity-60 hover:opacity-90' : 'bg-white hover:bg-neutral-50'}`,
     dot: () => 'hidden',
     meta: 'flex items-center justify-between gap-2 text-[14px] leading-5',
     chip: (tone) => `inline-flex h-6 items-center rounded-none border-2 px-1.5 text-[14px] font-extrabold leading-5 ${CHIP_CONSOLE[tone] ?? CHIP_CONSOLE.plain}`,
