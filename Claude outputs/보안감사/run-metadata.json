@@ -1,0 +1,59 @@
+{
+ "run_id": "club-site-run-1",
+ "repo": "club-site",
+ "target": "C:/Users/parkseonghoon/Desktop/able/club-site",
+ "source_ref": {
+  "commit": "03f42d9667bdf6f339c57048ea6e7cfe2fc907a0",
+  "branch": "psh_security",
+  "worktree_dirty": false
+ },
+ "profile": "standard",
+ "scope_paths": [
+  "backend/",
+  "frontend/",
+  "db/",
+  "docker-compose.yml",
+  ".github/",
+  ".gitignore"
+ ],
+ "budget": null,
+ "execution_policy": "sandboxed-source-and-local-only",
+ "execution_capability": "No OS-enforced sandbox available (Docker daemon not running; Windows host offers no no-network/empty-env/read-only/resource-limited process sandbox to this agent). No target-controlled code is executed in this run; all checks are source-only.",
+ "output_directory_note": "User explicitly selected 'Claude outputs/보안감사/' inside the target. That path is NOT ignored by .gitignore. Agent scratch roots are kept outside the target in the session scratchpad.",
+ "selected_companions": [
+  "WEB-PROTOCOL-AND-AUTH.md",
+  "DATA-ISOLATION-AND-LIFECYCLE.md",
+  "CLIENT-SIDE.md",
+  "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md",
+  "SUPPLY-CHAIN-AND-RELEASE.md",
+  "CLOUD-AND-DEPLOYMENT.md"
+ ],
+ "prior_runs": [],
+ "prior_non_ledger_inputs": [
+  "Claude outputs/3차_계획서/02_보안.md (manual security plan, not a skill ledger)",
+  "git commits tagged fix(security) 14-2, 14-5, 14-9, 14-12, 14-14"
+ ],
+ "shared_file_owners": {
+  "run-metadata.json": "parent",
+  "architecture.md": "parent",
+  "coverage-ledger.json": "parent",
+  "findings.json": "parent",
+  "REPORT.md": "parent",
+  "FINDINGS-DETAIL.md": "parent",
+  "NEEDS-VALIDATION.md": "parent"
+ },
+ "run_status": "incomplete",
+ "incomplete_reason": "user_requested_stop_before_phase5: Phase 3 independent validation finished for all 27 candidates and the final-clean coverage critic returned no work, but Phase 5 record verification was not run and FINDINGS-DETAIL.md / NEEDS-VALIDATION.md were not written, at the user request.",
+ "deviations": [
+  "No OS sandbox: all checks source-only; nothing could be confirmed.",
+  "Phase 3 verifiers were grouped (3-5 candidates per fresh verifier, none of whom hunted them).",
+  "Bundled validators refuse file input on Windows (no O_NOFOLLOW); validated via a wrapper calling the exported validateDocument after an lstat regular-file check.",
+  "Hunter results were stored with condensed check text."
+ ],
+ "agents_spent": {
+  "recon": 4,
+  "hunters": 16,
+  "critics": 3,
+  "verifiers": 7
+ }
+}
