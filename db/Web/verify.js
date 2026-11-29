@@ -72,6 +72,40 @@ for (const scenario of scenarios) {
   click({action:'reset'});
   assert.equal(context.testing.dataAt().length,0);
 }
+// Check the distinct collection triggers and the payout prerequisite.
+for(const [id,method] of [['prepaid','PREPAID'],['receipt','RECEIPT'],['cod','COD']]){
+ click({scenario:id});
+ const sc=scenarios.find(s=>s.id===id);
+ let collectionConfirmed=false;
+ for(let i=0;i<sc.steps.length;i++){
+  click({step:String(i)});
+  const state=context.testing.dataAt();
+  const shipment=state.find(r=>r.table==='shipments').data;
+  assert.equal(shipment.payment_method,method);
+  if(i===0){
+   assert.equal(shipment.payment_status,method==='PREPAID'?'WAITING':null);
+   assert.equal(shipment.paid_at,null);
+   assert.equal(Boolean(shipment.payment_token),method==='COD');
+  }
+  if(sc.steps[i].title==='하차 완료')assert.equal(shipment.payment_status,method==='COD'?'WAITING':method==='PREPAID'?'PAID':null);
+  if(sc.steps[i].title==='화주 완료 확인 · 정산 생성')assert.equal(shipment.payment_status,method==='PREPAID'?'PAID':'WAITING');
+  if(shipment.payment_status==='PAID'){
+   assert.ok(shipment.paid_at);collectionConfirmed=true;
+  }
+  const settlement=state.find(r=>r.table==='settlements')?.data;
+  if(settlement){
+   assert.equal(settlement.commission_amount,settlement.fare_amount*settlement.commission_rate);
+   assert.equal(settlement.driver_payout_amount,settlement.fare_amount-settlement.commission_amount);
+   if(settlement.status==='PAID'){
+    assert.ok(collectionConfirmed,'Collection must precede driver payout');
+    assert.ok(settlement.confirmed_at&&settlement.paid_at);
+    assert.notEqual(shipment.paid_at,settlement.paid_at);
+   }
+  }
+ }
+}
+assert.equal(context.window.DBColumnHelp.get('shipments','paid_at').label,'운송비 입금 확인 시각');
+assert.equal(context.window.DBColumnHelp.get('settlements','paid_at').label,'기사 정산 지급 시각');
 click({scenario:'direct'});click({step:'3'});
 assert.ok(!context.testing.dataAt().some(r=>r.table==='shipment_applications'));
 click({scenario:'normal'});click({step:'5'});
@@ -112,4 +146,4 @@ const panned=element('#diagram-svg').attributes.viewBox;
 listeners.get('#groups:pointerup')({pointerId:1});
 listeners.get('#groups:pointermove')({pointerId:1,clientX:300,clientY:160});
 assert.equal(element('#diagram-svg').attributes.viewBox,panned,'Released drag must not keep moving the canvas');
-console.log(`PASS: 33 tables, ${scenarios.length} scenarios, ${steps} steps, ${operations} operations; fields, enums, PKs, state replay, search and relation navigation verified.`);
+console.log(`PASS: 33 tables, ${scenarios.length} scenarios, ${steps} steps, ${operations} operations; fields, enums, PKs, state replay, search, relation navigation, collection triggers and payout prerequisites verified.`);

@@ -113,8 +113,26 @@ const complete=()=>[
  insert('shipment_stop_executions',{stop_execution_id:5002,shipment_assignment_id:3001,shipment_id:1001,stop_id:4002,visit_role:'DELIVERY'},'하차 경유지 방문을 별도 기록합니다.'),
  insert('shipment_cargo_operations',{cargo_operation_id:5102,stop_execution_id:5002,cargo_item_id:4101,shipment_id:1001,operation_type:'UNLOAD',quantity:20},'동일 품목의 상차와 하차를 서로 다른 작업으로 남깁니다.'),
  update('shipment_assignments',{shipment_assignment_id:3001,status:'COMPLETED'},'운송 완료 상태를 저장합니다.'),update('shipments',{shipment_id:1001,status:'COMPLETED'},'운송 요청의 완료 상태를 저장합니다.'),history('PICKED_UP','COMPLETED')];
-const settlement=()=>insert('settlements',{settlement_id:7001,shipment_assignment_id:3001,shipment_id:1001,driver_id:201,fare_amount:300000,commission_rate:0.1,commission_amount:30000,driver_payout_amount:270000},'설명용 요율 10% 예시: 운임 300,000원 − 수수료 30,000원 = 지급액 270,000원. 실제 서비스 요율이 아닙니다.');
+const settlement=()=>insert('settlements',{settlement_id:7001,shipment_assignment_id:3001,shipment_id:1001,driver_id:201,fare_amount:300000,commission_rate:0.1,commission_amount:30000,driver_payout_amount:270000,status:'PENDING'},'현재 기본 수수료율 10% 예시: 운임 300,000원 − 수수료 30,000원 = 지급액 270,000원. 요율은 설정값이며 정산 생성 시점의 값을 저장합니다.');
+// Collection and driver payout are separate records and events.
+const collection=()=>update('shipments',{shipment_id:1001,payment_status:'PAID',paid_at:'2026-12-03 18:30:00'},'관리자가 운송비 입금을 확인합니다. 기사 정산 지급과는 별개입니다.');
+const paymentScenario=(id,title,method)=>({id,title,desc:'청구 · 입금 확인 · 기사 지급',intro:'운송비 수금은 shipments, 기사 지급은 settlements에서 관리합니다.',steps:[
+ stage('요청 등록',method==='PREPAID'?'선불은 등록 즉시 입금 대기입니다. 입금 확인 전에는 모집·지원·직접 배차·정기 제안 수락을 진행할 수 없습니다.':'등록 시 수금 상태는 NULL(청구 전)입니다. 착불은 받는 회사에 전달할 청구 링크 토큰도 생성합니다.',[
+ insert('shipments',{shipment_id:1001,title, payment_method:method,payment_status:method==='PREPAID'?'WAITING':null,paid_at:null,payment_token:method==='COD'?'0123456789abcdef0123456789abcdef':null,status:'REQUESTED'},'결제 방식과 수금 상태를 운송 요청에 저장합니다.')]),
+ ...(method==='PREPAID'?[stage('선불 입금 확인','관리자가 입금을 확인하면 기사 모집을 시작합니다. 묶음 요청은 함께 입금 확인합니다.',[collection()])]:[]),
+ stage('기사 배차','모집 가능한 운송 요청에 기사·차량을 배차하는 예시입니다.',[assign(true),update('shipments',{shipment_id:1001,status:'ASSIGNED'},'배차 상태를 반영합니다.')]),
+ stage('하차 완료',method==='COD'?'착불은 하차 완료 시 입금 대기로 전환합니다. 받는 회사는 /pay/{token} 링크에서 금액·계좌를 확인합니다.':'하차 완료를 기록합니다. 인수증 후불은 화주 완료 확인 시 청구합니다.',[
+ update('shipments',{shipment_id:1001,status:'DELIVERED',...(method==='COD'?{payment_status:'WAITING'}:{})},'하차 완료와 해당 결제 방식의 청구 시점을 반영합니다.')]),
+ stage('화주 완료 확인 · 정산 생성','인수증 후불은 이 시점에 입금 대기가 됩니다. 배차별 정산은 PENDING으로 생성하며 기본 수수료 10%를 저장합니다.',[
+ update('shipments',{shipment_id:1001,status:'COMPLETED',...(method==='RECEIPT'?{payment_status:'WAITING'}:{})},'화주가 운송 완료를 확인합니다.'),update('shipment_assignments',{shipment_assignment_id:3001,status:'COMPLETED'},'배차 완료를 기록합니다.'),settlement()]),
+ ...(method!=='PREPAID'?[stage('운송비 입금 확인','화주 또는 착불의 받는 회사가 낸 운송비를 관리자가 확인합니다. 수금 완료 전에는 기사에게 정산금을 지급할 수 없습니다.',[collection()])]:[]),
+ stage('정산 확정','기사에게 지급할 정산을 확정합니다.',[update('settlements',{settlement_id:7001,status:'CONFIRMED',confirmed_at:'2026-12-03 19:00:00'},'기사 정산을 확정합니다.')]),
+ stage('기사 지급','운송비 입금 확인과 정산 확정을 마친 뒤 기사에게 270,000원을 지급합니다.',[update('settlements',{settlement_id:7001,status:'PAID',paid_at:'2026-12-03 19:30:00'},'이 paid_at은 기사 지급 시각입니다. shipments.paid_at의 입금 확인 시각과 구분합니다.')])
+]});
 const scenarios=[
+ paymentScenario('prepaid','선불 수금 · 정산','PREPAID'),
+ paymentScenario('receipt','인수증 후불 수금 · 정산','RECEIPT'),
+ paymentScenario('cod','착불 수금 · 정산','COD'),
  {id:'normal',title:'일반 운송',desc:'요청 · 지원 · 배차 · 실행 · 정산',intro:'화주가 운송을 요청하고 기사 지원을 받아 운송을 완료하는 과정을 살펴봅니다.',steps:[
  stage('운송 요청','요청과 경유지·화물 품목을 함께 준비합니다. 장소 계획과 실제 작업 기록은 별개입니다.',[request(),...route()]),
  stage('기사 지원','지원은 운송 요청에 대한 의사 표시입니다. 배차 기록이 생성되기 전에는 실제 수행 기사로 확정되지 않습니다.',[application()]),

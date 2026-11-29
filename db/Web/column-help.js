@@ -303,6 +303,12 @@ cancelled_by_user_id|취소한 회원 ID
   'driver_applications.status':{label:'기사 등록 신청 상태'},
   'shipment_applications.status':{label:'운송 지원 상태'},
   'shipment_assignments.status':{label:'실제 배차 상태'},
+  'shipments.payment_status':{label:'운송비 수금 상태',description:'NULL은 청구 전, WAITING은 입금 대기, PAID는 입금 완료입니다. 선불은 등록 시, 착불은 하차 완료 시, 인수증 후불은 화주 완료 확인 시 청구합니다.'},
+  'shipments.paid_at':{label:'운송비 입금 확인 시각',description:'관리자가 화주 또는 착불의 받는 회사의 입금을 확인한 시각입니다. 기사 정산 지급 시각과 구분합니다.'},
+  'shipments.payment_token':{label:'착불 청구 링크 토큰',description:'착불 요청에 생성하는 32자 토큰입니다. 받는 회사가 로그인 없이 /pay/{token}에서 금액과 계좌를 확인합니다.'},
+  'shipments.payment_method':{label:'결제 방식',description:'PREPAID 선불 / RECEIPT 인수증 후불 / COD 착불. 요청 등록 시 반드시 선택합니다.'},
+  'settlements.paid_at':{label:'기사 정산 지급 시각',description:'운송비 입금 확인 및 정산 확정 후 기사에게 지급한 시각입니다.'},
+  'settlements.commission_rate':{label:'정산 수수료율',description:'현재 기본값은 10%입니다. 설정으로 변경할 수 있으며 정산 생성 당시의 요율을 저장합니다.'},
   'settlements.status':{label:'정산 처리 상태'},'company_vehicle_loans.status':{label:'차량 인수·반납 상태'}
  };
  return {get(table,column){return {...dictionary[column],...overrides[table+'.'+column]};},has(column){return Boolean(dictionary[column]);}};
